@@ -265,24 +265,46 @@ $('chatIn').addEventListener('keydown',e=>e.stopPropagation());
 /* 모바일 채팅 입력 중: 먹기/마시기/점프/조이스틱 숨기고 채팅창 크게 */
 $('chatIn').addEventListener('focus',()=>{clearTimeout(window._typT);document.body.classList.add('typing');const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight;},50);});
 $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.body.classList.remove('typing'),150);});
-/* 모바일 세로: 채팅창을 열면 3D 화면을 위쪽 16:9로 줄이고, 채팅창은 그 바로 아래 */
+/* 모바일 세로: 채팅창을 열면 3D 화면을 위쪽 16:9로 줄이고, 채팅창은 그 바로 아래.
+   한 번 16:9로 잡으면(폭이 그대로인 동안) 자판이 열려 화면 높이가 줄어 가로>세로가 되어도 절대 풀리지 않고,
+   A-Frame이 창 크기대로 캔버스를 다시 늘려도 바로 16:9로 되돌림. */
 (function(){
  const root=document.documentElement;
- const portraitMobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches && innerHeight>=innerWidth && !matchMedia('(orientation:landscape) and (max-height:500px)').matches;
- let stageW=0;
- function stageH(){const w=window.innerWidth||root.clientWidth;stageW=w;root.style.setProperty('--chat-stage-h',Math.round(w*9/16)+'px');}
- function update(){
-  const on=portraitMobile() && $('hud').classList.contains('showChat') && !$('hud').classList.contains('hidden');
-  const was=document.body.classList.contains('chatStage');
-  if(on && (window.innerWidth||0)!==stageW)stageH();
-  if(on&&!stageW)stageH();
-  document.body.classList.toggle('chatStage',on);
-  if(on!==was){const sc=document.querySelector('a-scene');setTimeout(()=>{window.dispatchEvent(new Event('resize'));if(window.__fitFov)window.__fitFov();try{sc&&sc.resize&&sc.resize();}catch(e){}if(window.__fitFov)window.__fitFov();},30);setTimeout(()=>{if(window.__fitFov)window.__fitFov();},450);}
+ const mobileQ=matchMedia('(max-width:700px), (pointer:coarse)');
+ let stageW=0,stageHpx=0;
+ function lock(){stageW=window.innerWidth||root.clientWidth;stageHpx=Math.round(stageW*9/16);root.style.setProperty('--chat-stage-h',stageHpx+'px');window.__stage={w:stageW,h:stageHpx};}
+ window.__stageSize=()=>document.body.classList.contains('chatStage')&&stageW?{w:stageW,h:stageHpx}:null;
+ function pin(){
+  if(!document.body.classList.contains('chatStage')||!stageW)return;
+  const sc=document.querySelector('a-scene');if(!sc||!sc.renderer||!sc.camera||!sc.canvas)return;
+  const rd=sc.renderer,cv=sc.canvas,pr=rd.getPixelRatio?rd.getPixelRatio():1;
+  if(cv.width!==Math.round(stageW*pr)||cv.height!==Math.round(stageHpx*pr))rd.setSize(stageW,stageHpx,false);
+  const cam=sc.camera;if(cam&&cam.isPerspectiveCamera){const a=stageW/stageHpx;if(Math.abs(cam.aspect-a)>1e-4){cam.aspect=a;cam.updateProjectionMatrix();}}
  }
- stageH(); update();
+ window.__pinStage=pin;
+ function update(){
+  const hud=$('hud');
+  const chatOn=hud.classList.contains('showChat')&&!hud.classList.contains('hidden');
+  const was=document.body.classList.contains('chatStage');
+  let on=false;
+  if(chatOn&&mobileQ.matches){
+   if(was&&stageW&&(window.innerWidth||0)===stageW)on=true; /* 이미 16:9 고정 중이고 폭이 그대로면(자판만 열고 닫는 중) 유지 */
+   else on=innerHeight>=innerWidth && !matchMedia('(orientation:landscape) and (max-height:500px)').matches;
+  }
+  if(on&&(!was||(window.innerWidth||0)!==stageW))lock();
+  document.body.classList.toggle('chatStage',on);
+  if(on!==was){const sc=document.querySelector('a-scene');
+   const fix=()=>{if(!document.body.classList.contains('chatStage')){try{sc&&sc.resize&&sc.resize();}catch(e){}}if(window.__fitFov)window.__fitFov();pin();};
+   fix();setTimeout(fix,30);setTimeout(fix,450);}
+  else if(on)pin();
+ }
+ lock();update();
  new MutationObserver(update).observe($('hud'),{attributes:true,attributeFilter:['class']});
- addEventListener('resize',update); addEventListener('orientationchange',()=>setTimeout(update,350));
- setInterval(update,500);
+ const burst=()=>{update();pin();requestAnimationFrame(pin);setTimeout(pin,120);setTimeout(pin,450);};
+ addEventListener('resize',burst);addEventListener('orientationchange',()=>setTimeout(burst,350));
+ if(window.visualViewport)visualViewport.addEventListener('resize',burst);
+ const sc0=document.querySelector('a-scene');if(sc0)sc0.addEventListener('rendererresize',pin);
+ setInterval(update,500);setInterval(pin,400);
 })();
 
 /* 모바일 채팅: 위쪽은 전체 화면 높이의 32%에 고정, 아래는 자판 바로 위.
@@ -564,13 +586,12 @@ setInterval(()=>{const j=document.getElementById('jumpBtn'),a=document.getElemen
 (function(){
  const sc=document.querySelector('a-scene');
  window.__fitFov=()=>fitFov();
- function fitFov(){const stg=document.body.classList.contains('chatStage');const w=innerWidth,h=stg?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chat-stage-h'))||innerHeight):innerHeight,a=w/h;const v=70,maxH=95;let f=v;
+ function fitFov(){const st=window.__stageSize&&window.__stageSize();const w=st?st.w:innerWidth,h=st?st.h:innerHeight,a=w/h;const v=70,maxH=95;let f=v;
   if(a>1){f=2*Math.atan(Math.tan(maxH*Math.PI/360)/a)*180/Math.PI;f=Math.max(48,Math.min(v,f));}
   const c=document.getElementById('cam');c.setAttribute('camera','fov',f);
   window.BASE_FOV=f;const o=sc.camera;if(o&&o.isPerspectiveCamera){o.fov=f;o.aspect=a;o.updateProjectionMatrix();}
-  if(sc.renderer){sc.resize&&sc.resize();}
-  if(stg&&sc.renderer){const cv=sc.canvas,r=cv?cv.getBoundingClientRect():null;if(r&&r.width&&r.height){sc.renderer.setSize(r.width,r.height,false);const cam=sc.camera;if(cam&&cam.isPerspectiveCamera){cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}}}}
- let t,fovW=innerWidth;const later=()=>{if(document.body.classList.contains('typing')&&innerWidth===fovW)return;fovW=innerWidth;clearTimeout(t);fitFov();t=setTimeout(fitFov,350);};
+  if(sc.renderer){if(st){if(window.__pinStage)window.__pinStage();}else if(sc.resize)sc.resize();}}
+ let t,fovW=innerWidth;const later=()=>{if(window.__stageSize&&window.__stageSize()){if(window.__pinStage)window.__pinStage();return;}if(document.body.classList.contains('typing')&&innerWidth===fovW)return;fovW=innerWidth;clearTimeout(t);fitFov();t=setTimeout(fitFov,350);};
  addEventListener('resize',later);addEventListener('orientationchange',later);
  if(screen.orientation)screen.orientation.addEventListener('change',later);
  if(window.visualViewport)visualViewport.addEventListener('resize',later);
