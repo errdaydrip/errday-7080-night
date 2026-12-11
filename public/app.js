@@ -265,58 +265,50 @@ $('chatIn').addEventListener('keydown',e=>e.stopPropagation());
 /* 모바일 채팅 입력 중: 먹기/마시기/점프/조이스틱 숨기고 채팅창 크게 */
 $('chatIn').addEventListener('focus',()=>{clearTimeout(window._typT);document.body.classList.add('typing');const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight;},50);});
 $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.body.classList.remove('typing'),150);});
-/* 모바일 자판: 채팅창 위쪽은 그대로 두고, 입력칸만 자판 바로 위에 오게 (유튜브 라이브처럼) */
+/* 모바일 채팅: 위쪽은 전체 화면 높이의 32%에 고정, 아래는 자판 바로 위.
+   안드로이드(resizes-content)는 브라우저가 화면을 자판 위로 줄여 주므로 bottom:0.
+   iOS 사파리처럼 화면은 그대로고 visualViewport만 줄어드는 경우에만 bottom을 올림. */
 (function(){
  const mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
- let topLock=null, fullH=0;
- const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);const de=document.documentElement;if(de.scrollTop)de.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
- function kbInset(){
+ const root=document.documentElement;
+ let fullH=0, fullW=0;
+ const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);if(root.scrollTop)root.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
+ function setFull(h){fullH=h;root.style.setProperty('--full-h',h+'px');}
+ function measure(){
+  const w=window.innerWidth||0;
+  if(w!==fullW){fullW=w;fullH=0;}
+  const typing=document.body.classList.contains('typing');
+  const h=Math.max(window.innerHeight||0, root.clientHeight||0);
+  if(!fullH)setFull(h);
+  else if(!typing && h!==fullH && (h>fullH || h>=fullH*0.8))setFull(h); // 자판으로 줄어든 경우는 제외, 주소창 변화는 반영
+ }
+ function sync(){
+  measure();
+  const chat=$('chat'); if(!chat)return;
+  if(!mobile()){chat.style.removeProperty('--kb-ios');root.style.removeProperty('--kb-ios');return;}
   const vv=window.visualViewport;
-  if(!vv)return 0;
-  const layoutH=Math.max(document.documentElement.clientHeight||0, window.innerHeight||0, fullH||0);
-  return Math.max(0, Math.round(layoutH - vv.height - vv.offsetTop));
- }
- function clearPin(chat){
-  topLock=null;
-  document.body.classList.remove('kbOpen');
-  if(!chat)return;
-  chat.style.removeProperty('top');
-  chat.style.removeProperty('bottom');
-  chat.style.removeProperty('--chat-top');
-  chat.style.removeProperty('--kb');
- }
- function syncChatKeyboard(){
-  const chat=$('chat');
-  if(!chat)return;
-  const typing=document.body.classList.contains('typing')&&document.activeElement===$('chatIn');
-  if(!mobile()||!typing){clearPin(chat);return;}
-  lockScroll();
-  const inset=kbInset();
-  if(topLock==null){
-   chat.style.removeProperty('top');chat.style.removeProperty('bottom');
-   topLock=Math.round(chat.getBoundingClientRect().top);
+  let off=0;
+  if(vv){
+   const layoutH=Math.max(window.innerHeight||0, root.clientHeight||0);
+   const hidden=layoutH - vv.height - vv.offsetTop;
+   // 레이아웃이 이미 자판 위로 줄었으면(안드로이드) 0. 레이아웃이 그대로면(iOS) 가려진 만큼 올림
+   if(hidden>80 && layoutH>=fullH-2) off=Math.round(hidden);
+   if(document.body.classList.contains('typing'))lockScroll();
   }
-  if(inset>60){
-   document.body.classList.add('kbOpen');
-   chat.style.setProperty('--chat-top', topLock+'px');
-   chat.style.setProperty('--kb', inset+'px');
-  }else{
-   document.body.classList.remove('kbOpen');
-   chat.style.removeProperty('--chat-top');
-   chat.style.removeProperty('--kb');
-  }
+  root.style.setProperty('--kb-ios', off+'px');
+  const layoutNow=Math.max(window.innerHeight||0, root.clientHeight||0);
+  const kbOpen=off>0 || (fullH && layoutNow < fullH-80);
+  document.body.classList.toggle('kbPadOff', !!kbOpen);
  }
- function rememberFull(){if(!document.body.classList.contains('kbOpen'))fullH=Math.max(fullH, window.innerHeight||0, document.documentElement.clientHeight||0);}
- rememberFull();
- $('chatIn').addEventListener('focus',()=>{rememberFull();requestAnimationFrame(()=>{topLock=null;syncChatKeyboard();requestAnimationFrame(syncChatKeyboard);});setTimeout(syncChatKeyboard,80);setTimeout(syncChatKeyboard,280);});
- $('chatIn').addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==$('chatIn'))clearPin($('chat'));},180);});
- if(window.visualViewport){
-  visualViewport.addEventListener('resize',()=>{lockScroll();syncChatKeyboard();});
-  visualViewport.addEventListener('scroll',()=>{if(document.body.classList.contains('typing')){lockScroll();syncChatKeyboard();}});
- }
+ measure(); sync();
+ ['focus','blur'].forEach(ev=>$('chatIn').addEventListener(ev,()=>{setTimeout(sync,50);setTimeout(sync,300);}));
+ addEventListener('resize',sync);
+ if(window.visualViewport){visualViewport.addEventListener('resize',sync);visualViewport.addEventListener('scroll',sync);}
  addEventListener('scroll',()=>{if(document.body.classList.contains('typing'))lockScroll();},{passive:true});
- addEventListener('orientationchange',()=>{fullH=0;topLock=null;setTimeout(()=>{rememberFull();syncChatKeyboard();},350);});
- addEventListener('resize',()=>{if(!document.body.classList.contains('typing'))rememberFull();});
+ addEventListener('orientationchange',()=>{fullH=0;fullW=0;setTimeout(sync,400);});
+ const cc=$('chatClose');
+ if(cc){cc.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const inp=$('chatIn');if(document.activeElement===inp)inp.blur();$('hud').classList.remove('showChat');document.body.classList.remove('typing');});
+  ['pointerdown','touchstart','mousedown'].forEach(ev=>cc.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));}
 })();
 
 {const jb=$('jumpBtn');if(jb)jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});}
@@ -407,14 +399,14 @@ let muted=localStorage.getItem('muted')==='1',volume=+(localStorage.getItem('vol
 let yt=null,ytReady=false,ytVid=null;
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('yt',{width:200,height:200,playerVars:{autoplay:0,cc_load_policy:0,cc_lang_pref:'ko',hl:'ko',controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin,widget_referrer:location.origin},
- events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED)socket.emit('music',{type:'ended',index:music.index});},
-  onError:e=>{const code=e&&e.data;socket.emit('music',{type:'error',index:music.index,code,src:'yt'});}}});};
+ events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED){if(music.liveVideoId)socket.emit('ytLiveEnded',{videoId:music.liveVideoId});else socket.emit('music',{type:'ended',index:music.index});}},
+  onError:e=>{if(music.liveVideoId)return;const code=e&&e.data;socket.emit('music',{type:'error',index:music.index,code,src:'yt'});}}});};
 function setMusic(m){music=m;offset=m.serverNow-Date.now();window.SERVER_OFFSET=offset;window.MUSIC_PLAYING=!!(m.playing&&m.playlist[m.index]);renderMusic();applyMusic(true);}
 socket.on('music',setMusic);
 function curDur(){const c=music.playlist[music.index];return c&&(c.dur||(music.durations||{})[c.type==='yt'?c.videoId:c.id]);}
 function reportDur(sec){const c=music.playlist[music.index];if(c&&sec>1&&!curDur())socket.emit('duration',{index:music.index,sec});}
 function curPos(){return music.playing?(Date.now()+offset-music.startedAt)/1000:(music.pausedAt||0)/1000;}
-const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
+const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=music.liveVideoId?'🔴 유튜브 라이브 방송 중':cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
  $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);$('admFold').textContent=fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
 function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
@@ -446,7 +438,17 @@ function extApply(cur,force,pos,wantPlay){if(!ext||!ext.ready)return;const a=ext
  const set=t=>{if(force||Math.abs(t-pos)>2.5){cur.type==='sc'?a.seekTo(pos*1000):a.setCurrentTime(pos).catch(()=>{});}
   if(wantPlay){const p=a.play();if(p&&p.catch)p.catch(()=>$('unmute').classList.remove('hidden'));}else a.pause();};
  if(cur.type==='sc'){if(cur.set&&!force){wantPlay?a.play():a.pause();return;}a.getPosition(ms=>set(ms/1000));}else a.getCurrentTime().then(set).catch(()=>set(-99));}
-function applyMusic(force){applyVolume();const cur=music.playlist[music.index];
+function applyLiveBroadcast(force){
+ const id=music.liveVideoId;const wantPlay=!muted&&userGesture;
+ audio.pause();if(hls){hls.destroy();hls=null;hlsUrl=null;}extStop();
+ const yw=$('ytWrap');if(yw)yw.classList.add('on');
+ if(!ytReady)return;
+ if(ytVid!=='live:'+id){ytVid='live:'+id;wantPlay?yt.loadVideoById(id):yt.cueVideoById(id);} // 라이브는 벽시계 위치로 이동하지 않음
+ else if(wantPlay){const st=yt.getPlayerState&&yt.getPlayerState();if(st!==1&&st!==3)yt.playVideo();}
+ else yt.pauseVideo();
+ if(wantPlay)setTimeout(()=>{const st=yt.getPlayerState&&yt.getPlayerState();if(music.liveVideoId&&!muted&&st!==1&&st!==3)$('unmute').classList.remove('hidden');else $('unmute').classList.add('hidden');},2500);
+}
+function applyMusic(force){applyVolume();if(music.liveVideoId)return applyLiveBroadcast(force);const cur=music.playlist[music.index];
  if(!isAud(cur)){audio.pause();if(hls){hls.destroy();hls=null;hlsUrl=null;}}
  if(!cur||cur.type!=='yt'){if(ytReady&&ytVid){yt.stopVideo();ytVid=null;}}
  if(!cur||(cur.type!=='sc'&&cur.type!=='vimeo'))extStop();
@@ -930,7 +932,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
       off.classList.add('hidden');
       frame.classList.remove('hidden');
       const src=frameSrc(live.videoId);
-      if(ytTab&&loaded!==src){frame.src=src;loaded=src;}
+      if(loaded!==src){frame.src=src;loaded=src;} // 라이브가 켜지면 탭을 열기 전이라도 바로 불러옴
     }else{
       frame.classList.add('hidden');
       off.classList.remove('hidden');
@@ -943,7 +945,8 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   tabN.addEventListener('click',e=>{e.stopPropagation();setTab(false);});
   tabY.addEventListener('click',e=>{e.stopPropagation();setTab(true);});
   ['pointerdown','touchstart','mousedown'].forEach(ev=>{tabN.addEventListener(ev,e=>e.stopPropagation(),{passive:true});tabY.addEventListener(ev,e=>e.stopPropagation(),{passive:true});});
-  socket.on('ytLive',st=>{if(st&&typeof st==='object'){live=st;paint();}});
+  let wasLive=false;
+  socket.on('ytLive',st=>{if(st&&typeof st==='object'){const nowLive=!!(st.active&&st.videoId);live=st;if(nowLive&&!wasLive)ytTab=true;if(!nowLive)ytTab=false;wasLive=nowLive;paint();}});
   function adminLive(url){
     socket.emit('ytLiveOverride',{token:adminToken,url},r=>{
       const msg=$('upMsg');

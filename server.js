@@ -102,10 +102,12 @@ async function ensureDefault(){if(music.playlist.length||defLoading||music.clear
 async function fillTitles(){for(const t of music.playlist){if(!music.isDefault)return;if(t.title==='YouTube'){try{t.title=await ytTitle(t.videoId)||'YouTube';}catch(e){}}}broadcastMusic();}
 setInterval(ensureDefault,60000).unref();
 let timer=null;
-function tick(){const ch=advance(music,durOf,Date.now(),nextIndex);if(ch){io.emit('music',state());save();}schedule();}
+let liveMusicOn=false,liveMusicId=null;
+function tick(){if(liveMusicOn)return;const ch=advance(music,durOf,Date.now(),nextIndex);if(ch){io.emit('music',state());save();}schedule();}
 function schedule(){clearTimeout(timer);const t=music.playlist[music.index],d=durOf(t);
+ if(liveMusicOn)return;
  if(music.playing&&d)timer=setTimeout(tick,Math.max(500,music.startedAt+d*1000-Date.now()+300));}
-const state=()=>{advance(music,durOf,Date.now(),nextIndex);return {...music,durations,serverNow:Date.now()};};
+const state=()=>{if(!liveMusicOn)advance(music,durOf,Date.now(),nextIndex);return {...music,durations,serverNow:Date.now(),liveVideoId:liveMusicOn?liveMusicId:null};};
 function broadcastMusic(){if(!music.playlist.length)setTimeout(ensureDefault,0);io.emit('music',state());save();schedule();}
 function pub(){const o={};for(const id in players){const {cid,seen,joinedAt,lastDrink,lastServe,lastAct,lastEat,gone,timer,...r}=players[id];o[id]=r;}return o;}
 function nickTaken(n,cid,sid){n=n.trim().toLowerCase();for(const id in players){const q=players[id];if(id!==sid&&q.cid!==cid&&q.nick.trim().toLowerCase()===n)return true;}return false;}
@@ -242,10 +244,28 @@ function ytLivePub(){
   if(ytLiveManual)return {active:true,videoId:ytLiveManual,manual:true,channelUrl:YTL.CHANNEL_URL};
   return {active:!!ytLiveAuto.active,videoId:ytLiveAuto.videoId||null,manual:false,channelUrl:YTL.CHANNEL_URL};
 }
+// 유튜브 라이브 중에는 재생목록 시계를 멈춰 두고, 방송이 끝나면 멈춘 위치부터 원래 음악을 이어 재생
+function syncLiveMusic(){
+  const st=ytLivePub(),id=st.active&&st.videoId?st.videoId:null;
+  if(id){
+    if(!liveMusicOn){
+      advance(music,durOf,Date.now(),nextIndex);
+      liveMusicOn=true;liveMusicId=id;
+      if(music.playing&&music.index>=0)music.pausedAt=Math.max(0,Date.now()-music.startedAt);
+      clearTimeout(timer);
+      broadcastMusic();
+    }else if(liveMusicId!==id){liveMusicId=id;broadcastMusic();}
+  }else if(liveMusicOn){
+    liveMusicOn=false;liveMusicId=null;
+    if(music.playing&&music.index>=0)music.startedAt=Date.now()-(music.pausedAt||0);
+    broadcastMusic();
+  }
+}
 function ytLiveBroadcast(force){
   const st=ytLivePub(),key=JSON.stringify(st);
   if(!force&&key===ytLiveLast)return;
   ytLiveLast=key;io.emit('ytLive',st);
+  syncLiveMusic();
 }
 let ytLiveBusy=false;
 async function checkYtLive(){
@@ -263,6 +283,7 @@ io.on('connection',s=>{
  rollerSocial.attach(s);
  s.emit('ytLive',ytLivePub());
  s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
+ s.on('ytLiveEnded',d=>{const id=liveMusicOn?liveMusicId:null;if(!id||!d||d.videoId!==id)return;if(ytLiveManual===id)ytLiveManual=null;if(ytLiveAuto.videoId===id)ytLiveAuto={active:false,videoId:null};ytLiveBroadcast(true);});
  s.on('ytLiveCheck',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});checkYtLive().then(st=>ack({ok:true,...st}));});
 
  [0,1,2].forEach(b=>s.emit('dartState',{b,g:DG.pub(dartGames[b]),recs:dartRecs[b],top:dartTop()}));
@@ -525,6 +546,7 @@ io.on('connection',s=>{
   const t=Date.now();chatHist.push({nick:pl.nick,text,t});if(chatHist.length>50)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t});});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
+  if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
   if(cmd.type==='playing')return;
   const now=Date.now();
   if(cmd.type==='play'&&!music.playing&&music.index>=0){clearErrorSkipTimer();music.startedAt=now-music.pausedAt;music.playing=true;}

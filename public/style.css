@@ -64,11 +64,7 @@ body:has(#entry:not(.hidden)) #ytWrap:not(.theater){opacity:0;pointer-events:non
 html,body{height:100%;height:100dvh}a-scene{height:100dvh!important}
 /* 모바일: 자판이 레이아웃 높이를 줄이지 않게 큰 화면 높이에 고정 */
 @media (max-width:700px),(pointer:coarse){
- html,body{height:100lvh}a-scene{height:100lvh!important}
- body.kbOpen #hud.showChat #chat{display:flex!important;flex-direction:column;box-sizing:border-box;bottom:var(--kb,0px)!important;top:var(--chat-top,auto)!important;overflow:hidden;padding:4px 8px}
- body.kbOpen #hud.showChat #chatTitle{display:none}
- body.kbOpen #hud.showChat #msgs{flex:1 1 auto;height:auto!important;min-height:0}
- body.kbOpen #hud.showChat #chatForm{flex:0 0 auto}
+ html,body{height:100lvh;height:var(--full-h,100lvh)}a-scene{position:fixed!important;top:0!important;left:0!important;width:100%!important;height:100lvh!important;height:var(--full-h,100lvh)!important}
 }
 #fsBtn{display:none;font-size:18px;min-width:40px;min-height:40px}
 @media (pointer:coarse){#fsBtn{display:inline-block}}
@@ -279,4 +275,24 @@ body:has(#rollerSelect:not(.hidden)) #rollerSocialControls,body:has(#entry:not(.
 #ytLiveAdmin input{flex:1;min-width:140px}
 #ytLiveStat{font-size:12px;color:#ffd84a;margin-top:4px}
 @media (max-width:700px),(pointer:coarse){#ytChatPane{height:28vh}.chatTab{font-size:12px;padding:4px 6px}}
-body.kbOpen #hud.showChat #chat.ytMode #ytChatPane{flex:1 1 auto;height:auto}
+
+#chatClose{display:none}
+/* 모바일 채팅: 유튜브 라이브처럼 위쪽 고정 + 길게. 자판이 열려도 크기·위치 그대로, 입력칸은 자판 바로 위 */
+@media (max-width:700px),(pointer:coarse){
+ body #hud.showChat #chat{display:flex!important;flex-direction:column;box-sizing:border-box;top:calc(var(--full-h,100lvh) * 0.32)!important;bottom:var(--kb-ios,0px)!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;height:auto!important;margin:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-left:0;border-right:0;border-bottom:0;background:rgba(15,15,15,.94);overflow:hidden}
+ #hud.showChat #chatTitle{display:flex!important;flex:0 0 auto;flex-wrap:nowrap;align-items:center;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,.12)}
+ #hud.showChat #chatClose{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;flex:0 0 auto;width:34px;height:30px;padding:0;font-size:24px;line-height:1;border:0;border-radius:8px;background:transparent;color:#fff;cursor:pointer;touch-action:manipulation}
+ #hud.showChat #msgs{flex:1 1 auto;height:auto!important;min-height:0;font-size:15px;padding:4px 0}
+ #hud.showChat #chatForm{flex:0 0 auto;gap:6px;align-items:center;padding-top:6px}
+ #hud.showChat #chatIn{font-size:16px;padding:10px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:#272727;color:#fff;outline:none}
+ #hud.showChat #chatIn::placeholder{color:#aaa}
+ #hud.showChat #chatForm button{flex:0 0 auto;font-size:15px;padding:9px 14px;border-radius:22px;border:0;background:#3a3a3a;color:#fff}
+ #hud.showChat #ytChatPane{flex:1 1 auto;height:auto!important;min-height:0;margin-top:4px}
+ #hud.showChat #chatToggle{display:none!important}
+}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:950px){
+ body #hud.showChat #chat{top:calc(var(--full-h,100lvh) * 0.12)!important}
+}
+@media (max-width:700px),(pointer:coarse){
+ body.kbPadOff #hud.showChat #chat{padding-bottom:6px!important}
+}
