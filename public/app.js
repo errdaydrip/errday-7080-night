@@ -265,6 +265,60 @@ $('chatIn').addEventListener('keydown',e=>e.stopPropagation());
 /* 모바일 채팅 입력 중: 먹기/마시기/점프/조이스틱 숨기고 채팅창 크게 */
 $('chatIn').addEventListener('focus',()=>{clearTimeout(window._typT);document.body.classList.add('typing');const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight;},50);});
 $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.body.classList.remove('typing'),150);});
+/* 모바일 자판: 채팅창 위쪽은 그대로 두고, 입력칸만 자판 바로 위에 오게 (유튜브 라이브처럼) */
+(function(){
+ const mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+ let topLock=null, fullH=0;
+ const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);const de=document.documentElement;if(de.scrollTop)de.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
+ function kbInset(){
+  const vv=window.visualViewport;
+  if(!vv)return 0;
+  const layoutH=Math.max(document.documentElement.clientHeight||0, window.innerHeight||0, fullH||0);
+  return Math.max(0, Math.round(layoutH - vv.height - vv.offsetTop));
+ }
+ function clearPin(chat){
+  topLock=null;
+  document.body.classList.remove('kbOpen');
+  if(!chat)return;
+  chat.style.removeProperty('top');
+  chat.style.removeProperty('bottom');
+  chat.style.removeProperty('--chat-top');
+  chat.style.removeProperty('--kb');
+ }
+ function syncChatKeyboard(){
+  const chat=$('chat');
+  if(!chat)return;
+  const typing=document.body.classList.contains('typing')&&document.activeElement===$('chatIn');
+  if(!mobile()||!typing){clearPin(chat);return;}
+  lockScroll();
+  const inset=kbInset();
+  if(topLock==null){
+   chat.style.removeProperty('top');chat.style.removeProperty('bottom');
+   topLock=Math.round(chat.getBoundingClientRect().top);
+  }
+  if(inset>60){
+   document.body.classList.add('kbOpen');
+   chat.style.setProperty('--chat-top', topLock+'px');
+   chat.style.setProperty('--kb', inset+'px');
+  }else{
+   document.body.classList.remove('kbOpen');
+   chat.style.removeProperty('--chat-top');
+   chat.style.removeProperty('--kb');
+  }
+ }
+ function rememberFull(){if(!document.body.classList.contains('kbOpen'))fullH=Math.max(fullH, window.innerHeight||0, document.documentElement.clientHeight||0);}
+ rememberFull();
+ $('chatIn').addEventListener('focus',()=>{rememberFull();requestAnimationFrame(()=>{topLock=null;syncChatKeyboard();requestAnimationFrame(syncChatKeyboard);});setTimeout(syncChatKeyboard,80);setTimeout(syncChatKeyboard,280);});
+ $('chatIn').addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==$('chatIn'))clearPin($('chat'));},180);});
+ if(window.visualViewport){
+  visualViewport.addEventListener('resize',()=>{lockScroll();syncChatKeyboard();});
+  visualViewport.addEventListener('scroll',()=>{if(document.body.classList.contains('typing')){lockScroll();syncChatKeyboard();}});
+ }
+ addEventListener('scroll',()=>{if(document.body.classList.contains('typing'))lockScroll();},{passive:true});
+ addEventListener('orientationchange',()=>{fullH=0;topLock=null;setTimeout(()=>{rememberFull();syncChatKeyboard();},350);});
+ addEventListener('resize',()=>{if(!document.body.classList.contains('typing'))rememberFull();});
+})();
+
 {const jb=$('jumpBtn');if(jb)jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});}
 $('chatForm').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim();if(t)socket.emit('chat',t);$('chatIn').value='';};
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
@@ -447,7 +501,7 @@ setInterval(()=>{const j=document.getElementById('jumpBtn'),a=document.getElemen
   const c=document.getElementById('cam');c.setAttribute('camera','fov',f);
   window.BASE_FOV=f;const o=sc.camera;if(o&&o.isPerspectiveCamera){o.fov=f;o.aspect=a;o.updateProjectionMatrix();}
   if(sc.renderer){sc.resize&&sc.resize();}}
- let t;const later=()=>{clearTimeout(t);fitFov();t=setTimeout(fitFov,350);};
+ let t,fovW=innerWidth;const later=()=>{if(document.body.classList.contains('typing')&&innerWidth===fovW)return;fovW=innerWidth;clearTimeout(t);fitFov();t=setTimeout(fitFov,350);};
  addEventListener('resize',later);addEventListener('orientationchange',later);
  if(screen.orientation)screen.orientation.addEventListener('change',later);
  if(window.visualViewport)visualViewport.addEventListener('resize',later);
@@ -852,3 +906,60 @@ socket.on('arcadePosition',applyArcadePosition);
 socket.on('disconnect',()=>{if(window.ARCADE_PLAYING)window.closeArcadeGame();});
 
 socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.setArcadeRankings?.(rankings);});
+
+
+// 유튜브 라이브 채팅 탭: 서버가 채널 라이브를 감지하면 공식 채팅 iframe을 띄움
+(()=>{
+  const pane=$('ytChatPane'),frame=$('ytChatFrame'),off=$('ytChatOff');
+  const tabN=$('tabNight'),tabY=$('tabYt'),chat=$('chat');
+  if(!pane||!tabN||!tabY)return;
+  let live={active:false,videoId:null,manual:false,channelUrl:'https://www.youtube.com/@ERRDAYDRIP'};
+  let ytTab=false,loaded='';
+  const chan=(live.channelUrl||'https://www.youtube.com/@ERRDAYDRIP');
+  function frameSrc(id){return 'https://www.youtube.com/live_chat?v='+encodeURIComponent(id)+'&embed_domain='+encodeURIComponent(location.hostname)+'&dark_theme=1';}
+  function paint(){
+    const on=!!(live.active&&live.videoId);
+    tabY.classList.toggle('live',on);
+    tabY.classList.toggle('on',ytTab);
+    tabN.classList.toggle('on',!ytTab);
+    chat.classList.toggle('ytMode',ytTab);
+    pane.classList.toggle('hidden',!ytTab);
+    $('msgs').classList.toggle('hidden',ytTab);
+    $('chatForm').classList.toggle('hidden',ytTab);
+    if(on){
+      off.classList.add('hidden');
+      frame.classList.remove('hidden');
+      const src=frameSrc(live.videoId);
+      if(ytTab&&loaded!==src){frame.src=src;loaded=src;}
+    }else{
+      frame.classList.add('hidden');
+      off.classList.remove('hidden');
+      if(loaded){frame.removeAttribute('src');loaded='';}
+    }
+    const st=$('ytLiveStat');
+    if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+(live.manual?'관리자 지정':'자동 감지')+' · '+live.videoId):('유튜브 라이브: 꺼짐 · 자동 감지 대기');
+  }
+  function setTab(yt){ytTab=!!yt;if(ytTab){const inp=$('chatIn');if(document.activeElement===inp)inp.blur();}paint();}
+  tabN.addEventListener('click',e=>{e.stopPropagation();setTab(false);});
+  tabY.addEventListener('click',e=>{e.stopPropagation();setTab(true);});
+  ['pointerdown','touchstart','mousedown'].forEach(ev=>{tabN.addEventListener(ev,e=>e.stopPropagation(),{passive:true});tabY.addEventListener(ev,e=>e.stopPropagation(),{passive:true});});
+  socket.on('ytLive',st=>{if(st&&typeof st==='object'){live=st;paint();}});
+  function adminLive(url){
+    socket.emit('ytLiveOverride',{token:adminToken,url},r=>{
+      const msg=$('upMsg');
+      if(!r||!r.ok){if(msg)msg.textContent=(r&&r.err)||'유튜브 라이브 설정 실패';return;}
+      live=r;paint();
+      if(msg)msg.textContent=r.manual?'유튜브 라이브를 직접 연결했어요':'자동 감지로 돌아갔어요';
+    });
+  }
+  const setB=$('ytLiveSet'),autoB=$('ytLiveAuto'),nowB=$('ytLiveNow');
+  if(setB)setB.onclick=()=>adminLive(($('ytLiveUrl').value||'').trim());
+  if(autoB)autoB.onclick=()=>{$('ytLiveUrl').value='';adminLive('');};
+  if(nowB)nowB.onclick=()=>socket.emit('ytLiveCheck',{token:adminToken},r=>{
+    const msg=$('upMsg');
+    if(!r||!r.ok){if(msg)msg.textContent=(r&&r.err)||'확인 실패';return;}
+    live=r;paint();
+    if(msg)msg.textContent='유튜브 라이브 상태를 다시 확인했어요';
+  });
+  paint();
+})();

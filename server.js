@@ -235,8 +235,35 @@ function poolShot(id,a,p,sx,sy){sx=Math.max(-1,Math.min(1,+sx||0));sy=Math.max(-
  pool.msg=msg;pool.over=over;pool.shots++;pool.t=Date.now();pool.busy=Date.now()+r.steps/240*1000+300;pool.deadline=over?0:pool.busy+POOL_TURN;
  return{ok:true,shot:{by:id,nick:pl.nick,a,p,before,sx,sy},msg,over};}
 const rollerSocial=require('./roller-social').create({io,players,dirty});
+
+const YTL=require('./yt-live');
+let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';
+function ytLivePub(){
+  if(ytLiveManual)return {active:true,videoId:ytLiveManual,manual:true,channelUrl:YTL.CHANNEL_URL};
+  return {active:!!ytLiveAuto.active,videoId:ytLiveAuto.videoId||null,manual:false,channelUrl:YTL.CHANNEL_URL};
+}
+function ytLiveBroadcast(force){
+  const st=ytLivePub(),key=JSON.stringify(st);
+  if(!force&&key===ytLiveLast)return;
+  ytLiveLast=key;io.emit('ytLive',st);
+}
+let ytLiveBusy=false;
+async function checkYtLive(){
+  if(ytLiveBusy)return ytLivePub();
+  ytLiveBusy=true;
+  try{ytLiveAuto=await YTL.fetchLiveStatus();}
+  catch(e){console.log('yt-live check failed',e&&e.message||e);}
+  finally{ytLiveBusy=false;}
+  ytLiveBroadcast();
+  return ytLivePub();
+}
+checkYtLive();
+setInterval(()=>{if(Object.keys(players).length)checkYtLive();},60000).unref();
 io.on('connection',s=>{
  rollerSocial.attach(s);
+ s.emit('ytLive',ytLivePub());
+ s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
+ s.on('ytLiveCheck',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});checkYtLive().then(st=>ack({ok:true,...st}));});
 
  [0,1,2].forEach(b=>s.emit('dartState',{b,g:DG.pub(dartGames[b]),recs:dartRecs[b],top:dartTop()}));
  const bOf=v=>Math.max(0,Math.min(2,v|0)),A=f=>typeof f==='function'?f:()=>{};
