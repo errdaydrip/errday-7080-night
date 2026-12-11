@@ -173,7 +173,7 @@ body:has(#poolUI) #keyHint,body:has(#poolUI) #runBtn,body:has(#poolUI) #jumpBtn,
 @media (max-width:700px),(pointer:coarse){#actBar{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end;max-height:55vh;overflow:visible}}
 
 #onlineCnt{text-decoration:none;display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;background:rgba(255,216,74,.18);border:1px solid #ffd84a;color:#ffd84a;font-size:13px;line-height:1.5;white-space:nowrap;vertical-align:middle}
-#userList{position:absolute;left:8px;bottom:calc(100% + 6px);width:220px;max-height:260px;overflow:auto;background:#14051c;border:2px solid #ffd84a;border-radius:10px;z-index:40;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+#userList{display:none;position:absolute;left:8px;bottom:calc(100% + 6px);width:220px;max-height:260px;overflow:auto;background:#14051c;border:2px solid #ffd84a;border-radius:10px;z-index:40;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.6)}
 #userList .ulh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid #4a2a5a;font-weight:800;color:#ffd84a;position:sticky;top:0;background:#14051c}
 #userList .ulh button{background:none;border:none;color:#fff;font-size:16px;cursor:pointer;padding:2px 6px}#userList .ulb{padding:6px 10px;line-height:1.6}
 
@@ -330,3 +330,10 @@ body.chatStage.typing #hud #runBtn{display:block!important}
 #chatIn:empty::before{content:attr(data-placeholder);color:#aaa;pointer-events:none}
 #chatIn br{display:none}
 #chatForm{align-items:center}
+
+/* 👥 접속자 목록: PC는 기존 팝업, 모바일은 채팅창 오른쪽에서 슬라이드 */
+#userList.open{display:block}
+@media (max-width:700px),(pointer:coarse){
+ body #hud.showChat #chat #userList{display:block!important;visibility:hidden;position:absolute!important;left:auto!important;right:0!important;top:var(--ul-top,44px)!important;bottom:var(--ul-bot,56px)!important;width:min(240px,78%)!important;max-height:none!important;box-sizing:border-box;overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:12px 0 0 12px;border-right:0;z-index:50;transform:translateX(105%);transition:transform .28s ease,visibility 0s linear .28s;box-shadow:-6px 0 16px rgba(0,0,0,.55);will-change:transform}
+ body #hud.showChat #chat #userList.open{visibility:visible;transform:translateX(0);transition:transform .28s ease,visibility 0s}
+}

@@ -850,11 +850,21 @@ function poolDraw(){const cv=document.getElementById('poolCv');if(!cv)return;con
 
 /* 👥 접속자 목록: 인원수 누르면 열고/닫기 */
 {const oc=$('onlineCnt');if(oc){oc.style.cursor='pointer';oc.title='접속자 보기';const stop=e=>e.stopPropagation();['pointerdown','touchstart','mousedown'].forEach(ev=>oc.addEventListener(ev,stop,{passive:true}));
- let tmr=null;const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=[(me.nick||'손님')+' (나)',...Object.values(others).map(o=>o.data&&o.data.nick).filter(Boolean)];
-  p.querySelector('.ulb').innerHTML=L.map(n=>`<div>• ${esc(n)}</div>`).join('');p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`;};
- const close=()=>{const p=document.getElementById('userList');if(p)p.remove();clearInterval(tmr);};
- oc.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();if(document.getElementById('userList'))return close();const p=document.createElement('div');p.id='userList';p.innerHTML='<div class="ulh"><span></span><button type="button">✕</button></div><div class="ulb"></div>';
-  ['pointerdown','touchstart','mousedown','click'].forEach(ev=>p.addEventListener(ev,stop,{passive:true}));p.querySelector('button').onclick=close;$('chat').appendChild(p);render();tmr=setInterval(render,1000);});}}
+ let tmr=null;const mob=()=>matchMedia('(max-width:700px),(pointer:coarse)').matches;
+ const place=()=>{const p=document.getElementById('userList'),c=$('chat');if(!p||!c)return;const t=$('chatTitle'),f=$('chatForm');const cr=c.getBoundingClientRect();
+  if(!(mob()&&$('hud').classList.contains('showChat'))){p.style.removeProperty('--ul-top');p.style.removeProperty('--ul-bot');return;}
+  p.style.setProperty('--ul-top',Math.max(0,Math.round(t.getBoundingClientRect().bottom-cr.top+4))+'px');
+  p.style.setProperty('--ul-bot',Math.max(0,Math.round(cr.bottom-f.getBoundingClientRect().top+4))+'px');};
+ const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=[(me.nick||'손님')+' (나)',...Object.values(others).map(o=>o.data&&o.data.nick).filter(Boolean)];
+  p.querySelector('.ulb').innerHTML=L.map(n=>`<div>• ${esc(n)}</div>`).join('');p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`;place();};
+ const isOpen=()=>{const p=document.getElementById('userList');return !!(p&&p.classList.contains('open'));};
+ const close=()=>{const p=document.getElementById('userList');if(p)p.classList.remove('open');clearInterval(tmr);tmr=null;oc.setAttribute('aria-expanded','false');};
+ const open=()=>{let p=document.getElementById('userList');if(!p){p=document.createElement('div');p.id='userList';p.innerHTML='<div class="ulh"><span></span><button type="button">✕</button></div><div class="ulb"></div>';
+  ['pointerdown','touchstart','mousedown','click'].forEach(ev=>p.addEventListener(ev,stop,{passive:true}));p.querySelector('button').onclick=close;$('chat').appendChild(p);}
+  render();void p.offsetWidth;p.classList.add('open');oc.setAttribute('aria-expanded','true');clearInterval(tmr);tmr=setInterval(render,1000);};
+ oc.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();if(isOpen())close();else open();});
+ new MutationObserver(()=>{if(!$('hud').classList.contains('showChat')&&isOpen())close();}).observe($('hud'),{attributes:true,attributeFilter:['class']});
+ addEventListener('resize',place);}}
 
 
 // ---------- Roller rink entry, customization and shared snack animations ----------
