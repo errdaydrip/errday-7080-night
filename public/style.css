@@ -323,3 +323,10 @@ body.chatStage.typing #hud #jumpBtn{display:block!important}
 body.chatStage.typing #hud #actBar{display:flex!important}
 body.chatStage.typing #hud #actBar.hidden{display:none!important}
 body.chatStage.typing #hud #runBtn{display:block!important}
+
+/* 채팅 입력칸: contenteditable 한 줄 */
+#chatIn{display:block;flex:1;min-width:0;box-sizing:border-box;white-space:nowrap;overflow-x:auto;overflow-y:hidden;min-height:32px;line-height:22px;padding:5px 8px;font-size:16px;color:#fff;background:#2a0020;border:1px solid #d4a017;border-radius:6px;outline:none;-webkit-user-select:text;user-select:text;caret-color:#fff;scrollbar-width:none}
+#chatIn::-webkit-scrollbar{display:none}
+#chatIn:empty::before{content:attr(data-placeholder);color:#aaa;pointer-events:none}
+#chatIn br{display:none}
+#chatForm{align-items:center}

@@ -339,7 +339,45 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
 })();
 
 {const jb=$('jumpBtn');if(jb)jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});}
-$('chatForm').onsubmit=e=>{e.preventDefault();const t=$('chatIn').value.trim();if(t)socket.emit('chat',t);$('chatIn').value='';};
+/* 채팅 입력칸: contenteditable (안드로이드 크롬 자동완성 바 방지) */
+const CHAT_MAX=200;
+function chatInText(){const el=$('chatIn');return (el.innerText||el.textContent||'').replace(/\u00a0/g,' ').replace(/[\r\n]+/g,' ');}
+function chatInClean(){const el=$('chatIn');const txt=(el.textContent||'').trim();if(!txt||el.innerHTML==='<br>'||el.innerHTML==='<div><br></div>'){if(el.innerHTML!=='')el.innerHTML='';}}
+function chatInSet(v){const el=$('chatIn');el.textContent=v||'';chatInClean();}
+function chatInTrimLen(){const el=$('chatIn');const t=chatInText();if(t.length>CHAT_MAX){el.textContent=t.slice(0,CHAT_MAX);const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);}}
+(()=>{const el=$('chatIn');let composing=false;
+ el.addEventListener('compositionstart',()=>{composing=true;});
+ el.addEventListener('compositionend',()=>{composing=false;setTimeout(()=>{chatInTrimLen();chatInClean();},0);});
+ el.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){
+   e.preventDefault();
+   if(composing||e.isComposing||e.keyCode===229)return;
+   $('chatForm').requestSubmit?$('chatForm').requestSubmit():$('chatForm').dispatchEvent(new Event('submit',{cancelable:true}));
+  }
+ });
+ el.addEventListener('beforeinput',e=>{
+  if(e.inputType==='insertParagraph'||e.inputType==='insertLineBreak'){e.preventDefault();return;}
+  if(composing||e.isComposing)return;
+  if(e.inputType&&e.inputType.startsWith('insert')&&e.data&&chatInText().length+e.data.length>CHAT_MAX){
+   const sel=getSelection();const selected=sel&&el.contains(sel.anchorNode)?String(sel).length:0;
+   if(chatInText().length-selected+e.data.length>CHAT_MAX)e.preventDefault();
+  }
+ });
+ el.addEventListener('input',()=>{if(!composing)chatInTrimLen();chatInClean();});
+ el.addEventListener('paste',e=>{
+  e.preventDefault();
+  let t=((e.clipboardData||window.clipboardData).getData('text/plain')||'').replace(/[\r\n]+/g,' ');
+  const sel=getSelection();const selected=sel&&el.contains(sel.anchorNode)?String(sel).length:0;
+  const room=CHAT_MAX-(chatInText().length-selected);
+  t=t.slice(0,Math.max(0,room));
+  if(!t)return;
+  if(sel&&sel.rangeCount&&el.contains(sel.anchorNode)){const r=sel.getRangeAt(0);r.deleteContents();const n=document.createTextNode(t);r.insertNode(n);r.setStartAfter(n);r.collapse(true);sel.removeAllRanges();sel.addRange(r);}
+  else el.appendChild(document.createTextNode(t));
+  chatInClean();
+ });
+ el.addEventListener('blur',chatInClean);
+})();
+$('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit('chat',t);chatInSet('');};
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
 socket.on('online',n=>{const e=document.getElementById('onlineCnt');if(e)e.textContent='👥 '+n+'명';});

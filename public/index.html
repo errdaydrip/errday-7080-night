@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,interactive-widget=resizes-content,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="얼데이 나이트"><meta name="theme-color" content="#12020c"><link rel="manifest" href="manifest.webmanifest?v=20261211e">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="얼데이 나이트"><meta name="theme-color" content="#12020c"><link rel="manifest" href="manifest.webmanifest?v=20261211f">
 <title>얼데이 나이트 · ERRDAY 7080 클럽 · ERRDAY NIGHTCLUB</title>
 <meta name="description" content="얼데이 나이트는 브라우저에서 바로 입장하는 메타버스 나이트이자 온라인 나이트입니다. 7080 메타버스 클럽과 포차거리에서 음악, 당구, 다트, 채팅을 함께 즐기세요.">
 <meta name="keywords" content="얼데이 나이트, 온라인 나이트, 메타버스 나이트, 메타버스 클럽, ERRDAY, 7080, 나이트, 나이트클럽, 메타버스, 포차, 당구, 다트, 음악">
@@ -24,7 +24,7 @@
 
 <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-<link rel="stylesheet" href="style.css?v=20261211e"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="style.css?v=20261211f"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 </head><body>
 <noscript><section><h1>얼데이 나이트 · ERRDAY 7080 클럽 · ERRDAY NIGHTCLUB</h1><p>얼데이 나이트는 브라우저에서 바로 입장하는 메타버스 나이트이자 온라인 나이트입니다. 7080 메타버스 클럽과 80년대 포차거리에서 음악, 당구, 다트, 채팅을 함께 즐길 수 있어요.</p></section></noscript>
 <a-scene renderer="antialias:true;colorManagement:true;maxCanvasWidth:2560;maxCanvasHeight:2560" fog="type:exponential;color:#12020c;density:0.03" vr-mode-ui="enabled:false" loading-screen="enabled:false" device-orientation-permission-ui="enabled:false">
@@ -67,7 +67,7 @@
  <button id="ytToggle" type="button" title="유튜브 화면 보기" aria-label="유튜브 화면 보기" aria-pressed="false"><svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#FF0000"/><polygon points="9,4 9,13 17,8.5" fill="#fff"/></svg></button>
 
  <div id="chat" class="panel"><div id="chatTitle"><span id="chatTabs"><button type="button" id="tabNight" class="chatTab on">💬 나이트 채팅</button><button type="button" id="tabYt" class="chatTab">🔴 유튜브 채팅</button></span><span id="onlineCnt"></span><button id="chatClear" type="button" title="채팅 기록 전체 삭제 (관리자)" style="display:none">🧹 채팅 지우기</button><button id="chatClose" type="button" title="채팅 닫기" aria-label="채팅 닫기">×</button></div><div id="msgs"></div>
-  <form id="chatForm"><input id="chatIn" maxlength="200" placeholder="채팅..." autocomplete="off"><button>전송</button></form>
+  <form id="chatForm"><div id="chatIn" contenteditable="true" role="textbox" aria-label="채팅 입력" data-placeholder="채팅..." data-maxlength="200" enterkeyhint="send" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"></div><button>전송</button></form>
   <div id="ytChatPane" class="hidden"><iframe id="ytChatFrame" title="유튜브 라이브 채팅" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe><div id="ytChatOff" class="hidden"><p>현재 진행 중인 유튜브 라이브가 없어요. 방송이 시작되면 자동으로 연결돼요.</p><a id="ytChanLink" href="https://www.youtube.com/@ERRDAYDRIP" target="_blank" rel="noopener">@ERRDAYDRIP 채널 보기</a></div></div></div>
  <div id="music" class="panel"><div>🎵 <b id="now">재생 중인 곡 없음</b> <button id="admFold" class="hidden" type="button" title="관리자 메뉴 접기/펴기">⚙ 관리자 ▲</button></div>
   <div id="adminCtl" class="hidden"><button data-c="play">▶</button><button data-c="pause">⏸</button><button data-c="skip">⏭</button><button data-c="shuffleToggle" id="shufBtn" title="랜덤 재생 켜기/끄기">🔀 랜덤 끔</button><button id="cleanBtn" type="button">🔄 새로고침(유령 정리)</button><button id="clubDoorBtn" type="button">🚪 나이트 문: 열림</button><button id="rollerDoorBtn" type="button">🛼 롤라장 문: 열림</button><button data-c="shuffleNow" title="대기열 순서 섞기">섞기</button><button id="clearAllBtn" type="button" title="재생목록 전체삭제">🗑 재생목록 전체삭제</button><div id="presetBox"><div class="pbtns"></div><div class="presetEdit"></div></div>
@@ -83,6 +83,6 @@
 </div>
 <audio id="audio" preload="auto"></audio>
 <div id="ytWrap"><div id="yt"></div></div>
-<link rel="stylesheet" href="arcade.css?v=20261211e"><script src="arcade.js?v=20261211e"></script><script src="air-hockey.js?v=20261211e"></script><script src="air-hockey-view.js?v=20261211e"></script><script src="table-tennis.js?v=20261211e"></script><script src="table-tennis-view.js?v=20261211e"></script><script src="arcade-core.js?v=20261211e"></script><script src="looks.js?v=20261211e"></script><script src="theater.js?v=20261211e"></script><script src="pool.js?v=20261211e"></script><script src="roller.js?v=20261211e"></script><script src="world.js?v=20261211e"></script><script src="roller-world.js?v=20261211e"></script><script src="arcade-world.js?v=20261211e"></script><script src="app.js?v=20261211e"></script><script src="roller-social-ui.js?v=20261211e"></script><script src="arcade-play.js?v=20261211e"></script>
+<link rel="stylesheet" href="arcade.css?v=20261211f"><script src="arcade.js?v=20261211f"></script><script src="air-hockey.js?v=20261211f"></script><script src="air-hockey-view.js?v=20261211f"></script><script src="table-tennis.js?v=20261211f"></script><script src="table-tennis-view.js?v=20261211f"></script><script src="arcade-core.js?v=20261211f"></script><script src="looks.js?v=20261211f"></script><script src="theater.js?v=20261211f"></script><script src="pool.js?v=20261211f"></script><script src="roller.js?v=20261211f"></script><script src="world.js?v=20261211f"></script><script src="roller-world.js?v=20261211f"></script><script src="arcade-world.js?v=20261211f"></script><script src="app.js?v=20261211f"></script><script src="roller-social-ui.js?v=20261211f"></script><script src="arcade-play.js?v=20261211f"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
