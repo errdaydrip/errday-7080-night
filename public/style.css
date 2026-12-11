@@ -279,7 +279,7 @@ body:has(#rollerSelect:not(.hidden)) #rollerSocialControls,body:has(#entry:not(.
 #chatClose{display:none}
 /* 모바일 채팅: 유튜브 라이브처럼 위쪽 고정 + 길게. 자판이 열려도 크기·위치 그대로, 입력칸은 자판 바로 위 */
 @media (max-width:700px),(pointer:coarse){
- body #hud.showChat #chat{display:flex!important;flex-direction:column;box-sizing:border-box;top:calc(var(--full-h,100lvh) * 0.32)!important;bottom:var(--kb-ios,0px)!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;height:auto!important;margin:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-left:0;border-right:0;border-bottom:0;background:rgba(15,15,15,.94);overflow:hidden}
+ body #hud.showChat #chat{display:flex!important;flex-direction:column;box-sizing:border-box;top:calc(var(--chat-top-px,32lvh) + var(--chat-shift,0px))!important;bottom:var(--kb-ios,0px)!important;left:0!important;right:0!important;width:auto!important;max-width:none!important;height:auto!important;margin:0;padding:6px 10px calc(6px + env(safe-area-inset-bottom));border-radius:14px 14px 0 0;border-left:0;border-right:0;border-bottom:0;background:rgba(15,15,15,.94);overflow:hidden}
  #hud.showChat #chatTitle{display:flex!important;flex:0 0 auto;flex-wrap:nowrap;align-items:center;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,.12)}
  #hud.showChat #chatClose{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;flex:0 0 auto;width:34px;height:30px;padding:0;font-size:24px;line-height:1;border:0;border-radius:8px;background:transparent;color:#fff;cursor:pointer;touch-action:manipulation}
  #hud.showChat #msgs{flex:1 1 auto;height:auto!important;min-height:0;font-size:15px;padding:4px 0}
@@ -291,8 +291,17 @@ body:has(#rollerSelect:not(.hidden)) #rollerSocialControls,body:has(#entry:not(.
  #hud.showChat #chatToggle{display:none!important}
 }
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:950px){
- body #hud.showChat #chat{top:calc(var(--full-h,100lvh) * 0.12)!important}
+ body #hud.showChat #chat{top:calc(var(--chat-top-px,12lvh) + var(--chat-shift,0px))!important}
 }
 @media (max-width:700px),(pointer:coarse){
  body.kbPadOff #hud.showChat #chat{padding-bottom:6px!important}
+}
+
+/* 모바일: 자판이 열려도 페이지 자체가 스크롤·이동하지 않게 고정 */
+@media (max-width:700px),(pointer:coarse){
+ html,body{position:fixed!important;inset:0!important;width:100%!important;overflow:hidden!important}
+}
+/* 모바일 채팅창이 열려 있으면 달리기 버튼 숨김 */
+@media (max-width:700px),(pointer:coarse){
+ #hud.showChat #runBtn,body.showChat #runBtn{display:none!important;pointer-events:none!important}
 }

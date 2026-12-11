@@ -273,32 +273,39 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
  const root=document.documentElement;
  let fullH=0, fullW=0;
  const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);if(root.scrollTop)root.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
- function setFull(h){fullH=h;root.style.setProperty('--full-h',h+'px');}
+ const focused=()=>document.activeElement===$('chatIn');
+ function setFull(h){
+  fullH=h;
+  root.style.setProperty('--full-h',h+'px');
+  root.style.setProperty('--chat-top-px',Math.round(h*(fullW>h?0.12:0.32))+'px');
+ }
  function measure(){
   const w=window.innerWidth||0;
   if(w!==fullW){fullW=w;fullH=0;}
-  const typing=document.body.classList.contains('typing');
   const h=Math.max(window.innerHeight||0, root.clientHeight||0);
-  if(!fullH)setFull(h);
-  else if(!typing && h!==fullH && (h>fullH || h>=fullH*0.8))setFull(h); // 자판으로 줄어든 경우는 제외, 주소창 변화는 반영
+  if(!fullH){setFull(h);return;}
+  // 입력 중이거나 자판이 떠 있으면 기준 높이를 절대 줄이지 않음. 커질 때만 갱신
+  if(h>fullH)setFull(h);
+  else if(h<fullH && !focused() && !document.body.classList.contains('typing') && h>=fullH*0.85)setFull(h);
  }
  function sync(){
   measure();
   const chat=$('chat'); if(!chat)return;
-  if(!mobile()){chat.style.removeProperty('--kb-ios');root.style.removeProperty('--kb-ios');return;}
+  if(!mobile()){root.style.removeProperty('--kb-ios');root.style.removeProperty('--chat-shift');return;}
   const vv=window.visualViewport;
-  let off=0;
+  let off=0, shift=0;
   if(vv){
    const layoutH=Math.max(window.innerHeight||0, root.clientHeight||0);
    const hidden=layoutH - vv.height - vv.offsetTop;
-   // 레이아웃이 이미 자판 위로 줄었으면(안드로이드) 0. 레이아웃이 그대로면(iOS) 가려진 만큼 올림
    if(hidden>80 && layoutH>=fullH-2) off=Math.round(hidden);
-   if(document.body.classList.contains('typing'))lockScroll();
+   // iOS가 보이는 화면을 아래로 밀었으면 그만큼 내려서 화면상 위치를 고정
+   if(layoutH>=fullH-2 && vv.offsetTop>0) shift=Math.round(vv.offsetTop);
+   if(focused()||document.body.classList.contains('typing'))lockScroll();
   }
   root.style.setProperty('--kb-ios', off+'px');
+  root.style.setProperty('--chat-shift', shift+'px');
   const layoutNow=Math.max(window.innerHeight||0, root.clientHeight||0);
-  const kbOpen=off>0 || (fullH && layoutNow < fullH-80);
-  document.body.classList.toggle('kbPadOff', !!kbOpen);
+  document.body.classList.toggle('kbPadOff', off>0 || !!(fullH && layoutNow < fullH-80));
  }
  measure(); sync();
  ['focus','blur'].forEach(ev=>$('chatIn').addEventListener(ev,()=>{setTimeout(sync,50);setTimeout(sync,300);}));
