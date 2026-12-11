@@ -303,5 +303,23 @@ body:has(#rollerSelect:not(.hidden)) #rollerSocialControls,body:has(#entry:not(.
 }
 /* 모바일 채팅창이 열려 있으면 달리기 버튼 숨김 */
 @media (max-width:700px),(pointer:coarse){
- #hud.showChat #runBtn,body.showChat #runBtn{display:none!important;pointer-events:none!important}
+ 
 }
+
+/* 모바일 세로 + 채팅 열림: 위 16:9 화면, 조작 버튼은 그 안에, 채팅창은 바로 아래 */
+body.chatStage a-scene{height:var(--chat-stage-h)!important;overflow:hidden}
+body.chatStage a-scene canvas.a-canvas{height:var(--chat-stage-h)!important}
+body.chatStage #hud.showChat #chat{top:calc(var(--chat-stage-h) + var(--chat-shift,0px))!important}
+body.chatStage #hud #mob{display:block!important;width:84px!important;height:84px!important;left:calc(10px + env(safe-area-inset-left))!important;top:calc(var(--chat-stage-h) - 92px)!important;bottom:auto!important}
+body.chatStage #hud #mob #joyKnob{width:40px;height:40px;margin:-20px 0 0 -20px}
+body.chatStage #hud #jumpBtn,body.chatStage #hud #subsMob{display:block;width:50px!important;height:50px!important;font-size:18px!important;padding-top:6px!important;right:calc(8px + env(safe-area-inset-right))!important;top:calc(var(--chat-stage-h) - 58px)!important;bottom:auto!important}
+body.chatStage #hud #runBtn{display:block!important;pointer-events:auto!important;width:50px!important;height:50px!important;font-size:17px!important;padding-top:6px!important;right:calc(64px + env(safe-area-inset-right))!important;top:calc(var(--chat-stage-h) - 58px)!important;bottom:auto!important}
+body.chatStage #hud #actBar{bottom:auto!important;top:calc(var(--chat-stage-h) - 100px)!important;right:calc(8px + env(safe-area-inset-right))!important;max-width:60vw!important;flex-direction:row!important;flex-wrap:wrap-reverse!important;gap:4px!important}
+body.chatStage #hud #actBar button,body.chatStage #hud #actBar .lbl{font-size:12px!important;padding:4px 8px!important}
+body.chatStage.seated #hud #jumpBtn,body.chatStage.thseat #hud #jumpBtn,body.chatStage:has(#poolUI) #jumpBtn,body.chatStage:has(#poolUI) #runBtn,body.chatStage:has(#poolUI) #mob{display:none!important}
+body.chatStage #hud.showChat #chatToggle{display:none!important}
+body.chatStage.typing #hud #mob{display:block!important}
+body.chatStage.typing #hud #jumpBtn{display:block!important}
+body.chatStage.typing #hud #actBar{display:flex!important}
+body.chatStage.typing #hud #actBar.hidden{display:none!important}
+body.chatStage.typing #hud #runBtn{display:block!important}

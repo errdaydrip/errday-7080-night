@@ -265,6 +265,26 @@ $('chatIn').addEventListener('keydown',e=>e.stopPropagation());
 /* 모바일 채팅 입력 중: 먹기/마시기/점프/조이스틱 숨기고 채팅창 크게 */
 $('chatIn').addEventListener('focus',()=>{clearTimeout(window._typT);document.body.classList.add('typing');const m=$('msgs');setTimeout(()=>{m.scrollTop=m.scrollHeight;},50);});
 $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.body.classList.remove('typing'),150);});
+/* 모바일 세로: 채팅창을 열면 3D 화면을 위쪽 16:9로 줄이고, 채팅창은 그 바로 아래 */
+(function(){
+ const root=document.documentElement;
+ const portraitMobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches && innerHeight>=innerWidth && !matchMedia('(orientation:landscape) and (max-height:500px)').matches;
+ let stageW=0;
+ function stageH(){const w=window.innerWidth||root.clientWidth;stageW=w;root.style.setProperty('--chat-stage-h',Math.round(w*9/16)+'px');}
+ function update(){
+  const on=portraitMobile() && $('hud').classList.contains('showChat') && !$('hud').classList.contains('hidden');
+  const was=document.body.classList.contains('chatStage');
+  if(on && (window.innerWidth||0)!==stageW)stageH();
+  if(on&&!stageW)stageH();
+  document.body.classList.toggle('chatStage',on);
+  if(on!==was){const sc=document.querySelector('a-scene');setTimeout(()=>{window.dispatchEvent(new Event('resize'));if(window.__fitFov)window.__fitFov();try{sc&&sc.resize&&sc.resize();}catch(e){}if(window.__fitFov)window.__fitFov();},30);setTimeout(()=>{if(window.__fitFov)window.__fitFov();},450);}
+ }
+ stageH(); update();
+ new MutationObserver(update).observe($('hud'),{attributes:true,attributeFilter:['class']});
+ addEventListener('resize',update); addEventListener('orientationchange',()=>setTimeout(update,350));
+ setInterval(update,500);
+})();
+
 /* 모바일 채팅: 위쪽은 전체 화면 높이의 32%에 고정, 아래는 자판 바로 위.
    안드로이드(resizes-content)는 브라우저가 화면을 자판 위로 줄여 주므로 bottom:0.
    iOS 사파리처럼 화면은 그대로고 visualViewport만 줄어드는 경우에만 bottom을 올림. */
@@ -505,11 +525,13 @@ setInterval(()=>{const j=document.getElementById('jumpBtn'),a=document.getElemen
 // ---------- 화면 비율별 시야각 / 전체화면 ----------
 (function(){
  const sc=document.querySelector('a-scene');
- function fitFov(){const w=innerWidth,h=innerHeight,a=w/h;const v=70,maxH=95;let f=v;
+ window.__fitFov=()=>fitFov();
+ function fitFov(){const stg=document.body.classList.contains('chatStage');const w=innerWidth,h=stg?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chat-stage-h'))||innerHeight):innerHeight,a=w/h;const v=70,maxH=95;let f=v;
   if(a>1){f=2*Math.atan(Math.tan(maxH*Math.PI/360)/a)*180/Math.PI;f=Math.max(48,Math.min(v,f));}
   const c=document.getElementById('cam');c.setAttribute('camera','fov',f);
   window.BASE_FOV=f;const o=sc.camera;if(o&&o.isPerspectiveCamera){o.fov=f;o.aspect=a;o.updateProjectionMatrix();}
-  if(sc.renderer){sc.resize&&sc.resize();}}
+  if(sc.renderer){sc.resize&&sc.resize();}
+  if(stg&&sc.renderer){const cv=sc.canvas,r=cv?cv.getBoundingClientRect():null;if(r&&r.width&&r.height){sc.renderer.setSize(r.width,r.height,false);const cam=sc.camera;if(cam&&cam.isPerspectiveCamera){cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}}}}
  let t,fovW=innerWidth;const later=()=>{if(document.body.classList.contains('typing')&&innerWidth===fovW)return;fovW=innerWidth;clearTimeout(t);fitFov();t=setTimeout(fitFov,350);};
  addEventListener('resize',later);addEventListener('orientationchange',later);
  if(screen.orientation)screen.orientation.addEventListener('change',later);
