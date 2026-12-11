@@ -14,7 +14,7 @@ app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cro
   next();});
 app.use(express.static(path.join(__dirname,'public'),{setHeaders:(res,fp)=>{if(/\.(html|js|css|webmanifest)$/.test(fp)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}}}));
 app.use(express.json());
-app.get('/health',(req,res)=>res.json({ok:true,uptime:process.uptime(),playing:music.playing,players:Object.keys(players).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null}));
+app.get('/health',(req,res)=>res.json({ok:true,uptime:process.uptime(),playing:music.playing,players:Object.keys(players).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn}));
 app.post('/admin/login',(req,res)=>{if(req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
 app.use('/uploads',express.static(UP));
 // ---- 유튜브: 링크 → 영상 ID 목록 (API 키 없이, 최선 노력) ----
@@ -267,18 +267,27 @@ function ytLiveBroadcast(force){
   ytLiveLast=key;io.emit('ytLive',st);
   syncLiveMusic();
 }
-let ytLiveBusy=false;
+let ytLiveBusy=false,ytLiveDiagKey='',ytLiveDiag={at:0,active:false,videoId:null,why:null,http:null,bytes:0,url:null,err:null};
 async function checkYtLive(){
   if(ytLiveBusy)return ytLivePub();
   ytLiveBusy=true;
-  try{ytLiveAuto=await YTL.fetchLiveStatus();}
-  catch(e){console.log('yt-live check failed',e&&e.message||e);}
+  try{
+    const st=process.env.YT_LIVE_OFF?{active:false,videoId:null,why:'disabled',http:0,bytes:0,url:null}:await YTL.fetchLiveStatus();
+    ytLiveAuto={active:!!st.active,videoId:st.videoId||null};
+    ytLiveDiag={at:Date.now(),active:!!st.active,videoId:st.videoId||null,why:st.why||null,http:st.http||null,bytes:st.bytes||0,url:st.url||null,err:null};
+    const key=(st.active?'on:'+st.videoId:'off')+'|'+st.why+'|'+st.http;
+    if(key!==ytLiveDiagKey){ytLiveDiagKey=key;console.log('yt-live',st.active?'LIVE '+st.videoId:'offline','why='+st.why,'http='+st.http,'bytes='+st.bytes,'url='+st.url);}
+  }
+  catch(e){
+    ytLiveDiag={...ytLiveDiag,at:Date.now(),err:String(e&&e.message||e).slice(0,120)};
+    console.log('yt-live check failed',e&&e.message||e);
+  }
   finally{ytLiveBusy=false;}
   ytLiveBroadcast();
   return ytLivePub();
 }
-checkYtLive();
-setInterval(()=>{if(Object.keys(players).length)checkYtLive();},60000).unref();
+if(!process.env.YT_LIVE_OFF){checkYtLive();
+setInterval(()=>{if(Object.keys(players).length)checkYtLive();},60000).unref();}
 io.on('connection',s=>{
  rollerSocial.attach(s);
  s.emit('ytLive',ytLivePub());
