@@ -352,3 +352,5 @@ body.chatStage.typing #hud #runBtn{display:block!important}
  #hud #chat #userList{left:calc(100% + 8px);bottom:0;top:auto;width:230px;max-height:100%;box-sizing:border-box}
 }
 @media (max-width:700px),(pointer:coarse){#ytChatPop{display:none!important}}
+
+#npcCtl{display:inline-flex;align-items:center;gap:4px;font-size:12px;flex-wrap:wrap}#npcCtl select{font-size:12px;padding:1px 2px}#npcCtl small{opacity:.8}#npcToggle.on{background:#1f6f3a;color:#fff}

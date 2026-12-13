@@ -14,7 +14,7 @@ app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cro
   next();});
 app.use(express.static(path.join(__dirname,'public'),{setHeaders:(res,fp)=>{if(/\.(html|js|css|webmanifest)$/.test(fp)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}}}));
 app.use(express.json());
-app.get('/health',(req,res)=>res.json({ok:true,uptime:process.uptime(),playing:music.playing,players:Object.keys(players).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn}));
+app.get('/health',(req,res)=>res.json({ok:true,uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
 app.post('/admin/login',(req,res)=>{if(req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
 app.use('/uploads',express.static(UP));
 // ---- 유튜브: 링크 → 영상 ID 목록 (API 키 없이, 최선 노력) ----
@@ -89,8 +89,8 @@ app.post('/upload',(req,res,next)=>isAdmin(req.get('x-admin-token'))?next():res.
  music.playlist.push(t); if(music.index<0){music.index=music.playlist.length-1;music.playing=true;music.startedAt=Date.now();}
  broadcastMusic(); res.json(t);
 }));
-function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});fs.writeFileSync(STATE,JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,arcadeScores:arcadeScores.export()}));}catch(e){}}
-function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);
+function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});fs.writeFileSync(STATE,JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,arcadeScores:arcadeScores.export(),npc:npc?npc.settings():undefined}));}catch(e){}}
+function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
  arcadeScores.restore(j.arcadeScores);
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
 load();startRank(); /* 후원 티커 연결은 끔: 일반 LED 전광판으로 바뀜 */
@@ -109,12 +109,12 @@ function schedule(){clearTimeout(timer);const t=music.playlist[music.index],d=du
  if(music.playing&&d)timer=setTimeout(tick,Math.max(500,music.startedAt+d*1000-Date.now()+300));}
 const state=()=>{if(!liveMusicOn)advance(music,durOf,Date.now(),nextIndex);return {...music,durations,serverNow:Date.now(),liveVideoId:liveMusicOn?liveMusicId:null};};
 function broadcastMusic(){if(!music.playlist.length)setTimeout(ensureDefault,0);io.emit('music',state());save();schedule();}
-function pub(){const o={};for(const id in players){const {cid,seen,joinedAt,lastDrink,lastServe,lastAct,lastEat,gone,timer,...r}=players[id];o[id]=r;}return o;}
-function nickTaken(n,cid,sid){n=n.trim().toLowerCase();for(const id in players){const q=players[id];if(id!==sid&&q.cid!==cid&&q.nick.trim().toLowerCase()===n)return true;}return false;}
+function pub(){const o={};for(const id in players){const {cid,seen,joinedAt,lastDrink,lastServe,lastAct,lastEat,gone,timer,isNpc,...r}=players[id];o[id]=r;}return o;}
+function nickTaken(n,cid,sid){n=n.trim().toLowerCase();for(const id in players){const q=players[id];if(q.isNpc)continue;if(id!==sid&&q.cid!==cid&&q.nick.trim().toLowerCase()===n)return true;}return false;}
 let lastOnline=-1;function online(){let n=0;for(const id in players)if(!players[id].gone)n++;return n;}
 function bcOnline(force){const n=online();if(force||n!==lastOnline){lastOnline=n;io.emit('online',n);}}
 setInterval(()=>bcOnline(false),1000).unref();
-function sweep(){for(const id in players){const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});}}bcOnline();}
+function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});}}bcOnline();}
 setInterval(sweep,15000).unref();
 const chatHist=[];const GRACE_MS=+process.env.GRACE_MS||30000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
@@ -237,6 +237,7 @@ function poolShot(id,a,p,sx,sy){sx=Math.max(-1,Math.min(1,+sx||0));sy=Math.max(-
  pool.msg=msg;pool.over=over;pool.shots++;pool.t=Date.now();pool.busy=Date.now()+r.steps/240*1000+300;pool.deadline=over?0:pool.busy+POOL_TURN;
  return{ok:true,shot:{by:id,nick:pl.nick,a,p,before,sx,sy},msg,over};}
 const rollerSocial=require('./roller-social').create({io,players,dirty});
+let npc=null; // 🤖 NPC 손님 (아래에서 생성)
 
 const YTL=require('./yt-live');
 let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';
@@ -287,9 +288,19 @@ async function checkYtLive(){
   return ytLivePub();
 }
 if(!process.env.YT_LIVE_OFF){checkYtLive();
-setInterval(()=>{if(Object.keys(players).length)checkYtLive();},60000).unref();}
+setInterval(()=>{if(npc?npc.realCount():Object.keys(players).length)checkYtLive();},60000).unref();} /* NPC 만 있을 땐 라이브 확인 안 함 */
+const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k):[],
+ menu:tb=>tb[0]==='R'?ROLLER.MENU.slice():tb[0]==='Y'?ORDER_ANJU.concat(ORDER_DRINK):[],
+ canOrder:tb=>{if(!tables[tb]||!/^[YR]/.test(tb))return false;const w=albaWorkers[tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
+ order:(id,nick,tb,kind)=>{if(!npcTable.canOrder(tb)||!npcTable.menu(tb).includes(kind))return false;const venue=tb[0]==='R'?'roller':'pocha',w=albaWorkers[venue];w.queue.push({id:++albaSeq,by:id,nick,table:tb,kind});if(venue==='pocha')io.emit('albaQueue',w.queue.length);albaNext(venue);return true;},
+ consume:(id,tb,kind,use)=>{if(!tables[tb]||!tables[tb].items.some(i=>i&&i.k===kind))return false;if(use&&!useItem(tb,kind))return false;if(FOODS.includes(kind))io.emit('eat',{id,kind});else io.emit('drink',{id,type:kind});return true;}};
+npc=require('./npc').create({io,players,dirty,look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
+if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 io.on('connection',s=>{
  rollerSocial.attach(s);
+ s.on('npcGet',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false,err:'관리자만 가능'});ack({ok:true,...npc.status()});});
+ s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status()});});
+ s.on('npcSet',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const st=npc.setConfig({enabled:d.enabled,target:d.target});save();ack({ok:true,...st});});
  s.emit('ytLive',ytLivePub());
  s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
  s.on('ytLiveEnded',d=>{const id=liveMusicOn?liveMusicId:null;if(!id||!d||d.videoId!==id)return;if(ytLiveManual===id)ytLiveManual=null;if(ytLiveAuto.videoId===id)ytLiveAuto={active:false,videoId:null};ytLiveBroadcast(true);});
@@ -306,18 +317,18 @@ io.on('connection',s=>{
   const j=()=>(Math.random()+Math.random()+Math.random()-1.5)*.17; /* 손떨림 크게 */x+=j();y+=j();const r=DG.throwDart(g,s.id,x,y,pl.nick);
   if(r.done){dartRecs[b].push({nick:r.done.nick,score:r.done.score,rounds:g.rounds,t:Date.now()});dartRecs[b].sort((p,q)=>q.score-p.score||p.t-q.t);dartRecs[b].length=Math.min(dartRecs[b].length,10);const k=`${r.done.nick} (${g.rounds}R)`;dartWins[k]=Math.max(dartWins[k]||0,r.done.score);} /* 랭킹 = 하이스코어(8라운드 합계) 최고점 */dartEmit(b,{hit:{x,y,...r.hit,id:s.id,nick:pl.nick,bust:!!r.bust,win:!!r.win}});ack({ok:true,hit:r.hit,me:r.me,done:r.done});});
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
-  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});const so=io.sockets.sockets.get(id);
+  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
   bans.push({cid:pl.cid,ip:so?ipOf(so):pl.ip,nick:pl.nick,until:Date.now()+BAN_MS});clearTimeout(pl.timer);delete players[id];dirty.delete(id);
   for(const oid in players)if(players[oid].cid===pl.cid){delete players[oid];io.emit('leave',oid);const o=io.sockets.sockets.get(oid);if(o){o.emit('kicked',{min:Math.round(BAN_MS/60000)});o.disconnect(true);}}
   if(so){so.emit('kicked',{min:Math.round(BAN_MS/60000)});setTimeout(()=>so.disconnect(true),200);}
   io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();ack({ok:true});});
- s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick}))});});
+ s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':'')}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
  s.emit('init',{id:s.id,players:pub(),music:state()});s.emit('chatHistory',chatHist);
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
  s.on('adminCleanup',(tok,ack)=>{if(typeof ack!=='function')ack=()=>{};if(!isAdmin(tok))return ack({ok:false,error:'관리자만 가능'});
   const now=Date.now(),seenCid=new Map(),rm=[];
-  for(const id in players){const pl=players[id],so=io.sockets.sockets.get(id);
+  for(const id in players){const pl=players[id],so=io.sockets.sockets.get(id);if(pl.isNpc)continue;
    if(!so||!so.connected||pl.gone||(id!==s.id&&now-(pl.seen||pl.joinedAt||now)>60000)){rm.push(id);continue;}
    const o=seenCid.get(pl.cid);if(o){const keep=(players[o].seen||0)>=(pl.seen||0)?o:id,drop=keep===o?id:o;rm.push(drop);seenCid.set(pl.cid,keep);}else seenCid.set(pl.cid,id);}
   for(const id of new Set(rm)){const pl=players[id];if(!pl)continue;clearTimeout(pl.timer);delete players[id];dirty.delete(id);io.emit('leave',id);const so=io.sockets.sockets.get(id);if(so&&id!==s.id)so.disconnect(true);}
@@ -355,7 +366,7 @@ io.on('connection',s=>{
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
   if(prevId)io.emit('rekey',{old:prevId,id:s.id});io.emit('player',{id:s.id,...pub()[s.id]});
-  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!'});bcOnline(true);});
+  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!'});bcOnline(true);npc.sync();});
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
@@ -411,7 +422,7 @@ io.on('connection',s=>{
   rankUrl=u;rankData=null;save();io.emit('ranking',null);startRank();ack({ok:true,url:rankUrl});});
  for(const P of pools){pool=P;s.emit('poolState',poolPub());}
  s.on('poolChallenge',(d,ack)=>{ack=typeof ack==='function'?ack:()=>{};const T=useT(d&&d.t),me=players[s.id],to=d&&d.to,tp=players[to];if(!me)return ack({ok:false});
-  const inT=pool.players.some(p=>p.id===s.id);if(pool.players.length&&!inT)return ack({ok:false,err:'게임 중이에요 — 대기열에 들어가세요'});if(inT&&pool.shots>0)return ack({ok:false,err:'게임이 이미 시작됐어요 — 다음 게임에 함께'});if(pool.players.length>=poolMax())return ack({ok:false,err:`만석 (${poolMax()}명)`});if(!inT&&pools.some(P=>P.players.some(p=>p.id===s.id)))return ack({ok:false,err:'다른 테이블에서 치는 중이에요'});if(!tp||to===s.id)return ack({ok:false,err:'상대가 없어요'});if(pools.some(P=>P.players.some(p=>p.id===to)))return ack({ok:false,err:'상대가 이미 치는 중이에요'});{const q=tp.pos||[0,0,0],dd=POOL_POS.map(TP=>Math.hypot(q[0]-TP[0],q[2]-TP[1]));if(dd[T]>3||dd.some((v,i)=>i!==T&&v<dd[T]))return ack({ok:false,err:'당구대 근처에 있는 사람만 신청할 수 있어요'});}if(poolInv[to])return ack({ok:false,err:'상대가 다른 신청을 받는 중'});
+  const inT=pool.players.some(p=>p.id===s.id);if(pool.players.length&&!inT)return ack({ok:false,err:'게임 중이에요 — 대기열에 들어가세요'});if(inT&&pool.shots>0)return ack({ok:false,err:'게임이 이미 시작됐어요 — 다음 게임에 함께'});if(pool.players.length>=poolMax())return ack({ok:false,err:`만석 (${poolMax()}명)`});if(!inT&&pools.some(P=>P.players.some(p=>p.id===s.id)))return ack({ok:false,err:'다른 테이블에서 치는 중이에요'});if(!tp||to===s.id)return ack({ok:false,err:'상대가 없어요'});if(tp.isNpc)return ack({ok:false,err:tp.nick+'님은 지금 다른 데 정신이 팔려 있어요 😅'});if(pools.some(P=>P.players.some(p=>p.id===to)))return ack({ok:false,err:'상대가 이미 치는 중이에요'});{const q=tp.pos||[0,0,0],dd=POOL_POS.map(TP=>Math.hypot(q[0]-TP[0],q[2]-TP[1]));if(dd[T]>3||dd.some((v,i)=>i!==T&&v<dd[T]))return ack({ok:false,err:'당구대 근처에 있는 사람만 신청할 수 있어요'});}if(poolInv[to])return ack({ok:false,err:'상대가 다른 신청을 받는 중'});
   const tm=setTimeout(()=>{if(poolInv[to]&&poolInv[to].from===s.id){delete poolInv[to];s.emit('poolChallengeResult',{ok:false,msg:`${tp.nick}님이 응답하지 않았어요 (시간 초과)`});io.to(to).emit('poolInviteGone');}},20000);
   const MODE=pool.kind==='carom'?(d.mode==='3'?'3':'4'):(d.mode==='s'?'s':'8');poolInv[to]={from:s.id,tm,T,MODE};io.to(to).emit('poolInvite',{from:s.id,nick:me.nick,sec:20,t:T,mode:MODE,kind:pool.kind});ack({ok:true});});
  s.on('poolAnswer',(d,ack)=>{ack=typeof ack==='function'?ack:()=>{};const inv=poolInv[s.id];if(!inv||!d||inv.from!==d.from)return ack({ok:false,err:'신청이 만료됐어요'});clearTimeout(inv.tm);delete poolInv[s.id];useT(inv.T);
@@ -552,7 +563,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(!text.trim())return;if(text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now();chatHist.push({nick:pl.nick,text,t});if(chatHist.length>50)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t});});
+  const t=Date.now();chatHist.push({nick:pl.nick,text,t});if(chatHist.length>50)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t});npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
@@ -582,7 +593,7 @@ io.on('connection',s=>{
   else if(cmd.type==='delete'&&music.playlist[cmd.index]){const [t]=music.playlist.splice(cmd.index,1);if(t.type==='mp3')fs.unlink(path.join(UP,t.id),()=>{});
    if(cmd.index<music.index)music.index--;else if(cmd.index===music.index){if(!music.playlist.length){music.index=-1;music.playing=false;}else{music.index%=music.playlist.length;music.startedAt=now;music.pausedAt=0;}}}
   broadcastMusic();});
- s.on('bye',ack=>{poolLeave(s.id);const pl=players[s.id];if(pl){clearTimeout(pl.timer);delete players[s.id];dirty&&dirty.delete&&dirty.delete(s.id);io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});bcOnline();}s.data.kicked=true;if(typeof ack==='function')ack({ok:true});});
+ s.on('bye',ack=>{poolLeave(s.id);const pl=players[s.id];if(pl){clearTimeout(pl.timer);delete players[s.id];dirty&&dirty.delete&&dirty.delete(s.id);io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});bcOnline();npc.sync();}s.data.kicked=true;if(typeof ack==='function')ack({ok:true});});
  s.on('disconnect',()=>{poolLeave(s.id);const pl=players[s.id];if(!pl||s.data.kicked)return;pl.gone=Date.now();clearTimeout(pl.timer);
   pl.timer=setTimeout(()=>{if(players[s.id]!==pl||!pl.gone)return;delete players[s.id];io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});bcOnline();},GRACE_MS);bcOnline();});
 });

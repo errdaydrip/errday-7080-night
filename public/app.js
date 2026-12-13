@@ -568,7 +568,7 @@ function askPw(){return new Promise(ok=>{const d=document.createElement('div');d
 $('admFold').onclick=()=>{localStorage.setItem('admFold',localStorage.getItem('admFold')==='1'?'0':'1');renderMusic();};
 $('adminBtn').onclick=async()=>{if(adminToken){if(confirm('관리자 로그아웃할까요?')){adminToken=null;sessionStorage.removeItem('adminToken');syncAdminAccess();renderMusic();}return;}
  const pw=await askPw();if(!pw)return;const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
- const j=await r.json();if(j.token){adminToken=j.token;sessionStorage.setItem('adminToken',j.token);sys('관리자 로그인 완료');syncAdminAccess();renderMusic();renderPresets();}else alert(j.error);};
+ const j=await r.json();if(j.token){adminToken=j.token;sessionStorage.setItem('adminToken',j.token);sys('관리자 로그인 완료');syncAdminAccess();renderMusic();renderPresets();window.loadNpcCtl&&window.loadNpcCtl();}else alert(j.error);};
 const cmd=(type,extra)=>socket.emit('music',{type,token:adminToken,...extra});
 document.querySelectorAll('#adminCtl > button[data-c]').forEach(b=>b.onclick=()=>cmd(b.dataset.c));
 $('clearAllBtn').onclick=()=>{if(!music.playlist.length){sys('재생목록이 이미 비어 있어요');return;}if(confirm(`재생목록 ${music.playlist.length}곡을 모두 삭제할까요? (되돌릴 수 없어요)`))cmd('clearAll');};
@@ -665,6 +665,14 @@ function loadKickList(){const box=$('kickList');if(!box)return;if(!adminToken){b
  $('msgs').addEventListener('click',e=>{const b=e.target.closest('[data-kid]');if(b&&adminToken&&b.dataset.kid)doKick(b.dataset.kid,b.dataset.knick);});
  for(const ev of ['online','player','leave','snapshot'])socket.on(ev,()=>{clearTimeout(loadKickList._t);loadKickList._t=setTimeout(loadKickList,300);});
  setInterval(()=>{if(adminToken&&!$('adminCtl').classList.contains('hidden'))loadKickList();},10000);setTimeout(loadKickList,1500);})();
+// 🤖 NPC 손님 관리 (켜기/끄기 · 목표 인원)
+(function(){const tg=$('npcToggle'),sel=$('npcTarget'),info=$('npcInfo');if(!tg||!sel)return;let st=null;
+ const show=r=>{if(!r||!r.ok)return;st=r;tg.textContent='🤖 NPC: '+(r.enabled?'켜짐':'꺼짐');tg.classList.toggle('on',!!r.enabled);sel.value=String(r.targetCount);info.textContent='지금 '+r.activeCount+'명 · '+(r.aiMode==='builtin'?'기본 대화':r.aiMode==='gemini'?'Gemini AI':'Groq AI');};
+ const load=()=>{if(!adminToken)return;socket.emit('npcGet',adminToken,show);};window.loadNpcCtl=load;
+ tg.onclick=()=>{if(!adminToken)return;socket.emit('npcSet',{token:adminToken,enabled:!(st&&st.enabled)},r=>{if(r&&r.ok){show(r);sys('🤖 NPC 손님 '+(r.enabled?'켜짐':'꺼짐'));}else sys('실패: '+((r&&r.err)||'?'));});};
+ sel.onchange=()=>{if(!adminToken)return;socket.emit('npcSet',{token:adminToken,target:+sel.value},r=>{if(r&&r.ok){show(r);sys('🤖 NPC 목표 인원(사람 포함): '+r.targetCount+'명');}else sys('실패: '+((r&&r.err)||'?'));});};
+ for(const ev of ['online','player','leave'])socket.on(ev,()=>{clearTimeout(load._t);load._t=setTimeout(load,800);});
+ setInterval(()=>{if(adminToken&&!$('adminCtl').classList.contains('hidden'))load();},10000);setTimeout(load,1500);})();
 
 // ---------- 극장 스크린: 클럽과 같은 (숨은) 영상 플레이어를 스크린 위치에 원근 투영해 보여줌 → 소리/싱크가 하나 ----------
 (function(){const wrap=$('ytWrap'),PW=640,PH=360,v=new THREE.Vector3();let shown=false;

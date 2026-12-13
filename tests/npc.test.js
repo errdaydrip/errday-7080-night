@@ -1,0 +1,168 @@
+// 🤖 NPC 손님 테스트: 랜덤 생성·인원 자동 조절·사람에게만 대답(NPC끼리 대화 0)·관리자 설정·브라우저 표시
+// 자체 서버(NPC 켜짐)를 따로 띄워서 실행 — run-all 의 기본 서버는 NPC_OFF=1
+const {spawn}=require('child_process'),path=require('path'),os=require('os');
+const {io}=require('/workspace/errday-7080-night/node_modules/socket.io-client');
+const N=require('../npc.js');const LOOKS=require('../public/looks.js');
+const PORT=+(process.env.NPC_TEST_PORT||(+(process.env.PORT||8080)+37));const base='http://127.0.0.1:'+PORT;
+const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const env={...process.env,PORT:String(PORT),NPC_REPLY_MS:'150-300',NPC_TIME_SCALE:'0.25',NPC_ZONE_MS:'4000',ALBA_SPEED:'8',ALBA_PICK_MS:'200',ALBA_PLACE_MS:'200',NPC_ALWAYS_REPLY:'1',GRACE_MS:'800',WAITER_OFF:'1',YT_LIVE_OFF:'1',TICKER_OFF:'1',STATE_FILE:path.join(os.tmpdir(),'errday-npc-test-'+Date.now()+'.json')};
+delete env.NPC_OFF;delete env.GEMINI_API_KEY;delete env.GROQ_API_KEY;
+const srv=spawn('node',['server.js'],{cwd:path.join(__dirname,'..'),env,stdio:'ignore'});
+const HEX=/^#[0-9a-fA-F]{6}$/;
+function inSafeSpot(pos){for(const z in N.SPOTS)for(const s of N.SPOTS[z])if(Math.hypot(pos[0]-s[0],pos[2]-s[1])<.6)return true;return false;}
+function client(nick){const c=io(base,{transports:['websocket'],forceNew:true});c.players={};c.chats=[];
+ c.on('init',d=>{c.myId=d.id;c.players={...d.players};c.music=d.music;});c.on('player',p=>{c.players[p.id]={...(c.players[p.id]||{}),...p};});c.on('leave',id=>{delete c.players[id];});
+ c.on('m',a=>{for(let i=0;i<a.length;i+=6){const p=c.players[a[i]];if(p)p.pos=[a[i+1],a[i+2],a[i+3]];}});
+ c.on('chat',m=>{if(!m.sys)c.chats.push({...m,at:Date.now()});});
+ c.ready=new Promise(r=>c.on('connect',()=>{c.emit('join',{nick,clientId:'npct_'+nick+Date.now()},()=>r());}));return c;}
+const npcIds=c=>Object.keys(c.players).filter(id=>id.startsWith('npc_'));
+const npcChats=(c,since)=>c.chats.filter(m=>String(m.id).startsWith('npc_')&&m.at>=since);
+async function health(){const r=await fetch(base+'/health');return r.json();}
+async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await sleep(step);}return false;}
+(async()=>{try{
+ ok(await waitFor(async()=>{try{return (await health()).ok;}catch(e){return false;}},20000,300),'npc server up');
+ // ---- 내장 대화 엔진 단위 테스트 ----
+ const b=N.createBuiltin();const ctx={persona:'dancer',userNick:'시형',song:'단발머리',hour:23,memo:null};
+ const probe={'안녕하세요':'greet','지금 나오는 노래 뭐야?':'song','너 봇이지?':'bot','ㅋㅋㅋㅋ':'laugh','소주 한잔 해요':'drink','오늘 너무 피곤하다':'tired','춤 같이 춰요':'dance','이제 갈게요 잘가':'bye','어디 살아요':'about','옷 예쁘다':'compliment','고마워요':'thanks','썸 타는 중':'love','몇시지':'time','ㅇㅇ':'agree','신나요':'happy','이거 어때?':'question','그냥 그래':'fallback','지금 어디 있어요?':'where_club'};
+ let hit=0;for(const [t,i] of Object.entries(probe)){const r=b({...ctx,text:t});if(r.intent===i||(i==='fallback'&&r.intent==='loc_club'))hit++;else console.log('  intent',t,r.intent,'!=',i);}
+ ok(hit>=Object.keys(probe).length-1,'builtin intents 15+ categories detected ('+hit+'/'+Object.keys(probe).length+')');
+ const sr=b({...ctx,persona:'dancer',text:'이 노래 제목 뭐예요?'});ok(sr.text.includes('단발머리')||/노래/.test(sr.text),'song reply references current song: '+sr.text);
+ const gr=b({...ctx,text:'안녕'});ok(gr.text.length>2,'greeting reply: '+gr.text);
+ const seen=new Set();for(let i=0;i<8;i++)seen.add(b({...ctx,text:'그렇구나'}).text);ok(seen.size>=6,'fallback lines not repeated ('+seen.size+'/8)');
+ ok(N.cleanSong('조용필 - 단발머리 (Official Audio) [HD]')==='조용필 - 단발머리','cleanSong strips tags');
+ ok(N.tidy('밤도깨비: "안녕! 반가워요. 오늘 좋네. 셋째"','밤도깨비')==='안녕! 반가워요.','tidy keeps 1-2 sentences, strips name label');
+ ok(new Set(N.NICKS).size===N.NICKS.length&&N.NICKS.length>=60,'60+ unique nicknames ('+N.NICKS.length+')');
+ const tok=(await (await fetch(base+'/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:'6651'})})).json()).token;
+ ok(await waitFor(async()=>(await health()).npc.activeCount===5,10000,300),'no humans: 5 NPCs already in the world');
+ const h0=await health();ok(h0.npc.realCount===0&&h0.players===0&&h0.npc.aiMode==='builtin'&&h0.npc.enabled===true&&h0.npc.targetCount===5,'idle server: builtin mode, players(real)=0 '+JSON.stringify({a:h0.npc.activeCount,m:h0.npc.aiMode,p:h0.players}));
+ {const W=io(base,{transports:['websocket'],forceNew:true});await new Promise(r=>W.on('connect',r));const dbg=()=>new Promise(r=>W.emit('npcDebug',tok,r));
+  const d1=await dbg();const moved=await waitFor(async()=>{const d2=await dbg();return d2.list.some(x=>{const o=d1.list.find(y=>y.id===x.id);return o&&JSON.stringify(o.pos)!==JSON.stringify(x.pos);});},30000,500);
+  ok(moved,'NPCs roam on their own with 0 humans');W.close();}
+ // ---- 생성 ----
+ const A=client('테스트유저A');await A.ready;
+ ok(await waitFor(()=>npcIds(A).length===4,8000),'1 real user → 4 NPCs ('+npcIds(A).length+')');
+ const ids=npcIds(A),ps=ids.map(id=>A.players[id]);
+ ok(ps.every(p=>N.NICKS.includes(p.nick.replace(/\d+$/,''))),'NPC nicknames from pool: '+ps.map(p=>p.nick).join(', '));
+ ok(new Set(ps.map(p=>p.nick)).size===ps.length,'NPC nicknames unique');
+ ok(ps.every(p=>(p.gender==='m'||p.gender==='f')&&LOOKS.STYLES.includes(p.style)&&HEX.test(p.top)&&HEX.test(p.bottom)&&LOOKS.ACC.includes(p.acc)&&Number.isInteger(p.face)),'NPC appearances valid');
+ ok(new Set(ps.map(p=>[p.gender,p.style,p.top,p.bottom,p.hair].join())).size>=3,'NPC appearances randomized');
+ ok(ps.every(p=>Array.isArray(p.pos)&&N.zoneAt(p.pos[0],p.pos[2])),'NPC positions inside club/pocha/roller: '+ps.map(p=>N.zoneAt(p.pos[0],p.pos[2])).join(','));
+ ok(ps.every(p=>p.isNpc===undefined),'isNpc flag not leaked to clients');
+ {const askA=(ev,d)=>new Promise(r=>A.emit(ev,d,r));const near=async(pt,r)=>{const d=await askA('npcDebug',tok);return d.list.filter(x=>x.pos&&Math.hypot(x.pos[0]-pt[0],x.pos[2]-pt[2])<r);};
+  ok(await waitFor(async()=>(await near([0,0,4],6)).length>=1,45000,500),'human joins club → NPC comes over: '+(await near([0,0,4],6)).map(x=>x.nick+'('+x.with+')').join(','));
+  const dd=await askA('npcDebug',tok);ok(dd.list.filter(x=>x.with===A.myId).length>=1&&dd.list.filter(x=>x.with===A.myId).length<=2,'1-2 NPCs hang out with the human ('+dd.list.filter(x=>x.with===A.myId).length+')');
+  ok(dd.list.some(x=>!x.with),'other NPCs keep doing their own thing');
+  A.emit('move',{pos:[-1,0,15],rot:0});A.players[A.myId]={pos:[-1,0,15]};
+  ok(await waitFor(async()=>(await near([-1,0,15],6)).some(x=>x.zone==='pocha'),60000,500),'human goes to pocha → NPC follows to pocha: '+(await near([-1,0,15],6)).map(x=>x.nick+'@'+x.zone).join(','));
+  A.emit('move',{pos:[0,0,4],rot:0});await sleep(500);}
+ const h1=await health();ok(h1.npc.activeCount===4&&h1.npc.realCount===1&&h1.players===1,'health npc status active=4 real=1');
+ // ---- 대화 ----
+ let t0=Date.now();A.emit('chat','안녕하세요~');
+ ok(await waitFor(()=>npcChats(A,t0).length>=1,3000),'NPC replies to greeting: '+(npcChats(A,t0)[0]||{}).nick+': '+(npcChats(A,t0)[0]||{}).text);
+ await sleep(700);ok(npcChats(A,t0).length===1,'exactly one reply to one message');
+ const target=A.players[ids[2]];t0=Date.now();A.emit('chat',target.nick+'님 뭐 해요?');
+ ok(await waitFor(()=>npcChats(A,t0).length>=1,3000)&&npcChats(A,t0)[0].id===ids[2],'mentioned NPC ('+target.nick+') replies: '+(npcChats(A,t0)[0]||{}).text);
+ await sleep(500);
+ t0=Date.now();A.emit('chat','지금 나오는 노래 뭐야?');ok(await waitFor(()=>npcChats(A,t0).length>=1,3000),'music question answered: '+(npcChats(A,t0)[0]||{}).text);
+ await sleep(500);
+ const texts=[];for(const m of ['오늘 날씨 춥다','소주 한잔?','춤 잘 춰요?','ㅋㅋㅋㅋ','피곤해요','너 봇이야?']){t0=Date.now();A.emit('chat',m);await waitFor(()=>npcChats(A,t0).length>=1,3000);const r=npcChats(A,t0)[0];texts.push(r&&r.text);await sleep(450);}
+ console.log('  replies:',JSON.stringify(texts));ok(texts.every(Boolean)&&new Set(texts).size>=5,'general chat gets varied replies ('+new Set(texts).size+'/6)');
+ // 연속 메시지 → 한 번만
+ t0=Date.now();A.emit('chat','야');A.emit('chat','야야');A.emit('chat','들려요?');await sleep(1500);ok(npcChats(A,t0).length===1,'rapid-fire messages → single reply ('+npcChats(A,t0).length+')');
+ // NPC 끼리 대화 0: 사람이 조용하면 NPC 채팅 0
+ t0=Date.now();await sleep(5000);ok(npcChats(A,t0).length===0,'no NPC-to-NPC chat while humans are silent ('+npcChats(A,t0).length+')');
+ const totalNpc=A.chats.filter(m=>String(m.id).startsWith('npc_')).length,userMsgs=A.chats.filter(m=>m.id===A.myId).length;
+ ok(totalNpc<=userMsgs,'NPC chat count ('+totalNpc+') ≤ human messages ('+userMsgs+')');
+ // ---- 인원 자동 조절 ----
+ const B=client('테스트유저B'),C=client('테스트유저C');await Promise.all([B.ready,C.ready]);
+ ok(await waitFor(()=>npcIds(A).length===2,8000),'3 real users → NPCs shrink to 2 ('+npcIds(A).length+')');
+ const D=client('테스트유저D'),E=client('테스트유저E');await Promise.all([D.ready,E.ready]);
+ ok(await waitFor(()=>npcIds(A).length===0,9000),'5 real users → 0 NPCs ('+npcIds(A).length+')');
+ for(const c of [B,C,D,E])c.emit('bye');await sleep(200);for(const c of [B,C,D,E])c.close();
+ ok(await waitFor(()=>npcIds(A).length===4,9000),'users leave → NPCs back to 4 ('+npcIds(A).length+')');
+ // ---- 실제 사람이 NPC 닉네임 쓰면 NPC 가 비켜줌 ----
+ const taken=A.players[npcIds(A)[0]].nick;const F=client(taken);let fOk=false;F.on('connect',()=>{});await new Promise(r=>{F.on('connect',()=>F.emit('join',{nick:taken,clientId:'npct_dup'+Date.now()},a=>{fOk=!!(a&&a.ok);r();}));setTimeout(r,3000);});
+ ok(fOk,'real user can take a nickname an NPC was using');await sleep(2500);
+ ok(!npcIds(A).some(id=>A.players[id].nick===taken),'NPC with that nickname left');F.emit('bye');await sleep(100);F.close();
+ // ---- 관리자 ----
+
+ const ask=(ev,d)=>new Promise(r=>A.emit(ev,d,r));
+ const bad=await ask('npcSet',{token:'nope',enabled:false});ok(bad&&bad.ok===false,'non-admin npcSet rejected');
+ const badG=await ask('npcGet','nope');ok(badG&&badG.ok===false,'non-admin npcGet rejected');
+ await sleep(2500);
+ let r=await ask('npcSet',{token:tok,target:3});ok(r.ok&&r.targetCount===3,'admin sets target 3');
+ ok(await waitFor(()=>npcIds(A).length===2,6000),'target 3 → 2 NPCs with 1 user ('+npcIds(A).length+')');
+ r=await ask('npcSet',{token:tok,enabled:false});ok(r.ok&&r.enabled===false&&r.activeCount===0,'admin turns NPCs off');
+ await sleep(2500);ok(npcIds(A).length===0,'NPCs stay off');
+ t0=Date.now();A.emit('chat','아무도 없나요?');await sleep(1200);ok(npcChats(A,t0).length===0,'no replies when off');
+ r=await ask('npcSet',{token:tok,enabled:true,target:5});ok(r.ok&&r.enabled&&r.targetCount===5,'admin turns NPCs back on (target 5)');
+ ok(await waitFor(()=>npcIds(A).length===4,8000),'NPCs back to 4');
+ const g=await ask('npcGet',tok);ok(g.ok&&g.aiMode==='builtin'&&g.activeCount===4,'admin npcGet status');
+ const al=await ask('adminList',tok);ok(al.ok&&al.list.filter(p=>/🤖$/.test(p.nick)).length===4,'admin list marks NPCs with 🤖');
+ // NPC 강퇴 → 새 NPC 로 교체
+ const kid=npcIds(A)[0];const kr=await ask('adminKick',{token:tok,id:kid});ok(kr.ok,'admin can kick an NPC');ok(await waitFor(()=>!A.players[kid]&&npcIds(A).length===4,6000),'kicked NPC replaced');
+
+ // ---- 위치 인식 대화 ----
+ for(const z of ['club','pocha','roller']){const t=b({...ctx,text:'지금 어디 있어요?',zone:z,food:'닭발'}).text;ok(t.includes(N.ZONE_NAME[z]),'where-reply mentions '+z+': '+t);}
+ // ---- 구역: 클럽(춤·앉기) · 포차(앉아서 먹고 마시기) · 롤라장(스케이트), 극장·오락실 제외 ----
+ const THEATER=require('../public/theater.js'),ARCADE=require('../public/arcade.js'),ROLLER=require('../public/roller.js');
+ r=await ask('npcSet',{token:tok,target:10});ok(r.ok&&r.targetCount===10,'admin target 10');
+ const zs={club:0,pocha:0,roller:0,danceClub:0,sitClub:0,sitPocha:0,skate:0,sitRoller:0,eatDrink:0,order:0,zoneSwitch:0};const badZ=[];const zoneOf={};
+ const evs=[];A.on('eat',d=>{if(String(d.id).startsWith('npc_'))evs.push(d);});A.on('drink',d=>{if(String(d.id).startsWith('npc_'))evs.push(d);});
+ const dances=new Set();A.on('m',a=>{for(let i=0;i<a.length;i+=6)if(String(a[i]).startsWith('npc_')&&a[i+5]>0)dances.add(a[i]);});
+ const motions=new Set();A.on('rollerMotion',d=>{if(String(d.id).startsWith('npc_')&&d.motion==='skate')motions.add(d.id);});
+ const t1=Date.now();
+ while(Date.now()-t1<150000){const d=await ask('npcDebug',tok);
+  for(const x of d.list){const [px,,pz]=x.pos;zs[x.zone]++;
+   if(THEATER.inside?THEATER.inside(px,pz):(px>THEATER.T.x0&&px<THEATER.T.x1&&pz>THEATER.T.z0&&pz<THEATER.T.z1))badZ.push('theater '+x.nick+' '+px+','+pz);
+   if(ARCADE.inside(px,pz))badZ.push('arcade '+x.nick+' '+px+','+pz);
+   if(x.zone==='roller'&&!x.skates&&ROLLER.inside(px,pz)&&x.act==='skate')badZ.push('skating without skates '+x.nick);
+   if(x.zone==='club'&&x.act==='dance')zs.danceClub++;
+   if(x.seat&&/^T/.test(x.seat))zs.sitClub++;if(x.seat&&/^Y/.test(x.seat))zs.sitPocha++;if(x.seat&&/^R/.test(x.seat))zs.sitRoller++;
+   if(x.zone==='roller'&&x.skates&&ROLLER.inside(px,pz)&&x.act==='skate')zs.skate++;
+   if(zoneOf[x.id]&&zoneOf[x.id]!==x.zone)zs.zoneSwitch++;zoneOf[x.id]=x.zone;}
+  zs.eatDrink=evs.length;zs.order=d.orders;
+  if(zs.danceClub&&zs.sitPocha&&zs.skate&&zs.eatDrink&&zs.zoneSwitch&&(zs.sitClub||zs.sitRoller)&&Date.now()-t1>30000)break;
+  await sleep(1000);}
+ console.log('  zone stats',JSON.stringify(zs),'dances',dances.size,'skateMotion',motions.size);
+ ok(zs.club>0&&zs.pocha>0&&zs.roller>0,'NPCs spread across club/pocha/roller');
+ ok(zs.danceClub>0&&dances.size>0,'club NPCs dance on the floor');
+ ok(zs.sitPocha>0,'pocha NPCs sit on pocha seats');
+ ok(zs.order>0,'NPCs order food/drinks from the alba');
+ ok(zs.eatDrink>0,'NPCs eat/drink at tables ('+evs.map(e=>e.kind||e.type).slice(0,6).join(',')+')');
+ ok(zs.skate>0&&motions.size>0,'roller NPCs skate with skates on');
+ ok(zs.sitClub>0||zs.sitRoller>0,'NPCs also sit at club/roller tables');
+ ok(zs.zoneSwitch>0,'NPCs move between zones');
+ ok(badZ.length===0,'never in theater/arcade '+JSON.stringify(badZ.slice(0,3)));
+ // 사람이 NPC 가 앉은 자리에 앉으면 NPC 는 일어남
+ {const d=await ask('npcDebug',tok);const sx=d.list.find(x=>x.seat);if(sx){A.emit('seat',sx.seat);await sleep(2600);const d2=await ask('npcDebug',tok);ok(!d2.list.some(x=>x.seat===sx.seat),'NPC gives up seat '+sx.seat+' to a real user');A.emit('seat',null);}else ok(true,'(no seated NPC to test seat give-up)');}
+ r=await ask('npcSet',{token:tok,target:5});ok(await waitFor(()=>npcIds(A).length===4,15000),'target back to 5 → 4 NPCs ('+npcIds(A).length+')');
+ // ---- 움직임 ----
+ const before=npcIds(A).map(id=>JSON.stringify(A.players[id].pos));const moved=await waitFor(()=>npcIds(A).some((id,i)=>JSON.stringify(A.players[id].pos)!==before[i]),30000,250);
+ ok(moved,'NPCs move around');ok(npcIds(A).every(id=>{const p=A.players[id].pos;return p[1]===0&&p[0]>-12&&p[0]<22&&p[2]>-6.5&&p[2]<51.7;}),'NPC positions stay within bounds');
+ // ---- 브라우저 표시 ----
+ const P=require('/workspace/errday-7080-night/node_modules/puppeteer-core');
+ const br=await P.launch({executablePath:'/usr/bin/google-chrome',headless:false,env:{...process.env,DISPLAY:process.env.DISPLAY||':7'},args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
+ try{const pg=await br.newPage();await pg.setViewport({width:1280,height:800});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
+  await pg.goto(base+'/',{waitUntil:'domcontentloaded',timeout:60000});await pg.waitForSelector('#enter:not([disabled])',{timeout:90000});
+  await pg.evaluate(()=>{document.getElementById('nick').value='브라우저손님';document.getElementById('enter').click();});
+  await pg.waitForFunction(()=>document.getElementById('entry').classList.contains('hidden'),{timeout:20000});
+  await pg.waitForFunction(()=>Object.keys(others).filter(id=>id.startsWith('npc_')&&others[id].el._h).length>=3,{timeout:40000}).catch(()=>{});
+  const st=await pg.evaluate(()=>{const ids=Object.keys(others).filter(id=>id.startsWith('npc_'));return {n:ids.length,built:ids.filter(id=>others[id].el._h).length,tags:ids.map(id=>{const t=others[id].el.querySelector('.tag');return t&&t.dataset.nick;})};});
+  ok(st.n===3&&st.built===3,'browser renders NPC avatars (2 humans → 3 NPCs): '+JSON.stringify(st));
+  ok(st.tags.every(Boolean),'NPC nameplates rendered: '+st.tags.join(', '));
+  await pg.evaluate(()=>socket.emit('chat','안녕하세요 여러분'));
+  const bub=await pg.waitForFunction(()=>Object.keys(others).some(id=>id.startsWith('npc_')&&(()=>{const b=others[id].el.querySelector('.bubble');return b&&b.getAttribute('visible')!==false&&b.object3D&&b.object3D.visible;})()),{timeout:6000}).then(()=>true).catch(()=>false);
+  ok(bub,'NPC chat bubble shows in 3D');
+  const msgs=await pg.evaluate(()=>document.getElementById('msgs').innerText);ok(Object.values(A.players||{}).length>=0&&/안녕하세요 여러분/.test(msgs),'chat log shows messages');
+  await pg.click('#onlineCnt');await sleep(800);
+  const ul=await pg.evaluate(()=>{const u=document.getElementById('userList');return u?u.innerText:'';});
+  const nicks=npcIds(A).map(id=>A.players[id].nick).filter(n=>n);ok(nicks.every(n=>ul.includes(n)),'participant list includes NPCs');
+  ok(errs.length===0,'zero page errors '+JSON.stringify(errs.slice(0,3)));
+ }finally{await br.close();}
+ // ---- 모두 나가면 0 ----
+ A.emit('bye');await sleep(200);A.close();
+ ok(await waitFor(async()=>{const h=await health();return h.npc.activeCount===5&&h.npc.realCount===0;},12000),'no humans → NPCs back to 5 and keep playing');
+}catch(e){console.log('ERROR',e);fails.push(String(e));}
+ srv.kill();console.log(fails.length?'FAILED '+fails.length:'ALL PASS');process.exit(fails.length?1:0);})();
