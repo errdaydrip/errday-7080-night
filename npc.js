@@ -144,19 +144,45 @@ function tidy(s,nick){s=String(s||'').replace(/\r/g,'').split('\n').map(x=>x.tri
  s=s.replace(new RegExp('^\\s*'+escRe(nick)+'\\s*[:：]\\s*'),'').replace(/^["'“”「『]+|["'“”」』]+$/g,'').trim();
  const parts=s.match(/[^.!?~。]+[.!?~。]*\s*/g)||[s];s=human(parts.slice(0,2).join(''));return s.length>70?s.slice(0,70).trim():s;}
 function createAI(env,log){
- const cool={};let lastErr=null,lastOk=null,lastModel=null;
- const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||4000;
+ const cool={};let lastErr=null,lastOk=null,lastModel=null,disc=null,discAt=0,noThink=new Set();
+ const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||5500;
+ const GBASE='https://generativelanguage.googleapis.com/v1beta/models';
  async function post(url,body,headers,signal){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal});const j=await r.json().catch(()=>({}));return {status:r.status,j};}
+ const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
+ // 기본 후보 모델(최신 flash 우선). GEMINI_MODEL 이 있으면 그것부터 시도
+ const defaults=['gemini-3.8-flash','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'];
+ const baseModels=()=>{const o=String(env.GEMINI_MODEL||'').trim().replace(/^models\//,'');return o?[o,...defaults.filter(m=>m!==o)]:defaults.slice();};
+ const thinks=m=>/2\.5|flash-latest|gemini-[3-9]/.test(m);
+ // 모델 목록에서 generateContent 를 지원하는 최신 flash 모델 고르기
+ function pickFlash(list,exclude){const c=[];for(const x of list||[]){const n=String(x.name||'').replace(/^models\//,'');const meth=x.supportedGenerationMethods||x.supportedActions||[];
+   if(!/flash/.test(n)||/image|tts|live|audio|native|embedding|dialog|robotics|exp|preview/.test(n)||exclude.has(n))continue;if(meth.length&&!meth.includes('generateContent'))continue;
+   const v=(n.match(/gemini-(\d+)(?:\.(\d+))?/)||[]);const ver=/latest/.test(n)?999:(+v[1]||0)+(+v[2]||0)/10;c.push({n,ver,lite:/lite/.test(n)?1:0});}
+  c.sort((a,b)=>b.ver-a.ver||a.lite-b.lite);return c.map(x=>x.n);}
+ async function discover(tried,signal){if(disc&&Date.now()-discAt<6*3600e3)return pickFlash(disc,tried);
+  try{const r=await fetch(GBASE+'?pageSize=1000',{headers:{'x-goog-api-key':env.GEMINI_API_KEY},signal});const j=await r.json().catch(()=>({}));
+   if(r.status===200&&Array.isArray(j.models)){disc=j.models;discAt=Date.now();return pickFlash(disc,tried);}lastErr='models list: HTTP '+r.status+' '+emsg(j);}
+  catch(e){if(e&&e.name==='AbortError')throw e;lastErr='models list: '+String(e&&e.message||e).slice(0,100);}return [];}
  async function gemini(sys,user,signal){
-  const models=env.GEMINI_MODEL?[env.GEMINI_MODEL]:['gemini-2.5-flash','gemini-2.0-flash'];
-  for(const m of models){if(cool[m]&&Date.now()<cool[m])continue;
-   const gc={maxOutputTokens:120,temperature:.85,topP:.95};if(/2\.5/.test(m))gc.thinkingConfig={thinkingBudget:0};
-   const {status,j}=await post('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:gc,
-    safetySettings:['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_MEDIUM_AND_ABOVE'}))},{'x-goog-api-key':env.GEMINI_API_KEY},signal);
-   if(status===200){const t=(((j.candidates||[])[0]||{}).content||{}).parts;const s=(t||[]).map(p=>p.text||'').join('').trim();if(s){lastModel=m;return s;}lastErr=m+': empty';continue;}
-   lastErr=m+': HTTP '+status+' '+((j.error&&j.error.message)||'').slice(0,120);
-   if(status===429||status>=500)cool[m]=Date.now()+60000;else if(status===404||status===400)cool[m]=Date.now()+600000;
-   if(status===401||status===403)break;}
+  const tried=new Set();let got404=false,discovered=false;const queue=baseModels();
+  const body=(m,think)=>({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:300,temperature:.85,topP:.95,...(think?{thinkingConfig:{thinkingBudget:0}}:{})},
+    safetySettings:['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_MEDIUM_AND_ABOVE'}))});
+  while(true){
+   while(queue.length){const m=queue.shift();if(tried.has(m))continue;tried.add(m);if(cool[m]&&Date.now()<cool[m]){if(cool[m+'_404'])got404=true;continue;}
+    let think=thinks(m)&&!noThink.has(m);
+    for(let k=0;k<2;k++){
+     const {status,j}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal);
+     if(status===200){const c=(j.candidates||[])[0]||{};const t=(c.content||{}).parts||[];const s=t.filter(p=>p&&!p.thought).map(p=>p.text||'').join('').trim();
+      if(s){lastModel=m;lastErr=null;return s;}lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
+     const msg=emsg(j);
+     if(status===400&&think){noThink.add(m);think=false;continue;} /* thinkingConfig 미지원이면 빼고 재시도 */
+     lastErr=m+': HTTP '+status+' '+msg;delete cool[m+'_404'];
+     if(status===404){got404=true;cool[m]=Date.now()+600000;cool[m+'_404']=true;}
+     else if(status===429||status>=500)cool[m]=Date.now()+60000;else if(status===400)cool[m]=Date.now()+600000;
+     if(status===401||status===403)return null;
+     break;}}
+   if(discovered)break;discovered=true;
+   if(!got404)break;
+   const more=(await discover(tried,signal)).slice(0,3);if(!more.length)break;queue.push(...more);}
   return null;}
  async function groq(sys,user,signal){const m=env.GROQ_MODEL||'llama-3.1-8b-instant';const {status,j}=await post('https://api.groq.com/openai/v1/chat/completions',{model:m,max_tokens:120,temperature:.85,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal);
   if(status===200){lastModel=m;return (((j.choices||[])[0]||{}).message||{}).content||null;}lastErr='groq: HTTP '+status;return null;}
@@ -465,4 +491,4 @@ function create(o){
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {sync,onChat,setConfig,status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
 }
-module.exports={zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
