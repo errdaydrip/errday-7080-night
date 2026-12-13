@@ -1082,3 +1082,16 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   });
   paint();
 })();
+
+/* PC 채팅창: 절반으로 줄이기 / 원래 크기로 (선택 기억) */
+(function(){
+ const b=$('chatHalfBtn'),c=$('chat');if(!b||!c)return;
+ const KEY='errday_chat_half';
+ const apply=half=>{c.classList.toggle('half',half);b.textContent=half?'▴ 크게':'▾ 절반';
+  const t=half?'채팅창 원래 크기로 늘리기':'채팅창 절반으로 줄이기';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-pressed',half?'true':'false');
+  const m=$('msgs');if(m)requestAnimationFrame(()=>{m.scrollTop=m.scrollHeight;});};
+ let saved=false;try{saved=localStorage.getItem(KEY)==='1';}catch(e){}
+ apply(saved);
+ ['pointerdown','mousedown'].forEach(ev=>b.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
+ b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const half=!c.classList.contains('half');apply(half);try{localStorage.setItem(KEY,half?'1':'0');}catch(e){}});
+})();
