@@ -61,7 +61,7 @@
  function rankTexture(game){
   if(rankTextures.has(game))return rankTextures.get(game);
   const canvas=document.createElement('canvas');canvas.width=576;canvas.height=448;
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=window.MAX_AN||1;
   texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
   const board={canvas,texture,last:null};rankTextures.set(game,board);return board;
  }

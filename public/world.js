@@ -16,7 +16,7 @@ AFRAME.registerComponent('ktext',{schema:{value:{default:''},color:{default:'#ff
   const w=Math.max(64,x.measureText(d.value).width+d.size),h=d.size*1.7;c.width=w;c.height=h;x.font=F;
   if(d.bg){x.fillStyle=d.bg;x.beginPath();x.roundRect(0,0,w,h,h/3);x.fill();}
   x.textAlign='center';x.textBaseline='middle';x.shadowColor=d.glow||'transparent';x.shadowBlur=d.glow?d.size/3:0;x.fillStyle=d.color;x.fillText(d.value,w/2,h/2);if(d.glow)x.fillText(d.value,w/2,h/2);
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=8;const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.geometry.dispose();}
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=window.MAX_AN||8;const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.geometry.dispose();}
   this.el.setObject3D('mesh',new THREE.Mesh(new THREE.PlaneGeometry(d.width,d.width*h/w),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false,depthTest:!d.top})));
   if(d.top)this.el.getObject3D('mesh').renderOrder=999;}});
 AFRAME.registerComponent('cbubble',{schema:{value:{default:''}},
@@ -25,11 +25,12 @@ AFRAME.registerComponent('cbubble',{schema:{value:{default:''}},
   const tw=Math.max(...lines.map(l=>x.measureText(l).width),40*S),w=Math.ceil(tw+PAD*2),h=Math.ceil(lines.length*LH+PAD*1.4),tail=12*S;c.width=w;c.height=h+tail;x.font=F;
   x.fillStyle='#fff';x.beginPath();x.roundRect(0,0,w,h,Math.min(h/2,28*S));x.fill();x.beginPath();x.moveTo(w/2-tail,h-1);x.lineTo(w/2,h+tail);x.lineTo(w/2+tail,h-1);x.fill();
   x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';lines.forEach((l,i)=>x.fillText(l,w/2,PAD*.7+LH*(i+.5)));
-  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=window.MAX_AN||8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
   const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.geometry.dispose();}
   const U=0.0040/S,pw=c.width*U,ph=c.height*U,g=new THREE.PlaneGeometry(pw,ph);g.translate(0,ph/2,0);
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));m.renderOrder=999;this.el.setObject3D('mesh',m);}});
-AFRAME.registerComponent('billboard',{tick(){const cam=this.el.sceneEl.camera;if(!cam)return;const p=new THREE.Vector3();cam.getWorldPosition(p);this.el.object3D.lookAt(p);}});
+const BB_POS=new THREE.Vector3(); /* 매 프레임 새 Vector3 만들지 않고 공유 */
+AFRAME.registerComponent('billboard',{tick(){const cam=this.el.sceneEl.camera;if(!cam)return;cam.getWorldPosition(BB_POS);this.el.object3D.lookAt(BB_POS);}});
 // ---------- 캔버스 텍스처 ----------
 function canvasTex(w,h,draw,rx,ry){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t;}
 const TEX={
@@ -174,7 +175,7 @@ function buildTables(){
   prop('rugRound',{pos:[tx,.005,tz],scale:3.6,tint:'#5a0a22'});
   prop('tableRound',{pos:[tx,0,tz],scale:2.2,tint:'#2a1206'});
   prop('lampRoundTable',{pos:[tx,.81,tz],scale:1.3,emissive:'#ffb347'});
-  E('a-entity',{position:`${tx} 1.25 ${tz}`,light:`type:point;color:#ffb347;intensity:${IS_MOBILE?0:.5};distance:3`});
+  if(!IS_MOBILE)E('a-entity',{position:`${tx} 1.25 ${tz}`,light:`type:point;color:#ffb347;intensity:.5;distance:3`}); /* 모바일은 밝기 0이던 조명 객체를 아예 만들지 않음 */
   window.POCHA_TABLES=window.POCHA_TABLES||{};POCHA_TABLES[id]=[tx,tz,.81,2.3];
 
   OBSTACLES.push({x:tx,z:tz,r:.85});
@@ -638,7 +639,7 @@ function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg
  for(let k=0;k<6;k++)E('a-sphere',{position:`${-.6+(k%3-1)*.1} 1.5 0`,radius:.18,material:'color:#fff;opacity:.18;transparent:true;depthWrite:false;shader:flat','steam':'i:'+k},C);
  // 석유 등잔(남포등)
  E('a-cylinder',{position:'1.2 1.15 -.4',radius:.06,height:.25,material:'color:#fff2c0;emissive:#ff9a30;emissiveIntensity:1;opacity:.85;transparent:true'},C);
- E('a-entity',{position:'1.2 1.6 -.4',light:`type:point;color:#ff9a40;intensity:${IS_MOBILE?0:.9};distance:5`},C);
+ if(!IS_MOBILE)E('a-entity',{position:'1.2 1.6 -.4',light:`type:point;color:#ff9a40;intensity:.9;distance:5`},C);
  [[-1.35,-.6],[1.35,-.6],[-1.35,.6],[1.35,.6]].forEach(([x,z])=>E('a-cylinder',{position:`${x} 1.6 ${z}`,radius:.025,height:1.2,color:'#777'},C));
  texMesh(E('a-box',{position:'0 2.25 0',width:3,height:.05,depth:1.5,material:'roughness:1'},C),TEX.tarp());
  OBSTACLES.push({x0:-.6,x1:2.2,z0:15.3,z1:16.7});
@@ -652,7 +653,7 @@ function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg
   E('a-box',{position:'0 1 -.36',width:1.15,height:1.75,depth:.02,material:'color:#bfe8ff;opacity:.35;transparent:true;emissive:#9fd8ff;emissiveIntensity:.35'},F);
   for(let r=0;r<4;r++){E('a-box',{position:`0 ${.35+r*.42} -.1`,width:1.15,height:.02,depth:.5,color:'#999'},F);for(let k=0;k<7;k++)E('a-cylinder',{position:`${-.48+k*.16} ${.46+r*.42} -.15`,radius:.035,height:.2,'segments-radial':8,material:`color:${r<2?'#2e9a4a':'#5a2c0c'};opacity:.9;transparent:true;roughness:.15`},F);}
   E('a-entity',{position:'0 2.2 -.37',rotation:'0 180 0',ktext:hand('시원한 소주 · 맥주',{c:'#fff',bg:'#1040a0',s:56,w:1.4})},F);
-  E('a-entity',{position:'0 1.2 -.9',light:`type:point;color:#bfe8ff;intensity:${IS_MOBILE?0:.6};distance:3`},F);
+  if(!IS_MOBILE)E('a-entity',{position:'0 1.2 -.9',light:`type:point;color:#bfe8ff;intensity:.6;distance:3`},F);
   OBSTACLES.push({x0:-1.4,x1:0,z0:21.6,z1:22.4});window.FRIDGE={x:-.7,z:21.5};window.COOK={x:0.8,z:16.0};}
  // 플라스틱 빨간 테이블 + 목욕탕 의자
  const tables=[[-7.6,16.4],[-3,16.4],[-7.6,20.2],[-3,20.2],[2.2,19.6]];
@@ -832,7 +833,7 @@ shopGuy(20.5,'통닭 아저씨','#ececec','#f2f2ea','#ffffff','chicken');shopGuy
  E('a-box',{position:`${cx} .005 ${cz}`,width:L-.4,height:.01,depth:Wz-.4,material:'color:#5a1018;roughness:1'});
  [[16.85,18.15,.12],[18.15,T.x1-W,.24]].forEach(([a,b,h])=>E('a-box',{position:`${(a+b)/2} ${h/2} ${cz}`,width:b-a,height:h,depth:Wz-.4,material:'color:#6a1820;roughness:1'}));
  [T.z0+W+.03,T.z1-W-.03].forEach(z=>{for(let i=0;i<Math.floor((L-1)/.52);i++)E('a-box',{position:`${T.x0+.6+i*.52} 2.3 ${z}`,width:.3,height:4.4,depth:.06,material:'color:#9a1020;roughness:.8;emissive:#300008;emissiveIntensity:.4'});});
- for(let i=0;i<6;i++)E('a-entity',{position:`${T.x0+1.2+i*1.8} ${T.h-.3} ${cz}`,light:'type:point;color:#ffb070;intensity:.35;distance:5;decay:2'});
+ for(let i=0;i<3;i++)E('a-entity',{position:`${T.x0+1.2+.9+i*3.6} ${T.h-.3} ${cz}`,light:'type:point;color:#ffb070;intensity:.62;distance:6.5;decay:2'}); /* 6개 → 3개 (두 개씩 합침, 밝기·분위기 같게) */
  [-1,1].forEach(s=>{for(let i=0;i<6;i++)E('a-sphere',{position:`${T.x0+1+i*1.8} ${T.h-.15} ${cz+s*2.5}`,radius:.08,material:'color:#fff;emissive:#ffd090;emissiveIntensity:1'});});
  // 스크린 (상영 정보 캔버스 + 금테 + 무대 커튼)
  const cv=document.createElement('canvas');cv.width=1024;cv.height=576;const ctx=cv.getContext('2d');
@@ -869,7 +870,10 @@ shopGuy(20.5,'통닭 아저씨','#ececec','#f2f2ea','#ffffff','chicken');shopGuy
  [[D.z0-1.6,'#1a3a8a','영웅본색'],[D.z0-3.1,'#8a1a3a','E.T.'],[D.z1+1.6,'#2a6a2a','로보트 태권V'],[D.z1+3.1,'#6a3a10','007']].forEach(([z,c,t])=>{E('a-box',{position:`${fx-.03} 1.6 ${z}`,width:.04,height:1.5,depth:1.0,color:c});
   E('a-entity',{position:`${fx-.07} 1.6 ${z}`,rotation:'0 -90 0',ktext:hand(t,{c:'#fff',g:'#ffd060',s:56,w:.95})});});
  E('a-entity',{position:`${fx-.3} 2.35 ${(D.z0+D.z1)/2}`,rotation:'0 -90 0',ktext:hand('입장 무료 · 동시상영',{c:'#ffe070',g:'#ff3cac',s:44,w:2.2})});
- let t0=0;AFRAME.registerComponent('marq-blink',{tick(t){if(t-t0<350)return;t0=t;const on=Math.floor(t/350)%2;document.querySelectorAll('.marq').forEach((m,i)=>{const o=m.getObject3D('mesh');if(o)o.material.emissiveIntensity=(i+on)%2?1.2:.25;});}});
+ let t0=0;let marqEls=null,marqMats=null,marqReady=0; /* .marq 전구는 한 번만 찾아 두고 재사용 (350ms마다 문서 전체 검색 안 함) */
+ AFRAME.registerComponent('marq-blink',{tick(t){if(t-t0<350)return;t0=t;const on=Math.floor(t/350)%2;if(!marqEls){marqEls=Array.from(document.querySelectorAll('.marq'));marqMats=new Array(marqEls.length).fill(null);marqReady=0;}
+  if(marqReady<marqEls.length){marqReady=0;marqEls.forEach((m,i)=>{if(!marqMats[i]){const o=m.getObject3D('mesh');if(o)marqMats[i]=o.material;}if(marqMats[i])marqReady++;});}
+  for(let i=0;i<marqMats.length;i++){const m=marqMats[i];if(m)m.emissiveIntensity=(i+on)%2?1.2:.25;}}});
  document.querySelector('a-scene').setAttribute('marq-blink','');
  TH.obstacles.forEach(o=>OBSTACLES.push(o));
  {const h0=window.heightAt;window.heightAt=(x,z)=>{const f=TH.floorAt(x,z);return f!==null?f:h0(x,z);};}
@@ -913,14 +917,26 @@ window.createAlba=async function({home,roller=false}){
 };
 window.createAlba({home:[.2,18.4]});
 // ---------- 💝 후원 전광판 (나이트 뒷벽, 네온 스크롤) ----------
-(function donationTicker(){const W=2048,H=128,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
- const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace||tex.colorSpace;
+(function donationTicker(){const W=2048,H=128,DOT=8,COLS=W/DOT,ROWS=H/DOT;
+ /* LED 전광판: 예전엔 25fps 로 2048x128 캔버스를 매번 다시 그리고 GPU 로 올렸음.
+    이제는 글자가 바뀔 때만 '켜진 점 지도'(점 1개 = 1픽셀)를 만들어 한 번 올리고, 흐르는 건 셰이더 값(uShift)만 바꿈 → 텍스처 업로드 0, 점은 해상도와 무관하게 또렷 */
+ const PAL=['#ff3cac','#ffd23c','#3cd8ff','#7cff5c','#ff7a30'].map(c=>new THREE.Color(c));
+ const uni=THREE.UniformsUtils.merge([THREE.UniformsLib.fog,{uMask:{value:null},uPc:{value:COLS},uShift:{value:0},uK:{value:0},uFlash:{value:0},uPal:{value:PAL},uBg:{value:new THREE.Color('#0a0208')},uOff:{value:new THREE.Color('#2a0c1c')}}]);
+ const tickMat=new THREE.ShaderMaterial({uniforms:uni,toneMapped:false,fog:true, /* 예전 MeshBasicMaterial 처럼 안개 적용 */
+  vertexShader:'#include <fog_pars_vertex>\nvarying vec2 vUv;void main(){vUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mvPosition;\n#include <fog_vertex>\n}',
+  fragmentShader:'#include <fog_pars_fragment>\nuniform sampler2D uMask;uniform float uPc,uShift,uK,uFlash;uniform vec3 uPal[5];uniform vec3 uBg,uOff;varying vec2 vUv;\n'+
+  'void main(){vec2 p=vec2(vUv.x*'+W+'.0,(1.0-vUv.y)*'+H+'.0);vec2 cell=floor(p/'+DOT+'.0);vec2 d=p-(cell+0.5)*'+DOT+'.0;float dist=length(d);\n'+
+  ' float idx=mod(cell.x+uShift,uPc);float on=texture2D(uMask,vec2((idx+0.5)/uPc,(cell.y+0.5)/'+ROWS+'.0)).r;\n'+
+  ' float w=max(fwidth(p.x)*0.75,0.5);float r=mix(2.4,3.4,on);float a=1.0-smoothstep(r-w*0.5,r+w*0.5,dist);\n'+
+  ' vec3 onc=uFlash>0.5?vec3(1.0):uPal[int(mod(uK+floor(cell.x/40.0),5.0))];\n'+
+  ' gl_FragColor=vec4(mix(uBg,mix(uOff,onc,on),a),1.0);\n'+
+  ' #include <colorspace_fragment>\n #include <fog_fragment>\n}'});
  const boards=[];
  window.makeTickerBoard=(attrs,parent)=>{
   const board=E('a-entity',attrs,parent);
  E('a-box',{position:'0 0 -.04',width:11.4,height:1.15,depth:.06,material:'color:#0a0210;roughness:.6'},board);
  [[0,.6,11.5,.06],[0,-.6,11.5,.06],[-5.72,0,.06,1.26],[5.72,0,.06,1.26]].forEach(([px,py,w,h])=>E('a-box',{position:`${px} ${py} 0`,width:w,height:h,depth:.05,material:'color:#ff3cac;emissive:#ff3cac;emissiveIntensity:1.4'},board));
- const pl=E('a-plane',{position:'0 0 .005',width:11,height:11*H/W*1.4},board);pl.addEventListener('loaded',()=>{const m=pl.getObject3D('mesh');m.material=new THREE.MeshBasicMaterial({map:tex,toneMapped:false});});
+ const pl=E('a-plane',{position:'0 0 .005',width:11,height:11*H/W*1.4},board);pl.addEventListener('loaded',()=>{const m=pl.getObject3D('mesh');m.material=tickMat;});
   boards.push(board);return board;
  };
  const SZ=(window.STAGE&&STAGE.z1)||-11.82;
@@ -930,19 +946,25 @@ window.createAlba({home:[.2,18.4]});
   window.setRankVis&&window.setRankVis(!!(b&&b.rank!==false));
  };
  /* 일반 LED 전광판: 관리자가 넣은 글자가 LED 점(도트) 모양으로 흐르며 번쩍번쩍. 글자 없으면 기본 문구 */
- const FONT='"Malgun Gothic","Noto Sans KR",sans-serif',DEF='★ ERRDAY 7080 NIGHT ★ 오늘 밤도 신나게! ★';let text=DEF,tw=1,off=0,last=0;const GAP=320;
- const src=document.createElement('canvas');src.width=W;src.height=H;const sx=src.getContext('2d');
- const DOT=8,COLS=W/DOT,ROWS=H/DOT;const COLORS=['#ff3cac','#ffd23c','#3cd8ff','#7cff5c','#ff7a30'];
- const build=()=>{sx.font=`bold 100px ${FONT}`;tw=sx.measureText(text).width;};
- window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';text=window.TICKER_IDLE||DEF;build();off=0;};build();window.setDonations=()=>{};
+ const FONT='"Malgun Gothic","Noto Sans KR",sans-serif',DEF='★ ERRDAY 7080 NIGHT ★ 오늘 밤도 신나게! ★';let text=DEF,tw=1,Pc=COLS,t0=0,lastT=0,lastCells=-1,lastK=-1,lastF=-1,maskTex=null;
+ const src=document.createElement('canvas');src.width=W;src.height=H;const sx=src.getContext('2d',{willReadFrequently:true});
+ const build=()=>{sx.font=`bold 100px ${FONT}`;tw=sx.measureText(text).width;
+  Pc=Math.max(COLS,Math.ceil((W+tw*.5)/DOT)); /* 한 바퀴 길이(칸 수) = 예전 W+글자폭/2 */
+  const PX=Pc*DOT,data=new Uint8Array(Pc*ROWS*4);
+  for(let s=0;s<PX;s+=W){sx.fillStyle='#000';sx.fillRect(0,0,W,H);sx.font=`bold 100px ${FONT}`;sx.textBaseline='middle';sx.fillStyle='#fff';
+   for(const q of [0,-PX])sx.fillText(text,q-s,H/2+6);
+   const d=sx.getImageData(0,0,W,H).data,c0=s/DOT;
+   for(let c=0;c<COLS&&c0+c<Pc;c++)for(let r=0;r<ROWS;r++){const i=((r*DOT+DOT/2)*W+(c*DOT+DOT/2))*4;const o=(r*Pc+c0+c)*4;data[o]=d[i]>110?255:0;data[o+3]=255;}}
+  const tex=new THREE.DataTexture(data,Pc,ROWS,THREE.RGBAFormat);tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+  if(maskTex)maskTex.dispose();maskTex=tex;uni.uMask.value=tex;uni.uPc.value=Pc;lastCells=-1;window.TICKER_TEX=tex;};
+ window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';text=window.TICKER_IDLE||DEF;build();t0=lastT;};build();window.setDonations=()=>{};
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>build());
  window.TICKER_STATE=()=>({text});
- AFRAME.registerComponent('don-ticker',{tick(t){if(t-last<40)return;last=t;off+=6;const P=W+tw*.5;if(off>=P)off-=P; /* 글자 절반쯤 왼쪽으로 사라졌을 때 첫 글자가 오른쪽에서 다시 나옴 */
-  sx.fillStyle='#000';sx.fillRect(0,0,W,H);sx.font=`bold 100px ${FONT}`;sx.textBaseline='middle';sx.fillStyle='#fff';const px=W-off;for(let q=px-(W+tw*.5);q<W;q+=W+tw*.5)if(q+tw>0)sx.fillText(text,q,H/2+6);
-  const d=sx.getImageData(0,0,W,H).data;const k=Math.floor(t/500),flash=Math.floor(t/120)%9===0; /* 가끔 번쩍 */
-  x.fillStyle='#0a0208';x.fillRect(0,0,W,H);
-  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){const i=((r*DOT+DOT/2)*W+(c*DOT+DOT/2))*4;const on=d[i]>110;
-   x.fillStyle=on?(flash?'#ffffff':COLORS[(k+Math.floor(c/40))%COLORS.length]):'#2a0c1c';x.beginPath();x.arc(c*DOT+DOT/2,r*DOT+DOT/2,on?3.4:2.4,0,6.283);x.fill();}
-  tex.needsUpdate=true;}});
+ AFRAME.registerComponent('don-ticker',{tick(t){lastT=t;
+  const cells=Math.floor((t-t0)*.015); /* 초당 15칸 (예전과 거의 같은 속도), 칸 단위로 움직여서 LED 점 느낌 유지 */
+  if(cells!==lastCells){lastCells=cells;uni.uShift.value=(((cells-COLS)%Pc)+Pc)%Pc;}
+  const k=Math.floor(t/500)%5,fl=Math.floor(t/120)%9===0?1:0; /* 색 돌아가기·가끔 번쩍 */
+  if(k!==lastK){lastK=k;uni.uK.value=k;}if(fl!==lastF){lastF=fl;uni.uFlash.value=fl;}}});
  document.querySelector('a-scene').setAttribute('don-ticker','');})();
 (function rankingBoard(){const W=1024,H=1024,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace||tex.colorSpace;const FONT='"Malgun Gothic","Noto Sans KR",sans-serif';
@@ -983,7 +1005,7 @@ window.createAlba({home:[.2,18.4]});
  G.forEach((g,bi)=>{ E('a-cylinder',{position:'0 0 -.03',rotation:'90 0 0',radius:.52,height:.05,material:'color:#3a2410;roughness:.8'},g);
  const face=E('a-circle',{position:'0 0 .002',radius:.5,'segments':64},g);face.addEventListener('loaded',()=>{const m=face.getObject3D('mesh');m.material=new THREE.MeshBasicMaterial({map:tex});});
  E('a-entity',{position:'0 -.66 0',ktext:'value:🎯 DARTS '+(bi+1)+';color:#fff;glow:#ff3cac;size:70;width:1.4'},g);
- E('a-entity',{position:'0 2.25 1.5',light:'type:spot;angle:30;penumbra:.5;intensity:1.2;color:#fff3d0;distance:4',rotation:'-50 0 0'},g);
+ if(bi===1)E('a-entity',{position:'0 2.25 1.5',light:'type:point;intensity:2.4;color:#fff3d0;distance:6'},g); /* 다트판 위 스포트 3개 → 가운데 판 위 조명 1개 (판 얼굴은 조명 영향 없는 재질) */
  // 던지는 선 (바닥)
  E('a-box',{position:`${window.DARTS[bi].x-.2} .015 ${ZS[bi]}`,width:.05,height:.01,depth:1.2,material:'color:#ffd23c;emissive:#ffd23c;emissiveIntensity:.8'});
  });

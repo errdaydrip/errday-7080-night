@@ -18,7 +18,8 @@ const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한
 // 모바일 성능: 픽셀 비율 낮추기
 /* 모바일 화질: 예전엔 픽셀비율 1.25 고정 + 안티앨리어싱 꺼짐 → 깨져 보임. 이제 최대 2 로 시작하고 프레임이 떨어지면 자동으로 낮춤 */
 scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
- /* 글자 텍스처 선명하게: 비스듬히 봐도 덜 뭉개지게 최대 이방성 필터 */const AN=R.capabilities.getMaxAnisotropy?R.capabilities.getMaxAnisotropy():4;setInterval(()=>scene.object3D.traverse(o=>{const m=o.material,t=m&&m.map;if(t&&t.isCanvasTexture&&t.anisotropy!==AN){t.anisotropy=AN;t.needsUpdate=true;}}),1500);
+ /* 글자 텍스처 선명하게: 비스듬히 봐도 덜 뭉개지게 최대 이방성 필터 */const AN=R.capabilities.getMaxAnisotropy?R.capabilities.getMaxAnisotropy():4;window.MAX_AN=AN; /* 이후 만들어지는 글자 텍스처는 처음부터 최대 이방성으로 생성 */
+ const fixAniso=()=>scene.object3D.traverse(o=>{const m=o.material,t=m&&m.map;if(t&&t.isCanvasTexture&&t.anisotropy!==AN){t.anisotropy=AN;t.needsUpdate=true;}});fixAniso();document.addEventListener('models-ready',fixAniso,{once:true});window.fixAniso=fixAniso; /* 1.5초마다 장면 전체를 훑던 반복 제거 → 처음 한 번만 */
  if(!IS_MOBILE)return;const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=[MAXPR,1.75,1.5].filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i); /* 글자 흐림 방지: 최소 1.5 까지만 낮춤 */
  let lvl=+(localStorage.getItem('prLvl2')||0);if(!(lvl>=0&&lvl<STEPS.length))lvl=0;const apply=()=>{R.setPixelRatio(STEPS[lvl]);const s=scene.canvas;if(s)R.setSize(s.clientWidth,s.clientHeight,false);window.MOBILE_PR=STEPS[lvl];};apply();
  let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<3000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
@@ -34,7 +35,10 @@ function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gend
 let pv=null;function initPreview(){const cv=$('preview');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight('#fff',1.4));const dl=new THREE.DirectionalLight('#fff',1.6);dl.position.set(1,2,3);sc.add(dl);
  const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,.85,3.6);cm.lookAt(0,.75,0);pv={r,sc,cm,c:null,t:0};
- (function loop(){requestAnimationFrame(loop);if($('entry').classList.contains('hidden')||!pv.c)return;pv.t+=1/60;pv.c.root.rotation.y=Math.sin(pv.t*.8)*.6;animateChibi(pv.c,'idle',pv.t,{});r.render(sc,cm);})();}
+ const P=pv;(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
+/* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
+function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
+new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
 function updatePreview(){if(!pv)initPreview();if(pv.c)pv.sc.remove(pv.c.root);pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
 function syncOpts(){fillLook();renderHairs();$('nick').value=me.nick;document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
@@ -49,11 +53,13 @@ $('enter').onclick=()=>{if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enter
 // 앱(설치 모드)이 백그라운드에서 종료됐다 다시 열려도 이어서: 위치·자리·들고있는 것까지 localStorage 에 (6시간)
 const RESUME_MS=6*3600*1000;
 function lastState(){try{const v=JSON.parse(localStorage.getItem('lastState')||sessionStorage.getItem('lastState')||'null');return v&&Date.now()-v.t<RESUME_MS?v:null;}catch(e){return null;}}
-function saveState(){if(!joined||window.BYE)return;try{const p=rig.object3D.position,m=$('myAvatar');localStorage.setItem('lastState',JSON.stringify({t:Date.now(),worldVersion:5,pos:[p.x,p.y,p.z],rot:myYaw,seat:mySeat,rollerSkates:!!me.rollerSkates,carry:myCarry||null,drinks:(m._h&&m._h.drinks)||[]}));}catch(e){}}
-setInterval(saveState,1000);addEventListener('pagehide',saveState);addEventListener('freeze',saveState);
+let lastSaved='',lastSavedAt=0; /* 상태가 그대로면 디스크에 매초 다시 쓰지 않음 (바뀌었거나 30초 지났거나 강제일 때만) */
+function saveState(force){if(!joined||window.BYE)return;try{const p=rig.object3D.position,m=$('myAvatar');const body=JSON.stringify({worldVersion:5,pos:[p.x,p.y,p.z],rot:myYaw,seat:mySeat,rollerSkates:!!me.rollerSkates,carry:myCarry||null,drinks:(m._h&&m._h.drinks)||[]});const now=Date.now();if(force!==true&&body===lastSaved&&now-lastSavedAt<30000)return;lastSaved=body;lastSavedAt=now;localStorage.setItem('lastState',JSON.stringify({t:now,...JSON.parse(body)}));}catch(e){}}
+setInterval(()=>{if(!document.hidden)saveState();},1000);addEventListener('pagehide',()=>saveState(true));addEventListener('freeze',()=>saveState(true));
 // 돌아왔을 때: 소켓 즉시 재연결 + 음악 위치 다시 맞춤
 function wake(){if(!socket.connected)socket.connect();if(joined){setTimeout(()=>{applyMusic(true);},300);}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState();else wake();});addEventListener('pageshow',e=>{if(e.persisted)wake();});addEventListener('resume',wake);addEventListener('focus',wake);
+/* 다른 탭/화면 꺼짐: 3D 그리기만 멈춤 (소켓·음악은 그대로), 돌아오면 바로 재개 */
+let scenePausedByHidden=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){saveState(true);try{if(scene.isPlaying&&scene.pause){scene.pause();scenePausedByHidden=true;}}catch(e){}}else{if(scenePausedByHidden){scenePausedByHidden=false;try{scene.play();}catch(e){}}wake();}});addEventListener('pageshow',e=>{if(e.persisted)wake();});addEventListener('resume',wake);addEventListener('focus',wake);
 // 새로 열렸는데(앱이 OS에 의해 종료된 경우) 최근에 입장했었다면 입장 화면 없이 자동 입장
 function autoJoinOk(){try{const a=+localStorage.getItem('joinedAt')||0;return !!me.nick&&Date.now()-a<RESUME_MS&&!sessionStorage.getItem('noAuto');}catch(e){return false;}}
 if(autoJoinOk()){$('entry').classList.add('hidden');const tryAuto=()=>{if($('enter').disabled)return setTimeout(tryAuto,200);window.AUTO_JOIN=true;$('enter').onclick();};tryAuto();}
@@ -304,7 +310,7 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
  addEventListener('resize',burst);addEventListener('orientationchange',()=>setTimeout(burst,350));
  if(window.visualViewport)visualViewport.addEventListener('resize',burst);
  const sc0=document.querySelector('a-scene');if(sc0)sc0.addEventListener('rendererresize',pin);
- setInterval(update,500);setInterval(pin,400);
+ setInterval(()=>{if(!document.hidden)update();},500);setInterval(()=>{if(!document.hidden)pin();},400);
 })();
 
 /* 모바일 채팅: 위쪽은 전체 화면 높이의 32%에 고정, 아래는 자판 바로 위.
@@ -479,7 +485,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🏠 집으로 돌아가기',()=>
  return A;}
 let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);
  for(const [t,f,id,n] of A){const b=document.createElement(f?'button':'span');b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(f)b.addEventListener('click',e=>{e.stopPropagation();f();});else b.className='lbl';bar.appendChild(b);}}
-setInterval(()=>refreshAct(),200);
+setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------
 let music={playlist:[],index:-1,playing:false},offset=0,userGesture=false;const audio=$('audio');
 let muted=localStorage.getItem('muted')==='1',volume=+(localStorage.getItem('vol')||80);$('vol').value=volume;
@@ -576,7 +582,9 @@ $('ytForm').onsubmit=async e=>{e.preventDefault();const url=$('ytUrl').value.tri
  const j=await r.json();$('upMsg').textContent=r.ok?`✅ ${j.service} 인식 · ${j.added>1?j.added+'곡':'「'+(j.title||'')+'」'} 추가!`:(j.error||'실패');adminFail(r);if(r.ok)$('ytUrl').value='';};
 // 점프 버튼: 오른쪽 끝, 액션바 바로 위
 /* 모바일: 점프·달리기 버튼은 항상 같은 자리, 다른 버튼들은 달리기 버튼 위로 쌓임 */
-setInterval(()=>{const j=document.getElementById('jumpBtn'),a=document.getElementById('actBar'),rb=document.getElementById('runBtn');if(!j)return;j.style.bottom='';if(rb)rb.style.bottom='';
+/* 화면 크기·HUD 상태가 그대로면 매 200ms 마다 레이아웃을 강제로 다시 계산하지 않음 (1초에 한 번은 무조건 확인) */
+let btnSig='',btnTick=0;
+setInterval(()=>{if(document.hidden)return;const j=document.getElementById('jumpBtn'),a=document.getElementById('actBar'),rb=document.getElementById('runBtn');if(!j)return;const sig=innerWidth+'x'+innerHeight+'|'+document.body.className+'|'+$('hud').className+'|'+(a?a.childElementCount+a.className:'')+'|'+(rb?rb.className:'');if(sig===btnSig&&++btnTick%5)return;btnSig=sig;j.style.bottom='';if(rb)rb.style.bottom='';
  const mob=getComputedStyle(j).display!=='none';if(!mob){if(a){a.style.bottom='';a.style.right='';}return;}const jr=j.getBoundingClientRect();let top=jr.top;
  if(rb){rb.style.bottom=(innerHeight-jr.top+10)+'px';if(getComputedStyle(rb).display!=='none')top=rb.getBoundingClientRect().top;}
  if(a){a.style.bottom=(innerHeight-top+10)+'px';a.style.right=getComputedStyle(j).right;}},200);
