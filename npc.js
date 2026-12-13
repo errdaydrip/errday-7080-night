@@ -145,9 +145,12 @@ function tidy(s,nick){s=String(s||'').replace(/\r/g,'').split('\n').map(x=>x.tri
  const parts=s.match(/[^.!?~。]+[.!?~。]*\s*/g)||[s];s=human(parts.slice(0,2).join(''));return s.length>70?s.slice(0,70).trim():s;}
 function createAI(env,log){
  const cool={};let lastErr=null,lastOk=null,lastModel=null,disc=null,discAt=0,noThink=new Set();
- const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||5500;
+ const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||12000; /* 전체 제한(후보 여러 개 시도 포함) */
  const GBASE='https://generativelanguage.googleapis.com/v1beta/models';
- async function post(url,body,headers,signal){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal});const j=await r.json().catch(()=>({}));return {status:r.status,j};}
+ const PER=+env.NPC_AI_MODEL_TIMEOUT_MS||4500; /* 모델 하나가 느리면 그 모델만 포기하고 다음 후보로 */
+ function sub(signal){const c=new AbortController();const t=setTimeout(()=>c.abort(),PER);const f=()=>c.abort();if(signal){if(signal.aborted)c.abort();else signal.addEventListener('abort',f,{once:true});}return {signal:c.signal,done(){clearTimeout(t);signal&&signal.removeEventListener('abort',f);}};}
+ const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
+ async function post(url,body,headers,signal){const sb=sub(signal);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});return {status:r.status,j};}finally{sb.done();}}
  const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
  // 기본 후보 모델(최신 flash 우선). GEMINI_MODEL 이 있으면 그것부터 시도
  const defaults=['gemini-3.8-flash','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'];
@@ -170,7 +173,8 @@ function createAI(env,log){
    while(queue.length){const m=queue.shift();if(tried.has(m))continue;tried.add(m);if(cool[m]&&Date.now()<cool[m]){if(cool[m+'_404'])got404=true;continue;}
     let think=thinks(m)&&!noThink.has(m);
     for(let k=0;k<2;k++){
-     const {status,j}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal);
+     let status,j;try{({status,j}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal));}
+     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr=m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;break;}throw e;} /* 이 모델만 느림 → 다음 후보 */
      if(status===200){const c=(j.candidates||[])[0]||{};const t=(c.content||{}).parts||[];const s=t.filter(p=>p&&!p.thought).map(p=>p.text||'').join('').trim();
       if(s){lastModel=m;lastErr=null;return s;}lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
      const msg=emsg(j);
