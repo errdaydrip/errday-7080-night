@@ -1030,11 +1030,13 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
       off.classList.add('hidden');
       frame.classList.remove('hidden');
       const src=frameSrc(live.videoId);
+      const pop=$('ytChatPop');if(pop){pop.href='https://www.youtube.com/live_chat?is_popout=1&v='+encodeURIComponent(live.videoId);pop.classList.remove('hidden');}
       if(loaded!==src){frame.src=src;loaded=src;} // 라이브가 켜지면 탭을 열기 전이라도 바로 불러옴
     }else{
       frame.classList.add('hidden');
       off.classList.remove('hidden');
       if(loaded){frame.removeAttribute('src');loaded='';}
+      const pop2=$('ytChatPop');if(pop2)pop2.classList.add('hidden');
     }
     const st=$('ytLiveStat');
     if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+(live.manual?'관리자 지정':'자동 감지')+' · '+live.videoId):('유튜브 라이브: 꺼짐 · 자동 감지 대기');
