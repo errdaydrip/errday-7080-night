@@ -369,3 +369,31 @@ body.chatStage.typing #hud #runBtn{display:block!important}
  #hud #chat.half #ytChatPop{font-size:11px;margin-top:2px}
 }
 @media (max-width:700px),(pointer:coarse){#chatHalfBtn{display:none!important}}
+
+/* 관리자 전용: NPC 구분 (하늘/청록색) */
+#userList .npcrow,.krow.npcrow{color:#5fe3ee}#userList .npcrow small,.krow.npcrow small{font-size:11px;opacity:.95}
+
+/* 모바일(관리자): 채팅 지우기는 글자 없이 🗑 아이콘만 → 탭·인원 버튼·닫기가 한 줄에 겹치지 않게 */
+#chatClear .ccm{display:none}
+@media (max-width:700px),(pointer:coarse){
+ #chatClear .ccd{display:none}#chatClear .ccm{display:inline}
+ #hud #chat #chatTitle{flex-wrap:nowrap;gap:4px;min-width:0}
+ #hud #chat #chatTitle #chatClear{margin-left:0;flex:0 0 auto;padding:2px 6px;font-size:13px;line-height:1.3;min-width:0;white-space:nowrap}
+ #hud #chat #chatTitle #onlineCnt{flex:0 0 auto;white-space:nowrap;font-size:12px;padding:1px 4px;margin:0}
+ #hud #chat #chatTitle #chatTabs{flex:1 1 0;min-width:0;overflow:hidden}
+ #hud #chat #chatTitle .chatTab{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:4px 6px}
+ #hud #chat #chatTitle #chatClose{flex:0 0 auto;margin-left:0;width:30px}
+}
+@media (max-width:420px){
+ #hud #chat #chatTitle{gap:3px}
+ #hud #chat #chatTitle .chatTab{font-size:11px;padding:4px 5px}
+ #hud #chat #chatTitle #onlineCnt{font-size:11px;padding:1px 3px}
+ #hud #chat #chatTitle #chatClear{padding:2px 5px}
+ #hud #chat #chatTitle #chatClose{width:26px}
+}
+@media (max-width:350px){
+ #hud #chat #chatTitle .chatTab{font-size:10px;padding:4px 4px;letter-spacing:-.3px}
+ #hud #chat #chatTitle #onlineCnt{font-size:10px;padding:1px 2px}
+ #hud #chat #chatTitle #chatClear{padding:2px 4px;font-size:12px}
+ #hud #chat #chatTitle #chatClose{width:22px}
+}

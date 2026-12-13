@@ -6,7 +6,7 @@ const N=require('../npc.js');const LOOKS=require('../public/looks.js');
 const PORT=+(process.env.NPC_TEST_PORT||(+(process.env.PORT||8080)+37));const base='http://127.0.0.1:'+PORT;
 const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const env={...process.env,PORT:String(PORT),NPC_REPLY_MS:'150-300',NPC_INIT_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_TIME_SCALE:'0.25',NPC_ZONE_MS:'4000',ALBA_SPEED:'8',ALBA_PICK_MS:'200',ALBA_PLACE_MS:'200',NPC_ALWAYS_REPLY:'1',GRACE_MS:'800',WAITER_OFF:'1',YT_LIVE_OFF:'1',TICKER_OFF:'1',STATE_FILE:path.join(os.tmpdir(),'errday-npc-test-'+Date.now()+'.json')};
+const env={...process.env,PORT:String(PORT),NPC_REPLY_MS:'150-300',NPC_INIT_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_TIME_SCALE:'0.25',NPC_ZONE_MS:'4000',ALBA_SPEED:'8',ALBA_PICK_MS:'200',ALBA_PLACE_MS:'200',NPC_ALWAYS_REPLY:'1',NPC_ID_PREFIX:'npc_',GRACE_MS:'800',WAITER_OFF:'1',YT_LIVE_OFF:'1',TICKER_OFF:'1',STATE_FILE:path.join(os.tmpdir(),'errday-npc-test-'+Date.now()+'.json')};
 delete env.NPC_OFF;delete env.GEMINI_API_KEY;delete env.GROQ_API_KEY;
 const srv=spawn('node',['server.js'],{cwd:path.join(__dirname,'..'),env,stdio:'ignore'});
 const HEX=/^#[0-9a-fA-F]{6}$/;
@@ -39,12 +39,18 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  ok(N.cleanSong('조용필 - 단발머리 (Official Audio) [HD]')==='조용필 - 단발머리','cleanSong strips tags');
  ok(N.tidy('밤도깨비: "안녕! 반가워요. 오늘 좋네. 셋째"','밤도깨비')==='안녕 반가워요','tidy keeps 1-2 sentences, strips name label');
 
- {const mm=(t,n)=>!!N.matchNick(t,n);
-  ok(['하늘님','사랑님','하늘아 뭐해','사랑씨 ㅎㅇ','하늘사랑','하늘사랑님','저기 하늘님~','사랑아','하늘형'].every(t=>mm(t,'하늘사랑')),'nick match: 하늘사랑 ← 하늘님 / 사랑님 / 하늘아 / 사랑씨 / 풀닉네임');
+ {const mm=(t,n)=>!!N.matchNick(t,n),st=(t,n)=>{const m=N.matchNick(t,n);return !!m&&!m.weak;},wk=(t,n)=>{const m=N.matchNick(t,n);return !!m&&!!m.weak;};
+  ok(['하늘님','사랑님','하늘아 뭐해','사랑씨 ㅎㅇ','하늘사랑','하늘사랑님','저기 하늘님~','사랑아','하늘형'].every(t=>st(t,'하늘사랑')),'nick match: 하늘사랑 ← 하늘님 / 사랑님 / 하늘아 / 사랑씨 / 풀닉네임');
   ok(N.matchNick('하늘사랑님','하늘사랑').score>N.matchNick('하늘님','하늘사랑').score,'full nickname outranks partial nickname');
-  ok(['하늘아래','사랑해요','사랑이','하늘 좋다','사랑 노래','사랑하는'].every(t=>!mm(t,'하늘사랑')),'nick match: ordinary words (하늘아래, 사랑해요 ...) do not trigger 하늘사랑');
-  ok(mm('포차님','포차단골')&&mm('단골님','포차단골')&&!mm('포차에서 한잔','포차단골')&&!mm('포차 가자','포차단골')&&!mm('단골이라서','포차단골')&&!mm('우리단골님','포차단골'),'nick match: 포차님/단골님 → 포차단골, but 포차에서/포차 가자 do not');
-  ok(mm('노가리님','노가리23')&&mm('순이님','순이')&&!mm('안녕하세요','순이'),'nick match: trailing digits ignored, 2-char nick needs full name');}
+  ok(['하늘아래','사랑해요','사랑하는','하늘아래서 놀자'].every(t=>!mm(t,'하늘사랑')),'nick match: words that merely contain the piece (하늘아래, 사랑해요 ...) do not trigger 하늘사랑');
+  // ~님 없이도: 풀닉은 문장 어디서나, 부분닉은 문장 시작/끝·공백·조사로 끊기면 인정
+  ok(['하늘사랑 뭐해','야 하늘사랑 어디야','노래 틀어줘 하늘사랑'].every(t=>st(t,'하늘사랑')),'nick match: full nickname without 님 anywhere in the sentence');
+  ok(st('하늘 어디야','하늘사랑')&&st('사랑 노래 추천 좀','하늘사랑')&&st('하늘 뭐해?','하늘사랑'),'nick match: 하늘 어디야 / 사랑 노래 추천 좀 → called (piece at sentence start + question)');
+  ok(wk('오늘 하늘 좋다','하늘사랑')&&wk('사랑이 뭐길래','하늘사랑')&&wk('하늘은 맑네','하늘사랑'),'nick match: common-word pieces mid-sentence/with particle are WEAK (only near NPC answers)');
+  ok(st('노가리는 뭐함','노가리23')&&st('노가리랑 놀자','노가리23')&&st('이대리한테 물어봐','이대리')&&st('최사장님 안녕','최사장님')&&!mm('이대리','순이'),'nick match: particles 은/는/랑/한테 recognised');
+  ok(st('포차님','포차단골')&&st('단골님','포차단골')&&!mm('포차에서 한잔','포차단골')&&!mm('우리단골님','포차단골')&&!mm('단골이라서','포차단골'),'nick match: 포차님/단골님 → 포차단골, but 포차에서 / 우리단골님 / 단골이라서 do not');
+  ok(wk('포차 가자','포차단골')&&wk('오늘 포차 갈까','포차단골'),'nick match: 포차 가자 is only a WEAK match (common word)');
+  ok(mm('노가리님','노가리23')&&mm('순이님','순이')&&!mm('안녕하세요','순이')&&!mm('순이익 올랐네','순이'),'nick match: trailing digits ignored, 2-char nick needs full name');}
  ok(new Set(N.NICKS).size===N.NICKS.length&&N.NICKS.length>=60,'60+ unique nicknames ('+N.NICKS.length+')');
  const tok=(await (await fetch(base+'/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:'6651'})})).json()).token;
  ok(await waitFor(async()=>(await health()).npc.activeCount===5,10000,300),'no humans: 5 NPCs already in the world');

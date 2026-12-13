@@ -408,7 +408,10 @@ function chatInTrimLen(){const el=$('chatIn');const t=chatInText();if(t.length>C
 $('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit('chat',t);chatInSet('');};
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
-socket.on('online',n=>{const e=document.getElementById('onlineCnt');if(e)e.textContent='👥 '+n+'명';});
+let npcSet=new Set(),lastOnlineN=0;const npcSuffix=()=>adminToken&&npcSet.size?' (NPC '+npcSet.size+')':'';
+const paintOnline=()=>{const e=document.getElementById('onlineCnt');if(e)e.textContent='👥 '+lastOnlineN+'명'+npcSuffix();};
+socket.on('online',n=>{lastOnlineN=n;paintOnline();});
+socket.on('npcIds',a=>{if(!adminToken)return;npcSet=new Set(Array.isArray(a)?a:[]);paintOnline();}); /* 관리자에게만 오는 NPC 목록 */
 // ---------- 네트워크 ----------
 socket.on('init',d=>{myId=d.id;clearOthers();for(const id in d.players)upsertOther({id,...d.players[id]});setMusic(d.music);if(joined){saveState();socket.emit('join',{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){joined=false;nickErr(r.error);}});}});
 socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);return;}if(!others[old])return;others[id]=others[old];delete others[old];});
@@ -659,7 +662,7 @@ $('cleanBtn').onclick=()=>{if(!adminToken)return;socket.emit('adminCleanup',admi
 // 관리자 강퇴
 let kickedOut=false;socket.on('kicked',k=>{kickedOut=true;localStorage.removeItem('joinedAt');socket.io.opts.reconnection=false;socket.io.reconnection(false);const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:20px';d.innerHTML='🚫 관리자에 의해 강퇴되었습니다<br><small style="color:#aaa">'+((k&&k.min)||10)+'분 후에 다시 들어올 수 있어요</small>';document.body.appendChild(d);});
 function doKick(id,nick){if(!adminToken||!id)return;if(id===myId){alert('자기 자신은 강퇴할 수 없어요');return;}if(!confirm(nick+' 님을 강퇴할까요? (10분간 재입장 차단)'))return;socket.emit('adminKick',{token:adminToken,id},r=>{if(!(r&&r.ok))sys('강퇴 실패: '+((r&&r.error)||'오류'));loadKickList();});}
-function loadKickList(){const box=$('kickList');if(!box)return;if(!adminToken){box.innerHTML='';return;}socket.emit('adminList',adminToken,r=>{if(!r||!r.ok){box.innerHTML='';return;}box.innerHTML='<b>👥 접속자 ('+r.list.length+')</b>'+r.list.map(p=>`<div class="krow">${esc(p.nick)}${p.id===r.me?' <small>(나)</small>':` <button data-kick="${esc(p.id)}" data-kn="${esc(p.nick)}">강퇴</button>`}</div>`).join('');});}
+function loadKickList(){const box=$('kickList');if(!box)return;if(!adminToken){box.innerHTML='';return;}socket.emit('adminList',adminToken,r=>{if(!r||!r.ok){box.innerHTML='';return;}box.innerHTML='<b>👥 접속자 ('+r.list.length+(r.list.some(p=>p.npc)?', NPC '+r.list.filter(p=>p.npc).length:'')+')</b>'+r.list.map(p=>`<div class="krow${p.npc?' npcrow':''}">${p.npc?'<small>🤖</small> '+esc(String(p.nick).replace(/ 🤖$/,'')):esc(p.nick)}${p.id===r.me?' <small>(나)</small>':` <button data-kick="${esc(p.id)}" data-kn="${esc(p.nick)}">강퇴</button>`}</div>`).join('');});}
 (function(){const ac=$('adminCtl');const box=document.createElement('div');box.id='kickList';box.style.cssText='max-height:150px;overflow:auto;font-size:12px;margin-top:4px;width:100%';ac.appendChild(box);
  box.addEventListener('click',e=>{const b=e.target.closest('[data-kick]');if(b)doKick(b.dataset.kick,b.dataset.kn);});
  $('msgs').addEventListener('click',e=>{const b=e.target.closest('[data-kid]');if(b&&adminToken&&b.dataset.kid)doKick(b.dataset.kid,b.dataset.knick);});
@@ -892,8 +895,8 @@ function poolDraw(){const cv=document.getElementById('poolCv');if(!cv)return;con
   if(!(mob()&&$('hud').classList.contains('showChat'))){p.style.removeProperty('--ul-top');p.style.removeProperty('--ul-bot');return;}
   p.style.setProperty('--ul-top',Math.max(0,Math.round(t.getBoundingClientRect().bottom-cr.top+4))+'px');
   p.style.setProperty('--ul-bot',Math.max(0,Math.round(cr.bottom-f.getBoundingClientRect().top+4))+'px');};
- const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=[(me.nick||'손님')+' (나)',...Object.values(others).map(o=>o.data&&o.data.nick).filter(Boolean)];
-  p.querySelector('.ulb').innerHTML=L.map(n=>`<div>• ${esc(n)}</div>`).join('');p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`;place();};
+ const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=[{n:(me.nick||'손님')+' (나)'},...Object.entries(others).filter(([,o])=>o.data&&o.data.nick).map(([id,o])=>({n:o.data.nick,npc:!!adminToken&&npcSet.has(id)}))];
+  p.querySelector('.ulb').innerHTML=L.map(x=>x.npc?`<div class="npcrow">• <small>🤖</small> ${esc(x.n)}</div>`:`<div>• ${esc(x.n)}</div>`).join('');const nc=L.filter(x=>x.npc).length;p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`+(adminToken&&nc?` (NPC ${nc})`:'');place();};
  const isOpen=()=>{const p=document.getElementById('userList');return !!(p&&p.classList.contains('open'));};
  const close=()=>{const p=document.getElementById('userList');if(p)p.classList.remove('open');clearInterval(tmr);tmr=null;oc.setAttribute('aria-expanded','false');};
  const open=()=>{let p=document.getElementById('userList');if(!p){p=document.createElement('div');p.id='userList';p.innerHTML='<div class="ulh"><span></span><button type="button">✕</button></div><div class="ulb"></div>';
@@ -993,14 +996,14 @@ function syncAdminAccess(){
  const token=adminToken;adminAccessPending=!!token;
  socket.timeout(5000).emit('adminAccess',token,(err,r)=>{
   if(token!==adminToken)return;
-  adminAccess=!!(!err&&r&&r.ok);adminAccessPending=false;
+  adminAccess=!!(!err&&r&&r.ok);adminAccessPending=false;if(!adminAccess){npcSet=new Set();paintOnline();}
   if(!adminAccess&&adminToken){adminToken=null;sessionStorage.removeItem('adminToken');renderMusic();}
   setClubDoor(window.CLUB_OPEN,false);
   window.setRollerDoorVis&&window.setRollerDoorVis(window.ROLLER_OPEN||adminAccess,!window.ROLLER_OPEN);refreshAct(true);
  });
 }
 socket.on('connect',syncAdminAccess);
-socket.on('disconnect',()=>{adminAccess=false;adminAccessPending=!!adminToken;});
+socket.on('disconnect',()=>{adminAccess=false;adminAccessPending=!!adminToken;npcSet=new Set();paintOnline();});
 socket.on('accessPosition',d=>{mySeat=null;socket.emit('seat',null);applyRollerPosition(d);});
 socket.on('rollerPosition',d=>applyRollerPosition(d));
 socket.on('rollerDoor',d=>{

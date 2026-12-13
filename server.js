@@ -111,6 +111,10 @@ const state=()=>{if(!liveMusicOn)advance(music,durOf,Date.now(),nextIndex);retur
 function broadcastMusic(){if(!music.playlist.length)setTimeout(ensureDefault,0);io.emit('music',state());save();schedule();}
 function pub(){const o={};for(const id in players){const {cid,seen,joinedAt,lastDrink,lastServe,lastAct,lastEat,gone,timer,isNpc,...r}=players[id];o[id]=r;}return o;}
 function nickTaken(n,cid,sid){n=n.trim().toLowerCase();for(const id in players){const q=players[id];if(q.isNpc)continue;if(id!==sid&&q.cid!==cid&&q.nick.trim().toLowerCase()===n)return true;}return false;}
+// 관리자 인증된 소켓에만 NPC id 목록을 보냄 (일반 클라이언트에는 NPC 여부가 절대 가지 않음)
+const npcIdList=()=>Object.keys(players).filter(id=>players[id].isNpc&&!players[id].gone);
+function sendNpcIds(sock){if(sock&&isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',npcIdList());}
+function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets.sockets)if(isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',ids);}
 let lastOnline=-1;function online(){let n=0;for(const id in players)if(!players[id].gone)n++;return n;}
 function bcOnline(force){const n=online();if(force||n!==lastOnline){lastOnline=n;io.emit('online',n);}}
 setInterval(()=>bcOnline(false),1000).unref();
@@ -294,7 +298,7 @@ const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k
  canOrder:tb=>{if(!tables[tb]||!/^[YR]/.test(tb))return false;const w=albaWorkers[tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
  order:(id,nick,tb,kind)=>{if(!npcTable.canOrder(tb)||!npcTable.menu(tb).includes(kind))return false;const venue=tb[0]==='R'?'roller':'pocha',w=albaWorkers[venue];w.queue.push({id:++albaSeq,by:id,nick,table:tb,kind});if(venue==='pocha')io.emit('albaQueue',w.queue.length);albaNext(venue);return true;},
  consume:(id,tb,kind,use)=>{if(!tables[tb]||!tables[tb].items.some(i=>i&&i.k===kind))return false;if(use&&!useItem(tb,kind))return false;if(FOODS.includes(kind))io.emit('eat',{id,kind});else io.emit('drink',{id,type:kind});return true;}};
-npc=require('./npc').create({io,players,dirty,look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
+npc=require('./npc').create({io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
 if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 io.on('connection',s=>{
  rollerSocial.attach(s);
@@ -317,12 +321,12 @@ io.on('connection',s=>{
   const j=()=>(Math.random()+Math.random()+Math.random()-1.5)*.17; /* 손떨림 크게 */x+=j();y+=j();const r=DG.throwDart(g,s.id,x,y,pl.nick);
   if(r.done){dartRecs[b].push({nick:r.done.nick,score:r.done.score,rounds:g.rounds,t:Date.now()});dartRecs[b].sort((p,q)=>q.score-p.score||p.t-q.t);dartRecs[b].length=Math.min(dartRecs[b].length,10);const k=`${r.done.nick} (${g.rounds}R)`;dartWins[k]=Math.max(dartWins[k]||0,r.done.score);} /* 랭킹 = 하이스코어(8라운드 합계) 최고점 */dartEmit(b,{hit:{x,y,...r.hit,id:s.id,nick:pl.nick,bust:!!r.bust,win:!!r.win}});ack({ok:true,hit:r.hit,me:r.me,done:r.done});});
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
-  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
+  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();broadcastNpcIds();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
   bans.push({cid:pl.cid,ip:so?ipOf(so):pl.ip,nick:pl.nick,until:Date.now()+BAN_MS});clearTimeout(pl.timer);delete players[id];dirty.delete(id);
   for(const oid in players)if(players[oid].cid===pl.cid){delete players[oid];io.emit('leave',oid);const o=io.sockets.sockets.get(oid);if(o){o.emit('kicked',{min:Math.round(BAN_MS/60000)});o.disconnect(true);}}
   if(so){so.emit('kicked',{min:Math.round(BAN_MS/60000)});setTimeout(()=>so.disconnect(true),200);}
   io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();ack({ok:true});});
- s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':'')}))});});
+ s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':''),npc:!!p.isNpc}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
  s.emit('init',{id:s.id,players:pub(),music:state()});s.emit('chatHistory',chatHist);
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
@@ -372,6 +376,7 @@ io.on('connection',s=>{
   s.data.adminToken=isAdmin(token)?token:null;
   const pl=players[s.id];if(!s.data.adminToken&&!clubOpen&&pl&&pl.pos[2]<12)ejectClubPlayer(s.id);
   if(typeof ack==='function')ack({ok:!!s.data.adminToken});
+  if(s.data.adminToken)sendNpcIds(s);
  });
  s.on('move',m=>{
   const pl=players[s.id];
