@@ -37,14 +37,15 @@ function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me
 $('skins').innerHTML=SKINS.map(c=>`<span class="swatch sk" data-v="${c}" style="background:${c}"></span>`).join('');
 function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gender==='f'?'f':'m']).map(([k,v])=>`<button class="opt s${me.style===k?' sel':''}" data-v="${k}">${v}</button>`).join('');}
 // 미리보기 (작은 3D 캔버스)
-let pv=null;function initPreview(){const cv=$('preview');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
+let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)throw new Error('no webgl');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cv.style.visibility='hidden';},false);cv.addEventListener('webglcontextrestored',()=>{cv.style.visibility='';},false); /* 미리보기가 끊기면 하얀 원 대신 숨김 */r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight('#fff',1.4));const dl=new THREE.DirectionalLight('#fff',1.6);dl.position.set(1,2,3);sc.add(dl);
  const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,.85,3.6);cm.lookAt(0,.75,0);pv={r,sc,cm,c:null,t:0};
  const P=pv;(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
 /* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
 function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
-function updatePreview(){if(!pv)initPreview();if(pv.c)pv.sc.remove(pv.c.root);pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
+function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)pv.sc.remove(pv.c.root);pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
 function syncOpts(){fillLook();renderHairs();$('nick').value=me.nick;document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
@@ -87,30 +88,38 @@ $('chatIn').addEventListener('focus',()=>{$('hud').classList.add('showChat');$('
 const _bx=new THREE.Box3(),_v=new THREE.Vector3();
 function labelLayer(){let L=document.getElementById('labelLayer');if(!L){L=document.createElement('div');L.id='labelLayer';L.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden';document.body.appendChild(L);}return L;}
 const _lp=new THREE.Vector3();
+/* 이름표 위치 계산: 예전엔 이름표마다 매 프레임 화면 크기를 다시 재서(강제 레이아웃) 사람·NPC 가 많을수록 버벅임 → 0.5초마다 한 번만 재고, 위치가 그대로면 안 건드림 */
+let _cvR=null,_cvRT=0,_cvRC=null;function cvRect(cv){const n=performance.now();if(!_cvR||_cvRC!==cv||n-_cvRT>500){_cvR=cv.getBoundingClientRect();_cvRT=n;_cvRC=cv;}return _cvR;}addEventListener('resize',()=>{_cvR=null;});
 AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.div=document.createElement('div');d.className='nameLabel';
   d.style.cssText='position:absolute;left:0;top:0;transform:translate(-50%,-100%);color:#fff;font:bold 14px "Malgun Gothic",sans-serif;white-space:nowrap;text-shadow:0 0 6px #ff3cac,0 0 3px #ff3cac,0 1px 2px #000;will-change:transform';
   d.textContent=this.el.dataset.nick||'';labelLayer().appendChild(d);},
  remove(){this.div.remove();},
  tick(){const m=this.el.getObject3D('mesh');if(m)m.visible=false;const sc=this.el.sceneEl,cam=sc.camera,cv=sc.canvas;
-  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cv.getBoundingClientRect();
-   if(_lp.z<1&&_lp.z>-1){this.div.style.display='';this.div.style.transform=`translate(${r.left+(_lp.x+1)/2*r.width}px,${r.top+(1-_lp.y)/2*r.height}px) translate(-50%,-100%)`;}else this.div.style.display='none';}
-  else this.div.style.display='none';
+  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cvRect(cv);
+   if(_lp.z<1&&_lp.z>-1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
+  else if(this._d!=='none'){this._d='none';this.div.style.display='none';}
   const root=this.el.parentNode,h=root&&root._h;if(!h||!h.root)return;
- if(this.n++%6===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
+ if(root.object3D.visible===false)return; /* 안 그리는 사람은 키 계산도 쉼 */
+ if(this.n++%30===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
   const s=root.object3D.getWorldScale(new THREE.Vector3()).y||1;this.y=(_bx.max.y-ry)/s+.22;}}
  const p=this.el.object3D.position;p.y+=(this.y-p.y)*.3;const b=root.querySelector('.bubble');if(b)b.object3D.position.y=p.y+.36;}});
 // ---------- 아바타 (CC0 3D 모델) ----------
 async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root._h.dispose();root._h=null;}
  root.querySelectorAll('.tag,.bubble').forEach(e=>e.remove());const token=root._tok=Math.random();
  const tag=document.createElement('a-entity');tag.classList.add('tag');tag.setAttribute('position','0 1.78 0');tag.setAttribute('billboard','');
- tag.setAttribute('ktext',`value:${(p.nick||'').replace(/;/g,' ')};color:#fff;glow:#ff3cac;size:40;width:.9;top:true`);tag.dataset.nick=p.nick||'';tag.setAttribute('tag-follow','');root.appendChild(tag);
+ tag.dataset.nick=p.nick||'';tag.setAttribute('tag-follow','');root.appendChild(tag);
  const bub=document.createElement('a-entity');bub.classList.add('bubble');bub.setAttribute('position','0 2.12 0');bub.setAttribute('billboard','');bub.setAttribute('visible',false);root.appendChild(bub);
  const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
 function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
-AFRAME.registerComponent('others-lerp',{tick(){for(const id in others){const o=others[id],p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
+/* 휴대폰 그래픽 부담 줄이기: 가까운 사람 최대 6명, 20m 안쪽만 그림 (데이터·채팅은 모두 그대로, 서버는 차별 없음) */
+const CULL=IS_MOBILE?{max:6,dist:20,at:0}:{max:14,dist:30,at:0}; /* PC: 30m 안 가까운 14명 */window.CULL=CULL;
+function cullOthers(){const rp=rig.object3D.position,L=[];for(const id in others){const o=others[id],p=o.el.object3D.position;L.push([Math.hypot(p.x-rp.x,p.z-rp.z),o]);}L.sort((a,b)=>a[0]-b[0]);
+ L.forEach(([d,o],i)=>{const vis=i<CULL.max&&d<=CULL.dist;if(o.el.object3D.visible!==vis)o.el.object3D.visible=vis;if(o.el._h)o.el._h.culled=!vis;});}
+window.cullOthers=cullOthers;
+AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id],p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
  let r=o.rot-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
  const h=o.el._h;if(!h)continue;
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
@@ -455,12 +464,15 @@ socket.on('eat',({id,kind})=>{if(id===myId)return;const el=others[id]&&others[id
 function inBarZone(){const B=window.BAR_ZONE,p=rig.object3D.position;return !mySeat&&B&&p.x>=B.x0&&p.x<=B.x1&&p.z>=B.z0&&p.z<=B.z1;}
 const near=(o,r)=>{const p=rig.object3D.position;return o&&!mySeat&&Math.hypot(p.x-o.x,p.z-o.z)<r;};
 function nearTable(){const p=rig.object3D.position;let best=null,bd=1e9;for(const k in (window.POCHA_TABLES||{})){const [x,z,,r]=POCHA_TABLES[k],d=Math.hypot(p.x-x,p.z-z);if(d<(r||1.7)&&d<bd){bd=d;best=k;}}return best;}
-socket.on('glasses',g=>{GLASSES=g||{};for(const k in GLASS_EL)if(GLASSES[k]!==GLASS_EL[k].kind){GLASS_EL[k].parent.remove(GLASS_EL[k]);delete GLASS_EL[k];}
- for(const k in GLASSES)if(!GLASS_EL[k]){const s=SEATS.find(q=>q.id===k);if(!s)continue;const g3=(GLASSES[k]==='cocktail'?cocktailGlass:rockGlass)(new THREE.Group());g3.kind=GLASSES[k];g3.position.set(9.68,1.3,s.z);g3.scale.setScalar(1.6);scene.object3D.add(g3);GLASS_EL[k]=g3;}refreshAct(true);});
+socket.on('glasses',g=>{GLASSES=g||{};for(const k in GLASS_EL)if(GLASSES[k]!==GLASS_EL[k].kind){disposeObj(GLASS_EL[k]);delete GLASS_EL[k];}
+ for(const k in GLASSES)if(!GLASS_EL[k]){const s=SEATS.find(q=>q.id===k);if(!s)continue;const g3=shareProp((GLASSES[k]==='cocktail'?cocktailGlass:rockGlass)(new THREE.Group()));g3.kind=GLASSES[k];g3.position.set(9.68,1.3,s.z);g3.scale.setScalar(1.6);scene.object3D.add(g3);GLASS_EL[k]=g3;}refreshAct(true);});
 const SLOT=[[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22],[0,-.28],[0,.28],[-.28,0],[.28,0]];
 let TABLE_USES={};socket.on('tableUses',u=>{TABLE_USES=u||{};});
 function usesTxt(k){const t=myTable();const it=TABLE_ITEMS[t]||[],i=it.indexOf(k);const n=i<0?0:((TABLE_USES[t]||[])[i]||6);return n;}
-socket.on('table',t=>{TABLE_ITEMS=t||{};for(const k in TABLE_ITEMS){if(TABLE_EL[k])TABLE_EL[k].parent.remove(TABLE_EL[k]);const g=new THREE.Group(),c=(window.POCHA_TABLES||{})[k];if(!c)continue;g.position.set(c[0],c[2]||.7,c[1]);
+/* 포차 테이블 음식: 예전엔 누가 한 입 먹을 때마다(NPC 는 몇 초마다) 모든 테이블 음식을 새로 만들고 옛것은 그래픽 메모리에 남겨 둠 → 휴대폰 그래픽이 끊기던 주원인.
+   이제는 바뀐 테이블만 다시 만들고, 치운 것은 반납 */
+const TABLE_SIG={};
+socket.on('table',t=>{TABLE_ITEMS=t||{};for(const k in TABLE_ITEMS){const sig=JSON.stringify(TABLE_ITEMS[k]);if(TABLE_EL[k]&&TABLE_SIG[k]===sig)continue;TABLE_SIG[k]=sig;if(TABLE_EL[k]){disposeObj(TABLE_EL[k]);delete TABLE_EL[k];}const g=new THREE.Group(),c=(window.POCHA_TABLES||{})[k];if(!c)continue;g.position.set(c[0],c[2]||.7,c[1]);
  TABLE_ITEMS[k].forEach((it,i)=>{if(!it||!SLOT[i])return;const m=makeItem(it);m.position.set(SLOT[i][0],0,SLOT[i][1]);g.add(m);});scene.object3D.add(g);TABLE_EL[k]=g;}refreshAct(true);});
 socket.on('carry',({id,kind})=>{if(id===myId){myCarry=kind;const m=$('myAvatar');if(m._h)m._h.carry(kind);refreshAct(true);return;}const el=others[id]&&others[id].el;if(el&&el._h)el._h.carry(kind);});
 let myCarry=null;
@@ -952,7 +964,9 @@ function openRollerSelection(){
 }
 function closeRollerSelection(){
  rollerSelectOpen=false;rollerDraft=null;$('rollerSelect').classList.add('hidden');$('hud').classList.remove('hidden');
- if(rollerPreview)cancelAnimationFrame(rollerPreview.frame);
+ if(rollerPreview){cancelAnimationFrame(rollerPreview.frame);const P=rollerPreview;rollerPreview=null; /* 스케이트 미리보기 그래픽 연결 반납 (휴대폰은 연결이 여러 개면 부담) */
+  try{if(P.group)P.group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});P.renderer.dispose();P.renderer.forceContextLoss();}catch(e){}
+  const cv=$('rollerPreview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 }
 function renderRollerColours(){
  for(const [key,id] of [['skateBoot','rollerBootColours'],['skateWheel','rollerWheelColours'],['skateLace','rollerLaceColours']]){

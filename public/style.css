@@ -397,3 +397,6 @@ body.chatStage.typing #hud #runBtn{display:block!important}
  #hud #chat #chatTitle #chatClear{padding:2px 4px;font-size:12px}
  #hud #chat #chatTitle #chatClose{width:22px}
 }
+
+/* 그래픽(WebGL)을 못 쓰면 하얀 캔버스·깨진 아이콘 숨김 */
+body.noWebgl canvas.a-canvas,body.noWebgl #preview{visibility:hidden!important}

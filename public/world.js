@@ -21,7 +21,7 @@ AFRAME.registerComponent('ktext',{schema:{value:{default:''},color:{default:'#ff
   if(d.top)this.el.getObject3D('mesh').renderOrder=999;},
  remove(){const m=this.el.getObject3D('mesh');if(m){if(m.material){if(m.material.map)m.material.map.dispose();m.material.dispose();}if(m.geometry)m.geometry.dispose();}}}); /* 사라질 때 그래픽 메모리 반납 */
 AFRAME.registerComponent('cbubble',{schema:{value:{default:''}},
- update(){const S=3,FS=30*S,PAD=18*S,LH=FS*1.3,MAXW=420*S,F=`bold ${FS}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;const c=document.createElement('canvas'),x=c.getContext('2d');x.font=F;
+ update(){const S=IS_MOBILE?2:3,FS=30*S,PAD=18*S,LH=FS*1.3,MAXW=420*S,F=`bold ${FS}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;const c=document.createElement('canvas'),x=c.getContext('2d');x.font=F;
   const txt=this.data.value,lines=[];let cur='';for(const ch of Array.from(txt)){if(x.measureText(cur+ch).width>MAXW&&cur){lines.push(cur);cur=ch;}else cur+=ch;}if(cur)lines.push(cur);
   const tw=Math.max(...lines.map(l=>x.measureText(l).width),40*S),w=Math.ceil(tw+PAD*2),h=Math.ceil(lines.length*LH+PAD*1.4),tail=12*S;c.width=w;c.height=h+tail;x.font=F;
   x.fillStyle='#fff';x.beginPath();x.roundRect(0,0,w,h,Math.min(h/2,28*S));x.fill();x.beginPath();x.moveTo(w/2-tail,h-1);x.lineTo(w/2,h+tail);x.lineTo(w/2+tail,h-1);x.fill();
@@ -210,14 +210,29 @@ const SKIN_DEF='#f2c29a';
 window.OUTFIT_DEFAULTS={m:{basic:'#f5f5f5',suit:'#2b3352',disco:'#2fb8b0',hanbok:'#2f8f45',aerobic:'#ff2fa6'},f:{basic:'#f5f5f5',suit:'#9a9cc0',disco:'#2a3f9e',hanbok:'#e2525c',aerobic:'#ff2fa6'}};
 const RAINBOW=patTex((x,s)=>{const cs=['#ff3fa4','#ffe23a','#7ee83a','#2fa8ff','#ff8a1e'];const w=s/10;for(let i=0;i<10;i++){x.fillStyle=cs[i%5];x.fillRect(i*w,0,w,s);}},3,1);
 function aeroAccent(col){const c=new THREE.Color(col),h={};c.getHSL(h);return '#'+new THREE.Color().setHSL((h.h+.33)%1,.9,.58).getHexString();}
-function chibiMats(o){const T=(c,ex={})=>new THREE.MeshToonMaterial({color:c,gradientMap:TOON_GRAD,...ex});
- const shinyOf=(map,col)=>new THREE.MeshStandardMaterial({color:col||'#fff',map,metalness:.25,roughness:.35,emissive:new THREE.Color(col||'#fff').multiplyScalar(.35),emissiveMap:map});
- return {T,shinyOf,skin:T(o.skin||SKIN_DEF),eye:new THREE.MeshBasicMaterial({color:'#3b2516'}),hl:new THREE.MeshBasicMaterial({color:'#fff'}),
+/* 아바타 재질·모양 공유: 같은 색·같은 모양은 모든 아바타(사람·NPC)가 하나를 같이 씀 → 휴대폰 그래픽 메모리·업로드 크게 줄임 (화질 동일) */
+const MATCACHE=new Map();function shareMat(k,mk){let m=MATCACHE.get(k);if(!m){m=mk();m.userData.shared=true;MATCACHE.set(k,m);}return m;}
+const colKey=c=>{try{return new THREE.Color(c).getHexString();}catch(e){return String(c);}};
+const exKey=ex=>Object.keys(ex).sort().map(k=>k+':'+(ex[k]&&ex[k].isTexture?ex[k].uuid:String(ex[k]))).join(',');
+const SHARED_M={eye:shareMat('eye',()=>new THREE.MeshBasicMaterial({color:'#3b2516'})),hl:shareMat('hl',()=>new THREE.MeshBasicMaterial({color:'#fff'})),silver:shareMat('silver',()=>new THREE.MeshStandardMaterial({color:'#dfe3ea',metalness:.35,roughness:.3,emissive:'#6a6e78'}))};
+function chibiMats(o){const T=(c,ex={})=>shareMat('T'+colKey(c)+'|'+exKey(ex),()=>new THREE.MeshToonMaterial({color:c,gradientMap:TOON_GRAD,...ex}));
+ const shinyOf=(map,col)=>shareMat('S'+colKey(col||'#fff')+'|'+(map?map.uuid:''),()=>new THREE.MeshStandardMaterial({color:col||'#fff',map,metalness:.25,roughness:.35,emissive:new THREE.Color(col||'#fff').multiplyScalar(.35),emissiveMap:map}));
+ return {T,shinyOf,skin:T(o.skin||SKIN_DEF),eye:SHARED_M.eye,hl:SHARED_M.hl,
   white:T('#fbfbf7'),black:T('#1d1a1a'),brown:T('#5a3a22'),dbrown:T('#3a2416'),nose:T('#f08a5a'),
-  blush:new THREE.MeshBasicMaterial({color:'#ff9b8a',transparent:true,opacity:.35,depthWrite:false}),
-  silver:new THREE.MeshStandardMaterial({color:'#dfe3ea',metalness:.35,roughness:.3,emissive:'#6a6e78'}),
+  blush:new THREE.MeshBasicMaterial({color:'#ff9b8a',transparent:true,opacity:.35,depthWrite:false}), /* 볼터치는 사람마다 취하면 색이 바뀌므로 각자 */
+  silver:SHARED_M.silver,
   hair:T(o.dj?'#2a1a10':'#3b2417')};}
-const G={sph:(r,ws=28,hs=20)=>new THREE.SphereGeometry(r,ws,hs),cap:(r,l)=>new THREE.CapsuleGeometry(r,l,8,18),cyl:(a,b,h,s=28)=>new THREE.CylinderGeometry(a,b,h,s,1),box:(x,y,z)=>new THREE.BoxGeometry(x,y,z)};
+const SEG=IS_MOBILE?.6:1,sgN=(n,min)=>Math.max(min,Math.round(n*SEG)); /* 휴대폰: 둥근 몸통·머리 분할 수 60% (글자 선명도와 무관) */
+const G={sph:(r,ws=28,hs=20)=>new THREE.SphereGeometry(r,sgN(ws,8),sgN(hs,6)),cap:(r,l)=>new THREE.CapsuleGeometry(r,l,IS_MOBILE?5:8,IS_MOBILE?12:18),cyl:(a,b,h,s=28)=>new THREE.CylinderGeometry(a,b,h,sgN(s,8),1),box:(x,y,z)=>new THREE.BoxGeometry(x,y,z)};
+const GEOCACHE=new Map();window.AVATAR_SHARED={geo:GEOCACHE,mat:MATCACHE};
+/* 음식·술잔·들고 있는 물건: 같은 모양·같은 재질은 하나를 같이 쓰고, 치울 때는 공유 안 된 것만 그래픽 메모리 반납 */
+const PROPMAT=new Map();function shareMats(root){root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material))return;const m=o.material;if(m.userData.shared)return;
+ const k=[m.type,m.color&&m.color.getHexString(),m.opacity,m.transparent,m.roughness,m.metalness,m.emissive&&m.emissive.getHexString(),m.emissiveIntensity,m.side,m.depthWrite,m.map?m.map.uuid:'',m.toneMapped,m.gradientMap?1:0].join('|');
+ const s=PROPMAT.get(k);if(s){m.dispose();o.material=s;}else if(PROPMAT.size<300){m.userData.shared=true;PROPMAT.set(k,m);}});}
+function shareProp(g){if(g){shareGeos(g);shareMats(g);}return g;}
+function disposeObj(o){if(!o)return;if(o.parent)o.parent.remove(o);o.traverse(n=>{if(n.isMesh){if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m&&!m.userData.shared)m.dispose();});}});}
+window.disposeObj=disposeObj;window.shareProp=shareProp;window.AVATAR_SHARED.propMat=PROPMAT;
+function shareGeos(root){root.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.userData.shared||!o.geometry.parameters)return;const k=o.geometry.type+JSON.stringify(o.geometry.parameters);const s=GEOCACHE.get(k);if(s){o.geometry.dispose();o.geometry=s;}else if(GEOCACHE.size<700&&!/d.d{6,}/.test(k)){o.geometry.userData.shared=true;GEOCACHE.set(k,o.geometry);}});} /* 무작위 크기(소수점 긴 값)는 공유하지 않고 치울 때 반납, 공유 목록은 700개까지만 */
 function mesh(g,m,p=[0,0,0],s=null,r=null){const o=new THREE.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);if(r)o.rotation.set(...r);return o;}
 function makeChibi(opts){const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||!opts.top; // NPC 는 예전 한 가지 색 그대로
@@ -289,7 +304,7 @@ function makeChibi(opts){const M=chibiMats(opts),f=opts.gender==='f',st=['basic'
   [-1,1].forEach(s=>g.add(mesh(G.cyl(.07,.07,.02,20),new THREE.MeshStandardMaterial({color:'#111',metalness:1,roughness:.1}),[s*.11,0,0],null,[Math.PI/2,0,0])));g.add(mesh(G.box(.08,.015,.01),M.black));
   head.add(mesh(new THREE.TorusGeometry(.4,.025,8,24,Math.PI),M.black,[0,.3,0],null,[0,Math.PI/2,0]));
   [-1,1].forEach(s=>head.add(mesh(G.cyl(.09,.09,.07,20),new THREE.MeshStandardMaterial({color:'#ff3cac',emissive:'#ff3cac',emissiveIntensity:.5}),[s*.37,.25,0],null,[0,0,Math.PI/2])));}
- return {root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)};}
+ shareGeos(root);return {root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)};}
 function T2(M,c){return M.T(c);}
 function curls(head,H,pts,r){pts.forEach(([x,y,z,k=1])=>head.add(mesh(G.sph(r*k,18,14),H,[x,y,z])));}
 function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&(st==='suit'||st==='basic'))return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
@@ -410,7 +425,7 @@ function outfit(torso,hips,M,o){const f=o.gender==='f',st=o.style,col=o.col;
   torso.add(mesh(G.box(.012,.38,.012),M.silver,[0,.28,.155]));[-1,1].forEach(s=>torso.add(mesh(G.box(.06,.008,.01),M.silver,[s*.09,.18,.15],null,[0,0,s*.3])));}
  if(f&&st==='hanbok'){torso.add(mesh(G.box(.035,.18,.015),M.white,[-.03,.44,.15],null,[0,0,.65]));torso.add(mesh(G.box(.035,.14,.015),M.white,[.04,.43,.15],null,[0,0,-.65]));
   const gor=T2(M,'#7a2f8a');torso.add(mesh(G.box(.04,.34,.012),gor,[.03,.2,.21],null,[0,0,.1]));torso.add(mesh(G.box(.04,.28,.012),gor,[.07,.22,.208],null,[0,0,-.18]));torso.add(mesh(G.sph(.035),gor,[.04,.37,.2],[1.4,.8,.5]));
-  const chima=new THREE.Mesh(new THREE.CylinderGeometry(.2,.4,.7,36,1,true),T2(M,o.bcol||col));chima.material.side=THREE.DoubleSide;chima.position.y=-.05;hips.add(chima);
+  const chima=new THREE.Mesh(new THREE.CylinderGeometry(.2,.4,.7,36,1,true),M.T(o.bcol||col,{side:THREE.DoubleSide}));chima.position.y=-.05;hips.add(chima);
   hips.add(mesh(new THREE.CircleGeometry(.4,36),chima.material,[0,-.4,0],null,[Math.PI/2,0,0]));
   hips.add(mesh(G.cyl(.205,.205,.04),M.white,[0,.31,0]));}
 }
@@ -436,25 +451,25 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
 window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.object3D.add(c.root);let state='idle',t=Math.random()*10;
  const map={Idle_Loop:'idle',Walk_Loop:'walk',Sitting_Idle_Loop:'sit',Dance_Loop:'dance1',Dance_1:'dance1',Dance_2:'dance2',Dance_3:'dance3',Skate_Loop:'skate',Skate_Run:'skateRun',Skate_Jump:'skateJump'};
  const h={root:c.root,chibi:c,cur:null,play(name){this.cur=name;state=map[name]||'idle';},drinks:[],cup:null,dT:-1,
-  carry(kind){if(this.held){this.held.parent.remove(this.held);this.held=null;}this.carryKind=kind||null;if(kind){this.held=makeItem(kind,true);c.arms[0].children[0].add(this.held);}},
+  carry(kind){if(this.held){disposeObj(this.held);this.held=null;}this.carryKind=kind||null;if(kind){this.held=makeItem(kind,true);c.arms[0].children[0].add(this.held);}},
   setSkates(on){
    c.skatesOn=!!on;
    c.legs.forEach(l=>{
     const s=l.userData.skates;
-    if(on&&!s.roller){s.roller=makeRollerSkate(c.skateColours);s.roller.position.set(0,-.32,.035);l.add(s.roller);}
+    if(on&&!s.roller){s.roller=makeRollerSkate(c.skateColours);shareGeos(s.roller);s.roller.position.set(0,-.32,.035);l.add(s.roller);}
     if(s.roller)s.roller.visible=!!on;
     s.normalShoes.forEach(o=>o.visible=!on);
    });
   },
-  drink(type){if(this.cup){this.cup.parent.remove(this.cup);}this.cup=makeCup(type);c.arms[1].children[0].add(this.cup);this.dT=0;this.d0=performance.now();this.pouring=type==='pour';if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<1800000);this.drinks.push(n);},
+  drink(type){if(this.cup){disposeObj(this.cup);this.cup=null;}this.cup=makeCup(type);c.arms[1].children[0].add(this.cup);this.dT=0;this.d0=performance.now();this.pouring=type==='pour';if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<1800000);this.drinks.push(n);},
   mixer:{timeScale:1,update(dt){t+=dt*h.mixer.timeScale;animateChibi(c,state,t,opts);if(h.after)h.after(t,c);
    if(h.dT>=0){h.dT=(performance.now()-h.d0)/1000;const q=h.dT/2,r=q<.3?q/.3:q<.75?1:Math.max(0,1-(q-.75)/.25),e=r*r*(3-2*r);
     const a=c.arms[1];if(h.pouring){a.rotation.x=a.rotation.x*(1-e)-1.5*e;a.rotation.z=a.rotation.z*(1-e)+.5*e;if(h.cup)h.cup.rotation.x=e*1.6;c.head.rotation.x+=.2*e;}else{a.rotation.x=a.rotation.x*(1-e)-2.3*e;a.rotation.z=a.rotation.z*(1-e)+.35*e;c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}
-    if(q>=1){h.dT=-1;if(h.cup){h.cup.parent.remove(h.cup);h.cup=null;}}}
+    if(q>=1){h.dT=-1;if(h.cup){disposeObj(h.cup);h.cup=null;}}}
    const n=Date.now(),k=h.drinks.filter(x=>n-x<300000).length,lv=Math.min(1,Math.max(0,(k-2)/4));c.M.blush.opacity=.35+.5*lv;c.M.blush.color.set(lv>0?'#ff5a5a':'#ff9b8a');h.rosy=lv;
    if(!c.faceM){c.faceM=c.M.skin.clone();c.faceBase=c.faceM.color.clone();c.head.children.forEach(m=>{if(m.material===c.M.skin)m.material=c.faceM;});}
    const last=h.drinks[h.drinks.length-1]||0,drunk=h.drinks.filter(x=>n-x<1800000).length>=10&&n-last<30000;const want=drunk?1:0;h.red=(h.red||0)+(want-(h.red||0))*.05;c.faceM.color.copy(c.faceBase).lerp(RED_FACE,h.red*.75);}},
-  dispose(){holder.object3D.remove(c.root);const ms=new Set();c.root.traverse(n=>{if(n.isMesh){if(n.geometry)n.geometry.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(x=>ms.add(x));}});ms.forEach(x=>{try{x.dispose();}catch(e){}});}}; /* 재질도 반납 (NPC 가 들락날락해도 그래픽 메모리가 쌓이지 않게) */h.play('Idle_Loop');animateChibi(c,'idle',0,opts);return h;};
+  dispose(){holder.object3D.remove(c.root);const ms=new Set();c.root.traverse(n=>{if(n.isMesh){if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(x=>{if(x&&!x.userData.shared)ms.add(x);});}});ms.forEach(x=>{try{x.dispose();}catch(e){}});}}; /* 재질도 반납 (NPC 가 들락날락해도 그래픽 메모리가 쌓이지 않게) */h.play('Idle_Loop');animateChibi(c,'idle',0,opts);return h;};
 function makeRollerSkate(opts){
  const colours=ROLLER.colours(opts),g=new THREE.Group();
  const boot=new THREE.MeshStandardMaterial({color:colours.skateBoot,emissive:colours.skateBoot,emissiveIntensity:.3,roughness:.45});
@@ -504,6 +519,8 @@ function cocktailGlass(g){const gl=new THREE.MeshStandardMaterial({color:'#eef6f
  g.add(mesh(G.cyl(.008,.008,.008,8),new THREE.MeshStandardMaterial({color:'#ffd84a',emissive:'#806000'}),[.03,.08,0]));return g;}
 // 포차 아이템 (병/접시) — 손에 들거나 테이블에 놓음
 const FOOD_COL={dakbal:'#b0281a',kkom:'#7a3a20',fish:'#c08a40',squid:'#d23a10',chicken:'#c8801e',hoe:'#f08060'};
+/* 만들 때마다 새 모양·재질을 만들던 것 → 공유본으로 바꿔 줌 (NPC 가 몇 초마다 먹고 마셔도 그래픽 메모리가 늘지 않게) */
+const _makeCupRaw=makeCup,_makeItemRaw=makeItem;makeCup=function(type){return shareProp(_makeCupRaw(type));};makeItem=function(kind,inHand){return shareProp(_makeItemRaw(kind,inHand));};
 function makeItem(kind,inHand){const g=new THREE.Group();if(inHand)g.position.set(0,-.32,.08);
  if(kind==='ramen'||kind==='cider'||kind==='cola'){const item=makeCup(kind);item.position.set(0,.05,0);g.add(item);return g;}
  if(kind==='soju'||kind==='beer'){const m=new THREE.MeshStandardMaterial({color:kind==='soju'?'#2e9a4a':'#5a2c0c',transparent:true,opacity:.88,roughness:.15});
@@ -567,7 +584,7 @@ function makeFood(kind){const g=new THREE.Group(),T=c=>new THREE.MeshToonMateria
  return g;}
 window.makeFood=makeFood;window.makeItem=makeItem;window.cocktailGlass=cocktailGlass;
 window.rockGlass=rockGlass;window.makeCup=makeCup;window.makeChibi=makeChibi;window.animateChibi=animateChibi;
-AFRAME.registerComponent('mixers',{tick(t,dt){for(const h of window.HUMANS||[])h.mixer.update(Math.min(dt,50)/1000);}});
+AFRAME.registerComponent('mixers',{tick(t,dt){for(const h of window.HUMANS||[])if(!h.culled)h.mixer.update(Math.min(dt,50)/1000);}});
 window.HUMANS=new Set();
 (async function dj(){const holder=E('a-entity',{position:`${DJ_SPOT.x} ${DJ_SPOT.y+.25} ${DJ_SPOT.z}`,scale:'1.15 1.15 1.15'});
  const h=await makeHuman(holder,{outfit:'#8a5bd6',skin:'#e0a77a',gender:'m',dj:true,style:'disco'});HUMANS.add(h);
