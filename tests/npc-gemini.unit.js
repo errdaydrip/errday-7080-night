@@ -24,7 +24,7 @@ const modelOf=u=>(u.match(/models\/([^:?]+):generateContent/)||[])[1];
   ok(st.model==='gemini-4.0-flash','picked newest generateContent flash (not image/pro): '+st.model);
   ok(calls.filter(c=>c.url.includes('/models?')).length===1,'models list fetched once');
   const first=calls.filter(c=>c.method==='POST').map(c=>modelOf(c.url));
-  ok(JSON.stringify(first.slice(0,4))===JSON.stringify(['gemini-3.8-flash','gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest']),'default candidate order: '+first.join(','));
+  ok(JSON.stringify(first.slice(0,4))===JSON.stringify(['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash','gemini-flash-lite-latest']),'default candidate order: '+first.join(','));
   const b=calls.find(c=>modelOf(c.url)==='gemini-3.8-flash').body;
   ok(b.generationConfig.maxOutputTokens>=256&&b.generationConfig.thinkingConfig&&b.generationConfig.thinkingConfig.thinkingBudget===0,'maxOutputTokens generous + thinkingBudget 0');
   // 2) 두 번째 호출: 404 모델은 쿨다운, 탐색 결과 캐시 사용
@@ -42,9 +42,9 @@ const modelOf=u=>(u.match(/models\/([^:?]+):generateContent/)||[])[1];
   ok(r&&modelOf(calls[0].url)==='gemini-custom-flash'&&ai.status().model==='gemini-custom-flash','GEMINI_MODEL override used first');
 
   // 5) 3.8 성공 시 탐색 없음, 생각 part 제외
-  calls=mock((u)=>modelOf(u)==='gemini-3.8-flash'?okResp([{text:'hmm',thought:true},{text:'ㄹㅇ ㅋㅋ'}]):e404('x'));
+  calls=mock((u)=>modelOf(u)==='gemini-flash-latest'?okResp([{text:'hmm',thought:true},{text:'ㄹㅇ ㅋㅋ'}]):e404('x'));
   ai=N.createAI({GEMINI_API_KEY:'k'},null);r=await ask(ai);
-  ok(r==='ㄹㅇ ㅋㅋ'&&calls.length===1&&ai.status().lastOk&&!ai.status().lastErr,'3.8-flash success, thought parts filtered: '+r+' '+JSON.stringify(ai.status()));
+  ok(r==='ㄹㅇ ㅋㅋ'&&calls.length===1&&ai.status().lastOk&&!ai.status().lastErr,'flash-latest success, thought parts filtered: '+r+' '+JSON.stringify(ai.status()));
  } finally { global.fetch=realFetch; }
  console.log(fails.length?'FAILED '+fails.length:'ALL PASS');process.exit(fails.length?1:0);
 })();

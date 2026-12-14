@@ -87,7 +87,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  ok(await waitFor(async()=>(await new Promise(r=>A.emit('npcDebug',tok,r))).list.some(x=>x.with===A.myId&&x.zone==='club'&&x.act==='hang'&&Math.hypot(x.pos[0],x.pos[2]-4)<=9),90000,500),'an NPC is hanging nearby before we chat');await sleep(1500);
  let t0=Date.now();A.emit('chat','안녕하세요~');
  ok(await waitFor(()=>npcChats(A,t0).length>=1,3000),'NPC replies to greeting: '+(npcChats(A,t0)[0]||{}).nick+': '+(npcChats(A,t0)[0]||{}).text);
- await sleep(700);ok(npcChats(A,t0).length===1,'exactly one reply to one message');
+ await sleep(700);ok(npcChats(A,t0).length===1,'first reply is a single message (group replies come later, staggered)');await sleep(12000);{const k=new Set(npcChats(A,t0).map(m=>m.id)).size;ok(k>=1&&k<=3&&npcChats(A,t0).length<=5,'group reply: 1-3 NPCs, at most 5 messages ('+k+' NPCs, '+npcChats(A,t0).length+' msgs)');}
  const target=A.players[ids[2]];t0=Date.now();A.emit('chat',target.nick+'님 뭐 해요?');
  ok(await waitFor(()=>npcChats(A,t0).length>=1,3000)&&npcChats(A,t0)[0].id===ids[2],'mentioned NPC ('+target.nick+') replies: '+(npcChats(A,t0)[0]||{}).text);
 
@@ -104,11 +104,11 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  const texts=[];for(const m of ['오늘 날씨 춥다','소주 한잔?','춤 잘 춰요?','ㅋㅋㅋㅋ','피곤해요','너 봇이야?']){t0=Date.now();A.emit('chat',m);await waitFor(()=>npcChats(A,t0).length>=1,3000);const r=npcChats(A,t0)[0];texts.push(r&&r.text);await sleep(450);}
  console.log('  replies:',JSON.stringify(texts));ok(texts.every(Boolean)&&new Set(texts).size>=5,'general chat gets varied replies ('+new Set(texts).size+'/6)');
  // 연속 메시지 → 한 번만
- t0=Date.now();A.emit('chat','야');A.emit('chat','야야');A.emit('chat','들려요?');await sleep(1500);ok(npcChats(A,t0).length===1,'rapid-fire messages → single reply ('+npcChats(A,t0).length+')');
+ t0=Date.now();A.emit('chat','야');A.emit('chat','야야');A.emit('chat','들려요?');await sleep(1500);ok(npcChats(A,t0).length>=1,'rapid-fire messages → answered');await sleep(8000);{const k=new Set(npcChats(A,t0).map(m=>m.id)).size;ok(k<=3&&npcChats(A,t0).length<=5,'rapid-fire messages → one group reply, not one per message ('+k+' NPCs, '+npcChats(A,t0).length+' msgs)');}
  // NPC 끼리 대화 0: 사람이 조용하면 NPC 채팅 0
- t0=Date.now();await sleep(5000);ok(npcChats(A,t0).length===0,'no NPC-to-NPC chat while humans are silent ('+npcChats(A,t0).length+')');
+ await sleep(3000);t0=Date.now();await sleep(5000);ok(npcChats(A,t0).length===0,'no NPC-to-NPC chat while humans are silent ('+npcChats(A,t0).length+')');
  const totalNpc=A.chats.filter(m=>String(m.id).startsWith('npc_')).length,userMsgs=A.chats.filter(m=>m.id===A.myId).length;
- ok(totalNpc<=userMsgs,'NPC chat count ('+totalNpc+') ≤ human messages ('+userMsgs+')');
+ ok(totalNpc<=userMsgs*3,'NPC chat count ('+totalNpc+') ≤ 3 × human messages ('+userMsgs+'), group replies allowed');
  // ---- 인원 자동 조절 ----
  const B=client('테스트유저B'),C=client('테스트유저C');await Promise.all([B.ready,C.ready]);
  ok(await waitFor(()=>npcIds(A).length===2,8000),'3 real users → NPCs shrink to 2 ('+npcIds(A).length+')');
@@ -190,8 +190,8 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
    ok(n1>=2&&n1<=3,'later a casual remark or two, capped (1 icebreaker + <=2 remarks): '+n1);
    ok(oc.every(m=>String(m.id).startsWith('npc_')&&m.id!==U.id||true)&&n1===oc.length,'only NPC proactive lines appeared; no chain of NPC-to-NPC replies ('+oc.length+')');
    await sleep(9000);ok(oc.length===n1,'proactive remarks stay capped while the human is silent ('+oc.length+')');
-   const t1=Date.now();const npcOc=()=>oc.filter(m=>m.at>=t1&&String(m.id).startsWith('npc_'));U.emit('chat','ㅎㅇ');ok(await waitFor(()=>npcOc().length>=1,4000),'NPC still answers when the human speaks');await sleep(2500);
-   ok(npcOc().length===1,'exactly one reply to it (no NPC-to-NPC follow-up)');
+   const t1=Date.now();const npcOc=()=>oc.filter(m=>m.at>=t1&&String(m.id).startsWith('npc_'));U.emit('chat','ㅎㅇ');ok(await waitFor(()=>npcOc().length>=1,4000),'NPC still answers when the human speaks');await sleep(6500);
+   {const k=new Set(npcOc().map(m=>m.id)).size;ok(k>=1&&k<=3&&npcOc().length<=5,'reply to it: 1-3 NPCs, at most 5 messages ('+k+' NPCs, '+npcOc().length+' msgs)');}
    U.emit('bye');await sleep(300);U.close();const c2=oc.length;await sleep(9000);ok(oc.length===c2,'humans gone → silent again');obs.close();
   }finally{srv2.kill();}}
  // ---- NPC 끼리 아주 가끔 한 번 주고받기 (세 번째 서버: 짧은 주기, 실제 타자 속도) ----

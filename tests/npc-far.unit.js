@@ -11,8 +11,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const near=s=>{const d=s.npc.debug()[0];s.players.h.pos=[d.pos[0]+2,0,d.pos[2]];return d;};
  const far=s=>{s.players.h.pos=[-80,0,-80];};
  // (b) 방 전체에 하는 질문, 근처에 아무도 없음 → 한 명만 대답
- {const s=await setup();far(s);let r=await say(s,'다들 뭐해?');ok(r.length===1,'far room question "다들 뭐해?" answered by exactly one NPC ('+r.length+')');
-  r=await say(s,'야식 뭐 먹지');ok(r.length===1,'far "야식 뭐 먹지" answered by one NPC ('+r.length+')');
+ {const s=await setup();far(s);let r=await say(s,'다들 뭐해?',10000);ok(new Set(r.map(c=>c.id)).size>=1&&new Set(r.map(c=>c.id)).size<=3,'far room question "다들 뭐해?" answered by 1-3 NPCs as a group ('+new Set(r.map(c=>c.id)).size+')');
+  r=await say(s,'야식 뭐 먹지',10000);ok(new Set(r.map(c=>c.id)).size>=1&&new Set(r.map(c=>c.id)).size<=3,'far "야식 뭐 먹지" answered by one NPC ('+r.length+')');
   s.npc.stop();const s2=await setup();far(s2);r=await say(s2,'ㅋㅋ 그냥');s2.npc.stop();ok(r.length===0,'far unrelated remark with no context gets no reply ('+r.length+')');
   // 멀리서 대답해도 다가오지 않음
   const before=s.npc.debug().map(n=>n.pos.slice());await say(s,'다들 뭐해?');await sleep(1500);

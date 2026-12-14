@@ -51,7 +51,7 @@ const until=async(f,ms,step=100)=>{const t=Date.now();while(Date.now()-t<ms){if(
  const say=async(txt)=>{const before=chats.length;npc.onChat('h',txt);await until(()=>chats.length>before,3000);return chats.slice(before).map(c=>c.text).join(' | ');};
  // 1) 이리와: 사람 옆(개인공간 ~1.8m)으로 와서 머묾
  placeFar();const d0=dist();let r=await say(nick()+' 이리와');
- ok(/갈게|간다|금방|가는/.test(r)&&!/요$/.test(r),'come: casual accept line: '+r);
+ ok(/갈게|간다|금방|가는/.test(r),'come: accept line (default 존댓말): '+r);
  const near=await until(()=>dist()<=2.4,15000,150);const dn=dist();
  ok(near&&dn>=1.2,'come: NPC walked next to the person (from '+d0.toFixed(1)+'m to '+dn.toFixed(1)+'m, personal space 1.2–2.4)');
  await sleep(1500);ok(dist()<=2.6&&dbg().cmd!==undefined,'come: stays beside the person for a while ('+dist().toFixed(1)+'m)');

@@ -88,14 +88,15 @@ const KEYS=['music','chic','social','pocha','newbie','joker','night','dancer','w
   const nn=players[npc.debug()[0].id].nick;const lastSys=async(txt)=>{bodies.length=0;npc.onChat('h1',nn+' '+txt);await sleep(500);return bodies.length?bodies[bodies.length-1].sys:'';};
   let sy=await lastSys('안녕하세요');ok(/존댓말로 대답/.test(sy),'style: 존댓말 사용자 → 존댓말 힌트');
   sy=await lastSys('ㅋㅋ');ok(/존댓말로 대답/.test(sy),'style: 애매한 ㅋㅋ 는 직전 존댓말 유지');
-  sy=await lastSys('뭐해');ok(/반말로 대답/.test(sy)&&!/존댓말로 대답/.test(sy),'style: 반말로 바뀌면 반말 힌트');
+  sy=await lastSys('뭐해');ok(/존댓말로 대답/.test(sy)&&!/반말로 대답/.test(sy),'style: 반말 한 번으로는 아직 존댓말 (기본 존댓말)');
+  sy=await lastSys('뭐해 밥 먹었어');ok(/반말로 대답/.test(sy)&&!/존댓말로 대답/.test(sy),'style: 반말이 반복되면 반말 힌트');
   sy=await lastSys('ㅇㅇ');ok(/반말로 대답/.test(sy),'style: ㅇㅇ 는 직전 반말 유지');npc.stop();}
  // 멀리 있어도 맥락이 맞는 질문이면 한 명이 대답 (완화됨)
  {const players={};const {npc,chats}=mk({NPC_TARGET:'3'},players);players.h1={isNpc:false,nick:'가나',pos:[0,0,0]};
   npc.sync();await (async()=>{const t=Date.now();while(Date.now()-t<10000){if(npc.debug().length>=1)return;await sleep(200);}})();
   players.h1.pos=[-80,0,-80]; // 월드 밖 먼 곳(구역 없음)
   const before=chats.filter(c=>String(c.id).startsWith('npc_')).length;npc.onChat('h1','야식 추천해줘요');await sleep(400);
-  ok(chats.filter(c=>String(c.id).startsWith('npc_')).length===before+1,'far-away: general question with nobody nearby is answered by exactly one NPC');npc.stop();}
+  ok(chats.filter(c=>String(c.id).startsWith('npc_')).length>=before+1,'far-away: general question with nobody nearby is answered');await sleep(9000);{const k=new Set(chats.filter(c=>String(c.id).startsWith('npc_')).slice(before).map(c=>c.id)).size;ok(k>=1&&k<=3,'far-away: group reply stays within 1-3 NPCs ('+k+')');}npc.stop();}
  }catch(e){console.log('ERR',e&&e.stack||e);fails.push('exception');}
  finally{global.fetch=realFetch;Math.random=realRandom;}
  console.log(fails.length?'FAILED '+fails.length+': '+fails.join(' | '):'ALL PASS');process.exit(fails.length?1:0);
