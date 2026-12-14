@@ -1,6 +1,6 @@
 // 날짜·요일·시간(KST), 말투 정책(기본 존댓말), 단체 대화, 사람 같은 타이밍 단위 테스트
 const N=require('../npc.js');
-const humanFirst=t=>800+String(t).replace(/\s/g,'').length*200;
+const humanFirst=t=>1000+String(t).replace(/\s/g,"").length*250;
 const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{try{
