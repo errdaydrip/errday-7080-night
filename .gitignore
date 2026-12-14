@@ -7,3 +7,6 @@ data/
 
 # Generated visual checks (game assets live in public/)
 /*.png
+
+# ERRDAY DRIP raw research dumps (large)
+npc-lore/errdaydrip-raw/

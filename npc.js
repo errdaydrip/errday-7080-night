@@ -172,7 +172,7 @@ function matchNick(text,nick){const t=String(text||'').toLowerCase(),full=String
    upd(c.length,common&&!(edge&&isQuestion(t)));}}
  return best;}
 // 이모지·느낌표 없는 커뮤니티 말투로 다듬기
-function human(s){s=String(s||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/!+/g,'').replace(/\s+/g,' ').trim();return s.replace(/[.]+$/,'').trim();}
+function human(s){s=String(s||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/!+/g,'').replace(/\s+/g,' ').trim();return s.replace(/\.{2,}$/,'\u0001').replace(/[.]+$/,'').replace(/\u0001$/,'..').trim();} /* 끝의 ".." (말줄임)은 살리고 마침표 하나만 지움 */
 
 function detect(text){const t=String(text||'').trim();for(const [k,re] of INTENTS)if(re.test(t))return k;return 'fallback';}
 function fill(s,ctx){return s.replace(/\{(\w+)\}/g,(m,k)=>ctx[k]!=null?ctx[k]:'');}
@@ -209,9 +209,12 @@ function createBuiltin(){
 }
 
 // ---------- (선택) 무료 AI: GEMINI_API_KEY 또는 GROQ_API_KEY 가 있으면 사용, 없거나 실패하면 내장 엔진 ----------
-function aiMode(env){return env.GEMINI_API_KEY?'gemini':env.GROQ_API_KEY?'groq':'builtin';}
+function aiMode(env){return env.GROQ_API_KEY?'groq':env.GEMINI_API_KEY?'gemini':'builtin';} /* Groq 가 1순위, Gemini 는 예비 */
 const escRe=s=>s.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
-const LINE_MAX=26; /* 한 메시지 최대 글자 수 (보통 3~20자) */
+const LINE_MAX=20; /* 한 메시지 목표 글자 수 (보통 5~15자, 드물게 20자) */
+const LINE_HARD=24; /* 이 길이를 넘으면 다시 짧게 만들거나 줄임(날짜 답은 예외) */
+const FILLERS=[/저도 모르게\s*/g,/(^|\s)(진짜|정말|완전|너무|엄청|약간|그냥|사실|좀)(?=\s)/g,/(^|\s)(아|음|흠|그러니까)\s+(?=\S)/g];
+function trimFiller(s){let x=String(s||'');for(const re of FILLERS)x=x.replace(re,(m,a)=>typeof a==='string'&&/^\s?$/.test(a)?a:'');return x.replace(/\s+/g,' ').trim();}
 function clipLine(x){x=String(x||'').trim();if(x.length<=LINE_MAX)return x;
  const head=x.slice(0,LINE_MAX+1);let cut=-1;for(const re of [/\s(?!\S*$)/g]){let m;while((m=re.exec(head)))if(m.index>=8)cut=m.index;}
  if(cut<0){const c=head.lastIndexOf(',');if(c>=8)cut=c;}
@@ -226,13 +229,17 @@ function tidyLines(s,nick){s=String(s||'').replace(/\r/g,'');
    if(parts.length>1&&se.replace(/\s/g,'').length>12)units.push(...parts);else units.push(se.trim());}}
  const out=[];
  for(let u of units){u=human(u).replace(/[,，]+$/,'').trim();if(!u)continue;
-  if(out.length&&out[out.length-1].length<=3&&(out[out.length-1]+' '+u).length<=20){out[out.length-1]+=' '+u;continue;} /* 너무 짧은 토막은 다음 말과 붙임 */
+  if(out.length&&((out[out.length-1].length<=3&&(out[out.length-1]+' '+u).length<=20)||(/\.\.$/.test(out[out.length-1])&&(out[out.length-1]+' '+u).length<=16))){out[out.length-1]+=' '+u;continue;} /* 너무 짧은 토막은 다음 말과 붙임 */
   if(out.length>=2)break;
-  if(u.length<=LINE_MAX){out.push(u);continue;}
+  if(u.length>LINE_MAX)u=trimFiller(u)||u; /* 군더더기부터 덜어냄 */
+  if(u.length<=LINE_HARD){out.push(u);continue;}
+  if(out.length)break; /* 이미 온전한 줄이 있으면 너무 긴 줄은 잘라 붙이지 말고 통째로 버림 */
   const c=clipLine(u);out.push(c);const rest=u.slice(c.length).replace(/^[,\s]+/,'').trim();
-  if(rest.length>=3&&out.length<2)out.push(clipLine(rest));break;}
+  if(rest.length>=3)out.push(rest.length<=LINE_HARD?rest:clipLine(rest)+'..');else if(rest.length)out[out.length-1]=c+'..';break;}
  return out;}
 function tidy(s,nick){return tidyLines(s,nick).join(' ');}
+// ERRDAY DRIP 채널 상식(패러디 가수·댓글 드립): 어울릴 때만 가끔 쓰도록 프롬프트 뒤에 붙임
+const LORE=(()=>{try{return String(require('./npc-lore/errdaydrip.json').promptBlock||'').trim();}catch(e){return '';}})();
 function createAI(env,log){
  const cool={};let lastErr=null,lastOk=null,lastModel=null,disc=null,discAt=0,noThink=new Set();
  const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||12000; /* 전체 제한(후보 여러 개 시도 포함) */
@@ -240,7 +247,7 @@ function createAI(env,log){
  const PER=+env.NPC_AI_MODEL_TIMEOUT_MS||4500; /* 모델 하나가 느리면 그 모델만 포기하고 다음 후보로 */
  function sub(signal){const c=new AbortController();const t=setTimeout(()=>c.abort(),PER);const f=()=>c.abort();if(signal){if(signal.aborted)c.abort();else signal.addEventListener('abort',f,{once:true});}return {signal:c.signal,done(){clearTimeout(t);signal&&signal.removeEventListener('abort',f);}};}
  const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
- async function post(url,body,headers,signal){const sb=sub(signal);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});return {status:r.status,j};}finally{sb.done();}}
+ async function post(url,body,headers,signal){const sb=sub(signal);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});const ra=r.headers&&r.headers.get?+r.headers.get('retry-after'):0;return {status:r.status,j,retry:ra>0?ra:0};}finally{sb.done();}}
  const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
  // 기본 후보 모델(최신 flash 우선). GEMINI_MODEL 이 있으면 그것부터 시도
  const defaults=['gemini-flash-latest','gemini-3.8-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite'];
@@ -278,12 +285,44 @@ function createAI(env,log){
    if(!got404)break;
    const more=(await discover(tried,signal)).slice(0,3);if(!more.length)break;queue.push(...more);}
   return null;}
- async function groq(sys,user,signal){const m=env.GROQ_MODEL||'llama-3.1-8b-instant';const {status,j}=await post('https://api.groq.com/openai/v1/chat/completions',{model:m,max_tokens:120,temperature:.85,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal);
-  if(status===200){lastModel=m;return (((j.choices||[])[0]||{}).message||{}).content||null;}lastErr='groq: HTTP '+status;return null;}
+ // ---------- Groq (OpenAI 호환, 무료) : 1순위. 모델 여러 개를 차례로 시도, 429 는 retry-after 만큼(없으면 60초) 쉬게 함 ----------
+ const GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
+ const GROQ_DEFAULTS=['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'];
+ const groqModels=()=>{const o=String(env.GROQ_MODEL||'').trim();return o?[o,...GROQ_DEFAULTS.filter(m=>m!==o)]:GROQ_DEFAULTS.slice();};
+ // 생각(추론) 모델은 추론을 최소로 하고, 추론 글이 답에 섞여 나오지 않게 함
+ const groqExtra=m=>/gpt-oss/.test(m)?{reasoning_effort:'low',include_reasoning:false}:/qwen/.test(m)?{reasoning_effort:'none'}:{};
+ function cleanGroq(s,finish){s=String(s||'').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi,'').replace(/<\/?think(?:ing)?>/gi,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[ \t]+$/gm,'').trim();
+  if(finish==='length'){const ls=s.split('\n').filter(x=>x.trim());if(ls.length>1)ls.pop();s=ls.join('\n');} /* 길이 제한에 걸려 끊긴 마지막 줄은 버림 */
+  return s;}
+ async function groq(sys,user,signal){
+  for(const m of groqModels()){
+   if(cool[m]&&Date.now()<cool[m])continue;
+   let extra=groqExtra(m);
+   for(let k=0;k<2;k++){
+    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:400,temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal);}
+    catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
+    const {status,j,retry}=res;
+    if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
+     if(!s){lastErr='groq '+m+': empty'+(c.finish_reason?' ('+c.finish_reason+')':'');break;}
+     if(/[\u4e00-\u9fff\u3040-\u30ff]/.test(s)){lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr);break;}
+     lastModel=m;lastErr=null;return s;}
+    const msg=emsg(j);
+    if(status===400&&k===0&&Object.keys(extra).length){extra={};continue;} /* reasoning 옵션 미지원이면 빼고 재시도 */
+    lastErr='groq '+m+': HTTP '+status+' '+msg;if(log)log('npc-ai model '+lastErr);
+    if(status===401||status===403)return null;
+    if(status===429)cool[m]=Date.now()+Math.min(Math.max((retry||60)*1000,5000),3600e3);
+    else if(status>=500)cool[m]=Date.now()+60000;else if(status===400||status===404)cool[m]=Date.now()+600000;
+    break;}}
+  return null;}
+ // 1순위 Groq → 전부 실패하면 Gemini(키가 있을 때)
+ async function llm(sys,user,signal){
+  if(env.GROQ_API_KEY){const s=await groq(sys,user,signal);if(s)return s;}
+  if(env.GEMINI_API_KEY)return gemini(sys,user,signal);
+  return null;}
  function fmtHist(history,npc,text,userNick){let h=(history||[]).filter(x=>x&&x.text&&!x.sys);
   if(h.length&&h[h.length-1].text===text&&h[h.length-1].nick===userNick)h=h.slice(0,-1);h=h.slice(-12); /* 방금 말은 따로 표시 */
   return h.map(x=>(x.nick===npc?npc+'(나)':x.nick)+': '+String(x.text).slice(0,120)).join('\n')||'(아직 대화 없음)';}
- const GOODBAD=['- "다들 식사하셨나요?" → 좋음: "저는 라면이랑 눈이 맞았어요 ㅋㅋ" / 나쁨: "네 먹었어요"','- "오늘 날씨 춥네요" → 좋음: "그래서 오늘 춤은 워밍업 필수예요 ㅋㅋ" / 나쁨: "네 춥네요 따뜻하게 입으세요"','- "심심해요" → 좋음: "그럼 댄스 배틀 한판 어때요" / 나쁨: "심심하시군요 무엇을 도와드릴까요"','- "이 노래 좋네요" → 좋음: "이 노래 나오면 다들 어깨가 먼저 춤춰요 ㅋㅋ" / 나쁨: "좋은 노래네요"'].join('\n')+'\n';
+ const GOODBAD=['- "다들 식사하셨나요?" → 좋음: "라면 흡입했어요ㅋㅋ" / 나쁨: "저는 방금 맛있는 라면을 먹고 와서 배가 부르네요"','- "굴전 먹고 싶다" → 좋음: "굴전이라니.. 침 고이네요" / 나쁨: "굴전 이야기에 저도 모르게 침이 고이네요"','- "오늘 날씨 춥네요" → 좋음: "춥죠.. 국물 땡겨요" / 나쁨: "네 정말 춥네요 따뜻하게 입으세요"','- "심심해요" → 좋음: "한판 붙을까요ㅋㅋ" / 나쁨: "심심하시군요 무엇을 도와드릴까요"','- "이 노래 좋네요" → 좋음: "어깨가 먼저 반응하죠" / 나쁨: "좋은 노래네요"'].join('\n')+'\n';
 function buildPrompt({npc,persona,text,userNick,song,hour,history,where,activity,mode,now}){
   mode=mode||{};const P=PERSONAS.find(p=>p.key===persona)||PERSONAS[0];
   const hints=[];
@@ -291,32 +330,36 @@ function buildPrompt({npc,persona,text,userNick,song,hour,history,where,activity
   if(mode.cont)hints.push('방금까지 이 사람과 직접 얘기하던 중이야. 갑자기 화제를 바꾸지 말고 흐름을 자연스럽게 이어가.');
   if(mode.question)hints.push('상대가 질문을 했어. 질문 의도에 맞게 정확하고 자연스럽게 답부터 해.');
   if(mode.style==='casual')hints.push('상대가 반말을 계속 쓰거나 무례하게 굴어서 이번엔 반말로 대답해. 반드시 반말로만 대답하고 요/죠/세요 같은 존댓말 끝맺음은 절대 쓰지 마. 반말로 대답.');
-  if(mode.style!=='casual')hints.push('기본 말투는 존댓말이야. 딱딱하지 않은 편한 채팅 존댓말(~요)로 대답해. 존댓말로 대답.');
+  if(mode.style!=='casual')hints.push('기본 말투는 존댓말이야. 딱딱하지 않은 편한 채팅 존댓말(~요)로 대답해. 짧은 말토막·명사구("굴전이라니..", "맛있죠")는 존댓말 모드에서도 자연스러우니 그대로 써. 존댓말로 대답.');
   if(mode.command&&mode.command.accept)hints.push('상대가 방금 "'+(mode.command.label||'')+(CMD_DESC[mode.command.cmd]||'')+'" 부탁했고 너는 흔쾌히 수락했어. 방금 받은 부탁을 수락하는 짧은 대답만 해(예: 알았어 갈게, 넵 가져올게요). 아직 하지 않은 행동을 끝냈다고 말하지 마.');
   if(mode.command&&!mode.command.accept)hints.push('상대가 방금 "'+(CMD_DESC[mode.command.cmd]||'')+'" 부탁했지만 너는 사정상 가볍게 거절해(예: 거긴 좀 그래, 지금은 어렵다). 짧게 한마디만.');
   if(mode.crowd)hints.push('지금 사람들끼리 대화 중이니까 흐름 끊지 말고 자연스럽게 공감하거나 한마디만 보태. 길게 말하지 마.');
   const sys='너는 한국 온라인 커뮤니티·게임 채팅방에서 노는 평범한 유저 "'+npc+'"야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드에 접속해 있어.\n'+
    '네 성격: '+P.desc+'. 이 성격과 말투를 대화 내내 일관되게 유지하되 과장하진 마.\n'+
-   '길이 규칙: 아주 짧게, 실제 채팅방 사람처럼 한 메시지는 20자 안팎(보통 3~20자, 길어도 26자). 문장을 길게 늘어놓지 말고 짧은 말토막으로. 쉼표로 여러 문장을 이어 붙이지 마. 할 말이 더 있으면 줄바꿈으로 나눠서 최대 2줄까지만 써(둘째 줄은 가끔만, 3줄 이상 금지).\n'+
-   '말투 규칙: 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 편한 존댓말(~요)이고, 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
+   '길이 규칙: 아주 짧게, 실제 채팅방 사람처럼 한 메시지는 보통 5~15자(15자 안팎), 길어도 20자를 넘기지 마. 완성된 문장 말고 말토막·명사구·말줄임으로 써. 예: "굴전이라니.. 침 고이네요", "아 배고프다ㅋㅋ", "그 노래 좋죠", "퇴근하고 싶다..". "저도 모르게", "정말", "~하네요 ㅎㅎ" 같은 늘어지는 군더더기·공손한 덧말은 빼. 끝을 ..(점 두 개)나 ㅋㅋ로 흐려도 돼. 쉼표로 여러 문장을 이어 붙이지 마. 할 말이 더 있으면 줄바꿈으로 나눠서 최대 2줄까지만 써(둘째 줄은 가끔만, 3줄 이상 금지).\n'+
+   '말투 규칙: 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 존댓말이지만 딱딱한 문장 말고 짧은 말토막("굴전 맛있죠", "침 고이네요ㅋㅋ", "굴전이라니..")처럼 써. 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
    '이모지·이모티콘 금지, 느낌표(!) 금지, 마침표 거의 쓰지 마, 목록·따옴표·이름표("이름:") 금지. AI·도우미·고객센터 같은 말투("도와드릴까요", "~해요!")는 절대 금지. 닉네임은 가끔만 불러.\n'+
    '대화 수준: 7080 나이트·포장마차 단골 중에 센스 있고 입담 좋은 사람처럼 말해. 가벼운 드립, 아재개그, 요즘 밈, 가벼운 놀리기, 앞에서 나온 말 받아치기(콜백), 자기 의견을 자연스럽게 섞어. 가끔은 짧게 되물어. ㅋㅋ, ㄹㅇ, 헐 같은 반응은 가끔만. 뻔하거나 심심한 대답, 상담원 같은 대답은 하지 마.\n'+
-   '좋은 예 vs 나쁜 예:\n'+GOODBAD+
+   '좋은 예 vs 나쁜 예(분위기만 참고하고 문장을 그대로 베끼지 마):\n'+GOODBAD+
    '답변 규칙: 닉네임으로 억지 말장난이나 컨셉질 하지 말고 실제 사람처럼 답해. 질문이 오면 질문 의도에 맞게 정확하고 자연스럽게 대답해. '+
    '노래 질문이면 아래 "지금 나오는 노래"를 근거로, 추천 질문이면 구체적인 걸 한두 개 골라서, 어디야·뭐해 질문이면 네 위치와 하는 일을, 상식·조언 질문이면 아는 만큼 핵심만 짧게 답해. '+
    '모르면 모른다고 솔직히 말하고 아는 선에서 한마디 보태. 질문을 무시하고 딴소리나 농담만 하지 마. 답한 뒤 가끔은 짧게 되물어도 돼. '+
    '최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
    (where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
    (hints.length?hints.join(' ')+'\n':'')+
-   '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨.';
+   '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨.'+(LORE?'\n'+LORE:'');
   const K=kstInfo(now);
-  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n최근 채팅(최대 12줄, (나)=너):\n'+fmtHist(history,npc,text,userNick)+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n"'+npc+'"로서 아주 짧게(길면 줄바꿈으로 최대 2줄):';
+  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n최근 채팅(최대 12줄, (나)=너):\n'+fmtHist(history,npc,text,userNick)+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n"'+npc+'"로서 5~15자로 아주 짧게(최대 2줄, 군더더기 없이):';
   return {sys,user};}
+ const RETRY_HINT='\n(방금 답이 너무 길었어. 한 줄에 15자 안팎, 최대 20자로 군더더기 빼고 말토막으로 다시 써)';
+ const tooLong=(raw,text)=>!dateQuestion(text)&&String(raw).split('\n').some(l=>l.replace(/^[^:：]{1,20}[:：]\s*/,'').trim().length>LINE_HARD-2);
  async function reply(o){
   const {npc}=o;const mode=aiMode(env);if(mode==='builtin')return null;
   const {sys,user}=buildPrompt(o);
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),TIMEOUT);
-  try{const raw=mode==='gemini'?await gemini(sys,user,ac.signal):await groq(sys,user,ac.signal);const L2=raw?tidyLines(raw,npc):[];if(L2.length){lastOk=Date.now();return L2;}}
+  try{let raw=await llm(sys,user,ac.signal);
+   if(raw&&tooLong(raw,o.text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal);if(r2&&!tooLong(r2,o.text))raw=r2;} /* 너무 길면 한 번만 더 짧게 다시 만들게 함(그래도 길면 아래에서 줄임) */
+   const L2=raw?tidyLines(raw,npc):[];if(L2.length){lastOk=Date.now();return L2;}}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);}
   finally{clearTimeout(tm);}
   if(log)log('npc-ai fallback: '+lastErr);return null;}
@@ -324,17 +367,18 @@ function buildPrompt({npc,persona,text,userNick,song,hour,history,where,activity
   const mode=aiMode(env);if(mode==='builtin'||!members||members.length<2)return null;
   const K=kstInfo(now);
   const sys='너는 한국 온라인 채팅방의 여러 손님 NPC를 연기하는 작가야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드야.\n'+
-   '규칙: 각 NPC가 한 줄씩, 아주 짧게(한 줄 20자 안팎, 길어도 26자), 실제 사람처럼 편한 채팅 말투로 대답해. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 질문에 센스 있게 답하고, 두 번째 NPC부터는 질문에 따로따로 답하지 말고 바로 앞 NPC가 한 말(특히 드립)에 받아치거나 놀리거나 이어받아 티키타카로 대화를 쌓아. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예(다들 식사하셨나요?): 저는 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
+   '규칙: 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막·말줄임(..)으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 질문에 센스 있게 답하고, 두 번째 NPC부터는 질문에 따로따로 답하지 말고 바로 앞 NPC가 한 말(특히 드립)에 받아치거나 놀리거나 이어받아 티키타카로 대화를 쌓아. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
    '이모지 금지, 느낌표 금지, 닉네임 말장난 금지. 질문이 오면 질문 의도에 맞게 답해. '+
-   (style==='casual'?'반드시 반말로만 대답. 요/죠/세요 같은 존댓말 끝맺음 금지.':'기본 말투는 편한 존댓말(~요). 존댓말로 대답.')+'\n'+
+   (style==='casual'?'반드시 반말로만 대답. 요/죠/세요 같은 존댓말 끝맺음 금지.':'기본 말투는 존댓말이지만 "굴전이라니..", "침 고이네요ㅋㅋ", "맛있죠"처럼 짧은 말토막이면 충분. 존댓말로 대답.')+'\n'+
    '마지막에 NPC끼리 주고받는 이어지는 반응을 0~2개 더 써. 바로 앞 NPC 말에 드립으로 받아치거나, 앞에서 나온 말을 다시 꺼내거나, 가볍게 놀리는 짧은 한마디로. 정해진 맞장구만 반복하지 마.\n'+
-   '출력 형식: 한 줄에 하나씩 "닉네임: 할 말", 이어지는 반응은 "추가 닉네임: 할 말". 다른 설명 금지.';
+   '출력 형식: 한 줄에 하나씩 "닉네임: 할 말", 이어지는 반응은 "추가 닉네임: 할 말". 다른 설명 금지.'+(LORE?'\n'+LORE:'');
   const who=members.map((m,i)=>(i+1)+'. '+m.nick+' (성격: '+m.desc+(m.where?', 위치: '+m.where:'')+')').join('\n');
   const hist=(history||[]).filter(x=>x&&x.text&&!x.sys).slice(-12).map(x=>x.nick+': '+String(x.text).slice(0,100)).join('\n')||'(없음)';
   const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:';
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),TIMEOUT);
-  try{const raw=mode==='gemini'?await gemini(sys,user,ac.signal):await groq(sys,user,ac.signal);if(!raw)return null;
-   const out={};const follows=[];for(const line of String(raw).split('\n')){const fm=/^\s*추가\s*[:：]?\s*([^:：]{1,20})\s*[:：]\s*(.+)$/.exec(line);if(fm){const nk=fm[1].trim();const mem=members.find(x=>x.nick===nk)||members.find(x=>nk.includes(x.nick)||x.nick.includes(nk));const fl=tidyLines(fm[2],mem?mem.nick:'');if(mem&&fl.length&&follows.length<2)follows.push({id:mem.id,text:fl[0]});continue;}const m=/^\s*[-*\d.\s]*([^:：]{1,20})\s*[:：]\s*(.+)$/.exec(line);if(!m)continue;const nk=m[1].trim();const mem=members.find(x=>x.nick===nk)||members.find(x=>nk.includes(x.nick)||x.nick.includes(nk));if(!mem||out[mem.id])continue;const ls=tidyLines(m[2],mem.nick);if(ls.length){const j=ls.join(' ');out[mem.id]=(ls.length>1&&j.length<=30)?j:ls[0];} /* 날짜처럼 잘린 답은 30자 안이면 다시 붙임 */}
+  try{let raw=await llm(sys,user,ac.signal);if(!raw)return null;
+   if(tooLong(raw,text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal);if(r2&&!tooLong(r2,text))raw=r2;}
+   const out={};const follows=[];for(const line of String(raw).split('\n')){const fm=/^\s*추가\s*[:：]?\s*([^:：]{1,20})\s*[:：]\s*(.+)$/.exec(line);if(fm){const nk=fm[1].trim();const mem=members.find(x=>x.nick===nk)||members.find(x=>nk.includes(x.nick)||x.nick.includes(nk));const fl=tidyLines(fm[2],mem?mem.nick:'');if(mem&&fl.length&&follows.length<2)follows.push({id:mem.id,text:fl[0]});continue;}const m=/^\s*[-*\d.\s]*([^:：]{1,20})\s*[:：]\s*(.+)$/.exec(line);if(!m)continue;const nk=m[1].trim();const mem=members.find(x=>x.nick===nk)||members.find(x=>nk.includes(x.nick)||x.nick.includes(nk));if(!mem||out[mem.id])continue;const ls=tidyLines(m[2],mem.nick);if(ls.length){const j=ls.join(' ');out[mem.id]=(ls.length>1&&j.length<=(dateQuestion(text)?30:LINE_HARD))?j:ls[0];} /* 날짜처럼 잘린 답은 30자 안이면 다시 붙임 */}
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
@@ -362,7 +406,9 @@ function detectStyle(text){
 // 말투 규칙을 확실히 적용: 반말 모드인데 존댓말이면 반말로, 존댓말 모드(기본)인데 반말이면 존댓말로 끝맺음을 바꿈
 function enforceTone(s,style){s=String(s||'');if(!s)return s;const d=detectStyle(s);
  if(style==='casual'){if(d==='formal'||/(요|죠|니다|세요)[\sㅋㅎㅠㅜ~.?!]*$/.test(s))return adaptStyle(s,'casual');return s;}
+ if(isFragment(s))return s; /* 짧은 말토막(..로 끝, 이라니/다니)은 존댓말로 늘리거나 딱딱하게 고치지 않음 */
  if(d==='casual')return adaptStyle(s,'formal');return s;}
+function isFragment(s){s=String(s||'').trim();return /(\.\.|…)\s*[ㅋㅎㅠㅜ~]*$/.test(s)||/(라니|다니|려니|라고|라서|이라|이라니)[\sㅋㅎㅠㅜ~?]*$/.test(s)||(s.length<=5&&!/(요|니다|죠)$/.test(s)&&!/[가-힣](다|야|어|아|지|해|냐|자)[\sㅋㅎ~?]*$/.test(s));}
 function adaptStyle(s,style){
  s=String(s||'');if(!style||!s)return s;
  const m=/^([\s\S]*?)([\sㅋㅎㅠㅜ~.?!]*)$/.exec(s);let body=m[1];const tail=m[2];if(!body)return s;
@@ -379,7 +425,7 @@ function adaptStyle(s,style){
   else if(!/(요|니다|니까|세요|죠)$/.test(body)){
    body=body.replace(/이야$/,'이에요').replace(/([가-힣])야$/,'$1예요').replace(/임$/,'이에요').replace(/함$/,'해요').replace(/중$/,'중이에요')
     .replace(/네$/,'네요').replace(/지$/,'죠').replace(/하자$/,'해요').replace(/자$/,'요').replace(/(냐|니)$/,'나요').replace(/까$/,'까요').replace(/나$/,'나요')
-    .replace(/([가-힣])다$/,'$1네요').replace(/(거든|잖아|는데|인데|은데)$/,'$1요').replace(/군$/,'군요').replace(/(있|없|좋|괜찮|맞|같|많|적|싫|굿)음$/,(x,k)=>k+'어요').replace(/음$/,'어요')
+    .replace(/([가-힣])다$/,(x,c)=>{if(c==='는')return '네요';const j=(c.charCodeAt(0)-0xAC00)%28;return j===4?String.fromCharCode(c.charCodeAt(0)-4)+'네요':c+'네요';}).replace(/(거든|잖아|는데|인데|은데)$/,'$1요').replace(/군$/,'군요').replace(/(있|없|좋|괜찮|맞|같|많|적|싫|굿)음$/,(x,k)=>k+'어요').replace(/음$/,'어요')
     .replace(/(해|돼|봐|와|가|줘|써|서|어|아|여|워|게|걸|데|라|래)$/,'$1요');
   }
   body=body.replace(/(^|\s)제가(?=\s|$)/g,'$1제가').replace(/(^|\s)내가(?=\s|$)/g,'$1제가').replace(/(^|\s)나(는|도|랑|한테|를|만)?(?=\s|$)/g,(x,a,b)=>a+'저'+(b||''));

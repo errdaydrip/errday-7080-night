@@ -1,0 +1,2190 @@
+{
+ "channel": {
+  "name": "ERRDAY DRIP (얼데이드립)",
+  "url": "https://www.youtube.com/@ERRDAYDRIP",
+  "description": "(AI를 활용한) 커버 채널",
+  "vibe": "요즘 아이돌·가요를 AI로 트로트/7080/국악/유로비트로 바꾸고, 가상의 옛 가수가 부른 것처럼 연출. 댓글창은 7080 시절 사람인 척하는 가짜 회고와 \"이게 원곡\" 드립이 핵심. 해외(대만·일본 등) 댓글도 많음.",
+  "fanNicknames": [
+   "주인장 (채널 주인)",
+   "채널장"
+  ],
+  "counts": {
+   "videos": 195,
+   "shorts": 58
+  }
+ },
+ "singers": [
+  {
+   "name": "함수 (함수 형님, 함수 오빠, 박함수 선생님)",
+   "parodyOf": "f(x)",
+   "songs": [
+    "f(x) - Hot Summer (트로트 버전)",
+    "HOTEL LOBBY (함수 안일릭 버전)",
+    "깨노니 CM송"
+   ],
+   "traits": "콧수염, 선글라스, 무지개 에어로빅복, 겨털. 날티 나고 힙한 매력"
+  },
+  {
+   "name": "안일릭 (일릭이 오빠, 안일릭 형님/선배님/센세)",
+   "parodyOf": "아일릿 (ILLIT)",
+   "songs": [
+    "아일릿 - It's Me (트로트 버전)",
+    "아일릿 - 체포하겠어 (7080 버전)",
+    "아일릿 - Magnetic",
+    "안일릭 - 닭발 딱 좋다 (창작곡)",
+    "HOTEL LOBBY (함수 안일릭 버전)"
+   ],
+   "traits": "땐스 잘 추는 형님, 윙크, 농약 같은 매력. 소주·닭발 좋아하고 라이브 먹방 한다는 설정"
+  },
+  {
+   "name": "임오일 선생님",
+   "parodyOf": "아이오아이 (I.O.I)",
+   "songs": [
+    "아이오아이 - 갑자기 (트로트 버전)"
+   ],
+   "traits": "추억의 가수, 밤에 쓰는 선글라스, 시티팝 감성, 2:41 샤우팅"
+  },
+  {
+   "name": "리선노 선생님 (이선우 옹)",
+   "parodyOf": "리센느 (RESCENE)",
+   "songs": [
+    "리센느 - LOVE ATTACK (트로트 버전)"
+   ],
+   "traits": "거제가 낳은 전설의 가수. 댓글에서 자꾸 돌아가셨다고 죽여서 채널 주인이 \"그만 좀 죽여\"라고 답함"
+  },
+  {
+   "name": "최예남 (마법중년 최예남, 황과장님/김과장님)",
+   "parodyOf": "최예나 (YENA)",
+   "songs": [
+    "최예나 - 캐치 캐치 (트로트 버전)"
+   ],
+   "traits": "계약 따내려고 거래처 접대에서 춤추는 영업부 중년 가장. 가장의 무게"
+  },
+  {
+   "name": "북부대공 (복부대공)",
+   "parodyOf": "에이티즈 (ATEEZ) 최산 (추정: 댓글의 \"최산 아닌 핫산\", \"산이 아버님\") (추정)",
+   "songs": [
+    "ATEEZ - BAD (라틴 트로트 버전)"
+   ],
+   "traits": "가슴 대신 배를 튕기는 춤, 오정세 닮은꼴"
+  },
+  {
+   "name": "권지룡 선생님",
+   "parodyOf": "G-DRAGON (본명 그대로 옛 가수로 부름)",
+   "songs": [
+    "G-DRAGON - 무제 (7080 버전)"
+   ],
+   "traits": "평화를 사랑하는 7080 발라드 가수 설정, 안경"
+  }
+ ],
+ "memes": [
+  {
+   "meme": "이게 원곡",
+   "meaning": "커버가 원곡보다 좋아서 이게 진짜 원곡이고 아이돌이 리메이크했다는 드립",
+   "exampleLines": [
+    "지금부터 이게 원곡이다"
+   ]
+  },
+  {
+   "meme": "가짜 7080 회고 (~읍니다)",
+   "meaning": "옛 사람인 척 맞춤법을 일부러 틀리게 써서 7080 시절 추억이나 금지곡",
+   "exampleLines": [
+    "이 노래도 벌써 11분 전이네.. 그립읍니다"
+   ]
+  },
+  {
+   "meme": "AI인 척하는 실존 가수",
+   "meaning": "진짜 사람이 부르고 부끄러워서 AI라고 우긴다는 드립",
+   "exampleLines": [
+    "진짜 사람이 다 해놓고선, 창피하니까 AI 라고 우기는 것 같다"
+   ]
+  },
+  {
+   "meme": "AI 허무 드립",
+   "meaning": "최첨단 AI로 트로트를 만든다는 어이없음, 반도체 부족·엔비디아·삼전 드",
+   "exampleLines": [
+    "과거: 와 인공지능이 발전하면 어떤 미래가 있을까 / 현실: 트로트"
+   ]
+  },
+  {
+   "meme": "화질 고증",
+   "meaning": "일부러 720p, 4:3, 브라운관 테두리로 올린 디테일을 칭찬",
+   "exampleLines": [
+    "720p까지만 제공하는게 진짜 존나 웃김"
+   ]
+  },
+  {
+   "meme": "(아님) 자막",
+   "meaning": "그럴듯한 제작 자막 뒤에 (아님)을 붙임",
+   "exampleLines": [
+    "\"본 영상은 한국 콘텐츠진흥원의 지원을 받아 제작되었습니다\" (아님)"
+   ]
+  },
+  {
+   "meme": "가수 죽이기",
+   "meaning": "가수가 오래전 작고했다고 애도하는 척하는 드립. 리선노에게 특히 많음",
+   "exampleLines": [
+    "그곳에선 편안히 잘계시길"
+   ]
+  },
+  {
+   "meme": "가족·어르신 반응",
+   "meaning": "할머니, 할아버지, 아버지가 좋아했다는 반응",
+   "exampleLines": [
+    "할머니가 노래 엄청 좋다고 뭐냐고 물어보심"
+   ]
+  },
+  {
+   "meme": "장소 목격담",
+   "meaning": "휴게소, 관광버스, 매장에서 이 노래가 나왔다는 증언 드립",
+   "exampleLines": [
+    "오늘 고속도로 휴게소 들어갔는데 이거 나오더라"
+   ]
+  },
+  {
+   "meme": "감도 안 온다",
+   "meaning": "얼마나 ~한지 짐작도 안 된다는 과장",
+   "exampleLines": [
+    "얼마나 중요한 계약인지 감도안온다..."
+   ]
+  },
+  {
+   "meme": "주인장 찬사",
+   "meaning": "채널 주인(주인장)을 미친놈, 천재라고 극찬",
+   "exampleLines": [
+    "제작자 이거 미친놈이네"
+   ]
+  }
+ ],
+ "videos": [
+  {
+   "id": "L6udAuyT3cM",
+   "kind": "video",
+   "title": "EXO - 첫 눈 (The First Snow) (7080 버전)",
+   "date": "2026-12-14",
+   "views": 1585,
+   "oneLineGist": null
+  },
+  {
+   "id": "0QwhA2mymqM",
+   "kind": "video",
+   "title": "비스트 (BEAST) - Shock (7080 버전)",
+   "date": "2026-12-11",
+   "views": 30315,
+   "oneLineGist": null
+  },
+  {
+   "id": "EUt0IM9n3lE",
+   "kind": "video",
+   "title": "비스트 (BEAST) - Fiction (7080 버전) [MV]",
+   "date": "2026-12-03",
+   "views": 788498,
+   "oneLineGist": null
+  },
+  {
+   "id": "CBEYx92hvO8",
+   "kind": "video",
+   "title": "바비 킴 (Bobby Kim) - 사랑.. 그 놈 (7080 버전)",
+   "date": "2026-12-01",
+   "views": 44123,
+   "oneLineGist": null
+  },
+  {
+   "id": "5uLPR75BWLI",
+   "kind": "video",
+   "title": "Teriyaki Boyz - Tokyo Drift (7080 버전)",
+   "date": "2026-11-28",
+   "views": 46857,
+   "oneLineGist": null
+  },
+  {
+   "id": "VAtb_9WUcdQ",
+   "kind": "video",
+   "title": "깨노니 CM송 (2026) [MV]",
+   "date": "2026-11-27",
+   "views": 21220,
+   "oneLineGist": null
+  },
+  {
+   "id": "Y4J5qEfr_Uc",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - 기립 (GiiiRIP) (7080 버전)",
+   "date": "2026-11-24",
+   "views": 51069,
+   "oneLineGist": null
+  },
+  {
+   "id": "_1CveOV9mLk",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - 기립 (GiiiRIP) (국악 버전)",
+   "date": "2026-11-22",
+   "views": 74986,
+   "oneLineGist": null
+  },
+  {
+   "id": "1MTS-VzAKvU",
+   "kind": "video",
+   "title": "2PM - 우리집 (7080 버전)",
+   "date": "2026-11-21",
+   "views": 39318,
+   "oneLineGist": null
+  },
+  {
+   "id": "qkO6d2aGXkQ",
+   "kind": "video",
+   "title": "미스터 투 (Mr.2) - 하얀 겨울 (7080 버전)",
+   "date": "2026-11-20",
+   "views": 36911,
+   "oneLineGist": null
+  },
+  {
+   "id": "jZ-fJYE8UBY",
+   "kind": "video",
+   "title": "비스트 (BEAST) - Fiction (7080 버전)",
+   "date": "2026-11-19",
+   "views": 122597,
+   "oneLineGist": null
+  },
+  {
+   "id": "IxbqixGBihQ",
+   "kind": "video",
+   "title": "인피니트 (Infinite) - 내꺼하자 (7080 버전)",
+   "date": "2026-11-08",
+   "views": 149552,
+   "oneLineGist": null
+  },
+  {
+   "id": "V3Dq5R_ZOa8",
+   "kind": "video",
+   "title": "아일릿 (ILLIT) - 체포하겠어 (7080 버전) [MV]",
+   "date": "2026-10-31",
+   "views": 2129886,
+   "oneLineGist": "아일릿 체포하겠어 7080. 경찰 제복 무대, 안일릭(일릭이 오빠) 형님"
+  },
+  {
+   "id": "69rhjPyLtHg",
+   "kind": "video",
+   "title": "듀스 - 여름안에서 (7080 버전)",
+   "date": "2026-10-30",
+   "views": 93785,
+   "oneLineGist": null
+  },
+  {
+   "id": "E54YTAFt_Vc",
+   "kind": "video",
+   "title": "베스티 (BESTie) - 연애의 조건 (7080 버전) [MV]",
+   "date": "2026-10-29",
+   "views": 948873,
+   "oneLineGist": null
+  },
+  {
+   "id": "SIfsPicf3AI",
+   "kind": "video",
+   "title": "아일릿 (ILLIT) - 체포하겠어 (7080 버전)",
+   "date": "2026-10-27",
+   "views": 174723,
+   "oneLineGist": null
+  },
+  {
+   "id": "PMl-NtPbgNE",
+   "kind": "video",
+   "title": "엠씨더맥스 (M.C the MAX) - 행복하지 말아요 (7080 버전)",
+   "date": "2026-10-26",
+   "views": 521149,
+   "oneLineGist": null
+  },
+  {
+   "id": "UFXpSVSmzf0",
+   "kind": "video",
+   "title": "소연 - 퇴사할게여 (7080 버전)",
+   "date": "2026-10-24",
+   "views": 174866,
+   "oneLineGist": null
+  },
+  {
+   "id": "8QgFZwlsQz8",
+   "kind": "video",
+   "title": "A2O LITE - NEON (7080 버전) [MV]",
+   "date": "2026-10-19",
+   "views": 804311,
+   "oneLineGist": null
+  },
+  {
+   "id": "NhiweRCvy3I",
+   "kind": "video",
+   "title": "잔나비 - 주저하는 연인들을 위해 (7080 버전) [MV]",
+   "date": "2026-10-18",
+   "views": 166137,
+   "oneLineGist": null
+  },
+  {
+   "id": "OzLvCakChE4",
+   "kind": "video",
+   "title": "오렌지캬라멜 - 까탈레나 (7080 버전)",
+   "date": "2026-10-18",
+   "views": 154052,
+   "oneLineGist": null
+  },
+  {
+   "id": "T6RSEpOxC7s",
+   "kind": "video",
+   "title": "A2O LITE - NEON (7080 버전)",
+   "date": "2026-10-15",
+   "views": 203001,
+   "oneLineGist": null
+  },
+  {
+   "id": "DAY84KJaJfo",
+   "kind": "video",
+   "title": "머무르 - 꿈꾸던 어른이 되었나요? (7080 버전)",
+   "date": null,
+   "views": 257000,
+   "oneLineGist": null
+  },
+  {
+   "id": "m3-IKfNTmVQ",
+   "kind": "video",
+   "title": "윤하 - 기다리다 (7080 버전)",
+   "date": "2026-10-11",
+   "views": 93643,
+   "oneLineGist": null
+  },
+  {
+   "id": "puJHwYqB458",
+   "kind": "video",
+   "title": "잔나비 - 주저하는 연인들을 위해 (7080 버전)",
+   "date": "2026-10-07",
+   "views": 397329,
+   "oneLineGist": null
+  },
+  {
+   "id": "7qsvKshvk_k",
+   "kind": "video",
+   "title": "f(x) 에프엑스 – 4 Walls (7080 버전)",
+   "date": "2026-10-05",
+   "views": 83735,
+   "oneLineGist": null
+  },
+  {
+   "id": "qh0FOb1E2sc",
+   "kind": "video",
+   "title": "베스티 (BESTie) - 연애의 조건 (7080 버전)",
+   "date": "2026-10-02",
+   "views": 343097,
+   "oneLineGist": null
+  },
+  {
+   "id": "RM0CdZiSFc8",
+   "kind": "video",
+   "title": "안일릭 - 닭발 딱 좋다",
+   "date": "2026-10-01",
+   "views": 71720,
+   "oneLineGist": "안일릭 창작곡 닭발 딱 좋다. 라이브 닭발 먹방 언급"
+  },
+  {
+   "id": "ghl8HvFzq8Y",
+   "kind": "video",
+   "title": "체리필터 - 낭만고양이 (7080 버전)",
+   "date": "2026-09-30",
+   "views": 199633,
+   "oneLineGist": null
+  },
+  {
+   "id": "wYh3bzRbAtI",
+   "kind": "video",
+   "title": "라면과 구공탄 (7080 버전)",
+   "date": "2026-09-29",
+   "views": 96829,
+   "oneLineGist": null
+  },
+  {
+   "id": "eFek8GAFW_o",
+   "kind": "video",
+   "title": "새우깡 (7080 버전)",
+   "date": "2026-09-28",
+   "views": 76425,
+   "oneLineGist": null
+  },
+  {
+   "id": "8mNT3h0TeIQ",
+   "kind": "video",
+   "title": "오렌지캬라멜 - 샹하이 로맨스 (7080 버전)",
+   "date": "2026-09-24",
+   "views": 441421,
+   "oneLineGist": null
+  },
+  {
+   "id": "Yt7p6GM53ok",
+   "kind": "video",
+   "title": "CORTIS (코르티스) - REDRED (7080 버전) [MV]",
+   "date": "2026-09-23",
+   "views": 980443,
+   "oneLineGist": null
+  },
+  {
+   "id": "IXHVxlSp9A8",
+   "kind": "video",
+   "title": "RESCENE (리센느) - Deja Vu (7080 버전)",
+   "date": "2026-09-22",
+   "views": 241116,
+   "oneLineGist": null
+  },
+  {
+   "id": "xho0uoj-5pw",
+   "kind": "video",
+   "title": "왁스 (Wax) - 오빠 (7080 버전)",
+   "date": "2026-09-21",
+   "views": 116988,
+   "oneLineGist": null
+  },
+  {
+   "id": "QRQ0T8B5lJk",
+   "kind": "video",
+   "title": "세븐나이츠 리버스 - 세나송 (7080 버전) [MV]",
+   "date": "2026-09-17",
+   "views": 65094,
+   "oneLineGist": null
+  },
+  {
+   "id": "TQj6_UbnHSQ",
+   "kind": "video",
+   "title": "아일릿 (ILLIT) - Magnetic (7080 버전) [MV]",
+   "date": "2026-09-15",
+   "views": 905714,
+   "oneLineGist": null
+  },
+  {
+   "id": "pAk_MkQF2tE",
+   "kind": "video",
+   "title": "f(x) 에프엑스 - 라차타 (LA chA TA) (7080 버전) [MV]",
+   "date": "2026-09-13",
+   "views": 649587,
+   "oneLineGist": null
+  },
+  {
+   "id": "aomHWu_9TFc",
+   "kind": "video",
+   "title": "환희 - 가슴 아파도 (7080 버전)",
+   "date": "2026-09-12",
+   "views": 165271,
+   "oneLineGist": null
+  },
+  {
+   "id": "cp0MnH68yTI",
+   "kind": "video",
+   "title": "씨야, 다비치, 티아라 - 여성시대 (7080 버전)",
+   "date": "2026-09-11",
+   "views": 126490,
+   "oneLineGist": null
+  },
+  {
+   "id": "T7Yce7xchQ8",
+   "kind": "video",
+   "title": "SHINee (샤이니) - 누난 너무 예뻐 (Replay) (7080 버전)",
+   "date": "2026-09-10",
+   "views": 252368,
+   "oneLineGist": null
+  },
+  {
+   "id": "0cBYIjr47FA",
+   "kind": "video",
+   "title": "프라이머리 - 자니 (7080 버전)",
+   "date": "2026-09-07",
+   "views": 271925,
+   "oneLineGist": null
+  },
+  {
+   "id": "YWz64naewqk",
+   "kind": "video",
+   "title": "동방신기 (TVXQ!) - 주문 (MIROTIC) (국악 버전) [MV]",
+   "date": "2026-09-05",
+   "views": 1490534,
+   "oneLineGist": "동방신기 주문 국악 버전. 막걸리 주문 드립, 노비 드립, (아님) 자막 드립"
+  },
+  {
+   "id": "25NDuk3XsHk",
+   "kind": "video",
+   "title": "동방신기 (TVXQ!) - 주문 (MIROTIC) (국악 버전)",
+   "date": "2026-09-02",
+   "views": 490505,
+   "oneLineGist": null
+  },
+  {
+   "id": "3-ip0uVoEvQ",
+   "kind": "video",
+   "title": "f(x) 에프엑스 - Chu~♡ (7080 버전)",
+   "date": "2026-08-31",
+   "views": 263556,
+   "oneLineGist": null
+  },
+  {
+   "id": "KrPLsRQSFCo",
+   "kind": "video",
+   "title": "세븐 (SE7EN) - 와줘.. (7080 버전)",
+   "date": "2026-08-30",
+   "views": 189821,
+   "oneLineGist": null
+  },
+  {
+   "id": "ErUACZUcyIY",
+   "kind": "video",
+   "title": "SG워너비 - Timeless (7080 버전)",
+   "date": "2026-08-29",
+   "views": 273475,
+   "oneLineGist": null
+  },
+  {
+   "id": "5I-pNyWJ0dM",
+   "kind": "video",
+   "title": "UV (유브이) - 쿨하지 못해 미안해 (국악 버전)",
+   "date": "2026-08-26",
+   "views": 149181,
+   "oneLineGist": null
+  },
+  {
+   "id": "K31MT_gUmTk",
+   "kind": "video",
+   "title": "카라 (Kara) - 미스터 (Mr.) (7080 버전)",
+   "date": "2026-08-24",
+   "views": 188196,
+   "oneLineGist": null
+  },
+  {
+   "id": "lhLBhCtoIko",
+   "kind": "video",
+   "title": "周杰倫 Jay Chou (주걸륜) - 擱淺 (좌절) (7080 ver.)",
+   "date": "2026-08-23",
+   "views": 645521,
+   "oneLineGist": null
+  },
+  {
+   "id": "PmOFYqC5Iu0",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) – BiiiG (국악 버전)",
+   "date": "2026-08-23",
+   "views": 238748,
+   "oneLineGist": null
+  },
+  {
+   "id": "krkBiHrmQaY",
+   "kind": "video",
+   "title": "박재범 (Jay Park) - 몸매 (MOMMAE) (국악 버전) [MV]",
+   "date": "2026-08-21",
+   "views": 369637,
+   "oneLineGist": null
+  },
+  {
+   "id": "SQKPJGiLvOg",
+   "kind": "video",
+   "title": "소녀시대 (Girls' Generation) - Baby Baby (7080 버전)",
+   "date": "2026-08-20",
+   "views": 152294,
+   "oneLineGist": null
+  },
+  {
+   "id": "Nj9siZg-EHo",
+   "kind": "video",
+   "title": "태양 (TAEYANG) - 눈, 코, 입 (EYES, NOSE, LIPS) (7080 버전) [MV]",
+   "date": "2026-08-19",
+   "views": 589362,
+   "oneLineGist": null
+  },
+  {
+   "id": "w1vkW93fBRo",
+   "kind": "video",
+   "title": "f(x) 에프엑스 - Hot Summer (트로트 버전) (Karaoke/Instrumental)",
+   "date": "2026-08-19",
+   "views": 74770,
+   "oneLineGist": null
+  },
+  {
+   "id": "vRr2VH-DwuI",
+   "kind": "video",
+   "title": "박재범 (Jay Park) - 몸매 (MOMMAE) (국악 버전)",
+   "date": "2026-08-18",
+   "views": 158683,
+   "oneLineGist": null
+  },
+  {
+   "id": "Tp0Ls0K7rvc",
+   "kind": "video",
+   "title": "태양 (TAEYANG) - 눈, 코, 입 (EYES, NOSE, LIPS) (7080 버전)",
+   "date": "2026-08-15",
+   "views": 394305,
+   "oneLineGist": null
+  },
+  {
+   "id": "Jnifmj3MaOs",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - 뱅뱅뱅 (BANG BANG BANG) (트로트 버전) (Karaoke/Instrumental)",
+   "date": "2026-08-14",
+   "views": 85784,
+   "oneLineGist": null
+  },
+  {
+   "id": "uJHrkKkf3W4",
+   "kind": "video",
+   "title": "아이즈원 (IZ*ONE) - FIESTA (피에스타) (7080 버전)",
+   "date": "2026-08-12",
+   "views": 211615,
+   "oneLineGist": null
+  },
+  {
+   "id": "V9-d8QsFF_k",
+   "kind": "video",
+   "title": "NewJeans (뉴진스) - Super Shy (7080 버전) [MV]",
+   "date": "2026-08-11",
+   "views": 419654,
+   "oneLineGist": null
+  },
+  {
+   "id": "kZULdHE7zOc",
+   "kind": "video",
+   "title": "라붐 (LABOUM) - 상상더하기 (7080 버전)",
+   "date": "2026-08-09",
+   "views": 229854,
+   "oneLineGist": null
+  },
+  {
+   "id": "xTvIbz7qZD0",
+   "kind": "video",
+   "title": "GD X TAEYANG - GOOD BOY (7080 버전) [MV]",
+   "date": null,
+   "views": 939000,
+   "oneLineGist": null
+  },
+  {
+   "id": "a9CCqRGsQmU",
+   "kind": "video",
+   "title": "QWER - 눈물참기 (트로트 버전) (연주곡)",
+   "date": null,
+   "views": 62000,
+   "oneLineGist": null
+  },
+  {
+   "id": "_x_lHJE2s_o",
+   "kind": "video",
+   "title": "소녀시대 (SNSD) - 소원을 말해봐 (Genie) (7080 버전) [MV]",
+   "date": null,
+   "views": 767000,
+   "oneLineGist": null
+  },
+  {
+   "id": "-zKwa0VSu68",
+   "kind": "video",
+   "title": "소녀시대 (SNSD) - 소원을 말해봐 (Genie) (7080 버전)",
+   "date": null,
+   "views": 277000,
+   "oneLineGist": null
+  },
+  {
+   "id": "dFDtUQhPQl0",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - BAE BAE (7080 버전) [MV]",
+   "date": null,
+   "views": 710000,
+   "oneLineGist": null
+  },
+  {
+   "id": "F7ts7n2QMaw",
+   "kind": "video",
+   "title": "가비엔제이 (Gavy NJ) - Love All (트로트 버전)",
+   "date": null,
+   "views": 165000,
+   "oneLineGist": null
+  },
+  {
+   "id": "yj87Vy8GUNg",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - BAE BAE (7080 버전)",
+   "date": null,
+   "views": 382000,
+   "oneLineGist": null
+  },
+  {
+   "id": "eh6CIXJhJaM",
+   "kind": "video",
+   "title": "코요태 - 순정 (트로트 버전)",
+   "date": null,
+   "views": 1000000,
+   "oneLineGist": null
+  },
+  {
+   "id": "LLn4phWFR9o",
+   "kind": "video",
+   "title": "가비엔제이 (Gavy NJ) - Happiness (트로트 버전)",
+   "date": null,
+   "views": 177000,
+   "oneLineGist": null
+  },
+  {
+   "id": "BSxzn5xIo2c",
+   "kind": "video",
+   "title": "씨스타 (Sistar) - Ma Boy (트로트 버전)",
+   "date": null,
+   "views": 467000,
+   "oneLineGist": null
+  },
+  {
+   "id": "fXHQ6WqFJ7M",
+   "kind": "video",
+   "title": "리센느 - LOVE ATTACK (트로트 버전) (연주곡)",
+   "date": null,
+   "views": 56000,
+   "oneLineGist": null
+  },
+  {
+   "id": "ldfmc4lnwoY",
+   "kind": "video",
+   "title": "f(x) 에프엑스 - Hot Summer (트로트 버전) [MV]",
+   "date": "2026-07-25",
+   "views": 3895275,
+   "oneLineGist": "f(x) Hot Summer 트로트. 콧수염·선글라스·무지개 에어로빅복의 함수 형님. 코요태 빽가가 순정 트로트 버전 요청"
+  },
+  {
+   "id": "-OZaKNMkRoI",
+   "kind": "video",
+   "title": "f(x) 에프엑스 - Hot Summer (트로트 버전)",
+   "date": null,
+   "views": 411000,
+   "oneLineGist": null
+  },
+  {
+   "id": "PduH-wzSjJ4",
+   "kind": "video",
+   "title": "조성모 - To Heaven (7080 버전)",
+   "date": null,
+   "views": 355000,
+   "oneLineGist": null
+  },
+  {
+   "id": "nDxjRjMENA4",
+   "kind": "video",
+   "title": "린 (LYn) - 아이 좋아 (디스코 리믹스)",
+   "date": null,
+   "views": 105000,
+   "oneLineGist": null
+  },
+  {
+   "id": "wD9nunl0nKY",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - 뱅뱅뱅 (BANG BANG BANG) (트로트 버전) [MV]",
+   "date": "2026-07-20",
+   "views": 7733587,
+   "oneLineGist": "빅뱅 뱅뱅뱅 트로트 버전. 4인 구성·제각각 안무 고증, 아코디언, 금지곡 드립"
+  },
+  {
+   "id": "VkLfQ9e8muU",
+   "kind": "video",
+   "title": "브라운 아이즈 (Brown Eyes) - 벌써 일년 (트로트 버전)",
+   "date": null,
+   "views": 917000,
+   "oneLineGist": null
+  },
+  {
+   "id": "5tlR3opiAFY",
+   "kind": "video",
+   "title": "G-DRAGON (권지용) - 무제(無題) (7080 버전) [MV]",
+   "date": "2026-07-18",
+   "views": 1899757,
+   "oneLineGist": "GD 무제 7080. 권지룡 선생님, 가짜 추억 회고 댓글"
+  },
+  {
+   "id": "2VyXHOy054k",
+   "kind": "video",
+   "title": "BIGBANG (빅뱅) - 뱅뱅뱅 (BANG BANG BANG) (트로트 버전)",
+   "date": null,
+   "views": 530000,
+   "oneLineGist": null
+  },
+  {
+   "id": "DMI_enbgjuQ",
+   "kind": "video",
+   "title": "카더가든 - Home Sweet Home (7080 버전)",
+   "date": null,
+   "views": 465000,
+   "oneLineGist": null
+  },
+  {
+   "id": "t72tvGpdjso",
+   "kind": "video",
+   "title": "보아 (BoA) - 아틀란티스 소녀 (7080 버전)",
+   "date": null,
+   "views": 285000,
+   "oneLineGist": null
+  },
+  {
+   "id": "u20jIspALXA",
+   "kind": "video",
+   "title": "ATEEZ (에이티즈) - BAD (라틴 트로트 버전) [MV]",
+   "date": "2026-07-12",
+   "views": 2376196,
+   "oneLineGist": "에이티즈 BAD 라틴 트로트. 북부대공, 배 튕기기(복부대공), 오정세 닮은꼴 드립"
+  },
+  {
+   "id": "KarqmBQsG4U",
+   "kind": "video",
+   "title": "ATEEZ (에이티즈) - BAD (라틴 트로트 버전)",
+   "date": null,
+   "views": 146000,
+   "oneLineGist": null
+  },
+  {
+   "id": "8WmCiTzmw_U",
+   "kind": "video",
+   "title": "카라 (Kara) - Pretty Girl (7080 버전)",
+   "date": null,
+   "views": 242000,
+   "oneLineGist": null
+  },
+  {
+   "id": "iMnrgZ_HrGw",
+   "kind": "video",
+   "title": "SS501 - U R Man (트로트 버전) [MV]",
+   "date": null,
+   "views": 738000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Zi8EsOBrOBI",
+   "kind": "video",
+   "title": "빨간 맛 (트로트 버전) (연주곡)",
+   "date": null,
+   "views": 21000,
+   "oneLineGist": null
+  },
+  {
+   "id": "QZtMNe8d9kw",
+   "kind": "video",
+   "title": "너 때문에 (트로트 버전) (연주곡)",
+   "date": null,
+   "views": 9900,
+   "oneLineGist": null
+  },
+  {
+   "id": "HNQbgXPdwQc",
+   "kind": "video",
+   "title": "G-DRAGON (권지용) - 무제(無題) (7080 버전)",
+   "date": null,
+   "views": 1300000,
+   "oneLineGist": null
+  },
+  {
+   "id": "5bhYk4zeq-M",
+   "kind": "video",
+   "title": "노아주다 (noahjooda) - 힙합보단 사랑, 사랑보단 돈 (트로트 버전)",
+   "date": null,
+   "views": 296000,
+   "oneLineGist": null
+  },
+  {
+   "id": "dtaq5Lrmek4",
+   "kind": "video",
+   "title": "DJ.ILHAM - DIGIDI DIGIDI (디기디기) (트로트 버전)",
+   "date": null,
+   "views": 253000,
+   "oneLineGist": null
+  },
+  {
+   "id": "De2RluapAm8",
+   "kind": "video",
+   "title": "NewJeans (뉴진스) - Super Shy (7080 버전)",
+   "date": null,
+   "views": 545000,
+   "oneLineGist": null
+  },
+  {
+   "id": "RudnjJrSXaA",
+   "kind": "video",
+   "title": "아이오아이 (I.O.I) - 갑자기 (트로트 버전) (0.85x)",
+   "date": null,
+   "views": 316000,
+   "oneLineGist": null
+  },
+  {
+   "id": "OZkYKzoKJL0",
+   "kind": "video",
+   "title": "아일릿 (ILLIT) - Magnetic (트로트 버전)",
+   "date": null,
+   "views": 876000,
+   "oneLineGist": null
+  },
+  {
+   "id": "lrgalOu9bMk",
+   "kind": "video",
+   "title": "소녀시대 - 다시 만난 세계 (트로트 버전)",
+   "date": null,
+   "views": 534000,
+   "oneLineGist": null
+  },
+  {
+   "id": "-bkNzlXenJg",
+   "kind": "video",
+   "title": "태연 - 만약에 (7080 버전)",
+   "date": null,
+   "views": 645000,
+   "oneLineGist": null
+  },
+  {
+   "id": "s3_uirvnSdI",
+   "kind": "video",
+   "title": "QWER - 고민중독 (트로트 버전) [MV]",
+   "date": null,
+   "views": 781000,
+   "oneLineGist": null
+  },
+  {
+   "id": "YVaTihVouDQ",
+   "kind": "video",
+   "title": "No.1 (트로트 버전) (Karaoke/Instrumental)",
+   "date": null,
+   "views": 7400,
+   "oneLineGist": null
+  },
+  {
+   "id": "HhNY9q30j6s",
+   "kind": "video",
+   "title": "아이오아이 (I.O.I) - 갑자기 (트로트 버전) (Karaoke/Instrumental)",
+   "date": null,
+   "views": 11000,
+   "oneLineGist": null
+  },
+  {
+   "id": "cxbWjy9pcrg",
+   "kind": "video",
+   "title": "QWER - 고민중독 (트로트 버전) (Karaoke/Instrumental)",
+   "date": null,
+   "views": 7000,
+   "oneLineGist": null
+  },
+  {
+   "id": "QVjQlnMm7L0",
+   "kind": "video",
+   "title": "캐치 캐치 (트로트 버전) (Karaoke/Instrumental)",
+   "date": null,
+   "views": 12000,
+   "oneLineGist": null
+  },
+  {
+   "id": "JaeXj-nn36U",
+   "kind": "video",
+   "title": "김현정 - 되돌아온 이별 (유로비트 버전)",
+   "date": null,
+   "views": 180000,
+   "oneLineGist": null
+  },
+  {
+   "id": "0OCL5DI9Mss",
+   "kind": "video",
+   "title": "화사 (HWASA) - Good Goodbye (트로트 버전) [MV]",
+   "date": null,
+   "views": 1100000,
+   "oneLineGist": null
+  },
+  {
+   "id": "7EfZ8wVGA2o",
+   "kind": "video",
+   "title": "애프터스쿨 (After School) - 너 때문에 (트로트 버전)",
+   "date": null,
+   "views": 358000,
+   "oneLineGist": null
+  },
+  {
+   "id": "faILSGYuDUI",
+   "kind": "video",
+   "title": "NewJeans (뉴진스) - Right Now (트로트 버전)",
+   "date": null,
+   "views": 190000,
+   "oneLineGist": null
+  },
+  {
+   "id": "0D2nZFisISw",
+   "kind": "video",
+   "title": "보아 (BoA) - No.1 (트로트 버전)",
+   "date": null,
+   "views": 449000,
+   "oneLineGist": null
+  },
+  {
+   "id": "xFT8sncDyRo",
+   "kind": "video",
+   "title": "ILLIT (아일릿) - It’s Me (트로트 버전) [MV]",
+   "date": "2026-06-22",
+   "views": 2822758,
+   "oneLineGist": "아일릿 It's Me 트로트. '소주과일 석류과일' 가사, 안일릭 선생, 과수원 뮤비"
+  },
+  {
+   "id": "HgioXC5qSR0",
+   "kind": "video",
+   "title": "최성곤 - 니가 좋아 (트로트 버전) (Karaoke/Instrumental)",
+   "date": null,
+   "views": 11000,
+   "oneLineGist": null
+  },
+  {
+   "id": "JU0CLaT3Bfs",
+   "kind": "video",
+   "title": "RESCENE (리센느) - LOVE ATTACK (트로트 버전) [MV]",
+   "date": "2026-06-18",
+   "views": 2093766,
+   "oneLineGist": "리센느 LOVE ATTACK 트로트. 거제 출신 가수 리선노 선생님, 거제시 공식 채널 댓글"
+  },
+  {
+   "id": "Y6Ub2Z_z39U",
+   "kind": "video",
+   "title": "NewJeans (뉴진스) - Ditto (트로트 버전)",
+   "date": null,
+   "views": 812000,
+   "oneLineGist": null
+  },
+  {
+   "id": "1amLu8dCqeA",
+   "kind": "video",
+   "title": "SS501 - U R Man (트로트 버전)",
+   "date": null,
+   "views": 527000,
+   "oneLineGist": null
+  },
+  {
+   "id": "RMhQOpDUj3U",
+   "kind": "video",
+   "title": "아이오아이 (I.O.I) - 갑자기 (트로트 버전) [MV]",
+   "date": "2026-06-14",
+   "views": 3064617,
+   "oneLineGist": "아이오아이 갑자기 트로트. 댓글은 가수를 임오일 선생님이라 부름. 0.85배속 감상 밈"
+  },
+  {
+   "id": "MaksUMjeGdk",
+   "kind": "video",
+   "title": "YENA (최예나) - 캐치 캐치 (트로트 버전) [MV]",
+   "date": "2026-06-13",
+   "views": 2208852,
+   "oneLineGist": "최예나 캐치 캐치 트로트. 계약 따내려 춤추는 영업 중년 아저씨, 최예남 과장님"
+  },
+  {
+   "id": "25QJ5FKqDvk",
+   "kind": "video",
+   "title": "Red Velvet (레드벨벳) - 빨간 맛 (트로트 버전)",
+   "date": null,
+   "views": 537000,
+   "oneLineGist": null
+  },
+  {
+   "id": "q3CcP7QCOuo",
+   "kind": "video",
+   "title": "한로로 (HANRORO) - 사랑하게 될 거야 (7080 버전)",
+   "date": null,
+   "views": 648000,
+   "oneLineGist": null
+  },
+  {
+   "id": "tJAO4cw1Ms4",
+   "kind": "video",
+   "title": "한로로 (HANRORO) - 0+0 (트로트 버전) (디스코 버전)",
+   "date": null,
+   "views": 336000,
+   "oneLineGist": null
+  },
+  {
+   "id": "5us19Z11lE0",
+   "kind": "video",
+   "title": "QWER - 고민중독 (트로트 버전)",
+   "date": null,
+   "views": 833000,
+   "oneLineGist": null
+  },
+  {
+   "id": "VOAR5ezG9UE",
+   "kind": "video",
+   "title": "영영 + 0+0 (고속도로 트로트 메들리)",
+   "date": null,
+   "views": 144000,
+   "oneLineGist": null
+  },
+  {
+   "id": "hehVgWpZQZo",
+   "kind": "video",
+   "title": "한로로 - 0+0 강남스타일 트로트 리믹스",
+   "date": null,
+   "views": 108000,
+   "oneLineGist": null
+  },
+  {
+   "id": "rB-EgvqC_Hk",
+   "kind": "video",
+   "title": "Hearts2Hearts (하츠투하츠) - RUDE! (트로트 버전) (80년대 디스코 버전)",
+   "date": null,
+   "views": 286000,
+   "oneLineGist": null
+  },
+  {
+   "id": "UTSn_aFDMYk",
+   "kind": "video",
+   "title": "한로로 (HANRORO) - 0+0 (7080 버전)",
+   "date": null,
+   "views": 745000,
+   "oneLineGist": null
+  },
+  {
+   "id": "kRz4MThxdqo",
+   "kind": "video",
+   "title": "굿 굿바이 + 니가 좋아 (고속도로 트로트 메들리)",
+   "date": null,
+   "views": 182000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Vf2PhH7d7j0",
+   "kind": "video",
+   "title": "화사 (HWASA) - Good Goodbye (트로트 버전)",
+   "date": null,
+   "views": 471000,
+   "oneLineGist": null
+  },
+  {
+   "id": "xWyH5NoUeew",
+   "kind": "video",
+   "title": "최성곤 - 니가 좋아 (7080 버전)",
+   "date": null,
+   "views": 612000,
+   "oneLineGist": null
+  },
+  {
+   "id": "QW-eZvQIW0I",
+   "kind": "video",
+   "title": "RESCENE (리센느) - LOVE ATTACK (트로트 버전)",
+   "date": null,
+   "views": 687000,
+   "oneLineGist": null
+  },
+  {
+   "id": "9QUZAgBHFk0",
+   "kind": "video",
+   "title": "CORTIS (코르티스) - REDRED (80's 뉴웨이브 버전)",
+   "date": null,
+   "views": 137000,
+   "oneLineGist": null
+  },
+  {
+   "id": "S2XGi8mYYPE",
+   "kind": "video",
+   "title": "아이오아이 (I.O.I) - 갑자기 (트로트 버전)",
+   "date": null,
+   "views": 893000,
+   "oneLineGist": null
+  },
+  {
+   "id": "kLwJLRRohPA",
+   "kind": "video",
+   "title": "YENA (최예나) - 캐치 캐치 (트로트 버전)",
+   "date": null,
+   "views": 1300000,
+   "oneLineGist": null
+  },
+  {
+   "id": "btzDxoRQvec",
+   "kind": "video",
+   "title": "소유진 - 파라파라 퀸 (유로비트 버전) #난파라파라나추고있어야겠다",
+   "date": null,
+   "views": 186000,
+   "oneLineGist": null
+  },
+  {
+   "id": "jtES79Zt2Kk",
+   "kind": "video",
+   "title": "클론 - 월드컵 송 (유로비트 버전)",
+   "date": null,
+   "views": 61000,
+   "oneLineGist": null
+  },
+  {
+   "id": "em8qhAEnAyQ",
+   "kind": "video",
+   "title": "G-DRAGON (권지용) - 그XX (트로트 버전)",
+   "date": null,
+   "views": 241000,
+   "oneLineGist": null
+  },
+  {
+   "id": "a5lsWf6BMWU",
+   "kind": "video",
+   "title": "ILLIT (아일릿) - It’s Me (트로트 버전)",
+   "date": null,
+   "views": 363000,
+   "oneLineGist": null
+  },
+  {
+   "id": "lXBb8gGRQik",
+   "kind": "video",
+   "title": "SZ - 누구야 (유로비트 버전)",
+   "date": null,
+   "views": 79000,
+   "oneLineGist": null
+  },
+  {
+   "id": "P-fvMA-yWN8",
+   "kind": "video",
+   "title": "이정현 - 와 (유로비트 버전)",
+   "date": null,
+   "views": 458000,
+   "oneLineGist": null
+  },
+  {
+   "id": "34uhfbELlJ0",
+   "kind": "video",
+   "title": "아유미 - Cutie Honey (큐티허니) (유로비트 버전)",
+   "date": null,
+   "views": 133000,
+   "oneLineGist": null
+  },
+  {
+   "id": "zkiuuIBdZzY",
+   "kind": "video",
+   "title": "코요태 - Passion (유로비트 버전) (스피닝 버전)",
+   "date": null,
+   "views": 259000,
+   "oneLineGist": null
+  },
+  {
+   "id": "NSMbmhAe0kU",
+   "kind": "video",
+   "title": "거북이 - 빙고 (유로비트 버전) (건강댄스 버전)",
+   "date": null,
+   "views": 132000,
+   "oneLineGist": null
+  },
+  {
+   "id": "GD8kz9lAXnE",
+   "kind": "video",
+   "title": "엄정화 - 배반의 장미 (유로비트 버전)",
+   "date": null,
+   "views": 123000,
+   "oneLineGist": null
+  },
+  {
+   "id": "CNABil9Xb1g",
+   "kind": "video",
+   "title": "코요태 - 열정 (유로비트 버전) (나이트클럽 버전)",
+   "date": null,
+   "views": 124000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Ds2AThHAeic",
+   "kind": "video",
+   "title": "권소영 - C.O.C (유로비트 버전) (나이트클럽 버전)",
+   "date": null,
+   "views": 358000,
+   "oneLineGist": null
+  },
+  {
+   "id": "1VbH2mES8-o",
+   "kind": "video",
+   "title": "유승준 - 열정 (유로비트 버전)",
+   "date": null,
+   "views": 176000,
+   "oneLineGist": null
+  },
+  {
+   "id": "zRoEHUflOLM",
+   "kind": "video",
+   "title": "김현정 - 그녀와의 이별 (유로비트 버전)",
+   "date": null,
+   "views": 236000,
+   "oneLineGist": null
+  },
+  {
+   "id": "R0qQTdflIbQ",
+   "kind": "video",
+   "title": "유정석 - 질풍가도 (유로비트 버전)",
+   "date": null,
+   "views": 122000,
+   "oneLineGist": null
+  },
+  {
+   "id": "eSZflwDgpbs",
+   "kind": "video",
+   "title": "어스 (US) - 지금 이대로 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "EqySPtCjnU0",
+   "kind": "video",
+   "title": "엄정화 - 포이즌 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "tmvpdRqVq7U",
+   "kind": "video",
+   "title": "나미 - 인디안 인형처럼 [G-funk 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "5HUgtaqN-II",
+   "kind": "video",
+   "title": "여러분..",
+   "date": null,
+   "views": 6700,
+   "oneLineGist": null
+  },
+  {
+   "id": "lH_19Pb7cOs",
+   "kind": "video",
+   "title": "축구왕 슛돌이 (트로트 버전)",
+   "date": null,
+   "views": 39000,
+   "oneLineGist": null
+  },
+  {
+   "id": "iMCGP4FfvPA",
+   "kind": "video",
+   "title": "코요태 - 순정 (유로비트 버전)",
+   "date": null,
+   "views": 218000,
+   "oneLineGist": null
+  },
+  {
+   "id": "_yu16PLSU4Q",
+   "kind": "video",
+   "title": "레인보우 - A (유로비트 버전)",
+   "date": null,
+   "views": 169000,
+   "oneLineGist": null
+  },
+  {
+   "id": "92BHUyrzBOE",
+   "kind": "video",
+   "title": "조성모 - 다짐 (유로비트 버전)",
+   "date": null,
+   "views": 120000,
+   "oneLineGist": null
+  },
+  {
+   "id": "D25SNX7VcwA",
+   "kind": "video",
+   "title": "젝스키스 - Road Fighter (줄리아나 club mix)",
+   "date": null,
+   "views": 75000,
+   "oneLineGist": null
+  },
+  {
+   "id": "fleOAeaKfV0",
+   "kind": "video",
+   "title": "드래곤볼 (트로트 버전)",
+   "date": null,
+   "views": 29000,
+   "oneLineGist": null
+  },
+  {
+   "id": "7niNk4y12-s",
+   "kind": "video",
+   "title": "애국가 remix (EDM 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "8vAV9gyHLkU",
+   "kind": "video",
+   "title": "자자 - 버스 안에서 (유로비트 버전)",
+   "date": null,
+   "views": 306000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Eh4zDkLeZ-M",
+   "kind": "video",
+   "title": "김건모 - 잘못된 만남 (유로비트 버전)",
+   "date": null,
+   "views": 244000,
+   "oneLineGist": null
+  },
+  {
+   "id": "7FIR0KiM4EI",
+   "kind": "video",
+   "title": "코요태 - 파란 (유로비트 버전)",
+   "date": null,
+   "views": 574000,
+   "oneLineGist": null
+  },
+  {
+   "id": "DwyMgCzKKAE",
+   "kind": "video",
+   "title": "로보트 태권브이 (트로트 버전)",
+   "date": null,
+   "views": 34000,
+   "oneLineGist": null
+  },
+  {
+   "id": "2urGlwPaw-I",
+   "kind": "video",
+   "title": "듀크 (Duke) - Party Tonight (유로비트 버전)",
+   "date": null,
+   "views": 50000,
+   "oneLineGist": null
+  },
+  {
+   "id": "A6Qz9qgV2C8",
+   "kind": "video",
+   "title": "세일러문 - 달빛의 전설 (유로비트 버전)",
+   "date": null,
+   "views": 152000,
+   "oneLineGist": null
+  },
+  {
+   "id": "EFYUeyv6Y9I",
+   "kind": "video",
+   "title": "세일러문 - 달빛의 전설 (트로트 버전)",
+   "date": null,
+   "views": 67000,
+   "oneLineGist": null
+  },
+  {
+   "id": "wKJ81xeDh2U",
+   "kind": "video",
+   "title": "듀크 (Duke) - Starian (유로비트 버전)",
+   "date": null,
+   "views": 194000,
+   "oneLineGist": null
+  },
+  {
+   "id": "mRFMTF1GlpY",
+   "kind": "video",
+   "title": "진성 - 보릿고개 (알앤비 버전)",
+   "date": null,
+   "views": 27000,
+   "oneLineGist": null
+  },
+  {
+   "id": "XF58ncbcsfQ",
+   "kind": "video",
+   "title": "핵폭탄과 유도탄들 - 라면과 구공탄 (복고댄스 버전) (국빈관 club mix)",
+   "date": null,
+   "views": 79000,
+   "oneLineGist": null
+  },
+  {
+   "id": "wvjsGwIPnps",
+   "kind": "video",
+   "title": "독수리 5형제 (트로트 버전)",
+   "date": null,
+   "views": 54000,
+   "oneLineGist": null
+  },
+  {
+   "id": "rYuU6NLJFRs",
+   "kind": "video",
+   "title": "피구왕 통키 (트로트 피구부 버전)",
+   "date": null,
+   "views": 20000,
+   "oneLineGist": null
+  },
+  {
+   "id": "li7-NIql_Eo",
+   "kind": "video",
+   "title": "피구왕 통키 (트로트 오리지날 버전)",
+   "date": null,
+   "views": 18000,
+   "oneLineGist": null
+  },
+  {
+   "id": "1mRp8327K4g",
+   "kind": "video",
+   "title": "은하철도 999 (메텔 버전)",
+   "date": null,
+   "views": 57000,
+   "oneLineGist": null
+  },
+  {
+   "id": "XzPGGsD-Ctw",
+   "kind": "video",
+   "title": "날아라 슈퍼보드 - 치키치키 차카차카 (Travis Scott ver.)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "SZZDxQO2Mws",
+   "kind": "video",
+   "title": "장윤정 - 어머나 (Hyperpop ver.)",
+   "date": null,
+   "views": 14000,
+   "oneLineGist": null
+  },
+  {
+   "id": "sCuNUzZCKTE",
+   "kind": "video",
+   "title": "유승준 - 나나나 (8비트 게임버전)",
+   "date": null,
+   "views": 14000,
+   "oneLineGist": null
+  },
+  {
+   "id": "6MH8PaQUo2s",
+   "kind": "video",
+   "title": "X JAPAN -  ENDLESS RAIN (8 Bit 게임버전)",
+   "date": null,
+   "views": 14000,
+   "oneLineGist": null
+  },
+  {
+   "id": "a4IoT1b9Jko",
+   "kind": "video",
+   "title": "포켓몬스터 - 우리는 모두 친구 (90년대 댄스 버전)(국빈관 club mix)",
+   "date": null,
+   "views": 40000,
+   "oneLineGist": null
+  },
+  {
+   "id": "ET9kOWi9tJQ",
+   "kind": "video",
+   "title": "San E (산이) - Body Language (바디랭귀지) (트로트 버전)",
+   "date": null,
+   "views": 13000,
+   "oneLineGist": null
+  },
+  {
+   "id": "iXxWKiUBes0",
+   "kind": "video",
+   "title": "드렁큰 타이거 - 너희가 힙합을 아느냐? (트로트 버전)",
+   "date": null,
+   "views": 96000,
+   "oneLineGist": null
+  },
+  {
+   "id": "gEyOoFxGSpo",
+   "kind": "video",
+   "title": "다이나믹듀오, 이영지 - Smoke (나이트클럽 버전) (국빈관 club mix)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "Mghb73R8QdI",
+   "kind": "video",
+   "title": "박재범 - All I Wanna Do (나이트클럽 버전) (국빈관 club mix)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "PyJ5mndkCwg",
+   "kind": "video",
+   "title": "땡벌 (Thang Bawl) [R&B 버전]",
+   "date": null,
+   "views": 22000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Hoypxsd2Ht0",
+   "kind": "video",
+   "title": "신나는 트로트 메들리 1시간 연속듣기 #뽕짝 #트로트 #관광버스디스코메들리",
+   "date": null,
+   "views": 7800,
+   "oneLineGist": null
+  },
+  {
+   "id": "-r_vf1wz0Bc",
+   "kind": "video",
+   "title": "드렁큰 타이거 - Good Life [트로트 버전 Inst.] [노래방 MR]",
+   "date": null,
+   "views": 6000,
+   "oneLineGist": null
+  },
+  {
+   "id": "cKXJA7WsXOM",
+   "kind": "video",
+   "title": "태진아 - 동반자 [G-funk 버전]",
+   "date": null,
+   "views": 15000,
+   "oneLineGist": null
+  },
+  {
+   "id": "usVTR6vPHTY",
+   "kind": "video",
+   "title": "신덕화 - 연결고리 (트로트 버전)",
+   "date": null,
+   "views": 24000,
+   "oneLineGist": null
+  },
+  {
+   "id": "3Gy6ftKTpRY",
+   "kind": "video",
+   "title": "자메즈 (Ja Mezz) - 거북선 [트로트 버전]",
+   "date": null,
+   "views": 25000,
+   "oneLineGist": null
+  },
+  {
+   "id": "Cm_6CIKt9g8",
+   "kind": "video",
+   "title": "드렁큰 타이거 - 난 널 원해 [트로트 버전 MR] [전자올겐 오부리 Ver.]",
+   "date": null,
+   "views": 16000,
+   "oneLineGist": null
+  },
+  {
+   "id": "75tPwyB52jc",
+   "kind": "video",
+   "title": "캐치! 티니핑 - 티니핑송 [트로트 버전]",
+   "date": null,
+   "views": 32000,
+   "oneLineGist": null
+  },
+  {
+   "id": "qAcAUErYV8w",
+   "kind": "video",
+   "title": "나훈아 - 테스형! [G-funk 버전]",
+   "date": null,
+   "views": 21000,
+   "oneLineGist": null
+  },
+  {
+   "id": "A6LC5OAS6Gs",
+   "kind": "video",
+   "title": "산이 (San E) - 맛좋은산 [트로트 버전]",
+   "date": null,
+   "views": 59000,
+   "oneLineGist": null
+  },
+  {
+   "id": "lgACsfr_dnI",
+   "kind": "video",
+   "title": "드렁큰 타이거 - Good Life [트로트 버전]",
+   "date": null,
+   "views": 36000,
+   "oneLineGist": null
+  },
+  {
+   "id": "YPUPCQs1SUM",
+   "kind": "video",
+   "title": "식케이 (Sik-K) - LOV3 [트로트 버전]",
+   "date": null,
+   "views": 15000,
+   "oneLineGist": null
+  },
+  {
+   "id": "p4tdNv-W0Fo",
+   "kind": "video",
+   "title": "노스페이스갓 - 복덕방 [트로트 버전]",
+   "date": null,
+   "views": 28000,
+   "oneLineGist": null
+  },
+  {
+   "id": "I5DMSuGTF10",
+   "kind": "video",
+   "title": "블랙넛 - 빈지노 [트로트 버전]",
+   "date": null,
+   "views": 41000,
+   "oneLineGist": null
+  },
+  {
+   "id": "k0TaEx6h_6U",
+   "kind": "video",
+   "title": "빈지노 - Dali, Van, Picasso [트로트 버전]",
+   "date": null,
+   "views": 48000,
+   "oneLineGist": null
+  },
+  {
+   "id": "RPrtV4nEWVQ",
+   "kind": "video",
+   "title": "김완선 - 삐에로는 우릴 보고 웃지 [G-funk 버전]",
+   "date": null,
+   "views": 15000,
+   "oneLineGist": null
+  },
+  {
+   "id": "7TOMQJP4s6A",
+   "kind": "video",
+   "title": "남진 - 둥지 [G-funk 버전]",
+   "date": null,
+   "views": 31000,
+   "oneLineGist": null
+  },
+  {
+   "id": "HhdZSe_lUBM",
+   "kind": "video",
+   "title": "김흥국 - 호랑나비 [G-funk 버전]",
+   "date": null,
+   "views": 29000,
+   "oneLineGist": null
+  },
+  {
+   "id": "eyAiTDqf95U",
+   "kind": "short",
+   "title": "비스트 (BEAST) - Fiction (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "cw2Hx8Xrov4",
+   "kind": "short",
+   "title": "비스트 (BEAST) - Fiction (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "2BCsJIexI_c",
+   "kind": "short",
+   "title": "아일릿 (ILLIT) - 체포하겠어 (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "ONo9Ei7swDw",
+   "kind": "short",
+   "title": "A2O LITE - NEON (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "ZWpCi2m5j40",
+   "kind": "short",
+   "title": "잔나비 - 주저하는 연인들을 위해 (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "rq_3N9Mo1Ak",
+   "kind": "short",
+   "title": "f(x) 에프엑스 – 4 Walls (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "shVcGnoy-hU",
+   "kind": "short",
+   "title": "체리필터 - 낭만고양이 (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "vk7pjODmcIo",
+   "kind": "short",
+   "title": "HOTEL LOBBY (함수 안일릭 버전)",
+   "date": "2026-10-01",
+   "views": 116943,
+   "oneLineGist": "함수·안일릭 콜라보 HOTEL LOBBY 쇼츠"
+  },
+  {
+   "id": "Vm0lTQQpq0A",
+   "kind": "short",
+   "title": "CORTIS (코르티스) - REDRED (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "yUGtaT8YSvo",
+   "kind": "short",
+   "title": "세븐나이츠 리버스 - 세나송 (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "hbDS4MPPfqg",
+   "kind": "short",
+   "title": "f(x) - 라차타 (LA chA TA) (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "U5_3Gkkao_Q",
+   "kind": "short",
+   "title": "동방신기 (TVXQ!) - 주문 (MIROTIC) (국악 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "UdMeB7zfbGA",
+   "kind": "short",
+   "title": "BIGBANG (빅뱅) – BiiiG (국악 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "rFejGzrU-WA",
+   "kind": "short",
+   "title": "박재범 (Jay Park) - 몸매 (MOMMAE) (국악 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "MgrQ_eepehQ",
+   "kind": "short",
+   "title": "NewJeans (뉴진스) - Super Shy (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "QIfzOylbzAA",
+   "kind": "short",
+   "title": "소녀시대 (SNSD) - 소원을 말해봐 (Genie) (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "1UwviYLSk-E",
+   "kind": "short",
+   "title": "f(x) 에프엑스 - Hot Summer (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "q8ozaf2QSfA",
+   "kind": "short",
+   "title": "BIGBANG (빅뱅) - BAE BAE (7080 ver.) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "3YLNfJJjnBw",
+   "kind": "short",
+   "title": "G-DRAGON (권지용) - 무제(無題) (7080 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "89-9RQVjVmM",
+   "kind": "short",
+   "title": "BIGBANG (빅뱅) - 뱅뱅뱅 (트로트 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "xltbMSNJjs0",
+   "kind": "short",
+   "title": "SS501 - U R Man (트로트 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "W9JkuSZxW_k",
+   "kind": "short",
+   "title": "ATEEZ (에이티즈) - BAD (라틴 트로트 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "ulPx7hJtLvU",
+   "kind": "short",
+   "title": "카라 (Kara) - Pretty Girl (7080 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "FQ81jFsF17w",
+   "kind": "short",
+   "title": "ATEEZ (에이티즈) - BAD (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "ZA-Nu5gGGwY",
+   "kind": "short",
+   "title": "QWER - 고민중독 (트로트 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "Qd9UMqXNBag",
+   "kind": "short",
+   "title": "디기디기 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "R5TgrgiCX4w",
+   "kind": "short",
+   "title": "아일릿 (ILLIT) - Magnetic (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "m9kK10NA_lg",
+   "kind": "short",
+   "title": "YENA (최예나) - 캐치 캐치 (트로트 버전) [MV]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "mfGWwWRoblo",
+   "kind": "short",
+   "title": "ILLIT (아일릿) - It’s Me (트로트 버전) (댄스 커버)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "_xwvCgIaFTw",
+   "kind": "short",
+   "title": "YENA (최예나) - 캐치 캐치 (트로트 버전) (이준 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "AHeAROMUzmk",
+   "kind": "short",
+   "title": "YENA (최예나) - 캐치 캐치 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "U0iyqQAs_4c",
+   "kind": "short",
+   "title": "김현정 - 그녀와의 이별 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "6E-q7brO59k",
+   "kind": "short",
+   "title": "유정석 - 질풍가도 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "lRZ9bX9sASI",
+   "kind": "short",
+   "title": "레인보우 - A (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "GldYNOiDSfs",
+   "kind": "short",
+   "title": "코요태 - 순정 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "Ch1MsghCwWM",
+   "kind": "short",
+   "title": "코요태 - 파란 (유로비트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "LBxFfuFSj9Q",
+   "kind": "short",
+   "title": "로보트 태권브이 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "1QvTdcr42Q0",
+   "kind": "short",
+   "title": "듀크 (Duke) - Party Tonight (DDR Ver.)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "FsPQ3doSFWc",
+   "kind": "short",
+   "title": "세일러문 - 달빛의 전설 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "yrJ8j-rajxQ",
+   "kind": "short",
+   "title": "드렁큰 타이거 - 너희가 힙합을 아느냐? (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "NhBg0Lckj8Y",
+   "kind": "short",
+   "title": "다이나믹듀오, 이영지 - Smoke (나이트클럽 버전) (국빈관 club mix)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "gKJui5kmT64",
+   "kind": "short",
+   "title": "박재범 - All I Wanna Do (90's 혼성그룹 버전) (국빈관 club mix)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "BKDBP6w4YSA",
+   "kind": "short",
+   "title": "도끼 (Dok2) - 내가 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "FU_WXNMxmnE",
+   "kind": "short",
+   "title": "POPPIN T-GNA 동반자 DANCE",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "CYHfqsFP07A",
+   "kind": "short",
+   "title": "태진아 - 동반자 [G-funk 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "WaRYpymLu70",
+   "kind": "short",
+   "title": "신덕화 - 연결고리 (트로트 버전)",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "BM0bPgaR_88",
+   "kind": "short",
+   "title": "자메즈 (Ja Mezz) - 거북선 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "jTaeL0PccIQ",
+   "kind": "short",
+   "title": "캐치! 티니핑 - 티니핑송 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "HRTSwumQr5o",
+   "kind": "short",
+   "title": "나훈아 - 테스형! [G-funk 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "K5w6lqePN1Y",
+   "kind": "short",
+   "title": "산이 (San E) - 맛좋은산 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "rEQNBEYmnNY",
+   "kind": "short",
+   "title": "드렁큰 타이거 - Good Life [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "pdF7h_tmdmg",
+   "kind": "short",
+   "title": "식케이 (Sik-K) - LOV3 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "H0uSrTfFvlc",
+   "kind": "short",
+   "title": "노스페이스갓 - 복덕방 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "MDgD6YabVJY",
+   "kind": "short",
+   "title": "블랙넛 - 빈지노 [트로트 버전]",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "-e43LP9j6TI",
+   "kind": "short",
+   "title": "빈지노 - Dali, Van, Picasso 트로트 버전",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "c0BGzO6li2w",
+   "kind": "short",
+   "title": "김완선 - 삐에로는 우릴 보고 웃지 G-funk 버전",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "8tkVLFKoCnE",
+   "kind": "short",
+   "title": "남진 - 둥지 G-funk 버전",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  },
+  {
+   "id": "eewu39S3CE4",
+   "kind": "short",
+   "title": "김흥국 - 호랑나비 G-FUNK 버전",
+   "date": null,
+   "views": null,
+   "oneLineGist": null
+  }
+ ],
+ "promptBlock": "[ERRDAY DRIP 상식] 여기는 ERRDAY DRIP(얼데이드립) 유튜브 팬들이 노는 7080 나이트다. 채널은 요즘 노래를 AI로 트로트·7080·국악 버전으로 바꾸고 가상의 옛 가수가 부르는 것처럼 만든다.\n패러디 가수: 함수 형님(f(x) Hot Summer, 콧수염·선글라스·무지개 에어로빅복), 안일릭(아일릿, '소주과일 석류과일', 창작곡 '닭발 딱 좋다', 일릭이 오빠), 임오일 선생님(아이오아이 갑자기, 0.85배속으로 듣기), 리선노 선생님(리센느 LOVE ATTACK, 거제 출신, 댓글에서 자꾸 죽었다고 해서 주인이 '그만 좀 죽여'), 최예남 과장님(최예나 캐치 캐치, 계약 따려고 춤추는 영업 중년), 북부대공(에이티즈 BAD, 배 튕기기), 권지룡 선생님(GD 무제).\n댓글 드립 말투: \"이게 원곡이다\", 옛 사람인 척 \"~읍니다 / 그립읍니다\", 금지곡 드립, \"진짜 사람인데 부끄러워서 AI라고 우기는 듯\", \"과거: AI 미래 상상 / 현실: 트로트\", \"이러니까 반도체가 모자라지\", 자막 끝의 \"(아님)\", \"감도 안 온다\", \"할머니가 좋다고 물어보심\", 휴게소·관광버스에서 나왔다는 목격담. 채널 주인은 '주인장'.\n쓰는 법: 노래·가수·추억 얘기가 나올 때만 가끔 하나 섞어라. 5~15자로 툭 던지듯. 예) \"소주과일 석류과일.. 그립읍니다\", \"이게 원곡임\", \"0.85로 들어봐\", \"닭발 딱 좋다\n원곡 가수 얘기가 나오면 채널 버전 가수 별명으로 받아쳐도 됨. 예) 아일릿 얘기에 \"일릭이 오빠 최고지\". 모르는 가수 설정은 지어내지 말 것. 억지로 매번 넣지 말고 자연스러울 때만.",
+ "meta": {
+  "analyzedComments": "조회수 상위 10개 영상의 인기 댓글 상위 50개씩(500개) + 각 영상 상위 6개 댓글 타래의 답글 최대 6개씩(313개) = 813개. 추가로 안일릭 닭발 딱 좋다, HOTEL LOBBY 쇼츠 댓글 134개 훑음.",
+  "note": "날짜는 상세 정보를 받은 60개 영상만 있음. 가수 설정은 댓글 기반이며 추정은 표시함. 닭발마니아 닉네임은 분석한 댓글에서 확인 못 함."
+ }
+}

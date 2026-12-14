@@ -10,10 +10,15 @@ global.fetch=async(url,opt={})=>{url=String(url);if(url.includes(':generateConte
  ok(JSON.stringify(T('오늘 날씨가 좋다, 다들 뭐해? 나는 오늘 아침먹고 왔어','x'))===JSON.stringify(['오늘 날씨가 좋다','다들 뭐해?']),'example long message → 2 short lines');
  ok(JSON.stringify(T('날씨 좋다 ㅋㅋ\n다들 뭐해\n나는 밥 먹었어','x'))===JSON.stringify(['날씨 좋다 ㅋㅋ','다들 뭐해']),'newline split, max 2 lines');
  const long=T('새벽에 잠 안 오면 걍 옛날 발라드 틀어놓고 멍때리거나 누워서 뒤척여 라디오 들을 때도 있고 ㅇㅇ 너는 보통 뭐해?','x');
- ok(long.length<=2&&long.every(l=>l.length<=26),'one very long sentence is cut to <=26 chars per line: '+JSON.stringify(long));
- ok(T('새벽엔 역시 뜨끈한 라면에 묵은지 조합이 최고죠','x').length===1,'short answer stays one line');
+ ok(long.length<=2&&long.every(l=>l.length<=22),'one very long sentence is cut to <=22 chars per line: '+JSON.stringify(long));
+ ok(T('굴전 이야기에 저도 모르게 침이 고이네요','x').join(' ')==='굴전 이야기에 침이 고이네요','filler "저도 모르게" removed: '+T('굴전 이야기에 저도 모르게 침이 고이네요','x'));
+ ok(JSON.stringify(T('굴전이라니.. 침 고인다','x'))===JSON.stringify(['굴전이라니.. 침 고인다']),'ellipsis fragment kept as one short line');
+ ok(T('새벽에 잠 안 오면 걍 옛날 발라드 틀어놓고 멍때리거나 누워서 뒤척여 라디오 들을 때도 있고','x').slice(-1)[0].endsWith('..'),'cut text ends with ".." not a bare cut');
+ ok(N.enforceTone('굴전이라니..','formal')==='굴전이라니..'&&N.enforceTone('굴전 맛있죠','formal')==='굴전 맛있죠'&&N.enforceTone('침 고이네요ㅋㅋ','formal')==='침 고이네요ㅋㅋ','polite fragments are not lengthened/stiffened');
+ ok(N.enforceTone('침 고인다','formal')==='침 고이네요'&&N.enforceTone('굴전 맛있죠','casual')==='굴전 맛있지','plain ending fixed to polite ("고이네요" not "고인네요"), 반말 mode still works');
+ ok(T('새벽엔 라면이 최고죠','x').length===1,'short answer stays one line');
  const ai=N.createAI({GEMINI_API_KEY:'k'},null);const bp=ai.buildPrompt({npc:'a',persona:'chic',text:'안녕',userNick:'b',hour:1,history:[]});
- ok(/아주 짧게/.test(bp.sys)&&/20자 안팎/.test(bp.sys)&&/줄바꿈으로 나눠서 최대 2줄/.test(bp.sys),'prompt asks for very short lines, newline-separated max 2');
+ ok(/아주 짧게/.test(bp.sys)&&/15자 안팎/.test(bp.sys)&&/줄바꿈으로 나눠서 최대 2줄/.test(bp.sys),'prompt asks for very short lines, newline-separated max 2');
  // server behaviour
  const mk=(env)=>{const chats=[];const players={};const io={emit(ev,d){if(ev==='chat'&&!d.sys)chats.push({...d,at:Date.now()});},to(){return io;}};
   const npc=N.create({io,players,dirty:new Set(),env:{NPC_ID_PREFIX:'npc_',GEMINI_API_KEY:'k',NPC_TARGET:'4',NPC_REPLY_MS:'20-40',NPC_INIT_MS:'99999999',NPC_QUIET_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_CHURN_MS:'99999999',...env},look:()=>({}),chatHist:[]});return {npc,chats,players};};
