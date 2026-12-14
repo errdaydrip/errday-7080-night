@@ -243,7 +243,7 @@ function createAI(env,log){
  async function post(url,body,headers,signal){const sb=sub(signal);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});return {status:r.status,j};}finally{sb.done();}}
  const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
  // 기본 후보 모델(최신 flash 우선). GEMINI_MODEL 이 있으면 그것부터 시도
- const defaults=['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite'];
+ const defaults=['gemini-flash-latest','gemini-3.8-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite'];
  const baseModels=()=>{const o=String(env.GEMINI_MODEL||'').trim().replace(/^models\//,'');return o?[o,...defaults.filter(m=>m!==o)]:defaults.slice();};
  const thinks=m=>/2\.5|flash-latest|gemini-[3-9]/.test(m);
  // 모델 목록에서 generateContent 를 지원하는 최신 flash 모델 고르기

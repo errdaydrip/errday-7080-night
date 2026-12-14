@@ -24,7 +24,7 @@ const modelOf=u=>(u.match(/models\/([^:?]+):generateContent/)||[])[1];
   ok(st.model==='gemini-4.0-flash','picked newest generateContent flash (not image/pro): '+st.model);
   ok(calls.filter(c=>c.url.includes('/models?')).length===1,'models list fetched once');
   const first=calls.filter(c=>c.method==='POST').map(c=>modelOf(c.url));
-  ok(JSON.stringify(first.slice(0,4))===JSON.stringify(['gemini-flash-latest','gemini-3.8-flash','gemini-2.5-flash','gemini-flash-lite-latest']),'default candidate order: '+first.join(','));
+  ok(JSON.stringify(first.slice(0,4))===JSON.stringify(['gemini-flash-latest','gemini-3.8-flash','gemini-3.5-flash','gemini-2.5-flash']),'default candidate order: '+first.join(','));
   const b=calls.find(c=>modelOf(c.url)==='gemini-3.8-flash').body;
   ok(b.generationConfig.maxOutputTokens>=256&&b.generationConfig.thinkingConfig&&b.generationConfig.thinkingConfig.thinkingBudget===0,'maxOutputTokens generous + thinkingBudget 0');
   // 2) 두 번째 호출: 404 모델은 쿨다운, 탐색 결과 캐시 사용
