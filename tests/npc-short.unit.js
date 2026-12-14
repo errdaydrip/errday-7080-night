@@ -24,8 +24,8 @@ global.fetch=async(url,opt={})=>{url=String(url);if(url.includes(':generateConte
   npc.onChat('h',players[id].nick+' 안녕');await sleep(900);
   if(interrupt){npc.onChat('h2','잠깐만');}
   await sleep(2200);const mine=chats.filter(c=>c.id===id).map(c=>c.text);npc.stop();return mine;};
- let r=await run(1,false);ok(r.length===2&&r[0]==='오늘 날씨가 좋다'&&r[1]==='다들 뭐해?','second line sent as separate chat event: '+JSON.stringify(r));
- r=await run(0,false);ok(r.length===1&&r[0]==='오늘 날씨가 좋다','second line omitted when probability says so: '+JSON.stringify(r));
+ let r=await run(1,false);ok(r.length===2&&r[0]==='오늘 날씨가 좋네요'&&r[1]==='다들 뭐해요?','second line sent as separate chat event: '+JSON.stringify(r));
+ r=await run(0,false);ok(r.length===1&&r[0]==='오늘 날씨가 좋네요','second line omitted when probability says so: '+JSON.stringify(r));
  r=await run(1,true);ok(!r.includes('다들 뭐해?'),'second line cancelled if a person speaks in between: '+JSON.stringify(r));
  let cnt=0;for(let i=0;i<6;i++){const x=await run(0.35,false);if(x.length===2)cnt++;}
  ok(cnt>=0&&cnt<=6,'default second-line rate sample: '+cnt+'/6 runs had 2 lines');
