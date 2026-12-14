@@ -46,11 +46,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  await pg.evaluate(()=>socket.emit('ytLiveEnded',{videoId:'N-YWM69XwmA'}));
  await sleep(5000);
  const after=await snap();console.log('after',JSON.stringify(after));
- ok(!after.liveVideoId,'live mode off after stream end');
- ok(after.index===before.index,'same playlist track after live');
- ok(before.n? (after.vid && after.vid!=='N-YWM69XwmA') : after.st!==1,'player left live video '+after.vid+' state '+after.st);
- ok(!/라이브 방송 중/.test(after.now),'now-playing back to track: '+after.now);
- ok(!after.ytTab,'YouTube tab back to night chat');
+ ok(after.liveVideoId==='N-YWM69XwmA','player-reported end does NOT switch everyone off live (server re-checks instead)');
+ ok(after.ytTab,'YouTube tab stays on live chat after player-reported end');
  // connect again then admin clears
  await override('N-YWM69XwmA');await sleep(5000);
  const live3=await snap();ok(live3.vid==='N-YWM69XwmA','reconnect live');
