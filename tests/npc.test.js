@@ -37,7 +37,8 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
   const lens=[];for(const L of [N.LINES.L,...Object.values(N.LINES.PL)])for(const k in L)for(const t of L[k])lens.push(t.length);lens.sort((a,c)=>a-c);ok(lens[Math.floor(lens.length*.8)]<=24,'built-in lines are short chat style (p80='+lens[Math.floor(lens.length*.8)]+' chars)');
   ok(N.human('안녕하세요! 😄 반가워요!!')==='안녕하세요 반가워요','human() strips emoji and exclamation marks');const ai=[];for(let i=0;i<40;i++){const o=N.createBuiltin()({persona:'dancer',text:['안녕','노래 뭐야','소주 한잔','춤춰요'][i%4],userNick:'시형',song:'단발머리',hour:2,zone:'pocha',food:'닭발'});ai.push(o.text);}ok(ai.every(t=>!/[\p{Extended_Pictographic}!]/u.test(t)),'sample replies have no emoji/exclamation');}
  ok(N.cleanSong('조용필 - 단발머리 (Official Audio) [HD]')==='조용필 - 단발머리','cleanSong strips tags');
- ok(N.tidy('밤도깨비: "안녕! 반가워요. 오늘 좋네. 셋째"','밤도깨비')==='안녕 반가워요','tidy keeps 1-2 sentences, strips name label');
+ ok(N.tidy('밤도깨비: "안녕! 반가워요. 오늘 좋네. 셋째"','밤도깨비')==='안녕 반가워요 오늘 좋네','tidy strips name label and keeps at most 2 short lines');
+ ok(JSON.stringify(N.tidyLines('오늘 날씨가 좋다, 다들 뭐해? 나는 오늘 아침먹고 왔어','x'))===JSON.stringify(['오늘 날씨가 좋다','다들 뭐해?']),'long comma-chained reply is split into 2 short lines');
 
  {const mm=(t,n)=>!!N.matchNick(t,n),st=(t,n)=>{const m=N.matchNick(t,n);return !!m&&!m.weak;},wk=(t,n)=>{const m=N.matchNick(t,n);return !!m&&!!m.weak;};
   ok(['하늘님','사랑님','하늘아 뭐해','사랑씨 ㅎㅇ','하늘사랑','하늘사랑님','저기 하늘님~','사랑아','하늘형'].every(t=>st(t,'하늘사랑')),'nick match: 하늘사랑 ← 하늘님 / 사랑님 / 하늘아 / 사랑씨 / 풀닉네임');

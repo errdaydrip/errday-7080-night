@@ -5,7 +5,7 @@ const realFetch=global.fetch;
 function mock(handler){const calls=[];global.fetch=async(url,opt={})=>{calls.push({url:String(url),method:opt.method||'GET',body:opt.body?JSON.parse(opt.body):null});const r=handler(String(url),opt);return {status:r.status,json:async()=>r.j};};return calls;}
 const okResp=(parts)=>({status:200,j:{candidates:[{content:{parts},finishReason:'STOP'}]}});
 const e404=(m)=>({status:404,j:{error:{message:'This model models/'+m+' is no longer available.'}}});
-const ask=(ai)=>ai.reply({npc:'하늘사랑',persona:'dancer',text:'뭐해요',userNick:'시형',song:'단발머리',hour:22,history:[]});
+const ask=async(ai)=>{const r=await ai.reply({npc:'하늘사랑',persona:'dancer',text:'뭐해요',userNick:'시형',song:'단발머리',hour:22,history:[]});return Array.isArray(r)?r.join(' '):r;};
 const modelOf=u=>(u.match(/models\/([^:?]+):generateContent/)||[])[1];
 (async()=>{
  try{

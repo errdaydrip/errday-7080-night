@@ -39,10 +39,10 @@ const KEYS=['music','chic','social','pocha','newbie','joker','night','dancer','w
  p=ai.buildPrompt({...base,mode:{crowd:true}});ok(p.sys.includes('지금 사람들끼리 대화 중이니까 흐름 끊지 말고 자연스럽게 공감하거나 한마디만 보태'),'crowd chime-in hint');
  p=ai.buildPrompt({...base,mode:{cont:true}});ok(p.sys.includes('방금까지 이 사람과 직접 얘기하던 중'),'continuation hint');
  p=ai.buildPrompt({...base,mode:{called:true}});ok(p.sys.includes('닉네임(또는 일부)을 불렀어'),'called hint');
- ok(N.tidy('아 야식이면 닭발이죠. 저는 국물닭발 좋아해요. 셋째 문장','x')==='아 야식이면 닭발이죠. 저는 국물닭발 좋아해요','tidy keeps up to 2 sentences');
+ ok(JSON.stringify(N.tidyLines('아 야식이면 닭발이죠. 저는 국물닭발 좋아해요. 셋째 문장','x'))===JSON.stringify(['아 야식이면 닭발이죠','저는 국물닭발 좋아해요']),'tidyLines keeps up to 2 short lines, drops the rest');
  // 실제 호출 설정 유지
  bodies.length=0;const rr=await ai.reply({...base,mode:{question:true}});
- ok(rr==='ㅇㅇ 그렇죠 ㅋㅋ'&&bodies[0].cfg.maxOutputTokens===300&&bodies[0].cfg.thinkingConfig.thinkingBudget===0,'Gemini call keeps maxOutputTokens 300 + thinkingBudget 0');
+ ok((Array.isArray(rr)?rr.join(' '):rr)==='ㅇㅇ 그렇죠 ㅋㅋ'&&bodies[0].cfg.maxOutputTokens===300&&bodies[0].cfg.thinkingConfig.thinkingBudget===0,'Gemini call keeps maxOutputTokens 300 + thinkingBudget 0');
 
  // ---- 4) 서로 다른 성격 분배 + 눈치 로직 (create 사용) ----
  const mk=(env,players)=>{const chats=[];const io={emit(ev,d){if(ev==='chat')chats.push(d);},to(){return io;}};
