@@ -584,6 +584,11 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
   return false;}
  // ---------- 대화: 사람 채팅에만 반응 (NPC 가 한 말은 onChat 으로 절대 들어오지 않음) ----------
  // 말한 사람과 같은 구역·가까이(11m 안)에 있는 NPC 만 대답 후보. 이름을 직접 부르면 멀어도 대답.
+ const TOPIC_RE={song:/(노래|음악|가수|선곡|틀어|곡|브금|플리|노래방)/,drink:/(야식|안주|먹|배고|술|소주|맥주|포차|한잔|한 잔|닭발|라면|치킨|오징어|메뉴|맛)/,dance:/(춤|댄스|플로어|롤라|롤러|스케이트)/,time:/(날씨|피곤|퇴근|야근|주말|새벽|잠|졸)/,greet:/(안녕|하이|ㅎㅇ|반가)/};
+ function topicsOf(t){t=String(t||'');return Object.keys(TOPIC_RE).filter(k=>TOPIC_RE[k].test(t));}
+ const ROOM_RE=/(다들|모두|여러분|누구|아무나|여기|님들|사람들|혹시)/;
+ const PERSONA_TOPIC={music:['song'],dancer:['dance'],pocha:['drink'],worker:['time'],night:['time'],social:['greet'],curious:[]};
+ function topicScore(n,tp){let sc=0;const pt=PERSONA_TOPIC[n.persona]||[];for(const k of tp){if(pt.includes(k))sc+=2;if(n.lastText&&TOPIC_RE[k].test(n.lastText))sc+=3;if(k==='drink'&&n.zone==='pocha')sc+=1;if(k==='dance'&&(n.zone==='roller'||n.zone==='club'))sc+=1;}return sc;}
   function chooseNpc(text,uid,crowd){
   const all=[...npcs.values()].filter(n=>players[n.id]);if(!all.length)return null;
   const named=all.map(n=>({n,m:matchNick(text,players[n.id].nick)})).filter(x=>x.m).sort((a,b)=>(b.m.score-a.m.score)||(b.m.len-a.m.len)||(a.n.lastReply-b.n.lastReply));
@@ -595,7 +600,12 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
    if(wk.length)return {n:wk[0].n,named:true};} // 일반 단어 같은 애매한 이름은 가까이 있는 NPC 만 알아들음
   {const mc=memo.get(uid);if(mc&&mc.npc&&Date.now()-mc.t<(+env.NPC_CONT_MS||25000)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id]&&dist(cn)<=NEAR_M*1.5)return {n:cn,named:false,cont:true};}} // 방금 얘기하던 NPC 가 가까이 있으면 흐름 이어가기
   let list=all.filter(n=>uz&&zoneAt(players[n.id].pos[0],players[n.id].pos[2])===uz&&dist(n)<=NEAR_M);
-  if(!list.length){if(!crowd&&detect(text)==='where')list=all;else return null;} // 멀리 있는데 굳이 끼어들지 않음 ("다들 어디계심" 같은 질문만 예외)
+  if(!list.length){ // 근처에 대답할 NPC 가 없을 때: 맥락이 맞으면 멀리 있는 NPC 한 명이 채팅으로만 대답
+   const mc=memo.get(uid);if(mc&&mc.npc&&Date.now()-mc.t<(+env.NPC_FAR_CONT_MS||75000)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id])return {n:cn,named:false,cont:true,far:true};} // (a) 멀어졌어도 최근 대화하던 NPC 와 이어가기
+   const tp=topicsOf(text),tm=all.filter(n=>topicScore(n,tp)>0);
+   if(tm.length){tm.sort((a,b)=>(topicScore(b,tp)-topicScore(a,tp))||(dist(a)-dist(b)));return {n:tm[0],named:false,far:true};} // (c) 그 NPC 가 말했거나 하고 있는 일과 관련된 얘기
+   if(isQuestion(text)||ROOM_RE.test(text)||['greet','song','drink','where'].includes(detect(text))){const c=all.slice().sort((a,b)=>dist(a)-dist(b));return {n:c[0],named:false,far:true};} // (b) 모두에게 하는 질문·혼잣말
+   return null;}
   const m=memo.get(uid);if(m&&m.npc&&list.some(n=>n.id===m.npc)&&Date.now()-m.t<120000&&Math.random()<.7)return {n:npcs.get(m.npc),named:false};
   list.sort((a,b)=>(a.lastReply-b.lastReply)||(dist(a)-dist(b)));return {n:list[0],named:false};}
  function shouldReply(text,uid,ch,crowd){
@@ -612,7 +622,7 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
  function pickTalker(uid){const u=players[uid],uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const list=[...npcs.values()].filter(n=>players[n.id]);if(!list.length)return null;
   list.sort((a,b)=>((a.zone===uz?0:1e5)+a.lastReply)-((b.zone===uz?0:1e5)+b.lastReply));return list[0];}
  function emitSay(n,out,uid){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=cleanText(human(out).slice(0,200));if(!out)return false;
-  n.lastReply=lastSay=lastReplyAt=Date.now();const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t});if(chatHist.length>50)chatHist.shift();}
+  n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t});if(chatHist.length>50)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
  function tryBanter(live,now){
@@ -660,7 +670,7 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
   const mode={called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
   let delay=readMs(env);const gapMs=env.NPC_REPLY_MS?replyRange[0]*.8:5000;
   const gap=lastReplyAt+gapMs-(Date.now()+delay);if(gap>0)delay+=gap;
-  const job={npc:ch.n.id,text,timer:null,t0:Date.now()};pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
+  const job={npc:ch.n.id,text,timer:null,t0:Date.now(),far:!!ch.far};pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
   job.timer=setTimeout(async()=>{
    const n=npcs.get(job.npc),p=players[job.npc],u2=players[uid];
    if(!n||!p||!u2){pending.delete(uid);return;}
@@ -680,7 +690,7 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
     if(memo.size>200)memo.delete(memo.keys().next().value);
     const u3=players[uid];
     if(cinfo&&cinfo.accept&&judgeCommand(n,uid,pc).accept){stats.replies++;stats[src]++;startCommand(n,uid,cinfo);emitSay(n,out,uid);return;}
-    if(u3.pos&&!cinfo){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
+    if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
      if(same&&d>12&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
     stats.replies++;stats[src]++;emitSay(n,out,uid);
