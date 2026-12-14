@@ -8,7 +8,7 @@ h1{text-align:center;color:#fff3c4;font-family:Georgia,serif;letter-spacing:0.5p
 input{background:#2a0020;color:#fff;border:1px solid #d4a017;border-radius:6px;padding:7px;font-size:16px}
 button{background:#5a0030;color:#fff;border:1px solid #d4a017;border-radius:8px;padding:6px 10px;margin:2px;cursor:pointer;font-size:15px;touch-action:manipulation}
 button:disabled{opacity:.5}.sel{background:#b0005a}.big{width:100%;padding:13px;font-size:18px;margin-top:10px;background:#b0005a}
-.row{margin:8px 0}.row b{display:inline-block;width:52px}.hint{font-size:12px;opacity:.75}#entry .hint.aiNote{font-size:11px;opacity:.5;margin:8px 0 0}#entry h1{font-size:clamp(13px,3.6vw,18px);white-space:nowrap;letter-spacing:.3px}
+.row{margin:8px 0}.row b{display:inline-block;width:52px}.hint{font-size:12px;opacity:.75}#entry .hint.aiNote{font-size:11px;opacity:.5;margin:8px 0 0}#entry h1{font-size:clamp(26px,7.4vw,36px);white-space:nowrap;letter-spacing:.5px;line-height:1.2}#entry h1 .h1sub{display:block;font-family:Georgia,serif;font-size:clamp(11px,3vw,14px);letter-spacing:.5px;margin-top:3px;opacity:.85;white-space:nowrap}
 .swatch{display:inline-block;width:26px;height:26px;border-radius:50%;margin:2px;cursor:pointer;border:2px solid transparent;vertical-align:middle}.swatch.sel{border-color:#fff}
 .hidden{display:none!important}
 #loading{position:fixed;inset:0;z-index:20;background:#0a0108e0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;color:#ffd84a}
