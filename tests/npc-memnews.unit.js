@@ -47,6 +47,8 @@ const feed=(titles)=>'<?xml?><rss><channel><title>x</title>'+titles.map(t=>'<ite
  ok(/편들|찬반/.test(NEWS.block('news',[{cat:'뉴스',title:'x 정치 소식 제목'}])),'news block forbids taking sides');
  bp=ai.buildPrompt({npc:'a',persona:'chic',text:'오늘 이슈 없어?',userNick:'b',hour:10,history:[],news:[{cat:'스포츠',title:'이강인 시즌 3호 골 터뜨렸다'}],newsKind:'chat'});
  ok(/이강인 시즌 3호 골/.test(bp.user),'headline injected into prompt');
+ ok(N.enforceTone('라떼 신문만 읽었죠','formal')==='신문만 읽었죠'&&N.enforceTone('제가 잘 모르겠어요','formal')==='잘 모르겠어요'&&N.enforceTone('저는 라면 먹었어요','formal')==='라면 먹었어요','subject pronoun and filler 라떼 removed, ending kept (not lengthened)');
+ ok(N.enforceTone('신문만 읽음','formal')==='신문만 읽음'&&N.enforceTone('잘 모르겠음','formal')==='잘 모르겠음','음슴체 accepted as-is in default mode');
  // ---- 접속자 수와 모순 방지 ----
  N.setCrowd(10);ok(N.crowdBad('오늘 사람 별로 없네')&&N.crowdBad('플로어 사람 없어서 민망함 ㅋㅋ')&&N.crowdBad('다들 어디계심')&&N.crowdBad('여기 사람 좀 늘었으면'),'with 10 people, "사람 없네" style lines are blocked');
  ok(!N.crowdBad('오늘 사람 많네요 ㅋㅋ'),'"사람 많네" is fine');
