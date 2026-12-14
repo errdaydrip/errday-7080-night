@@ -1,6 +1,6 @@
 // 날짜·요일·시간(KST), 말투 정책(기본 존댓말), 단체 대화, 사람 같은 타이밍 단위 테스트
 const N=require('../npc.js');
-const humanFirst=t=>1000+String(t).replace(/\s/g,"").length*250;
+const humanFirst=t=>2300+String(t).replace(/\s/g,"").length*420;
 const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{try{
@@ -41,12 +41,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  // ---- 타이밍 함수 ----
  const sg=[...Array(200)].map(()=>N.secondGapMs?N.secondGapMs(10,{}):null);
  {const smp=n=>[...Array(300)].map(()=>N.secondGapMs(n,{}));const a=smp(2),b=smp(15),c=smp(25);const avg=x=>Math.round(x.reduce((p,q)=>p+q)/x.length);
-  ok(Math.min(...a)>=900&&avg(a)<=2200,'second line 2 chars about 1-2s (avg '+avg(a)+')');
+  ok(Math.min(...a)>=1800&&avg(a)<=3800,'second line 2 chars about 2-3.5s (avg '+avg(a)+')');
   ok(avg(b)>avg(a)+1500&&avg(c)>avg(b)+1200,'second line grows with length (avg 2자 '+avg(a)+', 15자 '+avg(b)+', 25자 '+avg(c)+')');}
  const gg=N.groupGapMs?[...Array(300)].map(()=>N.groupGapMs(10,{})):[];if(gg.length){const g2=[...Array(300)].map(()=>N.groupGapMs(2,{})),g25=[...Array(300)].map(()=>N.groupGapMs(25,{}));const avg=x=>Math.round(x.reduce((p,q)=>p+q)/x.length);ok(Math.min(...gg,...g2)>=900,'group gap >= 0.9s');ok(avg(g25)>avg(g2)+1500,'group gap grows with own line length (avg 2자 '+avg(g2)+', 25자 '+avg(g25)+')');}{const ft=[...Array(300)].map(()=>N.firstTargetMs(12,{}));const avg=x=>Math.round(x.reduce((p,q)=>p+q)/x.length);const f2=[...Array(300)].map(()=>N.firstTargetMs(2,{})),f15=[...Array(300)].map(()=>N.firstTargetMs(15,{})),f25=[...Array(300)].map(()=>N.firstTargetMs(25,{}));
-  ok(avg(f2)>=1000&&avg(f2)<=2100,'typing: 2 chars (ㅋㅋ) about 1.5-2s (avg '+avg(f2)+', '+Math.min(...f2)+'-'+Math.max(...f2)+')');
-  ok(avg(f15)>=5000&&avg(f15)<=6500,'typing: 15 chars about 5.5-6s (avg '+avg(f15)+')');
-  ok(avg(f25)>=7400&&avg(f25)<=9300,'typing: 25 chars about 8-9s (avg '+avg(f25)+')');}
+  ok(avg(f2)>=2700&&avg(f2)<=3700,'typing: 2 chars (ㅋㅋ) about 3s (avg '+avg(f2)+', '+Math.min(...f2)+'-'+Math.max(...f2)+')');
+  ok(avg(f15)>=7800&&avg(f15)<=9500,'typing: 15 chars about 8-9s (avg '+avg(f15)+')');
+  ok(avg(f25)>=11000&&avg(f25)<=14500,'typing: 25 chars about 12-13s (avg '+avg(f25)+')');}
 
  // ---- 말투 정책 (내장) ----
  // ---- 단체 대화 & 말투 (서버 로직) ----
@@ -93,13 +93,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   s.npc.stop();global.fetch=rf;}
  // ---- 실제 타이밍(테스트 단축 없음): 첫 대답은 사람처럼 늦게 ----
  {const s=await setup({NPC_REPLY_MS:undefined});
-  const r=await say(s,'h','다들 식사하셨나요?',14000);
+  const r=await say(s,'h','다들 식사하셨나요?',24000);
   console.log('  real timing =>',r.map(c=>s.players[c.id].nick+': '+c.text+' +'+c.dt+'ms').join(' | '));
   const gaps=r.slice(1).map((c,i)=>c.dt-r[i].dt);
   ok(r.length>=2&&r[0].dt>=Math.max(900,humanFirst(r[0].text)-1500)&&r[0].dt<=humanFirst(r[0].text)+1500,'real timing: first NPC reply follows typing speed for '+r[0].text.length+' chars ('+(r[0]&&r[0].dt)+'ms), replies '+r.length);
-  ok(gaps.every(g=>g>=800),'real timing: NPC messages >= 0.8s apart: '+gaps.join(','));
+  ok(gaps.every(g=>g>=3800),'real timing: 2nd NPC at least ~4s after the previous message: '+gaps.join(','));
   ok(new Set(r.map(c=>c.id)).size>=2,'real timing: 2-3 NPCs reply to "다들 식사하셨나요?" ('+new Set(r.map(c=>c.id)).size+')');
-  ok(r.length>=2&&r[Math.min(2,r.length-1)].dt<=10000,'real timing: 3 replies land within about 10s (third at '+(r[2]&&r[2].dt)+'ms)');
+  ok(r.length>=2&&r[r.length-1].dt<=24000,'real timing: replies land within about 24s (last at '+(r[r.length-1]&&r[r.length-1].dt)+'ms)');
   s.npc.stop();}
  }catch(e){console.log('ERR',e&&e.stack||e);fails.push('exception');}
  console.log(fails.length?'FAILED '+fails.length+': '+fails.join(' | '):'ALL PASS');process.exit(fails.length?1:0);

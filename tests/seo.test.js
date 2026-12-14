@@ -48,7 +48,7 @@ function get(p){return new Promise((ok,no)=>{
   a.ok(html.includes('property="og:site_name" content="얼데이 나이트"'),'og:site_name is 얼데이 나이트');
   a.ok(html.includes('name="twitter:title" content="'+T+'"'),'exact twitter:title');
   a.ok(html.includes('"name":"얼데이 나이트"'),'JSON-LD name is 얼데이 나이트');
-  a.ok(html.includes('<h1>'+T+'</h1>'),'exact lobby/noscript h1');
+  a.ok(html.includes('<noscript><section><h1>'+T+'</h1>'),'noscript h1 keeps SEO keywords');a.ok(html.includes('<div id="entry" class="panel center">\n <h1>얼데이 나이트클럽</h1>'),'visible lobby h1 is just 얼데이 나이트클럽');
   a.ok(!html.includes('<h1>ERRDAY NIGHTCLUB</h1>'),'old English-only h1 gone');
   a.match(html,/"alternateName":\[[^\]]*ERRDAY 7080 클럽/);
   a.match(html,/"alternateName":\[[^\]]*ERRDAY NIGHTCLUB/);
