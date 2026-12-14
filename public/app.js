@@ -516,8 +516,8 @@ let muted=localStorage.getItem('muted')==='1',volume=+(localStorage.getItem('vol
 let yt=null,ytReady=false,ytVid=null;
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('yt',{width:200,height:200,playerVars:{autoplay:0,cc_load_policy:0,cc_lang_pref:'ko',hl:'ko',controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin,widget_referrer:location.origin},
- events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED){if(music.liveVideoId)socket.emit('ytLiveEnded',{videoId:music.liveVideoId});else socket.emit('music',{type:'ended',index:music.index});}},
-  onError:e=>{if(music.liveVideoId)return;const code=e&&e.data;socket.emit('music',{type:'error',index:music.index,code,src:'yt'});}}});};
+ events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED){if(music.liveVideoId){socket.emit('ytLiveEnded',{videoId:music.liveVideoId});retryLive();}else socket.emit('music',{type:'ended',index:music.index});}},
+  onError:e=>{if(music.liveVideoId){retryLive();return;}const code=e&&e.data;socket.emit('music',{type:'error',index:music.index,code,src:'yt'});}}});};
 function setMusic(m){music=m;offset=m.serverNow-Date.now();window.SERVER_OFFSET=offset;window.MUSIC_PLAYING=!!(m.playing&&m.playlist[m.index]);renderMusic();applyMusic(true);}
 socket.on('music',setMusic);
 function curDur(){const c=music.playlist[music.index];return c&&(c.dur||(music.durations||{})[c.type==='yt'?c.videoId:c.id]);}
@@ -555,6 +555,7 @@ function extApply(cur,force,pos,wantPlay){if(!ext||!ext.ready)return;const a=ext
  const set=t=>{if(force||Math.abs(t-pos)>2.5){cur.type==='sc'?a.seekTo(pos*1000):a.setCurrentTime(pos).catch(()=>{});}
   if(wantPlay){const p=a.play();if(p&&p.catch)p.catch(()=>$('unmute').classList.remove('hidden'));}else a.pause();};
  if(cur.type==='sc'){if(cur.set&&!force){wantPlay?a.play():a.pause();return;}a.getPosition(ms=>set(ms/1000));}else a.getCurrentTime().then(set).catch(()=>set(-99));}
+let liveRetryT=null;function retryLive(){clearTimeout(liveRetryT);liveRetryT=setTimeout(()=>{const id=music.liveVideoId;if(!id||!ytReady)return;try{const st=yt.getPlayerState&&yt.getPlayerState();if(st===1||st===3)return;if(!muted&&userGesture)yt.loadVideoById(id);}catch(e){}},4000);}
 function applyLiveBroadcast(force){
  const id=music.liveVideoId;const wantPlay=!muted&&userGesture;
  audio.pause();if(hls){hls.destroy();hls=null;hlsUrl=null;}extStop();

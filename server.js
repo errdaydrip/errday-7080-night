@@ -246,7 +246,7 @@ const rollerSocial=require('./roller-social').create({io,players,dirty});
 let npc=null; // 🤖 NPC 손님 (아래에서 생성)
 
 const YTL=require('./yt-live');
-let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';
+let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';let ytLiveMiss=0;const YT_LIVE_END_MISSES=3; /* 라이브 종료는 '방송 아님' 판정이 연속 3번(약 3분) 나와야 확정 */
 function ytLivePub(){
   if(ytLiveManual)return {active:true,videoId:ytLiveManual,manual:true,channelUrl:YTL.CHANNEL_URL};
   return {active:!!ytLiveAuto.active,videoId:ytLiveAuto.videoId||null,manual:false,channelUrl:YTL.CHANNEL_URL};
@@ -280,7 +280,9 @@ async function checkYtLive(){
   ytLiveBusy=true;
   try{
     const st=process.env.YT_LIVE_OFF?{active:false,videoId:null,why:'disabled',http:0,bytes:0,url:null}:await YTL.fetchLiveStatus();
-    ytLiveAuto={active:!!st.active,videoId:st.videoId||null};
+    if(st.active){ytLiveMiss=0;ytLiveAuto={active:true,videoId:st.videoId||null};}
+    else if(ytLiveAuto.active&&st.why!=='disabled'&&++ytLiveMiss<YT_LIVE_END_MISSES){console.log('yt-live offline 신호 '+ytLiveMiss+'/'+YT_LIVE_END_MISSES+' (why='+st.why+') → 라이브 유지');}
+    else{ytLiveMiss=0;ytLiveAuto={active:false,videoId:null};}
     ytLiveDiag={at:Date.now(),active:!!st.active,videoId:st.videoId||null,why:st.why||null,http:st.http||null,bytes:st.bytes||0,url:st.url||null,err:null};
     const key=(st.active?'on:'+st.videoId:'off')+'|'+st.why+'|'+st.http;
     if(key!==ytLiveDiagKey){ytLiveDiagKey=key;console.log('yt-live',st.active?'LIVE '+st.videoId:'offline','why='+st.why,'http='+st.http,'bytes='+st.bytes,'url='+st.url);}
@@ -309,7 +311,7 @@ io.on('connection',s=>{
  s.on('npcSet',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const st=npc.setConfig({enabled:d.enabled,target:d.target});save();ack({ok:true,...st});});
  s.emit('ytLive',ytLivePub());
  s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
- s.on('ytLiveEnded',d=>{const id=liveMusicOn?liveMusicId:null;if(!id||!d||d.videoId!==id)return;if(ytLiveManual===id)ytLiveManual=null;if(ytLiveAuto.videoId===id)ytLiveAuto={active:false,videoId:null};ytLiveBroadcast(true);});
+ s.on('ytLiveEnded',()=>{checkYtLive();}); /* 플레이어 ENDED 는 일시적 끊김에도 옴 → 끄지 않고 재확인만 */
  s.on('ytLiveCheck',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});checkYtLive().then(st=>ack({ok:true,...st}));});
 
  [0,1,2].forEach(b=>s.emit('dartState',{b,g:DG.pub(dartGames[b]),recs:dartRecs[b],top:dartTop()}));
