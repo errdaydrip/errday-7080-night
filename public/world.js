@@ -18,7 +18,8 @@ AFRAME.registerComponent('ktext',{schema:{value:{default:''},color:{default:'#ff
   x.textAlign='center';x.textBaseline='middle';x.shadowColor=d.glow||'transparent';x.shadowBlur=d.glow?d.size/3:0;x.fillStyle=d.color;x.fillText(d.value,w/2,h/2);if(d.glow)x.fillText(d.value,w/2,h/2);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=window.MAX_AN||8;const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.geometry.dispose();}
   this.el.setObject3D('mesh',new THREE.Mesh(new THREE.PlaneGeometry(d.width,d.width*h/w),new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false,depthTest:!d.top})));
-  if(d.top)this.el.getObject3D('mesh').renderOrder=999;}});
+  if(d.top)this.el.getObject3D('mesh').renderOrder=999;},
+ remove(){const m=this.el.getObject3D('mesh');if(m){if(m.material){if(m.material.map)m.material.map.dispose();m.material.dispose();}if(m.geometry)m.geometry.dispose();}}}); /* 사라질 때 그래픽 메모리 반납 */
 AFRAME.registerComponent('cbubble',{schema:{value:{default:''}},
  update(){const S=3,FS=30*S,PAD=18*S,LH=FS*1.3,MAXW=420*S,F=`bold ${FS}px "Malgun Gothic","Apple SD Gothic Neo",sans-serif`;const c=document.createElement('canvas'),x=c.getContext('2d');x.font=F;
   const txt=this.data.value,lines=[];let cur='';for(const ch of Array.from(txt)){if(x.measureText(cur+ch).width>MAXW&&cur){lines.push(cur);cur=ch;}else cur+=ch;}if(cur)lines.push(cur);
@@ -26,9 +27,10 @@ AFRAME.registerComponent('cbubble',{schema:{value:{default:''}},
   x.fillStyle='#fff';x.beginPath();x.roundRect(0,0,w,h,Math.min(h/2,28*S));x.fill();x.beginPath();x.moveTo(w/2-tail,h-1);x.lineTo(w/2,h+tail);x.lineTo(w/2+tail,h-1);x.fill();
   x.fillStyle='#111';x.textAlign='center';x.textBaseline='middle';lines.forEach((l,i)=>x.fillText(l,w/2,PAD*.7+LH*(i+.5)));
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=window.MAX_AN||8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;
-  const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.geometry.dispose();}
+  const old=this.el.getObject3D('mesh');if(old){old.material.map.dispose();old.material.dispose();old.geometry.dispose();}
   const U=0.0040/S,pw=c.width*U,ph=c.height*U,g=new THREE.PlaneGeometry(pw,ph);g.translate(0,ph/2,0);
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));m.renderOrder=999;this.el.setObject3D('mesh',m);}});
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide,depthWrite:false,depthTest:false}));m.renderOrder=999;this.el.setObject3D('mesh',m);},
+ remove(){const m=this.el.getObject3D('mesh');if(m){if(m.material){if(m.material.map)m.material.map.dispose();m.material.dispose();}if(m.geometry)m.geometry.dispose();}}});
 const BB_POS=new THREE.Vector3(); /* 매 프레임 새 Vector3 만들지 않고 공유 */
 AFRAME.registerComponent('billboard',{tick(){const cam=this.el.sceneEl.camera;if(!cam)return;cam.getWorldPosition(BB_POS);this.el.object3D.lookAt(BB_POS);}});
 // ---------- 캔버스 텍스처 ----------
@@ -452,7 +454,7 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
    const n=Date.now(),k=h.drinks.filter(x=>n-x<300000).length,lv=Math.min(1,Math.max(0,(k-2)/4));c.M.blush.opacity=.35+.5*lv;c.M.blush.color.set(lv>0?'#ff5a5a':'#ff9b8a');h.rosy=lv;
    if(!c.faceM){c.faceM=c.M.skin.clone();c.faceBase=c.faceM.color.clone();c.head.children.forEach(m=>{if(m.material===c.M.skin)m.material=c.faceM;});}
    const last=h.drinks[h.drinks.length-1]||0,drunk=h.drinks.filter(x=>n-x<1800000).length>=10&&n-last<30000;const want=drunk?1:0;h.red=(h.red||0)+(want-(h.red||0))*.05;c.faceM.color.copy(c.faceBase).lerp(RED_FACE,h.red*.75);}},
-  dispose(){holder.object3D.remove(c.root);c.root.traverse(n=>{if(n.isMesh){n.geometry.dispose();}});}};h.play('Idle_Loop');animateChibi(c,'idle',0,opts);return h;};
+  dispose(){holder.object3D.remove(c.root);const ms=new Set();c.root.traverse(n=>{if(n.isMesh){if(n.geometry)n.geometry.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(x=>ms.add(x));}});ms.forEach(x=>{try{x.dispose();}catch(e){}});}}; /* 재질도 반납 (NPC 가 들락날락해도 그래픽 메모리가 쌓이지 않게) */h.play('Idle_Loop');animateChibi(c,'idle',0,opts);return h;};
 function makeRollerSkate(opts){
  const colours=ROLLER.colours(opts),g=new THREE.Group();
  const boot=new THREE.MeshStandardMaterial({color:colours.skateBoot,emissive:colours.skateBoot,emissiveIntensity:.3,roughness:.45});

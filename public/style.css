@@ -1,4 +1,4 @@
-html,body{margin:0;height:100%;overflow:hidden;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#12020c;overflow:hidden;font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
 input{-webkit-user-select:text;user-select:text}
 .panel{background:rgba(25,2,18,.82);border:2px solid #d4a017;border-radius:12px;padding:10px;box-shadow:0 0 18px #ff3cac66}
 .center{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;width:min(420px,92vw);max-height:92dvh;overflow:auto;box-sizing:border-box}

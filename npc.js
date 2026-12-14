@@ -488,11 +488,13 @@ const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
  function ensureLoop(){if(moveT||!npcs.size)return;moveT=setInterval(step,STEP_MS);moveT.unref?.();}
  function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();
   for(const n of npcs.values()){const p=players[n.id];if(!p)continue;
+   if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
    if(!n.cur)n.cur=n.plan.shift()||null;
    if(!n.cur){choose(n,now);continue;}
    const a=n.cur;
    if(a.t==='walk'){const sp=(a.speed||(p.rollerSkates?SKATE:WALK))*SPD,dx=a.to[0]-p.pos[0],dz=a.to[1]-p.pos[2],d=Math.hypot(dx,dz),s=sp*STEP_MS/1000;
+    if(!Number.isFinite(d)||!Number.isFinite(s)){n.cur=null;continue;}
     if(p.rollerSkates)setMotion(n,'skate');if(p.dance){p.dance=0;}
     if(d<=s){p.pos=[a.to[0],0,a.to[1]];n.spot=a.spot;n.cur=null;if(p.rollerSkates&&!(n.plan[0]&&n.plan[0].t==='walk'))setMotion(n,'idle');}
     else{p.pos=[Math.round((p.pos[0]+dx/d*s)*100)/100,0,Math.round((p.pos[2]+dz/d*s)*100)/100];p.rot=Math.atan2(dx,dz);}

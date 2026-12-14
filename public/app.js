@@ -12,6 +12,11 @@ let adminAccess=false,adminAccessPending=!!adminToken,rollerPreview=null;
 window.ROLLER_OPEN=true;window.IN_ROLLER=false;window.IN_ARCADE=false;window.ARCADE_PLAYING=false;
 const SKATE_ANIMATION={idle:'Idle_Loop',skate:'Skate_Loop',run:'Skate_Run',jump:'Skate_Jump'};
 const others={};const scene=document.querySelector('a-scene');
+/* 3D 화면 하얗게 비는 현상 대비: 그래픽 연결이 끊기면(webglcontextlost) 안내 → 몇 초 안에 안 돌아오면 자동 새로고침(닉네임·위치 유지) */
+(function(){const G=window.GLGuard;if(!G)return;let rec=null;const setup=()=>{if(rec||!scene.canvas||!scene.renderer)return;let gl=null;try{gl=scene.renderer.getContext();}catch(e){}
+ rec=window.__glRec=G.createRecovery({canvas:scene.canvas,isLost:()=>!!(gl&&gl.isContextLost&&gl.isContextLost()),notice:G.showNotice,reload:()=>location.reload(),beforeReload:()=>{try{saveState(true);}catch(e){}},store:(()=>{try{return sessionStorage;}catch(e){return null;}})()});
+ setInterval(()=>{if(!document.hidden)rec.check();},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){rec.check();setTimeout(()=>rec.check(),600);}});addEventListener('pageshow',()=>rec.check());};
+ if(scene.hasLoaded)setup();else scene.addEventListener('loaded',setup);})();
 const humanOpts=p=>({...LOOKS.resolve(p),...ROLLER.colours(p),rollerSkates:!!p.rollerSkates,outfit:p.outfit||null,skin:p.skin||'#f2c29a',gender:p.gender==='f'?'f':'m',style:['basic','suit','disco','hanbok','aerobic'].includes(p.style)?p.style:'suit'});
 const SKINS=['#f2c29a','#ffdcc0','#d9a074','#a8724a'];
 const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅'},f:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅'}};
@@ -54,7 +59,7 @@ $('enter').onclick=()=>{if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enter
 const RESUME_MS=6*3600*1000;
 function lastState(){try{const v=JSON.parse(localStorage.getItem('lastState')||sessionStorage.getItem('lastState')||'null');return v&&Date.now()-v.t<RESUME_MS?v:null;}catch(e){return null;}}
 let lastSaved='',lastSavedAt=0; /* 상태가 그대로면 디스크에 매초 다시 쓰지 않음 (바뀌었거나 30초 지났거나 강제일 때만) */
-function saveState(force){if(!joined||window.BYE)return;try{const p=rig.object3D.position,m=$('myAvatar');const body=JSON.stringify({worldVersion:5,pos:[p.x,p.y,p.z],rot:myYaw,seat:mySeat,rollerSkates:!!me.rollerSkates,carry:myCarry||null,drinks:(m._h&&m._h.drinks)||[]});const now=Date.now();if(force!==true&&body===lastSaved&&now-lastSavedAt<30000)return;lastSaved=body;lastSavedAt=now;localStorage.setItem('lastState',JSON.stringify({t:now,...JSON.parse(body)}));}catch(e){}}
+function saveState(force){if(!joined||window.BYE)return;try{const p=rig.object3D.position,m=$('myAvatar');if(!Number.isFinite(p.x+p.y+p.z))return;const body=JSON.stringify({worldVersion:5,pos:[p.x,p.y,p.z],rot:myYaw,seat:mySeat,rollerSkates:!!me.rollerSkates,carry:myCarry||null,drinks:(m._h&&m._h.drinks)||[]});const now=Date.now();if(force!==true&&body===lastSaved&&now-lastSavedAt<30000)return;lastSaved=body;lastSavedAt=now;localStorage.setItem('lastState',JSON.stringify({t:now,...JSON.parse(body)}));}catch(e){}}
 setInterval(()=>{if(!document.hidden)saveState();},1000);addEventListener('pagehide',()=>saveState(true));addEventListener('freeze',()=>saveState(true));
 // 돌아왔을 때: 소켓 즉시 재연결 + 음악 위치 다시 맞춤
 function wake(){if(!socket.connected)socket.connect();if(joined){setTimeout(()=>{applyMusic(true);},300);}}
@@ -102,8 +107,8 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const bub=document.createElement('a-entity');bub.classList.add('bubble');bub.setAttribute('position','0 2.12 0');bub.setAttribute('billboard','');bub.setAttribute('visible',false);root.appendChild(bub);
  const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
- if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...(p.pos||[0,0,4])),rot:p.rot||0};el.object3D.position.copy(o.target);}
- const key=[p.nick,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(p.pos){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
+ if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
+ const key=[p.nick,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
 function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 AFRAME.registerComponent('others-lerp',{tick(){for(const id in others){const o=others[id],p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
  let r=o.rot-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
@@ -208,6 +213,10 @@ function stand(){if(!mySeat)return;camGoal=null;const s=SEATS.find(x=>x.id===myS
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
 function updateWhere(){document.body.classList.toggle('seated',!!mySeat);document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;
+ /* 좌표가 NaN/Infinity 가 되면 화면이 통째로 비므로 마지막 정상 위치로 되돌림 */
+ if(Number.isFinite(p.x+p.y+p.z)){const g=window.__lastGoodPos||(window.__lastGoodPos=[0,0,6]);g[0]=p.x;g[1]=p.y;g[2]=p.z;}else{const g=window.__lastGoodPos||[0,0,6];p.set(g[0],g[1],g[2]);goal=null;goalSeat=null;route=[];jumpV=null;}
+ if(!Number.isFinite(camYaw+camPitch+camDist+myYaw)){camYaw=0;camPitch=.4;camDist=IS_MOBILE?5.5:4.5;myYaw=Math.PI;}
+
  if(joined&&!window.ARCADE_PLAYING&&!rollerSelectOpen&&$('entry').classList.contains('hidden')){let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   let mx=0,mz=0,ignore=null,spd=1;if(joyX||joyY){f=-joyY;r=joyX;spd=Math.min(1,Math.hypot(f,r));}
   const following=window.rollerSocial?.tick(dt,!!(f||r));
@@ -419,7 +428,7 @@ socket.on('disconnect',clearOthers);
 socket.on('player',upsertOther);
 socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(const id in ps)if(id!==myId)upsertOther({id,...ps[id]});});
 socket.on('m',a=>{for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];}}}});
-socket.on('move',m=>{const o=others[m.id];if(o){o.dance=m.dance||0;if(!o.seat){o.target.set(...m.pos);o.rot=m.rot;}}});
+socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);}}});
 socket.on('seatRejected',d=>{if(mySeat===d.seat)stand();sys(d.error);});
 socket.on('seat',({id,seat})=>{const o=others[id];if(o)applySeatPose(o,seat);});
 function removeOther(id){const o=others[id];if(o){try{if(o.el._h){HUMANS.delete(o.el._h);o.el._h.dispose();}}catch(e){}o.el.remove();delete others[id];}}
@@ -597,7 +606,7 @@ setInterval(()=>{if(document.hidden)return;const j=document.getElementById('jump
 (function(){
  const sc=document.querySelector('a-scene');
  window.__fitFov=()=>fitFov();
- function fitFov(){const st=window.__stageSize&&window.__stageSize();const w=st?st.w:innerWidth,h=st?st.h:innerHeight,a=w/h;const v=70,maxH=95;let f=v;
+ function fitFov(){const st=window.__stageSize&&window.__stageSize();const w=st?st.w:innerWidth,h=st?st.h:innerHeight,a=w/h;if(!(w>0&&h>0&&Number.isFinite(a)))return; /* 화면 돌리는 순간 높이 0 → 종횡비 무한대 → 장면이 통째로 비는 것 방지 */const v=70,maxH=95;let f=v;
   if(a>1){f=2*Math.atan(Math.tan(maxH*Math.PI/360)/a)*180/Math.PI;f=Math.max(48,Math.min(v,f));}
   const c=document.getElementById('cam');c.setAttribute('camera','fov',f);
   window.BASE_FOV=f;const o=sc.camera;if(o&&o.isPerspectiveCamera){o.fov=f;o.aspect=a;o.updateProjectionMatrix();}
