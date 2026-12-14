@@ -1121,3 +1121,33 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  ['pointerdown','mousedown'].forEach(ev=>b.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));
  b.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const half=!c.classList.contains('half');apply(half);try{localStorage.setItem(KEY,half?'1':'0');}catch(e){}});
 })();
+
+
+/* 모바일: 채팅창이 열려 있을 때 휴대폰 뒤로가기를 누르면 앱이 닫히지 않고 채팅창만 닫힘.
+   채팅창이 닫혀 있을 때 뒤로가기는 원래대로(페이지 나가기). PC 는 그대로. */
+(function(){
+ const hud=$('hud');const mob=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+ const open=()=>hud.classList.contains('showChat')&&!hud.classList.contains('hidden');
+ let marked=false,consuming=false;
+ const isMark=()=>{try{return !!(history.state&&history.state.errdayChat);}catch(e){return false;}};
+ function sync(){
+  if(!mob())return;
+  if(open()){
+   if(marked||consuming)return;
+   try{if(isMark()){marked=true;return;} /* 새로고침 뒤 이미 표시가 있으면 재사용 */
+    history.pushState({errdayChat:1},'',location.href);marked=true;}catch(e){}
+  }else if(marked){
+   marked=false;
+   if(isMark()){consuming=true;try{history.back();}catch(e){consuming=false;}} /* 버튼 등으로 닫으면 표시 기록을 걷어냄 */
+  }
+ }
+ new MutationObserver(sync).observe(hud,{attributes:true,attributeFilter:['class']});
+ addEventListener('popstate',()=>{
+  if(consuming){consuming=false;if(open())sync();return;}
+  if(marked){marked=false;
+   if(open()){const inp=$('chatIn');try{if(document.activeElement===inp)inp.blur();}catch(e){}
+    hud.classList.remove('showChat');document.body.classList.remove('typing');}}
+ });
+ if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
+ sync();
+})();
