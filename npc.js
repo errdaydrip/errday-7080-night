@@ -544,7 +544,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   const n={id,persona:P.key,P,zone,spot:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
  function despawn(id,quiet){const p=players[id];npcs.delete(id);for(const [k,t] of pending)if(t.npc===id){clearTimeout(t.timer);pending.delete(k);}if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
- function want(){if(!S.enabled)return 0;return Math.max(0,S.target-realCount());} // 사람이 없어도 NPC 는 알아서 놀고 있음
+ function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
  function sync(){CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone).length;
   proactive();
   for(const id of [...npcs.keys()])if(!players[id])npcs.delete(id);

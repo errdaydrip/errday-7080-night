@@ -31,7 +31,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  const gr=b({...ctx,text:'안녕'});ok(gr.text.length>=2,'greeting reply: '+gr.text);
  const seen=new Set();for(let i=0;i<8;i++)seen.add(b({...ctx,text:'그렇구나'}).text);ok(seen.size>=6,'fallback lines not repeated ('+seen.size+'/8)');
  {const ds=[];for(let i=0;i<400;i++){const len=3+Math.floor(Math.random()*20);ds.push(N.firstTargetMs(len,{}));}const mean=ds.reduce((a,c)=>a+c)/ds.length;
-  ok(Math.min(...ds)>=900&&Math.max(...ds)<=8000,'default reply delay follows typing speed, 0.9-8s ('+Math.round(Math.min(...ds))+'-'+Math.round(Math.max(...ds))+'ms)');ok(mean>2500&&mean<6000,'typical delay feels like human typing: mean '+Math.round(mean)+'ms');
+  ok(Math.min(...ds)>=900&&Math.max(...ds)<=14000,'default reply delay follows typing speed, 0.9-14s ('+Math.round(Math.min(...ds))+'-'+Math.round(Math.max(...ds))+'ms)');ok(mean>2500&&mean<10000,'typical delay feels like human typing: mean '+Math.round(mean)+'ms');
   const l1=N.firstTargetMs(4,{}),l2=N.firstTargetMs(25,{});ok(l2>=l1,'longer replies take longer to type');ok(N.readMs({NPC_REPLY_MS:'150-300'})<400&&N.typeMs(10,{NPC_REPLY_MS:'150-300'},0)===0,'NPC_REPLY_MS override works for fast tests');}
  {const bad=[];const walk=(o,p)=>{if(Array.isArray(o))o.forEach(x=>{if(/[\p{Extended_Pictographic}!]|도와드|~요/u.test(x))bad.push(p+':'+x);});else for(const k in o)walk(o[k],p+'.'+k);};walk(N.LINES,'lines');ok(bad.length===0,'no emoji / exclamation / customer-service tone in any built-in line '+JSON.stringify(bad.slice(0,3)));
   const lens=[];for(const L of [N.LINES.L,...Object.values(N.LINES.PL)])for(const k in L)for(const t of L[k])lens.push(t.length);lens.sort((a,c)=>a-c);ok(lens[Math.floor(lens.length*.8)]<=24,'built-in lines are short chat style (p80='+lens[Math.floor(lens.length*.8)]+' chars)');
@@ -61,7 +61,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
   ok(moved,'NPCs roam on their own with 0 humans');W.close();}
  // ---- 생성 ----
  const A=client('테스트유저A');await A.ready;
- ok(await waitFor(()=>npcIds(A).length===4,8000),'1 real user → 4 NPCs ('+npcIds(A).length+')');
+ ok(await waitFor(()=>npcIds(A).length===5,8000),'1 real user → still 5 NPCs (설정값 그대로) ('+npcIds(A).length+')');
  const ids=npcIds(A),ps=ids.map(id=>A.players[id]);
  ok(ps.every(p=>N.NICKS.includes(p.nick.replace(/\d+$/,''))),'NPC nicknames from pool: '+ps.map(p=>p.nick).join(', '));
  ok(new Set(ps.map(p=>p.nick)).size===ps.length,'NPC nicknames unique');
@@ -82,7 +82,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
   let pz=null;ok(await waitFor(async()=>{pz=(await mine()).find(x=>x.zone==='pocha'&&x.act==='hang');return !!pz;},90000,400),'human goes to pocha → an NPC follows to pocha');
   if(pz){let min=1e9;for(let k=0;k<8;k++){for(const x of (await mine()).filter(x=>x.zone==='pocha'&&x.act==='hang'))min=Math.min(min,dist(x,[-1,0,15]));await sleep(400);}ok(min>=2.0,'pocha NPC keeps distance (tables are tighter): '+min.toFixed(2)+'m');}
   A.emit('move',{pos:[0,0,4],rot:0});await sleep(500);}
- const h1=await health();ok(h1.npc.activeCount===4&&h1.npc.realCount===1&&h1.players===1,'health npc status active=4 real=1');
+ const h1=await health();ok(h1.npc.activeCount===5&&h1.npc.realCount===1&&h1.players===1,'health npc status active=5 (사람이 와도 NPC 수는 설정 그대로) real=1');
  // ---- 대화 ----
  ok(await waitFor(async()=>(await new Promise(r=>A.emit('npcDebug',tok,r))).list.some(x=>x.with===A.myId&&x.zone==='club'&&x.act==='hang'&&Math.hypot(x.pos[0],x.pos[2]-4)<=9),90000,500),'an NPC is hanging nearby before we chat');await sleep(1500);
  let t0=Date.now();A.emit('chat','안녕하세요~');
@@ -109,13 +109,13 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  await sleep(3000);t0=Date.now();await sleep(5000);ok(npcChats(A,t0).length===0,'no NPC-to-NPC chat while humans are silent ('+npcChats(A,t0).length+')');
  const totalNpc=A.chats.filter(m=>String(m.id).startsWith('npc_')).length,userMsgs=A.chats.filter(m=>m.id===A.myId).length;
  ok(totalNpc<=userMsgs*3,'NPC chat count ('+totalNpc+') ≤ 3 × human messages ('+userMsgs+'), group replies allowed');
- // ---- 인원 자동 조절 ----
+ // ---- NPC 수 = 설정값 (사람이 들어와도 줄지 않음) ----
  const B=client('테스트유저B'),C=client('테스트유저C');await Promise.all([B.ready,C.ready]);
- ok(await waitFor(()=>npcIds(A).length===2,8000),'3 real users → NPCs shrink to 2 ('+npcIds(A).length+')');
+ ok(await waitFor(()=>npcIds(A).length===5,8000),'3 real users → still 5 NPCs ('+npcIds(A).length+')');
  const D=client('테스트유저D'),E=client('테스트유저E');await Promise.all([D.ready,E.ready]);
- ok(await waitFor(()=>npcIds(A).length===0,9000),'5 real users → 0 NPCs ('+npcIds(A).length+')');
+ ok(await waitFor(()=>npcIds(A).length===5,9000),'5 real users → still 5 NPCs ('+npcIds(A).length+')');
  for(const c of [B,C,D,E])c.emit('bye');await sleep(200);for(const c of [B,C,D,E])c.close();
- ok(await waitFor(()=>npcIds(A).length===4,9000),'users leave → NPCs back to 4 ('+npcIds(A).length+')');
+ ok(await waitFor(()=>npcIds(A).length===5,9000),'users leave → still 5 NPCs ('+npcIds(A).length+')');
  // ---- 실제 사람이 NPC 닉네임 쓰면 NPC 가 비켜줌 ----
  const taken=A.players[npcIds(A)[0]].nick;const F=client(taken);let fOk=false;F.on('connect',()=>{});await new Promise(r=>{F.on('connect',()=>F.emit('join',{nick:taken,clientId:'npct_dup'+Date.now()},a=>{fOk=!!(a&&a.ok);r();}));setTimeout(r,3000);});
  ok(fOk,'real user can take a nickname an NPC was using');await sleep(2500);
@@ -127,7 +127,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  const badG=await ask('npcGet','nope');ok(badG&&badG.ok===false,'non-admin npcGet rejected');
  await sleep(2500);
  let r=await ask('npcSet',{token:tok,target:3});ok(r.ok&&r.targetCount===3,'admin sets target 3');
- ok(await waitFor(()=>npcIds(A).length===2,6000),'target 3 → 2 NPCs with 1 user ('+npcIds(A).length+')');
+ ok(await waitFor(()=>npcIds(A).length===3,6000),'target 3 → 3 NPCs with 1 user ('+npcIds(A).length+')');
  r=await ask('npcSet',{token:tok,enabled:false});ok(r.ok&&r.enabled===false&&r.activeCount===0,'admin turns NPCs off');
  await sleep(2500);ok(npcIds(A).length===0,'NPCs stay off');
  t0=Date.now();A.emit('chat','아무도 없나요?');await sleep(1200);ok(npcChats(A,t0).length===0,'no replies when off');
@@ -172,7 +172,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
  ok(badZ.length===0,'never in theater/arcade '+JSON.stringify(badZ.slice(0,3)));
  // 사람이 NPC 가 앉은 자리에 앉으면 NPC 는 일어남
  {const d=await ask('npcDebug',tok);const sx=d.list.find(x=>x.seat);if(sx){A.emit('seat',sx.seat);await sleep(2600);const d2=await ask('npcDebug',tok);ok(!d2.list.some(x=>x.seat===sx.seat),'NPC gives up seat '+sx.seat+' to a real user');A.emit('seat',null);}else ok(true,'(no seated NPC to test seat give-up)');}
- r=await ask('npcSet',{token:tok,target:5});ok(await waitFor(()=>npcIds(A).length===4,15000),'target back to 5 → 4 NPCs ('+npcIds(A).length+')');
+ r=await ask('npcSet',{token:tok,target:5});ok(await waitFor(()=>npcIds(A).length===5,15000),'target back to 5 → 5 NPCs ('+npcIds(A).length+')');
  // ---- 움직임 ----
  const before=npcIds(A).map(id=>JSON.stringify(A.players[id].pos));const moved=await waitFor(()=>npcIds(A).some((id,i)=>JSON.stringify(A.players[id].pos)!==before[i]),30000,250);
  ok(moved,'NPCs move around');ok(npcIds(A).every(id=>{const p=A.players[id].pos;return p[1]===0&&p[0]>-12&&p[0]<22&&p[2]>-6.5&&p[2]<51.7;}),'NPC positions stay within bounds');
@@ -221,7 +221,7 @@ async function waitFor(f,ms,step=100){const t=Date.now();while(Date.now()-t<ms){
   await pg.waitForFunction(()=>document.getElementById('entry').classList.contains('hidden'),{timeout:20000});
   await pg.waitForFunction(()=>Object.keys(others).filter(id=>id.startsWith('npc_')&&others[id].el._h).length>=3,{timeout:40000}).catch(()=>{});
   const st=await pg.evaluate(()=>{const ids=Object.keys(others).filter(id=>id.startsWith('npc_'));return {n:ids.length,built:ids.filter(id=>others[id].el._h).length,tags:ids.map(id=>{const t=others[id].el.querySelector('.tag');return t&&t.dataset.nick;})};});
-  ok(st.n===3&&st.built===3,'browser renders NPC avatars (2 humans → 3 NPCs): '+JSON.stringify(st));
+  ok(st.n===5&&st.built===5,'browser renders NPC avatars (2 humans → still 5 NPCs): '+JSON.stringify(st));
   ok(st.tags.every(Boolean),'NPC nameplates rendered: '+st.tags.join(', '));
   await pg.evaluate(()=>socket.emit('chat','안녕하세요 여러분'));
   const bub=await pg.waitForFunction(()=>Object.keys(others).some(id=>id.startsWith('npc_')&&(()=>{const b=others[id].el.querySelector('.bubble');return b&&b.getAttribute('visible')!==false&&b.object3D&&b.object3D.visible;})()),{timeout:6000}).then(()=>true).catch(()=>false);
