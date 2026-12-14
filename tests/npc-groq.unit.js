@@ -16,7 +16,7 @@ const ask=async(ai,text)=>{const r=await ai.reply({npc:'하늘사랑',persona:'d
  let r=await ask(ai);
  ok(r==='포차에서 한잔요ㅋㅋ','reasoning tag + control char stripped: '+JSON.stringify(r));
  ok(calls.length===1&&isGroq(calls[0].url)&&calls[0].auth==='Bearer gk'&&calls[0].body.model==='openai/gpt-oss-120b','first call = Groq gpt-oss-120b with bearer key');
- ok(calls[0].body.reasoning_effort==='low'&&calls[0].body.include_reasoning===false&&calls[0].body.max_completion_tokens>=300,'reasoning kept low & hidden, enough token room');
+ ok(calls[0].body.reasoning_effort==='medium'&&calls[0].body.include_reasoning===false&&calls[0].body.max_completion_tokens>=300,'reasoning medium & hidden, enough token room');
  ok(ai.status().model==='openai/gpt-oss-120b'&&ai.status().mode==='groq'&&!ai.status().lastErr,'status shows groq model');
  // 2) 429 → retry-after 만큼 쉬고 다음 Groq 모델, 한자 섞이면 그 다음 모델
  mock((u,b)=>{if(!isGroq(u))return gem('젬');if(b.model==='openai/gpt-oss-120b')return {status:429,headers:{'retry-after':'30'},j:{error:{message:'rate limit'}}};if(b.model==='qwen/qwen3.8-27b')return gOk('감각만超前 좋아요');return gOk('그냥 놀아요ㅋㅋ');});

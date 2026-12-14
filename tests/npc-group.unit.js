@@ -44,9 +44,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   ok(Math.min(...a)>=900&&avg(a)<=2200,'second line 2 chars about 1-2s (avg '+avg(a)+')');
   ok(avg(b)>avg(a)+1500&&avg(c)>avg(b)+1200,'second line grows with length (avg 2자 '+avg(a)+', 15자 '+avg(b)+', 25자 '+avg(c)+')');}
  const gg=N.groupGapMs?[...Array(300)].map(()=>N.groupGapMs(10,{})):[];if(gg.length){const g2=[...Array(300)].map(()=>N.groupGapMs(2,{})),g25=[...Array(300)].map(()=>N.groupGapMs(25,{}));const avg=x=>Math.round(x.reduce((p,q)=>p+q)/x.length);ok(Math.min(...gg,...g2)>=900,'group gap >= 0.9s');ok(avg(g25)>avg(g2)+1500,'group gap grows with own line length (avg 2자 '+avg(g2)+', 25자 '+avg(g25)+')');}{const ft=[...Array(300)].map(()=>N.firstTargetMs(12,{}));const avg=x=>Math.round(x.reduce((p,q)=>p+q)/x.length);const f2=[...Array(300)].map(()=>N.firstTargetMs(2,{})),f15=[...Array(300)].map(()=>N.firstTargetMs(15,{})),f25=[...Array(300)].map(()=>N.firstTargetMs(25,{}));
-  ok(avg(f2)>=1000&&avg(f2)<=1800,'typing: 2 chars (ㅋㅋ) about 1-1.5s (avg '+avg(f2)+', '+Math.min(...f2)+'-'+Math.max(...f2)+')');
-  ok(avg(f15)>=3800&&avg(f15)<=5300,'typing: 15 chars about 4-5s (avg '+avg(f15)+')');
-  ok(avg(f25)>=5800&&avg(f25)<=7300,'typing: 25 chars about 6-7s (avg '+avg(f25)+')');}
+  ok(avg(f2)>=1000&&avg(f2)<=2100,'typing: 2 chars (ㅋㅋ) about 1.5-2s (avg '+avg(f2)+', '+Math.min(...f2)+'-'+Math.max(...f2)+')');
+  ok(avg(f15)>=5000&&avg(f15)<=6500,'typing: 15 chars about 5.5-6s (avg '+avg(f15)+')');
+  ok(avg(f25)>=7400&&avg(f25)<=9300,'typing: 25 chars about 8-9s (avg '+avg(f25)+')');}
 
  // ---- 말투 정책 (내장) ----
  // ---- 단체 대화 & 말투 (서버 로직) ----
