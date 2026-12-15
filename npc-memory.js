@@ -23,12 +23,37 @@ function create(env,log){env=env||{};
  const key=n=>'npc:u:'+String(n||'').trim().toLowerCase().slice(0,40);
  const blank=()=>({v:0,last:0,f:[]});
  function load(nick){const k=key(nick);const c=cache.get(k);if(c&&Date.now()-c.at<5*60e3)return Promise.resolve(c.d);if(flight.has(k))return flight.get(k);
-  const p=(async()=>{let d=null;if(c)d=c.d;else{const raw=await cmd(['GET',k]);reads++;try{d=raw?JSON.parse(raw):null;}catch(e){d=null;}}d=d&&Array.isArray(d.f)?d:blank();cache.set(k,{d,at:Date.now()});if(cache.size>400)cache.delete(cache.keys().next().value);return d;})().finally(()=>flight.delete(k));
+  const p=(async()=>{let d=null;if(c)d=c.d;else{const raw=await cmd(['GET',k]);reads++;if(enabled&&Date.now()<downUntil)return blank();try{d=raw?JSON.parse(raw):null;}catch(e){d=null;}}d=d&&Array.isArray(d.f)?d:blank();cache.set(k,{d,at:Date.now()});if(cache.size>400)cache.delete(cache.keys().next().value);return d;})().finally(()=>flight.delete(k));
   flight.set(k,p);return p;}
  function flush(nick){const k=key(nick);if(dirty.has(k))return;dirty.set(k,setTimeout(async()=>{dirty.delete(k);const c=cache.get(k);if(!c)return;const r=await cmd(['SET',k,JSON.stringify(c.d),'EX',TTL_S]);if(r!=null)writes++;},1500));dirty.get(k).unref&&dirty.get(k).unref();}
  return {enabled,
+  // 친밀도는 천천히 쌓이고 최근 기분은 15분이 지나면 풀린다.
+  async relation(nick,text,now=Date.now()){
+   if(!nick||env.NPC_MEM_OFF)return {};
+   const d=await load(nick);
+   const visit=!d.last||now-d.last>30*60e3;
+   if(visit)d.v=(d.v||0)+1;
+   d.last=now;
+   const mood=/(꺼져|닥쳐|너[는도]?\s*(싫어|짜증나|별로야))/.test(text)?'서운':
+    /(미안|죄송)/.test(text)?'누그러짐':
+    /(고마워|고맙|감사|반가워|반갑|최고야|멋지네)/.test(text)?'반가움':'';
+   if(mood){d.mood=mood;d.moodAt=now;}
+   if(visit||!d.bondAt||now-d.bondAt>=60000){
+    d.bond=Math.max(0,Math.min(30,(d.bond||0)+(mood==='서운'?-2:mood?2:1)));
+    d.bondAt=now;
+   }
+   if(enabled&&cache.has(key(nick)))flush(nick);
+   const familiar=d.v>=2||d.bond>=5;
+   const feeling=now-d.moodAt<900000?d.mood:'평온';
+   const sad=/(힘들|지쳤|속상|우울|슬퍼|외로워)/.test(text);
+   const tone=sad?'상대가 지친 듯해. 장난을 쉬고 짧게 공감해':
+    feeling==='서운'?'살짝 서운해. 공격하지 말고 짧고 차분하게':
+    feeling==='누그러짐'?'사과를 받아주고 편하게':feeling==='반가움'?'기분 좋게 반가움을 보여줘':'평소 말투로';
+   const level=d.bond>=12&&d.v>=3?'친한 단골':familiar?'안면 있는 사이':'아직 알아가는 사이';
+   return {familiar,feeling,level,hint:'[관계와 기분] '+level+'. '+tone+'. 단계나 점수는 말하지 마. 말투 규칙을 지켜.\n'};
+  },
   async snippet(nick){if(!enabled)return '';try{const d=await load(nick);if(!d.f.length&&d.v<2)return '';const now=Date.now();
-   const lines=d.f.slice(-6).map(x=>'- '+x.t+' ('+rel(x.ts,now)+')');if(d.v>=2)lines.push('- 이 방에 온 지 '+d.v+'번째'+(d.last?' (마지막 방문 '+rel(d.last,now)+')':''));return lines.join('\n');}catch(e){return '';}},
+   const lines=d.f.slice(-6).map(x=>'- '+x.t+' ('+rel(x.ts,now)+')');if(d.v>=2)lines.push('- 이전에도 대화한 적 있음');return lines.join('\n');}catch(e){return '';}},
   async memesSnippet(){if(!enabled)return '';try{if(!memes||Date.now()-memesAt>5*60e3){if(!memesP)memesP=cmd(['GET','npc:memes']).then(r=>{reads++;try{memes=r?JSON.parse(r):(memes||[]);}catch(e){memes=memes||[];}memesAt=Date.now();}).finally(()=>{memesP=null;});await memesP;}
    const a=(memes||[]).slice().sort(()=>Math.random()-.5).slice(0,3);return a.join(' / ');}catch(e){return '';}},
   // 방문 기록: 30분 넘게 지났으면 방문 +1
