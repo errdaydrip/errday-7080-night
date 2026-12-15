@@ -427,11 +427,11 @@ function qMark(s){ /* 질문인데 물음표가 빠진 NPC 말에 ? 붙임 */
  const m=/^(.*?)([\sㅋㅎㅠㅜ~.!]*)$/.exec(s);let core=m[1],tail=m[2];
  if(!core||/[.!]$/.test(core))return s;
  const endQ=/(나요|까요|ㄴ가요|은가요|는가요|ㄹ까요|을까요|(?<!니)까|입니까|습니까|니|냐|어때|어때요|어떰|뭐해|뭐해요|뭐함|뭐하니|뭐하냐|어디야|어디예요|어디임|누구야|누구예요|언제야|언제예요|왜요|왜 그래|맞아|맞나요|알아|알아요|있어|있어요|없어|없어요|봤어|봤어요|먹었어|먹었어요|했어|했어요|갈래|갈래요|할래|할래요|줄래|줄래요|좋아해|좋아해요)$/;
- const wh=/(^|\s)(뭐|뭘|무엇|어디|왜|언제|누구|몇|어때|어떤)(\s|$|야|요|임|지|냐|니|해|했|에|서|로|가|를|을)?/;
+ const wh=/(^|\s)(뭐|뭘|무엇|무슨|어디|왜|언제|누구|몇|어때|어떤)(\s|$|야|요|임|지|냐|니|해|했|에|서|로|가|를|을)?/;
  const endSoft=/(어|아|야|요|지|죠|냐|니|까|음|임|래|대)$/;
  let q=false;
  if(endQ.test(core)){q=true;
-  if(/(있어|있어요|없어|없어요|알아|알아요|맞아|했어|했어요|봤어|봤어요|먹었어|먹었어요)$/.test(core)&&!wh.test(core)&&!/(니|냐|나요|까)$/.test(core))q=false;}
+  if(/(있어|있어요|없어|없어요|알아|알아요|맞아|했어|했어요|봤어|봤어요|먹었어|먹었어요|좋아해요|좋아해|할래요|할래|갈래요|갈래)$/.test(core)&&!wh.test(core)&&!/(니|냐|나요|까)$/.test(core))q=false;}
  else if(wh.test(core)&&endSoft.test(core)&&!/(좋네|좋다|웃기|웃겨|대박|쩐다)/.test(core))q=true;
  if(!q)return s;
  tail=tail.replace(/^[.!]+/,'');
@@ -748,6 +748,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    where?'지금 '+where+'에서 '+activity:'',
    CHAT_STYLE,
    npc==='통기타'?'신청곡을 받으면 이미 아는 곡명을 되묻지 마. 기타 치는 입장에서 짧게 반응해. 예를 들면 후렴은 같이 불러줘요 ㅋㅋ 같은 식이야. 상대가 진지하면 웃음은 빼.':'',
+   '공개 채팅에서 다른 사람끼리 한 대답은 네 경험이 아니야. 다른 손님 대신 답하지 마. 디스코드 등 외부 활동이나 타인의 접속 여부는 알 수 없어. 각 발언의 화자와 대상을 구별해. 상대가 정정하면 전에 한 추측은 버려. 앞에서 이미 답한 걸 다시 묻지 마. 농담이나 반어를 문자 그대로 해설하지 마. 지시어가 모호하면 무엇을 뜻하는지 짧게 물어봐.',
    '누가 한 말인지 구별해. 짧은 후속 질문은 둘이 나눈 대화부터 참고해. 기억에 없는 일을 지어내지 마.',
    '가벼운 농담은 분위기에 맞을 때만. 속상한 이야기에는 구체적으로 공감하고 캐묻지 마. 매번 질문으로 끝내지 마.',
    '목록, 이름표, 지문, 이모지 금지. 개인정보나 다른 손님과의 기억은 공개하지 마. AI인지 물으면 NPC라고 솔직하게 답해.',
@@ -760,7 +761,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const direct=(o.direct||[]).slice(/기억|아까|지난번|아까전|어제/.test(text)?-24:-8).map(v=>(v.role==='npc'?'나':'상대')+' › '+v.text).join(NL);
   const user=[
    '한국 시간 '+kstText(K),'노래 '+(song||'없음'),extraBlock(o),
-   direct&&!mode.crowd?'':'공개 채팅'+NL+fmtHist(history,npc,text,userNick,6),
+   direct&&!mode.crowd&&!mode.roomActive&&!/아까|방금|그거|누가/.test(text)?'':'공개 채팅 (발화자 → 상대)'+NL+fmtHist(history,npc,text,userNick,12),
    direct?'둘이 나눈 대화 (시간순)\n'+direct:'',
    '지금 대답할 말 — '+userNick+' › '+text
   ].filter(Boolean).join(NL);
@@ -790,10 +791,10 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    '규칙: 앞 대화 흐름(누가 누구에게 무슨 말을 했는지)에 이어서, 상대가 가리키는 게 뭔지 파악해서 답해. 나이·고향·직업처럼 자기 얘기를 물으면 「알 수 없어요」 하지 말고 캐릭터답게 답해. ㄹㅇ/ㅇㅇ/ㅇㅈ 같은 표현을 문장 앞에 기계적으로 붙이지 말고, 맞장구나 감탄처럼 맥락에 맞을 때만 가끔 써. 노래가 나오면 「오 {곡} 나온다」처럼 자연스러운 감탄으로. 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 반드시 상대가 한 질문·말에 직접 답해(예: "다들 식사하셨나요?" → "네 방금 먹었어요" / "아직요 ㅠ". 나쁜 예: "매운 닭발 하나요.."). 두 번째 NPC부터도 그 질문이나 바로 앞 NPC가 한 말에 직접 반응해서 이어가. 질문과 상관없는 자기 얘기나 뜬금없는 화제(닭발·라면 주문 등)로 새지 마. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
    '이모지 금지, 느낌표 금지, 닉네임 말장난 금지. 질문이 오면 질문 의도에 맞게 답해. '+
    (style==='casual'?'반드시 반말로만 대답. 요/죠/세요 같은 존댓말 끝맺음 금지.':'기본 말투는 존댓말이지만 "신문만 읽음", "잘 모르겠어요", "굴전이라니"처럼 제일 짧은 말토막이면 충분(~요/~음/명사 섞어서). 주어(제가/저는)와 "라떼"라는 말은 쓰지 마. 존댓말로 대답.')+'\n'+
-   CHAT_STYLE+'\n단체 대화에서는 각자 한 줄만 써.\n'+
+   CHAT_STYLE+'\n단체 대화에서는 각자 한 줄만 써. 다른 사람 대신 답하거나 외부 활동을 지어내지 마.\n'+
     '출력 형식: 한 줄에 하나씩 "닉네임: 할 말". 다른 설명 금지.'+(LORE?'\n'+LORE:'');
   const who=members.map((m,i)=>(i+1)+'. '+m.nick+' (성격: '+m.desc+(m.where?', 위치: '+m.where:'')+')').join('\n');
-  const hist=(history||[]).filter(x=>x&&x.text&&!x.sys).slice(-12).map(x=>x.nick+': '+String(x.text).slice(0,100)).join('\n')||'(없음)';
+  const hist=fmtHist(history,null,text,userNick,12);
   const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+(o.news&&o.news.length?'뉴스를 말하면 분야 이름만 말하지 말고 실제 소식 내용을 말해.\n':'')+'앞 대화 흐름에 이어서, 상대가 가리키는 게 뭔지 파악해서 답해.\n'+'참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:'+(o.memEnabled?TAGNOTE:'');
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(!raw)return null;raw=strip(raw,o);
@@ -930,7 +931,7 @@ function updateTone(key,recognized,utterance){
  const replyRange=rangeOf(env.NPC_REPLY_MS,[2000,4200]);
  const initRange=rangeOf(env.NPC_INIT_MS,[15000,35000]),quietRange=rangeOf(env.NPC_QUIET_MS||env.NPC_INIT_MS,[90000,180000]);
  const banterRange=rangeOf(env.NPC_BANTER_MS,[180000,360000]);let banterDue=0,banterUnans=0;
- const NEAR_M=11,speakers=new Map();let lastInterject=0;
+ const NEAR_M=11,speakers=new Map();
  const joinInfo=new Map();let lastHumanChat=0,lastSay=0,quietGap=rnd(quietRange[0],quietRange[1]),unanswered=0,saying=false;
  const TS=+env.NPC_TIME_SCALE||1; // 테스트용: 머무는 시간 줄이기
  const SPD=+env.NPC_SPEED||1,STEP_MS=200,WALK=1.15,SKATE=2.6;let seq=0,spawnQ=0,moveT=null,churnT=null,lastReplyAt=0;const pending=new Map();
@@ -959,8 +960,6 @@ function updateTone(key,recognized,utterance){
  function walkTo(n,z,target,opt={}){const r=route(z,n.spot,target);if(!r)return false;const L=SP(z);for(const i of r){const j=i===target&&opt.exact?0:(L[i][2]==='oval'?.15:.25);n.plan.push({t:'walk',to:[jitter(L[i][0],j),jitter(L[i][1],j)],spot:i,speed:opt.speed});}return true;}
  // ---------- 생성/퇴장 ----------
  function newId(){const pre=env.NPC_ID_PREFIX; /* 기본: 실제 접속자(socket.io) id 와 똑같은 모양의 20자 → 일반 사용자는 NPC 인지 알 수 없음 */ for(let k=0;k<20;k++){let s='';const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';for(let i=0;i<20;i++)s+=A[Math.floor(Math.random()*A.length)];const id=pre?pre+(++seq)+'_'+s.slice(0,5):s;if(!players[id])return id;}return 'x'+Date.now().toString(36)+(++seq);}
- const SMART_PERSONAS=['music','worker'];
- const smartCount=()=>[...npcs.values()].filter(n=>SMART_PERSONAS.includes(n.persona)).length;
  let roster=dailyRoster(Date.now());
  function pickIdentity(){
   const now=Date.now();
@@ -973,9 +972,6 @@ function updateTone(key,recognized,utterance){
   let pool=(preferGuests?roster.guests:REGULARS).filter(available);
   if(!pool.length)pool=(preferGuests?REGULARS:roster.guests).filter(available);
   if(!pool.length)return null;
-  const needed=smartCount()<(S.target>=4?2:1);
-  const smart=pool.filter(p=>SMART_PERSONAS.includes(p.persona));
-  if(needed&&smart.length&&Math.random()<.8)pool=smart;
   const count=p=>active.filter(n=>n.persona===p.persona).length;
   const min=Math.min(...pool.map(count));
   return pick(pool.filter(p=>count(p)===min));
@@ -1494,14 +1490,6 @@ function updateTone(key,recognized,utterance){
    return null;}
   const m=memo.get(uid);if(m&&m.npc&&list.some(n=>n.id===m.npc)&&Date.now()-m.t<120000&&Math.random()<.7)return {n:npcs.get(m.npc),named:false};
   list.sort((a,b)=>(a.lastReply-b.lastReply)||(dist(a)-dist(b)));return {n:list[0],named:false};}
- function shouldReply(text,uid,ch,crowd){
-  if(ch.named||ch.cont)return true;
-  const q=isQuestion(text);
-  if(crowd){const now=Date.now();
-   if(q){if(now-lastInterject<(+env.NPC_Q_CD_MS||8000))return false;return Math.random()<(env.NPC_Q_P!=null?+env.NPC_Q_P:.85);} // 질문은 사람이 둘이어도 모른척하지 않음
-   if(now-lastInterject<(+env.NPC_CROWD_CD_MS||18000))return false;return Math.random()<(+env.NPC_CROWD_P||.27);} // 사람끼리 수다 중엔 적당히만 거듦
-  if(!env.NPC_ALWAYS_REPLY&&!q&&/^[ㅋㅎㅠㅜ. ~]+$/.test(text))return false;
-  return true;}
  function pickTalker(uid){const u=players[uid],uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const list=[...npcs.values()].filter(n=>players[n.id]);if(!list.length)return null;
   list.sort((a,b)=>((a.zone===uz?0:1e5)+a.lastReply)-((b.zone===uz?0:1e5)+b.lastReply));return list[0];}
  const saidRecent=[];
@@ -1622,7 +1610,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   },wait);t.unref?.();}
  // ---------- 단체 대화: 사용자와 NPC 여럿이 단톡처럼 ----------
  let groupSeq=0;const groupState={seq:0};
- function pickGroup(primary,named,nearIds){const all=[...npcs.values()].filter(n=>players[n.id]&&n.id!==primary.id&&(!nearIds||nearIds.has(n.id)||SMART_PERSONAS.includes(n.persona)&&false));if(!all.length)return [];
+ function pickGroup(primary,named,nearIds){const all=[...npcs.values()].filter(n=>players[n.id]&&n.id!==primary.id&&(!nearIds||nearIds.has(n.id)));if(!all.length)return [];
   let extra;if(named){extra=Math.random()<.85?0:1;}else{extra=Math.random()<.6?0:Math.random()<.8?1:2;} /* 따라붙는 대답은 줄임 */ /* 대답은 보통 2명까지, 가끔 3명 */
   const used=new Set([primary.persona]);const out=[];const pool=all.slice().sort(()=>Math.random()-.5);
   for(const n of pool){if(out.length>=extra)break;if(used.has(n.persona))continue;used.add(n.persona);out.push(n);}
@@ -1634,7 +1622,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   const members=[primary,...others];const u=players[uid];if(!u)return null;
   const song=cleanSong(getSong()),hour=kstHour();
   const mm=members.map(n=>({id:n.id,nick:players[n.id].nick,desc:n.P.desc+' '+profileOf(n),where:ZONE_NAME[n.zone]}));
-  let got=null;try{got=await ai.groupReply({tier:job.smart?'smart':'light',members:mm,text:job.text,userNick:u.nick,song,hour,history:(chatHist||[]).slice(-13),style,now:Date.now(),...(await job.ctxP),memory:'',memEnabled:false,onTags:undefined});}catch(e){got=null;}
+  let got=null;try{got=await ai.groupReply({tier:'smart',members:mm,text:job.text,userNick:u.nick,song,hour,history:(chatHist||[]).slice(-13),style,now:Date.now(),...(await job.ctxP),memory:'',memEnabled:false,onTags:undefined});}catch(e){got=null;}
   return got;}
  async function runGroup(uid,job,primary,others,style,cinfo){
   const seq=++groupSeq;groupState.seq=seq;const t0=job.t0;const stale=()=>lastHumanChat>t0||groupState.seq!==seq;
@@ -1684,7 +1672,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    else if(/(직업|무슨\s*일|뭐\s*하고\s*살)/.test(text)){const j=jobOf(n);line=take(cas?[j+' 하고 있음','나는 '+j,'나 '+j+' ㅋㅋ']:[j+' 하고 있어요','저는 '+j+'예요','저는 '+j+'요 ㅋㅋ']);}
    if(line)out.push(line);}
   return out;}
- async function handleGroupAsk(uid,text){const u=players[uid];const style='formal';const t0=Date.now();
+ async function handleGroupAsk(uid,text,currentTurn){const u=players[uid];const style='formal';const t0=Date.now();
   const d1=n=>u&&u.pos&&players[n.id]&&players[n.id].pos?Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2]):99;
   const all=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>d1(a)-d1(b));if(!all.length)return;
   const close=all.filter(n=>d1(n)<=NEAR_M*1.4);let list=close.slice(0,close.length>=4?4:3);if(list.length<3)list=all.slice(0,Math.min(3,all.length));
@@ -1698,7 +1686,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(!tx||seen.has(tx)||echoLike(tx,text)){const b=builtin({persona:n.persona,text,userNick:u.nick,song:cleanSong(getSong()),hour:kstHour(),memo:{},zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;tx=thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style));}
     if(seen.has(tx))continue;seen.add(tx);lines.push(tx);}}
   let at=firstTargetMs(lines[0]?.length,env,typingPace(list[0]));
-  list.forEach((n,i)=>{if(!lines[i])return;const line=lines[i];const tt=setTimeout(()=>{if(npcs.has(n.id)&&players[uid]&&true)emitSay(n,line,uid,true);},at);tt.unref?.();
+  list.forEach((n,i)=>{if(!lines[i])return;const line=lines[i];const tt=setTimeout(()=>{if(turn===currentTurn&&npcs.has(n.id)&&players[uid])emitSay(n,line,uid,true);},at);tt.unref?.();
    at+=groupGapMs(lines[i+1]?.length,env,typingPace(list[i+1]));});}
  function react(n,uid,action,text){
   const p=players[n.id],u=players[uid],now=Date.now();
@@ -1721,6 +1709,60 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   }
   n.reactionUntil=now+30000;
  }
+ // Decide who owns the next turn before commands, merging, or AI calls.
+ let turn=0;
+ const lastTurnByUser=new Map();
+ const openFloor=t=>isGroupAsk(t)||/(?:여러분|님들|아무나|누구든|(?:아시는|아는|계신|타실|추실|하실|가실|드실|해본|해보신|오신|보신)\s*분|같이\s*[^ ]*할\s*분|혹시\s*누구)/.test(t);
+ function calledPerson(text,uid){
+  const normalized=t=>t.toLowerCase().replace(/디제이/gi,'dj').replace(/\s+/g,'');
+  const s=normalized(text.replace(/^@/,''));
+  if(/^(?:dj|디제이)(?:님|씨|형|오빠|누나|언니)/i.test(s))return true;
+  return liveIds().some(id=>{
+   if(id===uid)return false;
+   const nick=String(players[id].nick||'').trim();if(!nick)return false;
+   if(new RegExp('^(?:@)?'+escRe(nick)+'(?:[\\s,:：!?]|$)','i').test(text))return true;
+   const name=normalized(nick);
+   return [name,...nickChunks(name)].some(part=>part.length>=2&&s.startsWith(part)&&HON.test(s.slice(part.length)));
+  });
+ }
+ function directCall(text){
+  const s=text.replace(/^@/,'');
+  return [...npcs.values()].find(n=>{
+   const name=players[n.id]?.nick;if(!name)return false;
+   const m=matchNick(s,name);
+   if(!m||m.weak)return false;
+   return [name,...nickChunks(name)].some(part=>{
+    if(!part||part.length<2)return false;
+    const re=new RegExp('(?:^|[\\s,@])'+escRe(part)+'(?:님|씨|오빠|누나|언니|형|아|야)(?=$|[\\s,:：!?]|[은는도])','i');
+    return re.test(s)||part===name&&new RegExp('^'+escRe(part)+'(?:$|[\\s,:：!?]|님|씨|아|야|은|는)','i').test(s);
+   });
+  });
+ }
+ function shortReaction(t){
+  const s=t.replace(/[\s\p{P}\p{S}\p{M}\u200Dㅋㅎㅠㅜ]+/gu,'');
+  return !s||/^(?:컥|헉|헐|앗|아|엥|어라|오|와|흠|음|어이쿠|ㄷ+|ㅁㅊ|아놔|(?:여봐|이봐요|저기요|여보세요){1,3})$/.test(s);
+ }
+ function cancelJob(id,job){
+  job.abort?.abort();clearTimeout(job.timer);
+  if(pending.get(id)===job)pending.delete(id);
+ }
+ function address(text,uid,crowd,prev){
+  const named=directCall(text);
+  if(named&&new RegExp('^@?'+escRe(players[named.id].nick)+'(?:님|씨|아|야|[\\s,:：!?]|$)','i').test(text))return {named};
+  if(calledPerson(text,uid))return null;
+  if(named)return {named};
+  if(shortReaction(text))return null;
+  if(/^(?:@[^\s]+|[가-힣a-z0-9]{2,12}님)(?:[\s,:：!?]|$)/i.test(text)&&!openFloor(text))return null;
+  if(/(?:ai|인공지능|봇|npc|엔피씨)\s*(?:채팅|대화|\d+명|비활성|끄기|꺼|끈|없애|차단)/i.test(text)&&!isQuestion(text))return null;
+  if(openFloor(text))return {open:true};
+  const m=memo.get(uid);
+  const active=m?.direct&&Date.now()-m.t<45000&&npcs.has(m.npc);
+  if(prev?.direct&&Date.now()-prev.t0<12000)return {continuing:true};
+  if(active&&(!crowd||m.turn===turn-1))return {continuing:true};
+  if(crowd)return null;
+  if(liveIds().length>1&&!DIALOG.tender.test(text)&&!isQuestion(text)&&!isGreeting(text)&&!parseCommand(text)&&!recognizesNpc(text,''))return null;
+  return {};
+ }
  function onChat(uid,text){
   const u=players[uid];if(!isReal(u)||!S.enabled)return; // NPC 말에는 절대 반응하지 않음
   text=String(text||'').trim();if(!text||text.startsWith('/'))return;
@@ -1728,39 +1770,45 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   speakers.set(uid,Date.now());for(const [k,t] of speakers)if(Date.now()-t>30000||!players[k])speakers.delete(k);
   const crowd=speakers.size>=2; // 30초 안에 사람 2명 이상이 말 중
   if(!npcs.size)return;
+  const currentTurn=++turn;
+  lastTurnByUser.set(uid,currentTurn);
+  for(const id of lastTurnByUser.keys())if(!players[id])lastTurnByUser.delete(id);
+  for(const [id,j] of pending)if(id!==uid&&!j.direct)cancelJob(id,j);
   const latestMessage=text;
-  const prev=pending.get(uid);
-  if(prev){
-   prev.abort?.abort();clearTimeout(prev.timer);pending.delete(uid);
-   const next=chooseNpc(text,uid,crowd);
-   if(!isGroupAsk(text)&&(!next?.named||next.n.id===prev.npc)&&!parseCommand(text)&&!parseCommand(prev.text)&&!prev.greet&&npcs.has(prev.npc)){
-    text=(prev.text+' '+text).slice(-300);
-   }
+  let prev=pending.get(uid);
+  const audience=address(text,uid,crowd,prev);
+  if(!audience){
+   if(prev&&(!prev.direct||!shortReaction(text)))cancelJob(uid,prev);
+   if(!shortReaction(text))memo.delete(uid);
+   return;
   }
-  {const infoAns=clubInfoAnswer(text,'formal');
+  if(prev){
+   cancelJob(uid,prev);
+   if(!audience.open&&Date.now()-prev.t0<12000&&(!audience.named||audience.named.id===prev.npc)&&!parseCommand(text)&&!parseCommand(prev.text)&&!prev.greet&&npcs.has(prev.npc)){
+    text=(prev.text+' '+text).slice(-300);
+   }else prev=null;
+  }
+  if(!audience.named&&!audience.continuing){const infoAns=clubInfoAnswer(text,'formal');
    if(infoAns){const me1=players[uid];const d1=n=>me1&&me1.pos&&players[n.id]&&players[n.id].pos?Math.hypot(players[n.id].pos[0]-me1.pos[0],players[n.id].pos[2]-me1.pos[2]):99;
-    const near=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>d1(a)-d1(b));const who=near.find(n=>d1(n)<=NEAR_M*1.4)||near.find(n=>SMART_PERSONAS.includes(n.persona))||near[0];
-    if(who){const answer=toneMemo.get(uid+'|'+who.identity.id)?.tone==='casual'?clubInfoAnswer(text,'casual'):infoAns;const tt=setTimeout(()=>{if(npcs.has(who.id))emitSay(who,answer,uid);},firstTargetMs(answer.length,env,typingPace(who)));tt.unref?.();}return;}}
-  if(isGroupAsk(text)&&!isGreeting(text)){handleGroupAsk(uid,text);return;}
+    const near=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>d1(a)-d1(b));const who=near.find(n=>d1(n)<=NEAR_M*1.4)||near[0];
+    if(who){const answer=toneMemo.get(uid+'|'+who.identity.id)?.tone==='casual'?clubInfoAnswer(text,'casual'):infoAns;const tt=setTimeout(()=>{if(turn===currentTurn&&npcs.has(who.id)&&players[uid])emitSay(who,answer,uid);},firstTargetMs(answer.length,env,typingPace(who)));tt.unref?.();}return;}}
+  if(audience.open&&isGroupAsk(text)&&!isGreeting(text)){handleGroupAsk(uid,text,currentTurn);return;}
   if(/기차\s*놀이/.test(text)&&!chooseNpc(text,uid,crowd)?.named&&!train&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
   {const rd=[...npcs.values()].find(n=>n.ready&&n.ready.uid===uid&&(n.ready.phase==='behind'||n.ready.phase==='wait'));
    if(rd&&/^(출발|출발해|출발하자|출발해요|출발하자고|가자|가자고|가요|ㄱㄱ|ㄱㄱㄱ|고고|스타트)[\s~!.ㅋㅎ]*$/.test(text.trim())){
     if(rd.ready.phase==='behind'){leadStart(rd);rd.ready.until=Date.now();const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';const line=pick(st==='casual'?['출발 ㄱㄱ 꽉 잡아 ㅋㅋ','칙칙폭폭 출발한다']:['출발할게요 꽉 잡으세요 ㅋㅋ','칙칙폭폭 출발합니다']);setTimeout(()=>{if(npcs.has(rd.id)&&players[uid])emitSay(rd,line,uid);},firstTargetMs(line.length,env,typingPace(rd))).unref?.();}
     else{const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';const line=pick(st==='casual'?['내 뒤에 붙어야 출발하지 ㅋㅋ','뒤에 와서 붙어봐']:['제 뒤에 붙으셔야 출발해요 ㅋㅋ','뒤로 와서 붙어 주세요']);setTimeout(()=>{if(npcs.has(rd.id)&&players[uid])emitSay(rd,line,uid);},firstTargetMs(line.length,env,typingPace(rd))).unref?.();}
     return;}}
-  let ch=chooseNpc(text,uid,crowd);
+  let ch=audience.named?{n:audience.named,named:true}:chooseNpc(text,uid,crowd);
+  if(audience.continuing&&!prev&&npcs.has(memo.get(uid)?.npc))ch={n:npcs.get(memo.get(uid).npc),cont:true,named:false};
   if(prev&&!ch?.named&&npcs.has(prev.npc))ch={n:npcs.get(prev.npc),cont:true,named:prev.named,far:prev.far};
   const hard=DIALOG.smart(text)||needsSmart(text);
   const me0=players[uid];const distU=n=>me0&&me0.pos&&players[n.id]&&players[n.id].pos?Math.hypot(players[n.id].pos[0]-me0.pos[0],players[n.id].pos[2]-me0.pos[2]):0;
   const nearIds=new Set([...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>distU(a)-distU(b)).slice(0,4).filter(n=>distU(n)<=NEAR_M*1.4).map(n=>n.id));
-  const isSmart=n=>SMART_PERSONAS.includes(n.persona);
-  if(hard&&!ch){ /* 어려운 질문은 똑똑한 NPC 가 어디에 있든 대답 */
-   const smAll=[...npcs.values()].filter(n=>players[n.id]&&isSmart(n));
-   if(smAll.length){const ns=smAll.filter(n=>nearIds.has(n.id));ch={n:pick(ns.length?ns:smAll),named:false,far:true};}
-   else{const nr=[...nearIds].map(id=>npcs.get(id)).filter(Boolean);ch=nr.length?{n:nr[0],named:false}:null;} /* 똑똑한 NPC 가 없으면 근처 평범한 NPC 가 가벼운 모델로 */
-  }else if(ch&&!ch.cont&&!ch.named&&!nearIds.has(ch.n.id)&&!isSmart(ch.n))ch=null; /* 일반 대화는 근처 NPC 위주 */
-  else if(ch&&(ch.cont||ch.named||isSmart(ch.n))){} /* 지목한 상대와 이어지는 대화 우선 */
-  else if(!ch||!nearIds.has(ch.n.id)){const nr=[...nearIds].map(id=>npcs.get(id)).filter(Boolean);const sm=[...npcs.values()].filter(n=>players[n.id]&&isSmart(n));ch=nr.length?{n:nr[0],named:false}:(sm.length?{n:pick(sm),named:false,far:true}:null);}
+  if(!ch&&(hard||audience.open)){
+   const closest=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>distU(a)-distU(b))[0];
+   if(closest)ch={n:closest,named:false,far:!nearIds.has(closest.id)};
+  }
   {const mc=memo.get(uid);const core=String(text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'');
    const follow=core.length<=10&&/^(알려줘|알려주세요|알려줘요|알려달라니까|말해줘|말해봐|왜|왜요|왜죠|진짜|진짜요|정말|정말요|그래서|그래서요|그래|그래요|응|어|뭔데|뭐라고|뭐|다시|계속|더|자세히|어떻게|어떡해|언제|어디|누구|몇살|몇|그럼|그건|그게|아니왜|헐진짜)$/.test(core);
    const calledOther=ch&&ch.named&&mc&&ch.n.id!==mc.npc;
@@ -1768,16 +1816,14 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   {const c0=chooseNpc(text,uid,crowd);if(c0&&c0.named&&parseCommand(text)&&(!ch||ch.n!==c0.n))ch=c0;} /* 닉네임 불러 명령하면 멀어도 그 NPC 가 받음 */
   if(!ch)return;
 
-  if(!shouldReply(text,uid,ch,crowd))return;
-  if(crowd&&!ch.named&&!ch.cont)lastInterject=Date.now();
   const nick=players[ch.n.id].nick;
   const recognized=recognizesNpc(latestMessage,nick);
   const utterance=latestMessage.replace(new RegExp('^@?'+escRe(nick)+'(?:님|아|야)?(?:[,:：\\s]+|$)','i'),'').trim();
   const style=updateTone(uid+'|'+ch.n.identity.id,recognized,utterance);
   const pc=(ch.named||ch.cont)?parseCommand(text):null,cinfo=pc?judgeCommand(ch.n,uid,pc):null;
-  const mode={called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
-  const job={abort:new AbortController(),named:ch.named,npc:ch.n.id,text,smart:DIALOG.smart(text)||!!NEWSM.kindOf(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=(isGreeting(text)||(ch.named&&isGreeting(text.replace(players[ch.n.id].nick,'').replace(/^\s*님/,''))))&&!cinfo;
-  const grp=(style==='formal'&&!job.smart&&!ch.named&&!DIALOG.actions(text).length&&!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text)&&!dateQuestion(text)&&!ch.cont)?pickGroup(ch.n,!!ch.named,nearIds):[]; /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();
+  const mode={roomActive:crowd,called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
+  const job={direct:!!(audience.named||audience.continuing||prev?.direct),turn:currentTurn,abort:new AbortController(),named:ch.named,npc:ch.n.id,text,complex:hard||!!NEWSM.kindOf(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=(isGreeting(text)||(ch.named&&isGreeting(text.replace(players[ch.n.id].nick,'').replace(/^\s*님/,''))))&&!cinfo;
+  const grp=(audience.open&&style==='formal'&&!job.complex&&!ch.named&&!DIALOG.actions(text).length&&!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text)&&!dateQuestion(text)&&!ch.cont)?pickGroup(ch.n,!!ch.named,nearIds):[]; /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();
   job.timer=setTimeout(async()=>{
    const n=npcs.get(job.npc),p=players[job.npc],u2=players[uid];
    if(pending.get(uid)!==job)return;
@@ -1789,8 +1835,8 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    if(grp.length&&ctx.direct?.length)grp.length=0;
    if(grp.length)job.groupP=genGroup(uid,job,n,grp,style);
    const g0=Date.now(),song=cleanSong(getSong()),hour=kstHour(),last=memo.get(uid),mm=last?.npc===n.id&&Date.now()-last.t<180000?last:{};
-   const history=(chatHist||[]).slice(-13),where=ZONE_NAME[n.zone],activity=activityText(n);
-   if(mm.ans&&mm.q){
+   const history=(chatHist||[]).filter(x=>!x.t||x.t>=job.t0-120000&&x.t<=job.t0).slice(-13),where=ZONE_NAME[n.zone],activity=activityText(n);
+   if(mm.ans&&mm.q&&!ctx.direct?.length){
     const earlier=[{nick:u2.nick,text:mm.q},{nick:p.nick,text:mm.ans,to:u2.nick}];
     if(!history.slice(-8).some(x=>x.nick===p.nick&&x.text===mm.ans&&x.to===u2.nick)){
      history.splice(Math.max(0,history.length-5),0,...earlier);
@@ -1813,7 +1859,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    if(!out&&grp.length&&job.groupP){try{const g=await job.groupP;if(g&&g[job.npc]){out=g[job.npc];}}catch(e){}}
    if(pending.get(uid)!==job)return;
    if(!out&&cinfo){src='builtin';out=builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label});if(!cinfo.accept&&cinfo.why==='playful')out=pick(style==='casual'?CMD_LINES.playful.casual:CMD_LINES.playful.formal);if(!cinfo.accept&&cinfo.why==='noplace')out=pick(style==='casual'?CMD_LINES.noplace.casual:CMD_LINES.noplace.formal);}
-   if(!out&&!job.groupP&&pending.get(uid)===job)try{out=await ai.reply({signal:job.abort.signal,allowed:(ch.named||ch.cont||!crowd)?DIALOG.actions(job.text):[],onAction:action=>{job.action=action;},tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
+   if(!out&&!job.groupP&&pending.get(uid)===job)try{out=await ai.reply({signal:job.abort.signal,allowed:(ch.named||ch.cont||!crowd)?DIALOG.actions(job.text):[],onAction:action=>{job.action=action;},tier:'smart',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
    if(!out&&!cinfo&&/(헤어졌|속상해|너무 힘들|지쳤어|외로워)/.test(text)){
     src='builtin';
     out=style==='casual'?pick(['저런… 무슨 일 있었어?','그랬구나. 나 듣고 있어','오늘은 그냥 좀 쉬어도 돼']):
@@ -1826,6 +1872,10 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     const local=(/기억나|기억해/.test(job.text)&&ctx.relation?.familiar?(style==='casual'?'응, 전에 얘기했잖아':'그럼요, 전에 얘기했잖아요'):'')||DIALOG.fallback(job.text,style,n.persona);
     if(local){out=local;src='builtin';}
    }
+   if(!out&&!cinfo&&crowd&&!job.direct){pending.delete(uid);return;}
+   if(!out&&!cinfo&&job.direct&&/(아까|그거|저거|방금|무슨 말|뭔 말)/.test(job.text)){
+    src='builtin';out=style==='casual'?'어느 얘기 말하는 거야?':'어느 얘기 말씀하세요?';
+   }
    if(!out){src='builtin';out=cinfo?builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label}):builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;}
    if(pending.get(uid)!==job)return;
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
@@ -1833,7 +1883,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    lines=lines.slice(0,2);
    if(cinfo)lines=lines.slice(0,1);
    lines=lines.map(x=>enforceTone(x,style));
-   if(!cinfo){const keep=lines.filter(x=>!isFiller(x,job.text));if(keep.length<lines.length){if(keep.length)lines=keep;else if(!job.smart){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!isFiller(x,job.text));}else lines=keep;}} /* 빈 맞장구는 버림 */
+   if(!cinfo)lines=lines.filter(x=>!isFiller(x,job.text));
    if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
    if(/(몇\s*살|나이|몇살)/.test(job.text)&&lines.some(x=>/봇|나이.{0,4}없|알\s*수\s*없|비밀/.test(x))){const pf=profileOf(n);const ag=(/나이 (\d+)살/.exec(pf)||[])[1];if(ag)lines=[style==='casual'?ag+'살임 ㅋㅋ':ag+'살이요 ㅋㅋ'];} /* 나이 질문에 봇·비밀·알 수 없음 금지 */
    {const core2=String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'');
@@ -1857,8 +1907,10 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     const remember=(line,first=false)=>{
      if(first){
       const it=detect(job.text);
-      memo.set(uid,{topic:TOPIC_NAME[it]?it:mm.topic,npc:job.npc,t:Date.now(),ans:line,q:job.text});
+      memo.set(uid,{turn,direct:job.direct||!crowd,topic:TOPIC_NAME[it]?it:mm.topic,npc:job.npc,t:Date.now(),ans:line,q:job.text});
       if(memo.size>200)memo.delete(memo.keys().next().value);
+     }else if(memo.get(uid)?.npc===job.npc){
+      memo.get(uid).turn=turn;
      }
      if(env.NPC_MEM_OFF||!ctx.pair)return;
      if(first){dialogue.remember(ctx.pair,'user',job.text);memory.note(ctx.pair,job.text);}
@@ -1879,7 +1931,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(grp.length&&!cinfo&&lastHumanChat<=job.t0)runGroup(uid,job,n,grp,style,cinfo);
     if(lines[1]&&!grp.length){const second=lines[1],firstSent=n.lastSentAt;const gap=secondGapMs(second.length,env,typingPace(n));
      const t2=setTimeout(function sendSecond(){
-      if(!players[job.npc]||!npcs.has(job.npc)||!players[uid]||n.lastSentAt!==firstSent||lastHumanChat>job.t0)return;
+      if(!players[job.npc]||!npcs.has(job.npc)||!players[uid]||n.lastSentAt!==firstSent||lastTurnByUser.get(uid)!==job.turn||(!job.direct&&turn!==job.turn))return;
       const remaining=env.NPC_REPLY_MS?0:lastReplyAt+1800-Date.now();
       if(remaining>0){if(Date.now()-firstSent<gap+4000)setTimeout(sendSecond,remaining).unref?.();return;}
       if(emitSay(n,second,uid))remember(second);
@@ -1891,7 +1943,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   else{const w=want();while(npcs.size>w){const id=[...npcs.keys()].pop();despawn(id);}}
   sync();return status();}
  function zones(){const z={club:0,pocha:0,roller:0};for(const n of npcs.values())z[n.zone]++;return z;}
- function status(){return {enabled:S.enabled,targetCount:S.target,activeCount:npcs.size,realCount:realCount(),zones:zones(),aiMode:aiMode(env),ai:ai.status(),tiers:{smart:[...npcs.values()].filter(n=>SMART_PERSONAS.includes(n.persona)).length,light:npcs.size-smartCount(),lastTier:ai.status().lastTier},mem:memory.status(),news:newsF.status(),replies:stats.replies,aiReplies:stats.ai,builtinReplies:stats.builtin,orders:stats.orders,eats:stats.eats};}
+ function status(){return {enabled:S.enabled,targetCount:S.target,activeCount:npcs.size,realCount:realCount(),zones:zones(),aiMode:aiMode(env),ai:ai.status(),tiers:{smart:npcs.size,light:0,lastTier:ai.status().lastTier},mem:memory.status(),news:newsF.status(),replies:stats.replies,aiReplies:stats.ai,builtinReplies:stats.builtin,orders:stats.orders,eats:stats.eats};}
  function settings(){return {enabled:S.enabled,target:S.target,v8:true};}
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
