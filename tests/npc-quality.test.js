@@ -6,7 +6,7 @@ async function run(){
  const old=global.fetch,requests=[],said=[],players={},chatHist=[];
  let reply='발라드 좋아해요';
  global.fetch=async(url,opt)=>{
-  if(url.endsWith('/models'))return Response.json({data:[{id:'openai/gpt-oss-120b'}]});
+  if(url.endsWith('/models'))return Response.json({data:[{id:'openai/gpt-oss-20b'},{id:'openai/gpt-oss-120b'}]});
   requests.push(JSON.parse(opt.body));
   if(!reply)return Response.json({error:{message:'busy'}},{status:429});
   return Response.json({choices:[{message:{content:reply}}]});
@@ -49,11 +49,19 @@ async function run(){
   await say('NPC 몇 명이에요?');assert.match(said.at(-1),/2명/);
   await say('진짜 사람이세요?');assert.match(said.at(-1),/NPC/);
   assert.equal(requests.length,before);
+  reply='축하해요 ㅋㅋ';
+  await say('잘됐다 또 면접 떨어졌네 ㅋㅋ');
+  assert.match(said.at(-1),/속상/);
+  await say('왜 자꾸 물어봐');assert.match(said.at(-1),/안 물을게/);
+  reply='왼발도 같이 쉬나 봐요';
+  await say('저 몸치라 오른발만 춤춰요 ㅋㅋ');
+  assert.match(requests.at(-1).messages[0].content,/능청/);
+  assert.equal(requests.at(-1).model,'openai/gpt-oss-20b');
   reply=null;
-  const total=said.length;
+  const total=said.length,prior=requests.length;
   await say('다들 지하철 막차 언제예요?',false);
   assert.equal(said.length,total);
-  assert.equal(requests.length,before+1);
+  assert.equal(requests.length,prior+1);
   await say('화성에서 막차 몇 시에 출발해요?');
   assert.match(said.at(-1),/모르겠/);
   await say('아까 그거 뭐였지?');assert.match(said.at(-1),/어느 얘기/);

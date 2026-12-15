@@ -29,14 +29,14 @@ async function run(){
   assert.deepEqual(said,[response]);assert.equal(requests.length,1);
   assert.match(requests[0].messages.at(-1).content,/롤라장 DJ: 내일은 쉬어요/);
   assert.match(requests[0].messages.at(-1).content,/손님A: 디제이님 디스코드/);
-  assert.match(requests[0].model,/120b/);
+  assert.match(requests[0].model,/20b/);
   say('a','DJ님 오늘 또 오세요?');await wait(80);
   assert.equal(requests.length,1);
   response='오늘은 음악 듣고 있어요\n조금 있다 춰요';
   say('a',n.nick+'님 지금 뭐 해요?');await wait(35);
   say('c','손님A님 어디세요?');await wait(120);
   assert.deepEqual(said.slice(-2),response.split('\n'));
-  assert.match(requests.at(-1).model,/120b/);
+  assert.match(requests.at(-1).model,/20b/);
   response='아까 말한 춤이요';
   say('a','조금 있다 뭐 한다고요?');await wait(100);
   assert.match(requests.at(-1).messages.at(-1).content,/조금 있다 춰요/);
@@ -50,11 +50,11 @@ async function run(){
   await wait(750);
   const second=sim.debug()[1];
   assert(second);
-  assert.equal(sim.status().tiers.smart,2);
+  assert.equal(sim.status().tiers.light,2);
   delay=0;response='저는 팝송 좋아해요';
   say('a',second.nick+'님 무슨 노래 좋아해요?');await wait(120);
   assert.equal(said.at(-1),response);
-  assert.match(requests.at(-1).model,/120b/);
+  assert.match(requests.at(-1).model,/20b/);
   assert.doesNotMatch(requests.at(-1).messages.at(-1).content,/둘이 나눈 대화/);
   console.log('human turns, DJ aliases, room context, direct replies and stale cancellation passed');
  }finally{sim.stop();global.fetch=original;}

@@ -18,6 +18,11 @@ async function run(){
    assert.match(opt.body,/포차에서 만나요/);assert.match(opt.body,/롤라장에서 봐요/);
    return Response.json({choices:[{message:{content:mode==='context'?'롤라장이요':'포차요'}}]});
   }
+  if(mode==='race'){
+   await new Promise(r=>setTimeout(r,name==='groq'?50:name==='gemini'?20:1));
+   const text=name==='cf'?'포차예요':'롤라장이에요';
+   return name==='gemini'?Response.json({candidates:[{content:{parts:[{text}]}}]}):Response.json({choices:[{message:{content:text}}]});
+  }
   if(mode==='hold'&&name==='groq')await new Promise(resolve=>unblock=resolve);
   if(mode==='gone'&&name==='cf'&&model.includes('gemma'))return Response.json({},{status:404});
   if(mode==='discover'&&model!=='gemini-test-flash')return Response.json({},{status:404});
@@ -47,6 +52,10 @@ async function run(){
   assert.equal(await e.checkCloudflareContext(),true);
   mode='wrong';assert.equal(await e.checkCloudflareContext(),false);
   assert.deepEqual(calls.map(x=>x.name),['cf','cf']);
+  mode='race';const f=npc.createAI(env);
+  await Promise.all(['cloudflare','gemini','groq'].map(name=>f.checkContext(name)));
+  calls.length=0;assert(await f.llm('test','안녕',undefined,'light'));
+  assert.deepEqual(calls,[{name:'gemini',model:'gemini-flash-lite-latest'}]);
   console.log('provider load balancing, model discovery, rate limits and recovery passed');
  }finally{global.fetch=original;}
 }
