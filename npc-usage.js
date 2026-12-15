@@ -82,10 +82,10 @@ function create(env,getGroqModels){
    const u=j?.usage;
    const total=kind!=='gemini'?(positive(u?.total_tokens)||positive(u?.prompt_tokens)+positive(u?.completion_tokens)):positive(j?.usageMetadata?.totalTokenCount);
    const cached=kind==='groq'?positive(u?.prompt_tokens_details?.cached_tokens):0;
-   if(kind==='cloudflare'&&model==='@cf/google/gemma-4-26b-a4b-it'){
-    // Gemma 4 26B A4B, Neurons per million input/output tokens.
+   if(kind==='cloudflare'){
+    const [inRate,outRate]=model==='@cf/qwen/qwen3-30b-a3b-fp8'?[4625,30475]:[9091,27273];
     const output=positive(u?.completion_tokens),input=positive(u?.prompt_tokens)||Math.max(0,total-output);
-    row.neurons+=(9091*input+27273*output)/1e6;
+    row.neurons+=(inRate*input+outRate*output)/1e6;
    }
    if(!total)row.unknown++;
    row.tokens+=Math.max(0,total-cached);
@@ -140,7 +140,8 @@ function create(env,getGroqModels){
   if(env.NPC_CF_OFF!=='1'&&env.CLOUDFLARE_API_TOKEN?.trim()&&/^[a-f0-9]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID?.trim()||'')){
    const neurons=rows.filter(r=>r.kind==='cloudflare').reduce((sum,r)=>sum+r.neurons,0);
    const limit=positive(env.CLOUDFLARE_DAILY_NEURONS)||10000;
-   const perTurn=(9091*1000+27273*50)/1e6;
+   const cfRows=rows.filter(r=>r.kind==='cloudflare'&&r.requests);
+   const perTurn=cfRows.length?cfRows.reduce((s,r)=>s+r.requests*(r.model==='@cf/qwen/qwen3-30b-a3b-fp8'?6.14875:10.45465),0)/cfRows.reduce((s,r)=>s+r.requests,0):6.14875;
    capacity+=limit/perTurn;spent+=Math.min(neurons,limit)/perTurn;
   }
   const ratio=capacity?spent/capacity:0;
