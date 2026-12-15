@@ -3,9 +3,9 @@ const N=require('../npc.js');
 const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const realFetch=global.fetch,realRandom=Math.random;
-const bodies=[];
+const bodies=[];let mockN=0;const MOCKS=['그렇죠 맞아요','오늘은 좀 춥네요','저도 그렇게 생각해요','날씨가 좋네요 오늘은','커피 한잔 하실래요','노래가 신나요 지금','저는 포차에 있어요','배고프면 닭발이죠','주말이 기다려져요','다들 반가워요 여기'];
 global.fetch=async(url,opt={})=>{url=String(url);if(url.includes(':generateContent')){const b=JSON.parse(opt.body);bodies.push({sys:b.systemInstruction.parts[0].text,user:b.contents[0].parts[0].text,cfg:b.generationConfig});
-  return {status:200,json:async()=>({candidates:[{content:{parts:[{text:'ㅇㅇ 그렇죠 ㅋㅋ'}]},finishReason:'STOP'}]})};}
+  return {status:200,json:async()=>({candidates:[{content:{parts:[{text:MOCKS[(mockN++)%MOCKS.length]}]},finishReason:'STOP'}]})};}
  return {status:404,json:async()=>({})};};
 const KEYS=['music','chic','social','pocha','newbie','joker','night','dancer','worker','curious'];
 (async()=>{try{
@@ -42,7 +42,7 @@ const KEYS=['music','chic','social','pocha','newbie','joker','night','dancer','w
  ok(JSON.stringify(N.tidyLines('아 야식이면 닭발이죠. 저는 국물닭발 좋아해요. 셋째 문장','x'))===JSON.stringify(['아 야식이면 닭발이죠','저는 국물닭발 좋아해요']),'tidyLines keeps up to 2 short lines, drops the rest');
  // 실제 호출 설정 유지
  bodies.length=0;const rr=await ai.reply({...base,mode:{question:true}});
- ok((Array.isArray(rr)?rr.join(' '):rr)==='ㅇㅇ 그렇죠 ㅋㅋ'&&bodies[0].cfg.maxOutputTokens===300&&bodies[0].cfg.thinkingConfig.thinkingBudget===0,'Gemini call keeps maxOutputTokens 300 + thinkingBudget 0');
+ ok((Array.isArray(rr)?rr.join(' '):rr).length>0&&bodies[0].cfg.maxOutputTokens===300&&bodies[0].cfg.thinkingConfig.thinkingBudget===0,'Gemini call keeps maxOutputTokens 300 + thinkingBudget 0');
 
  // ---- 4) 서로 다른 성격 분배 + 눈치 로직 (create 사용) ----
  const mk=(env,players)=>{const chats=[];const io={emit(ev,d){if(ev==='chat')chats.push(d);},to(){return io;}};

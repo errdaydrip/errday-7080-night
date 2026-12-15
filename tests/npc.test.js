@@ -6,7 +6,7 @@ const N=require('../npc.js');const LOOKS=require('../public/looks.js');
 const PORT=+(process.env.NPC_TEST_PORT||(+(process.env.PORT||8080)+37));const base='http://127.0.0.1:'+PORT;
 const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const env={...process.env,PORT:String(PORT),NPC_REPLY_MS:'150-300',NPC_INIT_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_TIME_SCALE:'0.25',NPC_ZONE_MS:'4000',ALBA_SPEED:'8',ALBA_PICK_MS:'200',ALBA_PLACE_MS:'200',NPC_ALWAYS_REPLY:'1',NPC_ID_PREFIX:'npc_',GRACE_MS:'800',WAITER_OFF:'1',YT_LIVE_OFF:'1',TICKER_OFF:'1',STATE_FILE:path.join(os.tmpdir(),'errday-npc-test-'+Date.now()+'.json')};
+const env={...process.env,PORT:String(PORT),NPC_REPLY_MS:'150-300',NPC_INIT_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_TIME_SCALE:'0.25',NPC_ZONE_MS:'4000',ALBA_SPEED:'8',ALBA_PICK_MS:'200',ALBA_PLACE_MS:'200',NPC_ALWAYS_REPLY:'1',NPC_TARGET:'5',NPC_ID_PREFIX:'npc_',GRACE_MS:'800',WAITER_OFF:'1',YT_LIVE_OFF:'1',TICKER_OFF:'1',STATE_FILE:path.join(os.tmpdir(),'errday-npc-test-'+Date.now()+'.json')};
 delete env.NPC_OFF;delete env.GEMINI_API_KEY;delete env.GROQ_API_KEY;
 const srv=spawn('node',['server.js'],{cwd:path.join(__dirname,'..'),env,stdio:'ignore'});
 const HEX=/^#[0-9a-fA-F]{6}$/;

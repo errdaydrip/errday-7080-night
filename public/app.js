@@ -445,7 +445,7 @@ function clearOthers(){for(const id in others)removeOther(id);}
 socket.on('leave',removeOther);
 socket.on('drink',({id,type})=>{if(id===myId)return;const el=others[id]&&others[id].el;if(el&&el._h)el._h.drink(type);setTimeout(()=>sfxNear('ka',id),2000);});
 const GLASS_EL={};let GLASSES={},TABLE_ITEMS={};const TABLE_EL={};
-const ITEM_NAME={soju:'🍶 소주',beer:'🍺 맥주',dakbal:'🍗 닭발',kkom:'🐍 꼼장어',fish:'🐟 생선구이',squid:'🦑 오징어볶음',chicken:'🍗 통닭',hoe:'🐟 모듬회',fruit:'🍉 과일안주',ramen:'🍜 컵라면',tteokbokki:'🍢 떡볶이',cola:'🥤 콜라',cider:'🥤 사이다'};
+const ITEM_NAME={soju:'🍶 소주',beer:'🍺 맥주',dakbal:'🍗 닭발',kkom:'🐍 꼼장어',fish:'🐟 생선구이',squid:'🍢 어묵탕',chicken:'🍗 통닭',hoe:'🐟 모듬회',fruit:'🍉 과일안주',ramen:'🍜 컵라면',tteokbokki:'🍢 떡볶이',cola:'🥤 콜라',cider:'🥤 사이다'};
 function myTable(){const m=/^([YTR]\d)-/.exec(mySeat||'');return m?m[1]:null;}
 function isBarSeat(){return !!mySeat&&mySeat.startsWith('BAR-');}
 function canDrink(type){if(!mySeat)return false;if(isBarSeat())return GLASSES[mySeat]===type;if(type==='whiskey'||type==='cocktail')return false;const t=myTable();if(t)return (TABLE_ITEMS[t]||[]).includes(type);return false;}
