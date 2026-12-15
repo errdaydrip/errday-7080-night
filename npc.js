@@ -258,7 +258,7 @@ function ambMark(t){ambUsed.set(String(t).replace(/[\sㅋㅎ?!.,]/g,''),Date.now
 function ambFill(t,song,who){const tod=kstInfo(Date.now()).part||'';return String(t).replace(/\{song\}/g,song||'').replace(/\{who\}/g,who||'').replace(/\{tod:([^}]+)\}/g,(m,x)=>x);}
 function ambPick(zone,hour,song,who){const night=hour<6||hour>=23;let c=ambPool().filter(x=>(x.z===zone||x.z==='any')&&(!x.s||song)&&(!x.n||night)&&!crowdBad(x.a));
  const fresh=c.filter(x=>ambFresh(x.a));if(fresh.length)c=fresh;if(!c.length)return null;const x=pick(c);
- let bs=(x.b||[]).filter(b=>ambFresh(b));if(!bs.length)bs=x.b||['ㅇㅇ'];const b=pick(bs);
+ const options=[].concat(x.b||[]).filter(b=>typeof b==='string'&&b.trim()&&!crowdBad(b));if(!options.length)return null;const bs=options.filter(ambFresh);const b=pick(bs.length?bs:options);
  const tod=kstInfo(Date.now()).part;const f=t=>String(t).replace(/\{song\}/g,song||'').replace(/\{who\}/g,who||'').replace(/\{tod:([^}]+)\}/g,(m,v)=>v===tod||!tod?v:v);
  const a=f(x.a),bb=f(b);ambMark(x.a);ambMark(b);return {a,b:bb};}
 // 하루 한 번 AI로 잡담 대사 생성 (스마트 먼저, 실패하면 대체). 실행 중 잡담은 AI 안 씀
