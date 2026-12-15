@@ -324,10 +324,11 @@ function createAI(env,log){
    if(cool[m]&&Date.now()<cool[m])continue;
    let extra=groqExtra(m);
    for(let k=0;k<2;k++){
-    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?300:(tier==='smart'?3000:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:undefined);}
+    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?300:(tier==='smart'?6000:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:undefined);}
     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+(tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:PER)+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
     const {status,j,retry}=res;
     if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
+     if(!s&&c.finish_reason==='length'&&extra.reasoning_effort==='high'&&k===0){extra={...extra,reasoning_effort:'medium'};if(log)log('npc-ai model groq '+m+': empty (finish_reason length) -> retry reasoning medium');continue;}
      if(!s){lastErr='groq '+m+': empty'+(c.finish_reason?' (finish_reason '+c.finish_reason+')':'');if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      if(/[\u4e00-\u9fff\u3040-\u30ff]/.test(s)){lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      lastModel=m;lastErr=null;return s;}
