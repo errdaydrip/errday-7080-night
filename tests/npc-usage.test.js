@@ -1,0 +1,53 @@
+const assert=require('node:assert/strict');
+const wait=require('node:timers/promises').setTimeout;
+const {create}=require('../npc-usage');
+const env={GROQ_API_KEY:'test'},m='openai/gpt-oss-120b',b='openai/gpt-oss-20b';
+const ai=create(env,()=>[m,b]);
+const h=new Headers({'x-ratelimit-limit-requests':'100','x-ratelimit-limit-tokens':'8000','x-ratelimit-reset-tokens':'2h'});
+const ok={usage:{total_tokens:45000,prompt_tokens_details:{cached_tokens:5000}}};
+const orig=Date.now;
+let now=Date.parse('2026-12-15T23:59:59Z');
+Date.now=()=>now;
+async function run(){
+ ai.record('groq',m,200,ok,h);
+ for(const status of [429,500,400,404])ai.record('groq',m,status,{},h);
+ const a=ai.snapshot();
+ assert.equal(a.pct.pct,10);
+ assert.deepEqual(a.totals,{requests:1,rpd:200,tokens:40000,tpd:400000});
+ assert.equal(a.rows[0].errors,4);assert.equal(a.rows[0].rate429,1);
+ assert.equal(create({},()=>[m]).snapshot().pct.pct,null);
+ const paid=create(env,()=>['custom']);
+ paid.record('groq','custom',200,ok,new Headers({'x-ratelimit-limit-requests':'500'}));
+ assert.equal(paid.snapshot().pct.pct,0.2);
+ assert.equal(paid.snapshot().totals.tpd,0);
+ const gem=create({GEMINI_API_KEY:'test',GEMINI_DAILY_LIMIT:'20'},()=>[m]);
+ gem.record('gemini','gone',404,{});
+ gem.record('gemini','flash',200,{usageMetadata:{totalTokenCount:300}});
+ assert.equal(gem.snapshot().pct.pct,5);
+ const unknown=create({GEMINI_API_KEY:'test'},()=>[m]);
+ unknown.record('gemini','flash',200,{usageMetadata:{totalTokenCount:300}});
+ assert.equal(unknown.snapshot().pct.pct,null);
+ now+=2000;
+ assert.equal(ai.snapshot().pct.pct,0);assert.equal(gem.snapshot().pct.pct,5);
+ now+=8*3600000;
+ assert.equal(gem.snapshot().totals.requests,0);
+ const hash=new Map();
+ global.fetch=async(url,opts)=>{
+  const [op,key,field,val]=JSON.parse(opts.body);
+  let result;
+  if(op==='GET')result=JSON.stringify({gDay:'2026-12-16',g:{[m]:2},gtDay:'2026-12-16',gt:{[m]:200}});
+  if(op==='HGETALL')result=[...hash].flat();
+  if(op==='HSET'){hash.set(field,val);result=1;}
+  return Response.json({result});
+ };
+ const setup=()=>create({...env,UPSTASH_REDIS_REST_URL:'https://test.invalid',UPSTASH_REDIS_REST_TOKEN:'test'},()=>[m]);
+ const one=setup();one.record('groq',m,200,ok,h);
+ await wait(1100);
+ const two=setup();two.record('groq',m,200,ok,h);await wait(50);
+ const result=two.snapshot();
+ assert.equal(result.rows[0].legacy,true);
+ assert.equal(result.totals.tokens,80200);
+ assert.equal(result.totals.requests,4);
+ console.log('usage tests passed');
+}
+run().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{Date.now=orig;});

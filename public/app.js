@@ -1174,6 +1174,58 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
  sync();
 })();
-(function(){const paint=()=>{const box=document.getElementById('aiUsageBox');if(!box)return;if(!adminToken){box.textContent='';return;}
- socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const p=r.aiUsage.pct;box.textContent=p?('AI 사용량 '+p.pct+'%'):'AI 사용량 -';});};
- setInterval(paint,15000);setTimeout(paint,2000);document.addEventListener('click',e=>{if(e.target&&(e.target.id==='adminBtn'||e.target.id==='admFold'))setTimeout(paint,800);});})();
+(function(){
+ const box=document.getElementById('aiUsageBox');if(!box)return;
+ const toggle=document.createElement('button'),details=document.createElement('div');
+ toggle.type='button';toggle.style.cssText='font:inherit;color:inherit;background:none;border:0;padding:3px 0;cursor:pointer;text-align:left';
+ toggle.setAttribute('aria-expanded','false');
+ details.style.cssText='white-space:pre-line;overflow-wrap:anywhere;line-height:1.6;max-height:32vh;overflow-y:auto;padding:4px 0';
+ details.hidden=true;
+ box.style.flexDirection='column';box.style.alignItems='stretch';
+ const clear=()=>{box.replaceChildren();details.textContent='';details.hidden=true;toggle.setAttribute('aria-expanded','false');};
+ let seq=0;
+ function render(u){
+  const p=u.pct;
+  const value=!u.ready?'집계 중':p.pct==null?'한도 미확인':p.tiny?'<0.1%':p.pct+'%';
+  const fmt=n=>n.toLocaleString('ko-KR');
+  const line=(x,y)=>fmt(x)+(y?' / '+fmt(y):' (한도 미확인)');
+  const t=u.totals;
+  const lines=['이 서버의 일일 사용량 추정치','요청과 토큰을 각각 합산해 사용률이 높은 쪽을 표시합니다. 한도를 모르는 항목은 비율에서 제외합니다.'];
+  if(t.rpd)lines.push('요청 합계 '+line(t.requests,t.rpd));
+  if(t.tpd)lines.push('토큰 합계 '+line(t.tokens,t.tpd));
+  for(const r of u.rows){
+   lines.push('',(r.kind==='groq'?'Groq · ':'Gemini · ')+r.model,
+    '요청 '+line(r.requests,r.rpd),'토큰 '+line(r.tokens,r.tpd));
+   if(r.remaining!=null)lines.push('Groq 계정 잔여 요청 '+fmt(r.remaining)+'건 ('+new Date(r.at).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul'})+' 응답 기준)');
+   if(r.errors)lines.push('실패 '+r.errors+'건 (호출 제한 '+r.rate429+'건) 제외');
+   if(r.unknown)lines.push('토큰 수 미수신 '+r.unknown+'건');
+  }
+  if(u.rows.some(r=>r.kind==='groq'))lines.push('','Groq는 한국 시간 오전 9시부터 집계합니다. 캐시 토큰은 응답에서 확인될 때 제외합니다.');
+  if(u.rows.some(r=>r.kind==='gemini'))lines.push('Gemini는 미국 태평양 시간 자정부터 집계합니다.');
+  if(u.rows.some(r=>r.fallback))lines.push('Groq 한도 일부는 무료 요금제 기준입니다.');
+  if(u.rows.some(r=>r.legacy))lines.push('수정 전 기록에는 실패한 요청과 캐시 토큰이 포함될 수 있습니다.');
+  if(!u.stored)lines.push('저장소 연결이 없어 재시작 시 일부 기록이 사라질 수 있습니다.');
+  toggle.textContent='AI 일일 사용량 '+(p.pct==null?'':'약 ')+value+(u.partial?' *':'')+(details.hidden?' ▾':' ▴');
+  if(u.partial)lines.push('* 이전 기록 또는 누락된 한도·토큰이 있어 일부만 집계됩니다.');
+  details.textContent=lines.join('\n');
+  if(toggle.parentNode!==box)box.replaceChildren(toggle,details);
+ }
+ function paint(){
+  const current=++seq;
+  if(!adminToken){clear();return;}
+  const token=adminToken;
+  socket.emit('npcDebug',token,r=>{
+   if(current!==seq||token!==adminToken)return;
+   if(!r?.ok||!r.aiUsage?.rows){clear();return;}
+   render(r.aiUsage);
+  });
+ }
+ toggle.onclick=()=>{
+  details.hidden=!details.hidden;
+  toggle.setAttribute('aria-expanded',String(!details.hidden));
+  toggle.textContent=toggle.textContent.slice(0,-1)+(details.hidden?'▾':'▴');
+  if(!details.hidden)paint();
+ };
+ setInterval(paint,15000);setTimeout(paint,2000);
+ document.addEventListener('click',e=>{if(['adminBtn','admFold'].includes(e.target?.id))setTimeout(paint,800);});
+})();

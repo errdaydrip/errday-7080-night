@@ -441,50 +441,9 @@ function createAI(env,log){
  const PER=+env.NPC_AI_MODEL_TIMEOUT_MS||4500; /* 모델 하나가 느리면 그 모델만 포기하고 다음 후보로 */
  function sub(signal,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||PER);const f=()=>c.abort();if(signal){if(signal.aborted)c.abort();else signal.addEventListener('abort',f,{once:true});}return {signal:c.signal,done(){clearTimeout(t);signal&&signal.removeEventListener('abort',f);}};}
  const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
- const usage={day:'',models:{},r429:{},tokens:{},groqLimits:null};
- const kstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
- const UURL=String(env.UPSTASH_REDIS_REST_URL||'').replace(/\/+$/,''),UTOK=env.UPSTASH_REDIS_REST_TOKEN||'',UKEY='errday:aiusage';
- async function ucmd(args){if(!UURL||!UTOK||env.AIUSAGE_REMOTE_OFF)return undefined;try{const r=await fetch(UURL,{method:'POST',headers:{Authorization:'Bearer '+UTOK,'Content-Type':'application/json'},body:JSON.stringify(args)});const j=await r.json().catch(()=>({}));return r.status===200&&!j.error?j.result:undefined;}catch(e){return undefined;}}
- let uSaveT=null;
- function uSave(){if(uSaveT)return;uSaveT=setTimeout(async()=>{uSaveT=null;await ucmd(['SET',UKEY,JSON.stringify({gDay:usage.gDay,mDay:usage.mDay,g:usage.g||{},m:usage.m||{},groqLim:usage.groqLim||{},gtDay:usage.gtDay,mtDay:usage.mtDay,gt:usage.gt||{},mt:usage.mt||{},groqTokLim:usage.groqTokLim||{}})]);},2000);uSaveT.unref?.();}
- (async()=>{const r=await ucmd(['GET',UKEY]);if(!r)return;try{const o=JSON.parse(r);const now=Date.now();const gd=new Date(now).toISOString().slice(0,10);const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
-   if(o.groqLim)usage.groqLim={...o.groqLim,...(usage.groqLim||{})};
-   if(o.gDay===gd){usage.gDay=gd;const g=usage.g||{};for(const [k,v] of Object.entries(o.g||{}))g[k]=(g[k]||0)+v;usage.g=g;}
-   if(o.gtDay===gd){usage.gtDay=gd;const g=usage.gt||{};for(const [k,v] of Object.entries(o.gt||{}))g[k]=Math.max(g[k]||0,v);usage.gt=g;}
-   if(o.mtDay===pd){usage.mtDay=pd;const m=usage.mt||{};for(const [k,v] of Object.entries(o.mt||{}))m[k]=Math.max(m[k]||0,v);usage.mt=m;}
-   if(o.groqTokLim)usage.groqTokLim={...o.groqTokLim,...(usage.groqTokLim||{})};
-   if(o.mDay===pd){usage.mDay=pd;const m=usage.m||{};for(const [k,v] of Object.entries(o.m||{}))m[k]=(m[k]||0)+v;usage.m=m;}}catch(e){}})();
- function usagePct(){ /* AI 남은 양: 돌아가며 쓰는 모델마다 요청·토큰 중 더 적게 남은 비율(429 막힘이면 0)을 로테이션 비중대로 평균 */
-  const now=Date.now();const gd=new Date(now).toISOString().slice(0,10);
-  const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
-  if(usage.gDay!==gd){usage.gDay=gd;usage.g={};}if(usage.mDay!==pd){usage.mDay=pd;usage.m={};}
-  if(usage.gtDay!==gd){usage.gtDay=gd;usage.gt={};}if(usage.mtDay!==pd){usage.mtDay=pd;usage.mt={};}
-  const c=Date.now();const blockedM=m=>!!((cool[m]&&cool[m]>c&&usage.r429k&&usage.r429k[m]>c));
-  let blocked=false;
-  const gemOn=!!env.GEMINI_API_KEY&&!(geminiOff>c);
-  const gModels=['openai/gpt-oss-120b',...LIGHT_DEFAULTS.filter(m=>!availModels||availModels.has(m))];
-  const parts=[];
-  const gw=env.GEMINI_API_KEY?0.5:1;
-  for(const m of gModels){const L=+(usage.groqLim||{})[m]||+(env.GROQ_DAILY_REQUESTS||1000);
-   let rf=1-((usage.g||{})[m]||0)/L;const gl=usage.groqLimits;if(gl&&gl.model===m&&gl.remainingRequestsDay!=null&&+gl.limitRequestsDay>0)rf=Math.min(rf,+gl.remainingRequestsDay/+gl.limitRequestsDay);
-   const TL=(usage.groqTokLim||{})[m]||+(env.GROQ_DAILY_TOKENS||200000);const tf=1-((usage.gt||{})[m]||0)/TL;
-   let f=Math.max(0,Math.min(1,rf,tf));if(blockedM(m)){f=0;blocked=true;}
-   parts.push({w:gw/gModels.length,f});}
-  if(env.GEMINI_API_KEY){const gm=Object.keys(usage.m||{});const tot=Object.values(usage.m||{}).reduce((a,b)=>a+b,0);const GL=+(env.GEMINI_DAILY_LIMIT||250)*Math.max(1,gm.length);
-   let f=Math.max(0,Math.min(1,1-tot/GL));if(geminiOff>c||gm.some(blockedM)){f=0;blocked=true;}
-   parts.push({w:0.5,f});}
-  const W=parts.reduce((a,p)=>a+p.w,0)||1;const left=parts.reduce((a,p)=>a+p.w*p.f,0)/W*100;
-  const used=100-left;return {pct:used>0&&used<1?Math.round(used*10)/10:Math.round(used),blocked};}
- function useRec(kind,model,status,j,hdr){const d=kstDay();if(usage.day!==d){usage.day=d;usage.models={};usage.r429={};usage.tokens={};}
-  const k=kind+':'+model;
-  {const gd=new Date().toISOString().slice(0,10);const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());if(usage.gDay!==gd){usage.gDay=gd;usage.g={};}if(usage.mDay!==pd){usage.mDay=pd;usage.m={};}usage.g=usage.g||{};usage.m=usage.m||{};if(kind==='groq')usage.g[model]=(usage.g[model]||0)+1;else if(kind==='gemini')usage.m[model]=(usage.m[model]||0)+1;if(status===429){usage.r429k=usage.r429k||{};usage.r429k[model]=Date.now()+120000;}}
-  uSave();
-  if(hdr&&kind==='groq'){const lv=+hdr.get('x-ratelimit-limit-requests');if(lv>0){usage.groqLim=usage.groqLim||{};usage.groqLim[model]=lv;}}usage.models[k]=(usage.models[k]||0)+1;if(status===429)usage.r429[k]=(usage.r429[k]||0)+1;
-  let tk=0;if(j){if(j.usage&&j.usage.total_tokens)tk=j.usage.total_tokens;else if(j.usageMetadata&&j.usageMetadata.totalTokenCount)tk=j.usageMetadata.totalTokenCount;}
-  usage.tokens[k]=(usage.tokens[k]||0)+tk;
-  {const gd2=new Date().toISOString().slice(0,10),pd2=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(usage.gtDay!==gd2){usage.gtDay=gd2;usage.gt={};}if(usage.mtDay!==pd2){usage.mtDay=pd2;usage.mt={};}usage.gt=usage.gt||{};usage.mt=usage.mt||{};if(kind==='groq')usage.gt[model]=(usage.gt[model]||0)+tk;else if(kind==='gemini')usage.mt[model]=(usage.mt[model]||0)+tk;}
-  if(hdr&&kind==='groq'){const tl=+hdr.get('x-ratelimit-limit-tokens');const rs=String(hdr.get('x-ratelimit-reset-tokens')||'');if(tl>0&&/h|d/.test(rs)){usage.groqTokLim=usage.groqTokLim||{};usage.groqTokLim[model]=tl;}}
-  if(hdr&&kind==='groq'){const g=n=>{const v=hdr.get(n);return v==null?null:v;};usage.groqLimits={at:new Date().toISOString(),model,limitRequestsDay:g('x-ratelimit-limit-requests'),remainingRequestsDay:g('x-ratelimit-remaining-requests'),limitTokensMin:g('x-ratelimit-limit-tokens'),remainingTokensMin:g('x-ratelimit-remaining-tokens')};}}
+ const meter=require('./npc-usage').create(env,()=>[...new Set([...groqModels(),...lightModels()])]);
+ const usagePct=()=>meter.snapshot().pct;
+ const useRec=meter.record;
  function modelOf(url,body){url=String(url);if(url.includes('groq.com'))return ['groq',body&&body.model||'?'];const m=/models\/([^:?]+)/.exec(url);return ['gemini',m?m[1]:'?'];}
  async function post(url,body,headers,signal,ms){const sb=sub(signal,ms);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});const ra=r.headers&&r.headers.get?+r.headers.get('retry-after'):0;try{const [kd,md]=modelOf(url,body);if(!String(url).endsWith('/models'))useRec(kd,md,r.status,j,r.headers);}catch(e){}return {status:r.status,j,retry:ra>0?ra:0};}finally{sb.done();}}
  const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
@@ -652,7 +611,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
- return {llm,reply,groupReply,buildPrompt,usagePct,usage:()=>({pct:usagePct(),day:usage.day||kstDay(),calls:{...usage.models},rate429:{...usage.r429},tokens:{...usage.tokens},groqLimits:usage.groqLimits}),status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
+ return {llm,reply,groupReply,buildPrompt,usagePct,usage:meter.snapshot,status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
 
 const ZONE_NAME={club:'클럽',pocha:'포차',roller:'롤라장'};
@@ -817,7 +776,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function pubOf(id){const {isNpc,...r}=players[id];return {id,...r};}
  function sys(text){io.emit('chat',{sys:true,text});}
  function setMotion(n,m){const p=players[n.id];if(!p||p.rollerMotion===m)return;p.rollerMotion=m;io.emit('rollerMotion',{id:n.id,motion:m});}
- function route(z,a,b){if(a===b)return [b];const L=SP(z),prev=new Map([[a,-1]]),q=[a];while(q.length){const i=q.shift();if(i===b)break;for(const j of L[i][3])if(!prev.has(j)){prev.set(j,i);q.push(j);}}if(!prev.has(b))return null;const r=[];for(let i=b;i!==a;i=prev.get(i))r.unshift(i);return r;}
+ function route(z,a,b){const L=SP(z);if(!L?.[a]||!L[b])return null;if(a===b)return [b];const prev=new Map([[a,-1]]),q=[a];while(q.length){const i=q.shift();if(i===b)break;for(const j of L[i][3])if(!prev.has(j)){prev.set(j,i);q.push(j);}}if(!prev.has(b))return null;const r=[];for(let i=b;i!==a;i=prev.get(i))r.unshift(i);return r;}
  function walkTo(n,z,target,opt={}){const r=route(z,n.spot,target);if(!r)return false;const L=SP(z);for(const i of r){const j=i===target&&opt.exact?0:(L[i][2]==='oval'?.15:.25);n.plan.push({t:'walk',to:[jitter(L[i][0],j),jitter(L[i][1],j)],spot:i,speed:opt.speed});}return true;}
  // ---------- 생성/퇴장 ----------
  function newId(){const pre=env.NPC_ID_PREFIX; /* 기본: 실제 접속자(socket.io) id 와 똑같은 모양의 20자 → 일반 사용자는 NPC 인지 알 수 없음 */ for(let k=0;k<20;k++){let s='';const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';for(let i=0;i<20;i++)s+=A[Math.floor(Math.random()*A.length)];const id=pre?pre+(++seq)+'_'+s.slice(0,5):s;if(!players[id])return id;}return 'x'+Date.now().toString(36)+(++seq);}
@@ -874,11 +833,11 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    else if(seenReal.get(id)!==z){seenReal.set(id,z);if(z)attract(id,1);}}
   for(const id of [...seenReal.keys()])if(!players[id]||players[id].gone){seenReal.delete(id);joinInfo.delete(id);}
   for(const n of npcs.values())if(n.with&&(!players[n.with]||players[n.with].gone))n.with=null;}
- const transit=n=>(n.cur&&(n.cur.t==='zone'||n.cur.t==='skates'))||n.plan.some(a=>a.t==='zone'||a.t==='skates');
+ const transit=n=>n.cur?.throughRink||n.plan.some(a=>a.throughRink)||(n.cur&&(n.cur.t==='zone'||n.cur.t==='skates'))||n.plan.some(a=>a.t==='zone'||a.t==='skates');
  function attract(uid,k){const u=players[uid];if(!u||!u.pos)return 0;const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz)return 0;
   const all=[...npcs.values()],cap=liveIds().length>=3?2:1;k=Math.min(k,cap-all.filter(n=>n.with===uid).length,Math.ceil(all.length/2)-all.filter(n=>n.with).length);if(k<=0)return 0;
   const hop=z=>z===uz?0:(z==='pocha'||uz==='pocha')?1:2;
-  const cand=all.filter(n=>!n.with&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
+  const cand=all.filter(n=>!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
   for(const {n} of cand){n.with=uid;n.plan=[{t:'wait',ms:rnd(8000,20000)},{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 바로 달려오지 않고 하던 걸 하다가 슬쩍 이동
   return cand.length;}
  function face(n,u){const p=players[n.id];if(!p||!u||!u.pos||n.seat)return;p.rot=Math.atan2(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]);dirty.add(n.id);}
@@ -958,8 +917,23 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function leaveZone(n,to){const z=n.zone,L=SP(z);
   if(z==='club'&&to==='pocha'){const d=idxOf('club','door')[0];if(!walkTo(n,'club',d))return false;n.plan.push({t:'zone',zone:'pocha',spot:idxOf('pocha','door')[0]});return true;}
   if(z==='pocha'&&to==='club'){const d=idxOf('pocha','door')[0];if(!walkTo(n,'pocha',d))return false;n.plan.push({t:'zone',zone:'club',spot:idxOf('club','door')[0]});return true;}
-  if(z==='pocha'&&to==='roller'){const d=idxOf('pocha','rdoor')[0];if(!walkTo(n,'pocha',d))return false;n.plan.push({t:'walk',to:[10,29.05],spot:idxOf('pocha','rdoor')[0]},{t:'zone',zone:'roller',spot:idxOf('roller','door')[0]},{t:'walk',to:[10,30.8],spot:idxOf('roller','door')[0]});const g=idxOf('roller','gear')[0]; /* 문 한가운데를 지나 들어옴 */n.plan.push({t:'route',zone:'roller',to:g},{t:'wait',ms:2500},{t:'skates',on:true});return true;}
-  if(z==='roller'&&to==='pocha'){const g=idxOf('roller','gear')[0];if(!walkTo(n,'roller',g,{speed:SKATE}))return false;n.plan.push({t:'wait',ms:2000},{t:'skates',on:false},{t:'route',zone:'roller',to:idxOf('roller','door')[0]},{t:'walk',to:[10,30.6],spot:idxOf('roller','door')[0]},{t:'walk',to:[10,29.05],spot:idxOf('roller','door')[0]},{t:'zone',zone:'pocha',spot:idxOf('pocha','rdoor')[0]});return true;} /* 나갈 때도 문 한가운데로 */
+  if(z==='pocha'&&to==='roller'){
+   const d=idxOf('pocha','rdoor')[0],inside=idxOf('roller','door')[0];
+   if(!getRollerOpen()||!walkTo(n,z,d,{exact:true}))return false;
+   n.plan.push({t:'walk',to:[ROLLER.ENTRY.x,ROLLER.ENTRY.z],spot:d},
+    {t:'walk',to:[ROLLER.ARRIVE.x,ROLLER.ARRIVE.z],throughRink:'roller',spot:inside},
+    {t:'route',zone:'roller',to:idxOf('roller','gear')[0]},{t:'wait',ms:2500},{t:'skates',on:true});
+   return true;
+  }
+  if(z==='roller'&&to==='pocha'){
+   if(!walkTo(n,z,idxOf(z,'gear')[0],{speed:SKATE}))return false;
+   const door=idxOf(z,'door')[0],outside=idxOf('pocha','rdoor')[0];
+   n.plan.push({t:'wait',ms:2000},{t:'skates',on:false},{t:'route',zone:z,to:door},
+    {t:'walk',to:[ROLLER.EXIT.x,ROLLER.EXIT.z],spot:door},
+    {t:'walk',to:[ROLLER.ENTRY.x,ROLLER.ENTRY.z],throughRink:'pocha',spot:outside},
+    {t:'walk',to:SP('pocha')[outside].slice(0,2),spot:outside});
+   return true;
+  }
   return false;}
  function choose(n,now){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
@@ -992,9 +966,10 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    walkTo(n,'roller',pick(idxOf('roller','l')),{speed:SKATE});n.plan.push({t:'wait',ms:rnd(4000,9000)});return;}}
  // ---------- 롤라장 기차놀이: 가끔 NPC 2~4명이 줄지어 트랙을 돌다가 흩어짐 ----------
  let train=null,trainNext=Date.now()+rnd(+env.NPC_TRAIN_FIRST_MIN_MS||90e3,+env.NPC_TRAIN_FIRST_MAX_MS||240e3);
- function endTrain(){if(!train)return;for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&(n.cur.t==='conga'||n.cur.t==='trainwait'||n.cur.t==='show'))n.cur=null;n.plan=[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
+ function endTrain(){if(!train)return;for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(['conga','trainwait','show','gatherhold'].includes(n.cur?.t))n.cur=null;
+   n.plan=transit(n)?n.plan.filter(a=>!['conga','trainwait','gatherhold'].includes(a.t)):[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
  function summonTrain(uid){ /* 사람이 롤라장에서 기차놀이 하자고 하면 NPC 3~4명이 사람 근처로 모여, NPC 한 명이 앞장서서 끌고 돔(맨 뒤는 사람이 붙을 수 있게 비워 둠) */
-  const c=[...npcs.values()].filter(n=>players[n.id]&&!n.cmd);
+  const c=[...npcs.values()].filter(n=>players[n.id]&&!n.cmd&&!transit(n)&&!n.ready);
   if(c.length<2)return false;
   const up=players[uid].pos;c.sort((a,b)=>((a.zone==='roller'?0:1000)+Math.hypot(players[a.id].pos[0]-up[0],players[a.id].pos[2]-up[2]))-((b.zone==='roller'?0:1000)+Math.hypot(players[b.id].pos[0]-up[0],players[b.id].pos[2]-up[2])));
   const mem=c.slice(0,Math.min(c.length,3+Math.floor(Math.random()*2))),ids=mem.map(n=>n.id),now=Date.now();
@@ -1021,7 +996,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   for(const h of humans){
    let lead=null;
    if(train){const mem=train.ids.map(id=>npcs.get(id)).filter(Boolean);lead=mem.find(n=>players[n.id]&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.6))||null;if(lead)lead=npcs.get(train.ids[0]);}
-   if(!lead&&!train){const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&!n.ready&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.2));
+   if(!lead&&!train){const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&!n.ready&&!transit(n)&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.2));
     c.sort((a,b)=>Math.hypot(players[a.id].pos[0]-h.pos[0],players[a.id].pos[2]-h.pos[2])-Math.hypot(players[b.id].pos[0]-h.pos[0],players[b.id].pos[2]-h.pos[2]));
     if(c.length){lead=c[0];train={ids:[lead.id],until:now+60e3};lead.train={front:null};lead.plan=lead.plan.filter(a=>a.t!=='sit');if(lead.cur&&['wait','turn','sit','seated'].includes(lead.cur.t))lead.cur=null;}}
    if(!lead)continue;
@@ -1029,7 +1004,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    leadLoop(lead);
    train.tail=train.tail||[];
    train.tail=train.tail.filter(id=>npcs.has(id)&&players[id]);
-   if(train.tail.length<2&&Math.random()<.5){const c=[...npcs.values()].filter(n=>players[n.id]&&!train.ids.includes(n.id)&&!train.tail.includes(n.id)&&!n.cmd&&!n.with&&!n.seat&&(n.zone==='roller'||n.zone==='pocha'));
+   if(train.tail.length<2&&Math.random()<.5){const c=[...npcs.values()].filter(n=>players[n.id]&&!train.ids.includes(n.id)&&!train.tail.includes(n.id)&&!n.cmd&&!n.with&&!n.seat&&!transit(n)&&n.zone==='roller'&&players[n.id].rollerSkates);
     if(c.length){const n=pick(c);train.tail.push(n.id);n.plan=[];n.cur={t:'conga'};n.train={front:train.tail.length>1?train.tail[train.tail.length-2]:train.follower};}}
    train.tail.forEach((id,i)=>{const n=npcs.get(id);n.train={front:i?train.tail[i-1]:train.follower};if(!n.cur||n.cur.t!=='conga'){if(!(n.cur&&n.cur.t==='trainwait'))n.cur={t:'conga'};}});
    return h;}
@@ -1037,7 +1012,23 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   return null;}
  function trainTick(now){
   humanFollow();
-  if(train){const ids=train.ids.filter(id=>npcs.has(id)&&players[id]&&npcs.get(id).zone==='roller'&&!npcs.get(id).cmd);
+  if(train){
+   const ids=train.ids.filter(id=>{
+    const n=npcs.get(id),p=players[id];
+    return n&&p&&n.zone==='roller'&&p.rollerSkates&&!n.cmd&&!transit(n)&&
+     (train.phase!=='gather'||n.cur?.t==='gatherhold');
+   });
+   // Do not discard the door route while the group is still assembling.
+   if(train.phase==='gather'){
+    if(now>=train.until||!getRollerOpen()){endTrain();return;}
+    if(now<train.gatherEnd||ids.length<2)return;
+    for(const id of train.ids)if(!ids.includes(id)){
+     const n=npcs.get(id);if(!n)continue;
+     n.train=null;n.plan=n.plan.filter(a=>!['trainwait','gatherhold'].includes(a.t));
+     if(n.cur?.t==='trainwait')n.cur=null;
+    }
+    train.ids=ids;ids.forEach((id,i)=>{npcs.get(id).train={front:i?ids[i-1]:null};});
+   }
    if(train.phase==='gather'&&now>=train.gatherEnd){ /* 모였으면 NPC 대장이 끌고 출발 */
     train.phase='run';const L3=SP('roller'),ov3=idxOf('roller','oval'),lead=npcs.get(train.ids[0]);
     if(lead){const lp=players[lead.id];const dir=Math.random()<.5?1:-1;const st=ov3.includes(lead.spot)?lead.spot:train.gatherAt;const k0=ov3.indexOf(st);
@@ -1049,7 +1040,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(ids.length!==train.ids.length){for(const id of train.ids)if(!ids.includes(id)){const n=npcs.get(id);if(n)n.train=null;}train.ids=ids;ids.forEach((id,i)=>{npcs.get(id).train={front:i?ids[i-1]:null};});}
    return;}
   if(now<trainNext||!S.enabled||!getRollerOpen())return;
-  const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&!n.with&&!(n.cur&&['sit','seated','zone','skates'].includes(n.cur.t)));
+  const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&!n.with&&!transit(n)&&!(n.cur&&['sit','seated','zone','skates'].includes(n.cur.t)));
   if(c.length<2){trainNext=now+30e3;return;}
   if(Math.random()>0.5){trainNext=now+rnd(30e3,60e3);return;}
   const k=Math.min(c.length,2+Math.floor(Math.random()*3));c.sort(()=>Math.random()-.5);const mem=c.slice(0,k);
@@ -1103,9 +1094,37 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   if(train.follower&&players[train.follower]&&players[train.follower].pos)rec(train.follower,players[train.follower].pos);}
  // ---------- 매 200ms: 걷거나 타는 NPC 만 위치 갱신 (기존 'm' 묶음 방송 재사용) ----------
  function ensureLoop(){if(moveT||!npcs.size)return;moveT=setInterval(step,STEP_MS);moveT.unref?.();}
+ // The only movement allowed across the front wall is the explicit door leg.
+ function rinkWall(x,z){
+  const t=ROLLER.T,d=ROLLER.DOOR,pad=.46;
+  if(z<t.z0-pad||x<t.x0-pad||x>t.x1+pad)return false;
+  if(Math.abs(z-d.z)<pad)return Math.abs(x-d.x)>d.half-pad;
+  return Math.abs(x-t.x0)<pad||Math.abs(x-t.x1)<pad||Math.abs(z-t.z1)<pad;
+ }
+ function recoverRink(n,p,now){
+  if(n.train&&train)endTrain();
+  const inside=n.zone==='roller'&&ROLLER.inside(p.pos[0],p.pos[2]);
+  n.zone=inside?'roller':'pocha';n.zoneT=now;
+  n.spot=idxOf(n.zone,inside?'door':'rdoor')[0];
+  const [x,z]=SP(n.zone)[n.spot];
+  n.cmd=n.ready=n.train=n.with=n.target=n.cur=null;
+  n.plan=[];n.act='idle';n.seat=null;
+  p.pos=[x,0,z];p.seat=null;p.dance=0;p.rollerSkates=inside&&!!p.rollerSkates;p.rollerMotion='idle';
+  if(!inside||!fixGear(n)){
+   const path=SP(n.zone),type=inside?'oval':'p';
+   const next=idxOf(n.zone,type).sort((a,b)=>Math.hypot(path[a][0]-x,path[a][1]-z)-Math.hypot(path[b][0]-x,path[b][1]-z))[0];
+   if(next!=null)walkTo(n,n.zone,next);
+  }
+  p.seen=now;dirty.add(n.id);io.emit('player',pubOf(n.id));
+ }
  function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();recordTrails();
   for(const n of npcs.values()){const p=players[n.id];if(!p)continue;
    if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
+   const [px,,pz]=p.pos;
+   if(!n.seat&&(rinkWall(px,pz)||(!n.cur?.throughRink&&
+    (ROLLER.inside(px,pz)!==(n.zone==='roller')||(n.zone!=='roller'&&pz>ROLLER.T.z0))))){
+    recoverRink(n,p,now);continue;
+   }
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
    if(train&&n.train&&now>=train.until&&!train.follower){endTrain();}
    if(n.ready){if(readyTick(n,p,now))continue;}
@@ -1115,11 +1134,20 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    const a=n.cur;
    if(a.t==='walk'){const sp=(a.speed||(p.rollerSkates?SKATE:WALK))*SPD,dx=a.to[0]-p.pos[0],dz=a.to[1]-p.pos[2],d=Math.hypot(dx,dz),s=sp*STEP_MS/1000;
     if(!Number.isFinite(d)||!Number.isFinite(s)){n.cur=null;continue;}
+    if(a.throughRink){
+     if(Math.abs(px-ROLLER.DOOR.x)>.45||Math.abs(pz-ROLLER.DOOR.z)>1.3||
+       (a.throughRink==='roller'&&!getRollerOpen()&&pz<=ROLLER.DOOR.z)){
+      recoverRink(n,p,now);continue;
+     }
+    }else if(rinkWall(...a.to)||ROLLER.inside(...a.to)!==(n.zone==='roller')||
+     (n.zone!=='roller'&&a.to[1]>ROLLER.T.z0)){
+     n.cur=null;n.plan=[];n.cmd=n.with=n.target=null;continue;
+    }
     if(p.rollerSkates)setMotion(n,'skate');if(p.dance){p.dance=0;}
-    if(d<=s){p.pos=[a.to[0],0,a.to[1]];n.spot=a.spot;n.cur=null;if(p.rollerSkates&&!(n.plan[0]&&n.plan[0].t==='walk'))setMotion(n,'idle');}
+    if(d<=s){if(a.throughRink){n.zone=a.throughRink;n.zoneT=now;}p.pos=[a.to[0],0,a.to[1]];n.spot=a.spot;n.cur=null;if(p.rollerSkates&&!(n.plan[0]&&n.plan[0].t==='walk'))setMotion(n,'idle');}
     else{p.pos=[Math.round((p.pos[0]+dx/d*s)*100)/100,0,Math.round((p.pos[2]+dz/d*s)*100)/100];p.rot=Math.atan2(dx,dz);}
     p.seen=now;dirty.add(n.id);continue;}
-   if(a.t==='trainwait'){if(now<a.until)continue;
+   if(a.t==='trainwait'){if(!train||!n.train){n.cur=null;continue;}if(now<a.until)continue;
     if(a.gather&&train&&train.phase==='gather'){n.cur=null;const gi=train.gatherAt;
      if(n.zone!=='roller'){if(n.zone==='club')leaveZone(n,'pocha');else leaveZone(n,'roller');n.plan.push({t:'trainwait',until:0,gather:true});}else if(!p.rollerSkates){fixGear(n);n.plan.push({t:'trainwait',until:0,gather:true});}else{if(n.spot!==gi)walkTo(n,'roller',gi,{speed:SKATE});n.plan.push({t:'gatherhold'});}
      continue;}
@@ -1134,7 +1162,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
     const d=pick(dd);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});continue;}
    if(a.t==='gatherhold'){if(!train||train.phase!=='gather')n.cur=null;continue;}
    if(a.t==='conga'){const f=n.train&&players[n.train.front];
-    if(!train||!n.train||!f||!f.pos){n.cur=null;n.train=null;continue;}
+    if(!train||!n.train||!f||!f.pos||!ROLLER.inside(f.pos[0],f.pos[2])){n.cur=null;n.train=null;continue;}
     if(n.zone!=='roller'||!p.rollerSkates){n.cur=null;if(n.zone!=='roller'){if(n.zone==='club'){leaveZone(n,'pocha');}else if(!leaveZone(n,'roller')){n.train=null;}}else fixGear(n);n.plan.push({t:'conga'});return;}
     let tx=f.pos[0],tz=f.pos[2];
     if(train&&train.trails&&train.trails[n.train.front]){const tp=trailPoint(train.trails[n.train.front],1.6);if(tp&&Math.hypot(f.pos[0]-p.pos[0],f.pos[2]-p.pos[2])<6){tx=tp[0];tz=tp[1];}}
@@ -1147,13 +1175,17 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
     if(d>gap){const sp=SKATE*SPD*(d>3.5?1.35:1.08),st=Math.min(d-gap,sp*STEP_MS/1000);
      p.pos=[Math.round((p.pos[0]+dx/d*st)*100)/100,0,Math.round((p.pos[2]+dz/d*st)*100)/100];p.rot=Math.atan2(dx,dz);setMotion(n,'skate');p.seen=now;dirty.add(n.id);}
     continue;}
-   if(a.t==='route'){n.cur=null;const before=n.plan;n.plan=[];walkTo(n,a.zone,a.to,{speed:p.rollerSkates?SKATE:WALK});n.plan.push(...before);continue;}
+   if(a.t==='route'){n.cur=null;if(n.zone!==a.zone){n.plan=[];continue;}const before=n.plan;n.plan=[];walkTo(n,a.zone,a.to,{speed:p.rollerSkates?SKATE:WALK});n.plan.push(...before);continue;}
    if(a.t==='wait'){if(!a.end)a.end=now+a.ms*TS;if(now>=a.end)n.cur=null;continue;}
    if(a.t==='turn'){p.rot=rnd(-Math.PI,Math.PI);dirty.add(n.id);n.cur=null;continue;}
    if(a.t==='dance'){if(!a.end){a.end=now+a.ms;n.act='dance';p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}
     if(now>=a.end||!getMusicPlaying()){p.dance=0;n.act='idle';dirty.add(n.id);n.cur=null;}continue;}
    if(a.t==='approach'){n.cur=null;approach(n,a);continue;}
-   if(a.t==='near'){n.cur=null;const u=players[a.uid];if(u&&u.pos){const dx=u.pos[0]-p.pos[0],dz=u.pos[2]-p.pos[2],d=Math.hypot(dx,dz);if(d>a.dist+.3){const k=(d-a.dist)/d;n.plan.unshift({t:'walk',to:[Math.round((p.pos[0]+dx*k)*100)/100,Math.round((p.pos[2]+dz*k)*100)/100],spot:a.spot});}}continue;}
+   if(a.t==='near'){n.cur=null;const u=players[a.uid];if(u&&u.pos&&zoneAt(u.pos[0],u.pos[2])===n.zone){const dx=u.pos[0]-p.pos[0],dz=u.pos[2]-p.pos[2],d=Math.hypot(dx,dz);if(d>a.dist+.3){
+     const k=(d-a.dist)/d,x=Math.round((p.pos[0]+dx*k)*100)/100,z=Math.round((p.pos[2]+dz*k)*100)/100;
+     if(!ROLLER.obstacles.some(o=>x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25))
+      n.plan.unshift({t:'walk',to:[x,z],spot:a.spot});
+    }}continue;}
    if(a.t==='follow'){followTick(n,a,now);continue;}
    if(a.t==='fetch'){n.cur=null;fetchStep(n,a);continue;}
    if(a.t==='carry'){n.cur=null;p.carry=a.kind;io.emit('carry',{id:n.id,kind:a.kind});dirty.add(n.id);continue;}
@@ -1162,7 +1194,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(a.t==='sit'){n.cur=null;if(!sitDown(n,a.seat)){n.plan=[];}continue;}
    if(a.t==='seated'){seatedTick(n,a,now);if(a.done)n.cur=null;continue;}
    if(a.t==='zone'){n.cur=null;n.zone=a.zone;n.spot=a.spot;n.zoneT=now;const sp=SP(a.zone)[a.spot];n.plan.unshift({t:'walk',to:[sp[0],sp[1]],spot:a.spot});continue;}
-   if(a.t==='skates'){n.cur=null;p.rollerSkates=!!a.on;p.rollerMotion='idle';p.dance=0;io.emit('player',pubOf(n.id));continue;}
+   if(a.t==='skates'){n.cur=null;p.rollerSkates=!!a.on&&n.zone==='roller'&&ROLLER.inside(p.pos[0],p.pos[2]);p.rollerMotion='idle';p.dance=0;io.emit('player',pubOf(n.id));continue;}
    n.cur=null;}}
  // ---------- 명령 수행: 이리와 · 따라와 · 갖고와 · 앉아 · 춤춰 · 그만 (서버가 위치를 직접 움직임) ----------
  const FOLLOW_MS=()=>+env.NPC_FOLLOW_MS||150000;
@@ -1248,7 +1280,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   if(!recheck&&ci.accept&&pc.cmd!=='stop'&&Math.random()>=(+env.NPC_CMD_ACCEPT_P||0.88)){ci.accept=false;ci.why='playful';} /* 닉네임 불러 시킨 일은 대부분(약 88%) 들어주고, 가끔 장난스럽게 거절 */
   return ci;}
  function startCommand(n,uid,ci){const u=players[uid],p=players[n.id];if(!u||!p||!u.pos)return false;const now=Date.now();
-  if(ci.cmd==='stop'){n.cmd=null;n.with=null;n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;if(p.rollerSkates)setMotion(n,'idle');dropCarry(n);n.dropAt=0;return true;}
+  if(ci.cmd==='stop'){if(transit(n)){n.cmd=n.with=n.target=null;const i=n.plan.findLastIndex(a=>a.t==='skates'||a.throughRink||a.t==='zone');n.plan=n.plan.slice(0,i+1);return true;}n.cmd=null;n.with=null;n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;if(p.rollerSkates)setMotion(n,'idle');dropCarry(n);n.dropAt=0;return true;}
   n.ready=null;  n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;dropCarry(n);n.dropAt=0;
   if(ci.cmd==='come'){n.cmd={t:'come',uid};n.with=uid;n.plan=[{t:'approach',uid,tries:0,close:true}];return true;}
   if(ci.cmd==='follow'){n.cmd={t:'follow',uid};n.with=uid;n.plan=[{t:'follow',uid,until:now+FOLLOW_MS(),next:0}];return true;}
