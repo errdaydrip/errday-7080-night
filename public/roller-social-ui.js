@@ -26,11 +26,13 @@
  function tick(dt,hasInput){
   const p=rig.object3D.position,inside=ROLLER.inside(p.x,p.z)&&joined&&me.rollerSkates&&!mySeat;
   panel.hidden=!inside||rollerSelectOpen||window.ARCADE_PLAYING;
+
   if(!inside){manual();return false;}
   if(hasInput&&own().leader)manual();
   const m=own();
   train.textContent=m.leader?'기차 해제':armed?'기차 연결 대기':'기차놀이';
   train.setAttribute('aria-pressed',String(armed||!!m.leader));back.setAttribute('aria-pressed',String(!!m.backwards));
+  if(document.body.classList.contains('chatStage')){train.textContent=m.leader?'기차 해제':'기차';back.textContent='뒤로';}
   if(m.leader&&performance.now()>manualUntil){
    resetRollerMovement();p.lerp(new THREE.Vector3(...m.pos),1-Math.exp(-dt*16));myYaw=m.rot;
    moving=(m.pos[0]-p.x)**2+(m.pos[2]-p.z)**2>.0001;

@@ -400,3 +400,12 @@ body.chatStage.typing #hud #runBtn{display:block!important}
 
 /* 그래픽(WebGL)을 못 쓰면 하얀 캔버스·깨진 아이콘 숨김 */
 body.noWebgl canvas.a-canvas,body.noWebgl #preview{visibility:hidden!important}
+
+/* 채팅 무대(모바일): 자막 버튼은 극장 좌석에서만 */
+body.chatStage #hud #subsMob{display:none!important}
+body.chatStage.thseat #hud #subsMob{display:block!important}
+/* 채팅 무대(모바일) 롤라장: 기차/뒤로 버튼을 점프 버튼 위에 작게 */
+@media (max-width:700px),(pointer:coarse){
+ body.chatStage #rollerSocialControls{right:calc(8px + env(safe-area-inset-right))!important;top:calc(var(--chat-stage-h) + var(--chat-shift,0px) - 92px)!important;flex-direction:row!important;gap:4px!important;z-index:25}
+ body.chatStage #rollerSocialControls button{min-height:28px!important;padding:3px 8px!important;font-size:11px!important;border-radius:9px!important}
+}
