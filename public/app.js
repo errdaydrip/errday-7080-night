@@ -211,7 +211,7 @@ const clampX=x=>window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5
 function blocked(x,z,ignoreSeatTable){
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
- if(window.IN_ROLLER&&!me.rollerSkates)return true;const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
+const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
  else if(x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25&&!(o.jumpTop!==undefined&&p0.y>=o.jumpTop-.03))return true;}return false;}
 function seatTaken(s){return Object.values(others).some(o=>o.seat===s.id);}
 function nearestSeat(maxD){const p=rig.object3D.position;let best=null,bd=maxD;for(const s of SEATS){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bd&&!seatTaken(s)){bd=d;best=s;}}return best;}
@@ -937,10 +937,12 @@ function resetRollerMovement(){
 }
 function applyRollerPosition(d){
  if(!d||!Array.isArray(d.pos))return;
- resetRollerMovement();rig.object3D.position.set(...d.pos);me.rollerSkates=!!d.rollerSkates;
+ const pp=rig.object3D.position,jump=Math.hypot(pp.x-d.pos[0],pp.z-d.pos[2]);
+ if(jump>0.6){resetRollerMovement();pp.set(...d.pos);}
+ me.rollerSkates=!!d.rollerSkates;
  if(myAv._h)myAv._h.setSkates(me.rollerSkates);
  window.IN_ROLLER=ROLLER.inside(d.pos[0],d.pos[2]);window.OUTSIDE=isOut(d.pos[2]);
- camYaw=window.IN_ROLLER?Math.PI:0;myYaw=window.IN_ROLLER?0:Math.PI;camPitch=.4;applyVolume();updateWhere();saveState();
+applyVolume();updateWhere();saveState();
 }
 function rollerTravel(direction){
  if(rollerTravelPending)return;rollerTravelPending=true;
@@ -1030,6 +1032,7 @@ socket.on('connect',syncAdminAccess);
 socket.on('disconnect',()=>{adminAccess=false;adminAccessPending=!!adminToken;npcSet=new Set();paintOnline();});
 socket.on('accessPosition',d=>{mySeat=null;socket.emit('seat',null);applyRollerPosition(d);});
 socket.on('rollerPosition',d=>applyRollerPosition(d));
+socket.on('rollerSkateState',d=>{if(!d)return;me.rollerSkates=!!d.rollerSkates;if(myAv&&myAv._h)myAv._h.setSkates(me.rollerSkates);});
 socket.on('rollerDoor',d=>{
  window.ROLLER_OPEN=!!d.open;window.setRollerDoorVis&&window.setRollerDoorVis(d.open||adminAccess,!d.open);
  $('rollerDoorBtn').textContent='🛼 롤라장 문: '+(d.open?'열림':'닫힘');refreshAct(true);
@@ -1152,3 +1155,12 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
  sync();
 })();
+
+(function(){const paint=()=>{const box=document.getElementById('aiUsageBox');if(!box)return;if(!adminToken){box.textContent='';return;}
+ socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const u=r.aiUsage;const ks=Object.keys(u.calls||{});
+  const lines=['AI 사용량 ('+(u.day||'오늘')+', 한국시간)'];
+  if(!ks.length)lines.push('아직 호출 없음');
+  for(const k of ks)lines.push(k+' · 호출 '+u.calls[k]+' · 429 '+((u.rate429||{})[k]||0)+' · 토큰 약 '+((u.tokens||{})[k]||0));
+  const g=u.groqLimits;if(g)lines.push('Groq 남은 요청(하루) '+(g.remainingRequestsDay??'?')+'/'+(g.limitRequestsDay??'?')+' · 남은 토큰(분) '+(g.remainingTokensMin??'?')+'/'+(g.limitTokensMin??'?'));
+  box.textContent=lines.join(String.fromCharCode(10));});};
+ setInterval(paint,15000);setTimeout(paint,3000);})();

@@ -307,7 +307,7 @@ if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 io.on('connection',s=>{
  rollerSocial.attach(s);
  s.on('npcGet',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false,err:'관리자만 가능'});ack({ok:true,...npc.status()});});
- s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status()});});
+ s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status(),aiUsage:npc&&npc.aiUsage?npc.aiUsage():null});});
  s.on('npcSet',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const st=npc.setConfig({enabled:d.enabled,target:d.target});save();ack({ok:true,...st});});
  s.emit('ytLive',ytLivePub());
  s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
@@ -398,12 +398,10 @@ io.on('connection',s=>{
     s.emit('rollerPosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;
    }
    pl.rollerSkates=false;pl.rollerMotion='idle';pl.dance=0;
-   pl.pos=willRoller?[m.pos[0],0,ROLLER.ARRIVE.z]:m.pos;
-   s.emit('rollerPosition',{pos:pl.pos,rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
+   pl.pos=[m.pos[0],0,m.pos[2]];
+   s.emit('rollerSkateState',{rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
   }
-  if(willRoller&&!pl.rollerSkates){
-   s.emit('rollerPosition',{pos:pl.pos,rollerSkates:false});return;
-  }
+  /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
   pl.pos=m.pos;pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
@@ -469,10 +467,10 @@ io.on('connection',s=>{
   if(direction==='enter'){
    if(!rollerOpen&&!admin)return ack({ok:false,err:'롤라장 문이 닫혀 있어요'});
    if(!ROLLER.near(pl.pos,ROLLER.ENTRY,2.5))return ack({ok:false,err:'택시 옆 롤라장 입구로 와 주세요'});
-   pl.pos=[ROLLER.ARRIVE.x,0,ROLLER.ARRIVE.z];pl.rollerSkates=false;
+   pl.pos=[Math.max(ROLLER.DOOR.x-ROLLER.DOOR.half+.6,Math.min(ROLLER.DOOR.x+ROLLER.DOOR.half-.6,pl.pos[0])),0,ROLLER.DOOR.z+.45];pl.rollerSkates=false;
   }else if(direction==='exit'){
    if(!ROLLER.inside(pl.pos[0],pl.pos[2])||!(ROLLER.near(pl.pos,ROLLER.ARRIVE,2.8)||ROLLER.near(pl.pos,ROLLER.EXIT,2.8)))return ack({ok:false,err:'롤라장 출구로 와 주세요'});
-   pl.pos=[ROLLER.ENTRY.x,0,ROLLER.ENTRY.z-.8];pl.rollerSkates=false;
+   pl.pos=[Math.max(ROLLER.DOOR.x-ROLLER.DOOR.half+.6,Math.min(ROLLER.DOOR.x+ROLLER.DOOR.half-.6,pl.pos[0])),0,ROLLER.DOOR.z-.45];pl.rollerSkates=false;
   }else return ack({ok:false});
   pl.dance=0;pl.rollerMotion='idle';io.emit('player',{id:s.id,...pub()[s.id]});
   ack({ok:true,pos:pl.pos,rollerSkates:pl.rollerSkates});

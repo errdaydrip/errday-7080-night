@@ -290,7 +290,15 @@ function createAI(env,log){
  const PER=+env.NPC_AI_MODEL_TIMEOUT_MS||4500; /* 모델 하나가 느리면 그 모델만 포기하고 다음 후보로 */
  function sub(signal,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||PER);const f=()=>c.abort();if(signal){if(signal.aborted)c.abort();else signal.addEventListener('abort',f,{once:true});}return {signal:c.signal,done(){clearTimeout(t);signal&&signal.removeEventListener('abort',f);}};}
  const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
- async function post(url,body,headers,signal,ms){const sb=sub(signal,ms);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});const ra=r.headers&&r.headers.get?+r.headers.get('retry-after'):0;return {status:r.status,j,retry:ra>0?ra:0};}finally{sb.done();}}
+ const usage={day:'',models:{},r429:{},tokens:{},groqLimits:null};
+ const kstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+ function useRec(kind,model,status,j,hdr){const d=kstDay();if(usage.day!==d){usage.day=d;usage.models={};usage.r429={};usage.tokens={};}
+  const k=kind+':'+model;usage.models[k]=(usage.models[k]||0)+1;if(status===429)usage.r429[k]=(usage.r429[k]||0)+1;
+  let tk=0;if(j){if(j.usage&&j.usage.total_tokens)tk=j.usage.total_tokens;else if(j.usageMetadata&&j.usageMetadata.totalTokenCount)tk=j.usageMetadata.totalTokenCount;}
+  usage.tokens[k]=(usage.tokens[k]||0)+tk;
+  if(hdr&&kind==='groq'){const g=n=>{const v=hdr.get(n);return v==null?null:v;};usage.groqLimits={at:new Date().toISOString(),model,limitRequestsDay:g('x-ratelimit-limit-requests'),remainingRequestsDay:g('x-ratelimit-remaining-requests'),limitTokensMin:g('x-ratelimit-limit-tokens'),remainingTokensMin:g('x-ratelimit-remaining-tokens')};}}
+ function modelOf(url,body){url=String(url);if(url.includes('groq.com'))return ['groq',body&&body.model||'?'];const m=/models\/([^:?]+)/.exec(url);return ['gemini',m?m[1]:'?'];}
+ async function post(url,body,headers,signal,ms){const sb=sub(signal,ms);try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body),signal:sb.signal});const j=await r.json().catch(e=>{if(isAbort(e))throw e;return {};});const ra=r.headers&&r.headers.get?+r.headers.get('retry-after'):0;try{const [kd,md]=modelOf(url,body);if(!String(url).includes('/models'))useRec(kd,md,r.status,j,r.headers);}catch(e){}return {status:r.status,j,retry:ra>0?ra:0};}finally{sb.done();}}
  const emsg=j=>((j&&j.error&&j.error.message)||'').slice(0,120);
  // 기본 후보 모델(최신 flash 우선). GEMINI_MODEL 이 있으면 그것부터 시도
  const defaults=['gemini-flash-latest','gemini-3.8-flash','gemini-3.5-flash','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite'];
@@ -415,7 +423,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    '답변 규칙: 닉네임으로 억지 말장난이나 컨셉질 하지 말고 실제 사람처럼 답해. 질문이 오면 질문 의도에 맞게 정확하고 자연스럽게 대답해. '+
    '노래 질문이면 아래 "지금 나오는 노래"를 근거로, 추천 질문이면 구체적인 걸 한두 개 골라서, 어디야·뭐해 질문이면 네 위치와 하는 일을, 상식·조언 질문이면 아는 만큼 핵심만 짧게 답해. '+
    '모르면 모른다고 솔직히 말하고 아는 선에서 한마디 보태. 질문을 무시하고 딴소리나 농담만 하지 마. 답한 뒤 가끔은 짧게 되물어도 돼. '+
-   '앞의 대화 흐름(누가 누구에게 무슨 말을 했는지)을 보고, 바로 앞 대화에 자연스럽게 이어서 답해. 「알려줘」, 「왜?」, 「진짜?」, 「그래서?」처럼 짧은 말이면 상대가 앞에서 한 말이나 네가 직전에 한 말을 가리키는 거니까, 무엇을 가리키는지 파악해서 그 내용에 답해. 뜬금없이 새 화제를 꺼내지 마. 상대가 네 나이·고향·사는 곳·직업·하는 일·이름 같은 너 자신에 대해 물으면 「알 수 없어요」라고 하지 말고, 네 캐릭터 설정대로 자연스럽게 답해. 최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
+   '앞의 대화 흐름(누가 누구에게 무슨 말을 했는지)을 보고, 바로 앞 대화에 자연스럽게 이어서 답해. 「알려줘」, 「왜?」, 「진짜?」, 「그래서?」처럼 짧은 말이면 상대가 앞에서 한 말이나 네가 직전에 한 말을 가리키는 거니까, 무엇을 가리키는지 파악해서 그 내용에 답해. 앞에서 네가 알려준 정보(나이 등)를 다시 「알려줘」라고 하면 되묻지 말고(「어떤 거 알려드릴까요」 금지) 그 정보를 다시 구체적으로 말해(예: 「30살이라니까요ㅋㅋ」). 뜬금없이 새 화제를 꺼내지 마. 상대가 네 나이·고향·사는 곳·직업·하는 일·이름 같은 너 자신에 대해 물으면 「알 수 없어요」라고 하지 말고, 네 캐릭터 설정대로 자연스럽게 답해. 최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
    (o.profile||'')+(where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
    (hints.length?hints.join(' ')+'\n':'')+
    '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨. 단 나이·고향·직업처럼 너 자신에 대해 물으면 봇이라거나 나이가 없다거나 알 수 없다고 하지 말고, 위 캐릭터 설정의 나이·고향·하는 일로 사람처럼 답해.'+(LORE?'\n'+LORE:'');
@@ -454,7 +462,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
- return {reply,groupReply,buildPrompt,status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
+ return {reply,groupReply,buildPrompt,usage:()=>({day:usage.day||kstDay(),calls:{...usage.models},rate429:{...usage.r429},tokens:{...usage.tokens},groqLimits:usage.groqLimits}),status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
 
 const ZONE_NAME={club:'클럽',pocha:'포차',roller:'롤라장'};
@@ -837,7 +845,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function showTarget(lead,p,now){
   const S2=lead.show||(lead.show={pat:null,t0:0,ph:Math.random()*6.28,dir:Math.random()<.5?1:-1,spin:0,last:now});
   if(!S2.pat||now>=S2.until){const pats=['weave','fig8','swoop','weave','spin'];let np=pick(pats);if(np===S2.pat)np=pick(pats.filter(x=>x!==np));S2.pat=np;S2.t0=now;S2.until=now+rnd(8000,15000);S2.spin=0;S2.lap=(now/1000)%100;}
-  const t=(now-S2.t0)/1000, cx=10, cz=41;
+  S2.pt=(S2.pt||0)+(S2.lastPt?Math.min(0.5,(now-S2.lastPt)/1000):0)*(lead.spdMul||1);S2.lastPt=now; /* 경로 진행은 현재 속도 배율만큼 */
+  const t=S2.pt, cx=10, cz=41;
   if(S2.pat==='spin'){
    if(!S2.spinStart){S2.spinStart=now;S2.sx=p.pos[0];S2.sz=p.pos[2];}
    const k=(now-S2.spinStart)/1400;
@@ -847,11 +856,15 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   if(S2.pat==='fig8'){const a=S2.ph+S2.dir*t*0.75;x=cx+6.2*Math.sin(a);z=cz+4.6*Math.sin(2*a);}
   else if(S2.pat==='swoop'){const a=S2.ph+S2.dir*t*1.05;const rr=1+0.42*Math.sin(a*3);x=cx+6.0*Math.cos(a)*rr;z=cz+5.2*Math.sin(a)*rr;}
   else {const a=S2.ph+S2.dir*t*0.8;const w=Math.sin(a*4)*1.5;x=cx+(6.0+w)*Math.cos(a);z=cz+(5.0+w)*Math.sin(a);}
-  const q=clampRink(x,z);return {to:q};}
+  const q=clampRink(x,z);const ah=aheadPoint(S2,t,cx,cz);return {to:ah||q};}
+ function aheadPoint(S2,t,cx,cz){const tt=t+0.9;let x,z;if(S2.pat==='fig8'){const a=S2.ph+S2.dir*tt*0.75;x=cx+6.2*Math.sin(a);z=cz+4.6*Math.sin(2*a);}else if(S2.pat==='swoop'){const a=S2.ph+S2.dir*tt*1.05;const rr=1+0.42*Math.sin(a*3);x=cx+6.0*Math.cos(a)*rr;z=cz+5.2*Math.sin(a)*rr;}else{const a=S2.ph+S2.dir*tt*0.8;const w=Math.sin(a*4)*1.5;x=cx+(6.0+w)*Math.cos(a);z=cz+(5.0+w)*Math.sin(a);}return clampRink(x,z);}
  function driveShow(n,p,now){
   const g=showTarget(n,p,now);if(!g)return;
   const dx=g.to[0]-p.pos[0],dz=g.to[1]-p.pos[2],d=Math.hypot(dx,dz);
-  const sp=SKATE*SPD*1.8, st=sp*STEP_MS/1000;
+  const V=n.show||(n.show={}); /* 빠르게(1.8배) ↔ 보통(1배) 을 3~7초마다 번갈아, 부드럽게 바꿈 */
+  if(!V.phUntil||now>=V.phUntil){V.fast=!V.fast;V.phUntil=now+rnd(3000,7000);}
+  const goal=V.fast?1.8:1;n.spdMul=V.mul==null?1:V.mul+(goal-V.mul)*Math.min(1,STEP_MS/900);V.mul=V.mul==null?1:V.mul+(goal-V.mul)*Math.min(1,STEP_MS/900);
+  const sp=SKATE*SPD*V.mul, st=sp*STEP_MS/1000;
   if(d>0.05){const k=Math.min(1,st/d);p.pos=[Math.round((p.pos[0]+dx*k)*100)/100,0,Math.round((p.pos[2]+dz*k)*100)/100];if(!g.spin)p.rot=Math.atan2(dx,dz);}
   setMotion(n,'skate');p.seen=now;dirty.add(n.id);
   if(train){const tr=train.trail||(train.trail=[]);const l=tr[tr.length-1];if(!l||Math.hypot(l[0]-p.pos[0],l[1]-p.pos[2])>0.1){tr.push([p.pos[0],p.pos[2]]);if(tr.length>600)tr.shift();}}}
@@ -997,6 +1010,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   if(crowd){const now=Date.now();
    if(q){if(now-lastInterject<(+env.NPC_Q_CD_MS||8000))return false;return Math.random()<(env.NPC_Q_P!=null?+env.NPC_Q_P:.85);} // 질문은 사람이 둘이어도 모른척하지 않음
    if(now-lastInterject<(+env.NPC_CROWD_CD_MS||18000))return false;return Math.random()<(+env.NPC_CROWD_P||.27);} // 사람끼리 수다 중엔 적당히만 거듦
+  return true; /* 사람이 혼자 말하면 근처 NPC 는 거의 항상 대답 (예전엔 최근 대화 뒤 85%/60% 확률이라 가끔 조용했음) */
   if(env.NPC_ALWAYS_REPLY)return true;const it=detect(text);
   if(q||['greet','bye','bot','question','song','thanks','where'].includes(it))return true;
   const m=memo.get(uid);if(!m)return true;
@@ -1010,8 +1024,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   for(const prev of saidRecent){const b=normLine(prev);if(a===b)return true;
    if(a.length>=9&&b.length>=9&&a.slice(-7)===b.slice(-7))return true; /* 끝 5글자 비교는 '~괜찮네요' 같은 흔한 끝맺음까지 겹침으로 봐서 대답이 조용히 사라졌음 */}
   return false;}
- function emitSay(n,out,uid){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=cleanText(human(out).slice(0,200));if(!out||crowdBad(out))return false;
-  if(isRepeat(out))return false;saidRecent.push(out);if(saidRecent.length>20)saidRecent.shift();
+ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=cleanText(human(out).slice(0,200));if(!out||crowdBad(out))return false;
+  if(!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>20)saidRecent.shift();
   n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
@@ -1133,18 +1147,22 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(!cinfo){const keep=lines.filter(x=>!isFiller(x,job.text));if(keep.length<lines.length){if(keep.length)lines=keep;else if(!job.smart){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!isFiller(x,job.text));}else lines=keep;}} /* 빈 맞장구는 버림 */
    if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
    if(/(몇\s*살|나이|몇살)/.test(job.text)&&lines.some(x=>/봇|나이.{0,4}없|알\s*수\s*없|비밀/.test(x))){const pf=profileOf(n);const ag=(/나이 (\d+)살/.exec(pf)||[])[1];if(ag)lines=[style==='casual'?ag+'살임 ㅋㅋ':ag+'살이요 ㅋㅋ'];} /* 나이 질문에 봇·비밀·알 수 없음 금지 */
+   {const core2=String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'');
+    if(/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시말해줘|그래서몇살)/.test(core2)&&mm.ans&&(!lines.length||lines.some(x=>/어떤\s*(거|걸|것)|뭘\s*알려|뭐\s*알려|무엇을\s*알려|알려드릴까|알려줄까/.test(x)))){
+     const prev=String(mm.ans).replace(/\s*[ㅋㅎ]+$/,'').trim();const am=/(\d+)\s*살/.exec(prev);
+     lines=[am?(style==='casual'?am[1]+'살이라니까 ㅋㅋ':am[1]+'살이라니까요 ㅋㅋ'):(style==='casual'?'아까 말했잖음, '+prev:'아까 말했잖아요, '+prev)];}} /* 후속 「알려줘」에 되묻지 않고 직전 정보를 다시 말함 */
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
    job.timer=setTimeout(()=>{
     pending.delete(uid);if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;
-    const it=detect(job.text);memo.set(uid,{topic:TOPIC_NAME[it]?it:mm.topic,npc:job.npc,t:Date.now()});
+    const it=detect(job.text);memo.set(uid,{topic:TOPIC_NAME[it]?it:mm.topic,npc:job.npc,t:Date.now(),ans:out||mm.ans||'',q:job.text});
     if(memo.size>200)memo.delete(memo.keys().next().value);
     const u3=players[uid];
     if(cinfo&&cinfo.accept&&judgeCommand(n,uid,pc).accept){stats.replies++;stats[src]++;startCommand(n,uid,cinfo);emitSay(n,out,uid);return;}
     if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
      if(same&&d>12&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
-    stats.replies++;stats[src]++;emitSay(n,out,uid);
+    stats.replies++;stats[src]++;emitSay(n,out,uid,/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')));
     if(grp.length&&!cinfo&&lastHumanChat<=job.t0)runGroup(uid,job,n,grp,style,cinfo);
     if(lines[1]&&!grp.length){const t1=Date.now(),second=lines[1],third=lines[2];const gap=secondGapMs(second.length,env);
      if(third){const t3=setTimeout(()=>{if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;if(lastHumanChat>job.t0)return;emitSay(n,third,uid);},gap+secondGapMs(third.length,env)+400);t3.unref?.();}
@@ -1161,6 +1179,6 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
- return {sync,onChat,setConfig,status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
+ return {sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
 }
 module.exports={isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
