@@ -85,7 +85,7 @@ const SKINS=['','','','#f1c9a5','#e8b98f','#d9a273','#f6d5b8'];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
-// 짧은 반응은 빠르게, 18자 첫 답장은 보통 4초.
+// 짧은 반응은 빠르게, 18자 첫 답장은 보통 5초.
 function rangeOf(v,d){if(v==null||v==='')return d;const a=String(v).split('-').map(Number);return [a[0]||d[0],a[1]||a[0]||d[1]];}
 function readMs(env){const r=rangeOf(env&&env.NPC_REPLY_MS,null);return r?rnd(r[0],r[1]):rnd(800,1500);}
 // 같은 NPC의 평소 속도를 유지하되 문장마다 조금씩 다르게 입력한다.
@@ -96,20 +96,20 @@ function typingPace(n){
 }
 function typeMs(len,env,pace=1){
  if(env?.NPC_REPLY_MS)return 0;
- return Math.round(Math.max(1,Math.min(20,len||1))*rnd(150,179)*pace);
+ return Math.round(Math.max(1,Math.min(20,len||1))*rnd(178,203)*pace);
 }
-function humanTypeMs(len,env,pace=1){return Math.round(rnd(950,1250)+typeMs(len,env,pace));}
+function humanTypeMs(len,env,pace=1){return Math.max(2200,Math.round(rnd(1500,1800)+typeMs(len,env,pace)));}
 function visibleFirstMs(len,pace=1){return humanTypeMs(len,null,pace);}
 function firstTargetMs(len,env,pace=1){return env?.NPC_REPLY_MS?readMs(env):visibleFirstMs(len,pace);}
 function secondGapMs(len,env={},pace=1){
  if(+env.NPC_LINE_GAP_MS>0)return +env.NPC_LINE_GAP_MS;
- return env.NPC_REPLY_MS?60:Math.round(rnd(380,650)+typeMs(len,env,pace));
+ return env.NPC_REPLY_MS?60:Math.max(1850,Math.round(rnd(900,1200)+typeMs(len,env,pace)));
 }
-function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.round(rnd(650,980)+typeMs(len,env,pace));}
+function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.max(2200,Math.round(rnd(1350,1650)+typeMs(len,env,pace)));}
 function replyWait(len,elapsed,env,pace){
  const target=firstTargetMs(len,env,pace);
  // 생성이 오래 걸려도 긴 답이 완성 직후 곧바로 전송되지 않게 한다.
- return Math.max(target-elapsed,env?.NPC_REPLY_MS?0:Math.round(200+Math.min(20,len)*55));
+ return Math.max(target-elapsed,env?.NPC_REPLY_MS?0:Math.round(450+Math.min(20,len)*60));
 }
 function kstHour(now){return new Date((now||Date.now())+9*3600e3).getUTCHours();}
 function timeOfDay(h){return h<6?'새벽':h<11?'아침':h<17?'오후':h<21?'저녁':'밤';}
@@ -1745,8 +1745,8 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   if(/기차\s*놀이/.test(text)&&!chooseNpc(text,uid,crowd)?.named&&!train&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
   {const rd=[...npcs.values()].find(n=>n.ready&&n.ready.uid===uid&&(n.ready.phase==='behind'||n.ready.phase==='wait'));
    if(rd&&/^(출발|출발해|출발하자|출발해요|출발하자고|가자|가자고|가요|ㄱㄱ|ㄱㄱㄱ|고고|스타트)[\s~!.ㅋㅎ]*$/.test(text.trim())){
-    if(rd.ready.phase==='behind'){leadStart(rd);rd.ready.until=Date.now();const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';setTimeout(()=>{if(npcs.has(rd.id))emitSay(rd,pick(st==='casual'?['출발 ㄱㄱ 꽉 잡아 ㅋㅋ','칙칙폭폭 출발한다']:['출발할게요 꽉 잡으세요 ㅋㅋ','칙칙폭폭 출발합니다']),uid);},rnd(700,1400)).unref?.();}
-    else{const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';setTimeout(()=>{if(npcs.has(rd.id))emitSay(rd,pick(st==='casual'?['내 뒤에 붙어야 출발하지 ㅋㅋ','뒤에 와서 붙어봐']:['제 뒤에 붙으셔야 출발해요 ㅋㅋ','뒤로 와서 붙어 주세요']),uid);},rnd(900,1600)).unref?.();}
+    if(rd.ready.phase==='behind'){leadStart(rd);rd.ready.until=Date.now();const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';const line=pick(st==='casual'?['출발 ㄱㄱ 꽉 잡아 ㅋㅋ','칙칙폭폭 출발한다']:['출발할게요 꽉 잡으세요 ㅋㅋ','칙칙폭폭 출발합니다']);setTimeout(()=>{if(npcs.has(rd.id)&&players[uid])emitSay(rd,line,uid);},firstTargetMs(line.length,env,typingPace(rd))).unref?.();}
+    else{const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';const line=pick(st==='casual'?['내 뒤에 붙어야 출발하지 ㅋㅋ','뒤에 와서 붙어봐']:['제 뒤에 붙으셔야 출발해요 ㅋㅋ','뒤로 와서 붙어 주세요']);setTimeout(()=>{if(npcs.has(rd.id)&&players[uid])emitSay(rd,line,uid);},firstTargetMs(line.length,env,typingPace(rd))).unref?.();}
     return;}}
   let ch=chooseNpc(text,uid,crowd);
   if(prev&&!ch?.named&&npcs.has(prev.npc))ch={n:npcs.get(prev.npc),cont:true,named:prev.named,far:prev.far};
@@ -1848,7 +1848,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    job.timer=setTimeout(function sendReply(){
     if(pending.get(uid)!==job)return;
     const now=Date.now();
-    const remaining=env.NPC_REPLY_MS?0:Math.max((n.lastSentAt||0)+spacing,lastReplyAt+900)-now;
+    const remaining=env.NPC_REPLY_MS?0:Math.max((n.lastSentAt||0)+spacing,lastReplyAt+1800)-now;
     if(remaining>0&&now-job.t0<20000){
      job.timer=setTimeout(sendReply,remaining);job.timer.unref?.();return;
     }
@@ -1878,7 +1878,12 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(!cinfo&&!grp.length&&(ch.named||ch.cont||!crowd))react(n,uid,src==='ai'?job.action:DIALOG.actions(job.text)[0],job.text);
     if(grp.length&&!cinfo&&lastHumanChat<=job.t0)runGroup(uid,job,n,grp,style,cinfo);
     if(lines[1]&&!grp.length){const second=lines[1],firstSent=n.lastSentAt;const gap=secondGapMs(second.length,env,typingPace(n));
-     const t2=setTimeout(()=>{if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;if(n.lastSentAt!==firstSent||lastHumanChat>job.t0)return; /* 대답을 정한 뒤 사람이 말했으면 둘째 줄은 취소 */ if(emitSay(n,second,uid))remember(second);},gap);t2.unref?.();}
+     const t2=setTimeout(function sendSecond(){
+      if(!players[job.npc]||!npcs.has(job.npc)||!players[uid]||n.lastSentAt!==firstSent||lastHumanChat>job.t0)return;
+      const remaining=env.NPC_REPLY_MS?0:lastReplyAt+1800-Date.now();
+      if(remaining>0){if(Date.now()-firstSent<gap+4000)setTimeout(sendSecond,remaining).unref?.();return;}
+      if(emitSay(n,second,uid))remember(second);
+     },gap);t2.unref?.();}
    },type);job.timer.unref?.();
   },env.NPC_REPLY_MS?0:850);job.timer.unref?.();} // 짧은 연속 입력을 모아 한 번만 생성
  function setConfig(c){c=c||{};if(typeof c.enabled==='boolean')S.enabled=c.enabled;if(c.target!=null&&c.target!==''&&Number.isFinite(+c.target))S.target=Math.max(0,Math.min(10,Math.round(+c.target)));
