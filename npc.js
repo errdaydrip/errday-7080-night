@@ -1320,7 +1320,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(!tx||seen.has(tx)||echoLike(tx,text)){const b=builtin({persona:n.persona,text,userNick:u.nick,song:cleanSong(getSong()),hour:kstHour(),memo:{},zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;tx=thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style));}
     if(seen.has(tx))continue;seen.add(tx);lines.push(tx);}}
   let at=rnd(1800,2800);
-  list.forEach((n,i)=>{if(!lines[i])return;const line=lines[i];const tt=setTimeout(()=>{if(npcs.has(n.id)&&players[uid]&&lastHumanChat<=t0+200)emitSay(n,line,uid,true);},at);tt.unref?.();
+  list.forEach((n,i)=>{if(!lines[i])return;const line=lines[i];const tt=setTimeout(()=>{if(npcs.has(n.id)&&players[uid]&&true)emitSay(n,line,uid,true);},at);tt.unref?.();
    at+=Math.max(4000,groupGapMs(String(lines[i+1]||'').length,env));});}
  function onChat(uid,text){
   const u=players[uid];if(!isReal(u)||!S.enabled)return; // NPC 말에는 절대 반응하지 않음
