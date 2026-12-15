@@ -1175,5 +1175,5 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  sync();
 })();
 (function(){const paint=()=>{const box=document.getElementById('aiUsageBox');if(!box)return;if(!adminToken){box.textContent='';return;}
- socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const p=r.aiUsage.pct;box.textContent=p?('AI 사용량 '+p.pct+'%'+(p.blocked?' (일부 한도 도달)':'')):'AI 사용량 -';});};
+ socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const p=r.aiUsage.pct;box.textContent=p?('AI 사용량 '+p.pct+'%'):'AI 사용량 -';});};
  setInterval(paint,15000);setTimeout(paint,2000);document.addEventListener('click',e=>{if(e.target&&(e.target.id==='adminBtn'||e.target.id==='admFold'))setTimeout(paint,800);});})();
