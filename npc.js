@@ -88,7 +88,7 @@ const L={
  greet:['ㅎㅇ','안녕하세요','오 ㅎㅇㅎㅇ','반가워요 ㅎㅎ','ㅎㅇ 어서오세요','오 안녕하세요 ㅋㅋ','{nick}님 ㅎㅇ','왔다 ㅋㅋ 안녕하세요'],
  bye:['ㅂㅂ','가시게요? 잘가요','넵 들어가세요 ㅎㅎ','ㅂㅂ 담에 또 봐요','굿밤요','벌써 가심? ㅋㅋ','{nick}님 잘가요'],
  thanks:['ㅇㅇ 뭘요','ㅎㅎ 별거 아님','에이 아니에요 ㅋㅋ','넵 ㅎㅎ'],
- song:['이거 {song} 맞죠 ㅋㅋ','{song} 오랜만이네','{song} 은근 좋네요','노래 좋다 {song} 맞나','아 이 노래 옛날 생각나네','{song} 나오네 ㅎㅎ 좋다','dj 노래 취향 괜찮네 ㅋㅋ {song}'],
+ song:['오 {song} 나온다','어 {song} 나오네 ㅋㅋ','헐 {song} 나왔다','와 {song} 오랜만이다','{song} 나오니까 옛날 생각나네','오 이 노래 {song} 맞지','드디어 {song} 나오네 ㅎㅎ','방금 {song} 나온 거 개좋다','{song} 나올 줄 알았음 ㅋㅋ','아 {song} 이거 좋지'],
  songNone:['지금 노래 쉬는듯 ㅋㅋ','어 노래 끊겼나','잠깐 조용하네 ㅎㅎ'],
  dance:['춤은 못추는데 ㅋㅋ 구경만','플로어 사람 없어서 민망함 ㅋㅋ','ㅋㅋ 한곡만 추고 올까','춤 버튼 누르면 웃긴 포즈 나옴 ㅋㅋ','저는 막춤 ㅋㅋ','트위스트 한번 가야죠 ㅎㅎ','다리 아파서 좀 쉬는중 ㅋㅋ'],
  meal:['저는 아까 먹었어요','아직 안 먹었어요 ㅋㅋ','라면 먹었어요','대충 먹었어요','아직이요 배고파요','조금 전에 먹었어요','밥은 먹었는데 또 배고파요 ㅋㅋ','저는 김밥 먹었어요'],
@@ -112,7 +112,7 @@ const L={
  loc_roller:['롤라장 한바퀴 돌았더니 숨참 ㅋㅋ','스케이트 오랜만이라 다리 후들거림','롤라장 은근 재밌네'],
  topic:['아까 {topic} 얘기 있잖아요 ㅋㅋ','{topic} 얘기 더 해봐요 ㅎㅎ','근데 {topic} 얘기 더 해요']};
 const PL={ // 성격별 말투(일부 대사를 덮어씀)
- music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['{song} 편곡 괜찮네요','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑에서 놀았지 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그시절 생각나네']},
+ music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['오 {song} 나온다, 편곡 괜찮네','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑에서 놀았지 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그시절 생각나네']},
  chic:{greet:['ㅎㅇ','왔네'],song:['{song} 나쁘지 않음','{song} 괜찮네'],drink:['소주면 충분함','안주는 닭발'],question:['글쎄 난 별로 상관없음','나는 그냥 그런듯','굳이 고르자면 첫번째'],fallback:['ㅇㅇ','그렇구나','음','나쁘진 않네'],laugh:['ㅋ','ㅋㅋ']},
  social:{greet:['어 안녕하세요 ㅋㅋ 처음 보는 분이네요','ㅎㅇㅎㅇ 반가워요 오늘 뭐하다 왔어요'],song:['오 {song} 좋죠 ㅋㅋ 님은요','{song} 나오네요 ㅋㅋ 좋아하세요'],question:['저도 궁금했는데 님은 어떻게 생각해요','음 저는 이렇게 생각하는데 님은요'],fallback:['오 진짜요 ㅋㅋ 그래서 어떻게 됐어요','헐 대박 ㅋㅋ 더 얘기해줘요','ㅋㅋㅋ 아 그래서요']},
  pocha:{greet:['ㅎㅇ 한잔 하실래요 ㅋㅋ','안녕하세요 포차 분위기 좋음 ㅎㅎ'],drink:['소주는 닭발이지 ㅋㅋ','포차 불빛 밑에서 한잔이 최고임','야식이면 어묵탕이나 닭발 추천','비오는 날엔 파전에 막걸리죠'],question:['안주 추천이면 닭발 아니면 어묵탕이요 ㅎㅎ','야식은 국물 있는게 최고죠 라면도 좋고'],fallback:['그쵸 이런 얘기는 한잔하면서 해야 제맛','ㅎㅎ 밤공기 좋다','천천히 얘기해요 ㅎㅎ']},
@@ -184,12 +184,7 @@ function human(s){s=String(s||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200
 function detect(text){const t=String(text||'').trim();for(const [k,re] of INTENTS)if(re.test(t))return k;return 'fallback';}
 function fill(s,ctx){return s.replace(/\{(\w+)\}/g,(m,k)=>ctx[k]!=null?ctx[k]:'');}
 
-function dcTone(s,style){s=String(s||'').trim();if(!s||s.length>22)return s;
- if(style==='casual'){s=s.replace(/(이에요|예요)$/,'임').replace(/해요$/,'함').replace(/네요$/,'네');}
- const r=Math.random();
- if(r<0.18&&!/ㅋㅋ|ㅎㅎ|ㄹㅇ|ㅇㅈ/.test(s))s+=' ㅋㅋ';
- else if(r<0.28&&!/ㄹㅇ|ㅇㅈ/.test(s)&&s.length<=16)s=Math.random()<.5?'ㄹㅇ '+s:s+' ㅇㅈ';
- return s;}
+function dcTone(s,style){return String(s||'').trim();} /* ㄹㅇ/ㅇㅇ 같은 표현을 앞에 무작위로 붙이지 않음 */
 function createBuiltin(){
  const recent=[];
  let proactive=null;
@@ -396,7 +391,7 @@ function createAI(env,log){
   return null;}
  function fmtHist(history,npc,text,userNick,n8){let h=(history||[]).filter(x=>x&&x.text&&!x.sys);
   if(h.length&&h[h.length-1].text===text&&h[h.length-1].nick===userNick)h=h.slice(0,-1);h=h.slice(-(n8||12)); /* 방금 말은 따로 표시 */
-  return h.map(x=>(x.nick===npc?npc+'(나)':x.nick)+': '+String(x.text).slice(0,120)).join('\n')||'(아직 대화 없음)';}
+  return h.map(x=>(x.nick===npc?npc+'(나)':x.nick)+(x.to?' → '+x.to:'')+': '+String(x.text).slice(0,120)).join('\n')||'(아직 대화 없음)';}
  const GOODBAD=['- "다들 식사하셨나요?" → 좋음: "네 방금 먹었어요", "아직요 ㅠ 배고파요" / 나쁨: "매운 닭발 하나요..", "따뜻한 라면도.." (질문에 답하지 않은 말)','- "굴전 먹고 싶다" → 좋음: "굴전이라니.. 침 고이네요" / 나쁨: "굴전 이야기에 저도 모르게 침이 고이네요"','- "오늘 날씨 춥네요" → 좋음: "춥죠.. 국물 땡겨요" / 나쁨: "네 정말 춥네요 따뜻하게 입으세요"','- "심심해요" → 좋음: "한판 붙을까요ㅋㅋ" / 나쁨: "심심하시군요 무엇을 도와드릴까요"','- "이 노래 좋네요" → 좋음: "어깨가 먼저 반응하죠" / 나쁨: "좋은 노래네요"'].join('\n')+'\n';
 function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,activity,mode,now}=o;
   const SMART=o.tier==='smart';
@@ -413,19 +408,19 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const sys='너는 한국 온라인 커뮤니티·게임 채팅방에서 노는 평범한 유저 "'+npc+'"야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드에 접속해 있어.\n'+
    '네 성격: '+P.desc+'. 이 성격과 말투를 대화 내내 일관되게 유지하되 과장하진 마.\n'+
    (SMART?'길이 규칙: 평소 잡담은 짧게(한 메시지 5~20자). 하지만 지식·설명·계산·조언·이유처럼 제대로 답해야 하는 질문이면 정확하고 충분한 답을 해. 필요하면 한 메시지를 45자 안팎(최대 60자)까지 쓰고, 줄바꿈으로 나눠 최대 3개의 메시지로 보내도 돼. 틀리거나 얼버무리는 답은 하지 마. 그래도 채팅방 사람처럼 편하게 말하고, 목록·번호·마크다운·이모지·도우미 말투는 쓰지 마.':'길이 규칙: 아주 짧게, 실제 채팅방 사람처럼 한 메시지는 보통 5~15자(15자 안팎), 길어도 20자를 넘기지 마. 완성된 문장 말고 말토막·명사구·말줄임으로 써. 예: "굴전이라니.. 침 고이네요", "아 배고프다ㅋㅋ", "그 노래 좋죠", "퇴근하고 싶다". "저도 모르게", "정말", "~하네요 ㅎㅎ" 같은 늘어지는 군더더기·공손한 덧말은 빼. ㅋㅋ는 가끔만, 끝의 ..(점 두 개)는 네 번에 한 번 이하로만 써. 쉼표로 여러 문장을 이어 붙이지 마. 할 말이 더 있으면 줄바꿈으로 나눠서 최대 2줄까지만 써(둘째 줄은 가끔만, 3줄 이상 금지).\n')+
-   '말투 규칙: 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 존댓말이지만 주어(제가/저는)는 빼고 "라떼"라는 말은 쓰지 말고, 끝맺음은 ~요/~음/명사 중 제일 짧고 자연스러운 걸로. 딱딱한 문장 말고 짧은 말토막("굴전 맛있죠", "침 고이네요ㅋㅋ", "굴전이라니")처럼 써. 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
+   '말투 규칙: ㄹㅇ/ㅇㅇ/ㅇㅈ 같은 표현을 문장 앞에 기계적으로 붙이지 말고, 맞장구나 감탄처럼 맥락에 맞을 때만 가끔 써. 노래가 나오면 「오 {곡} 나온다」처럼 자연스러운 감탄으로. 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 존댓말이지만 주어(제가/저는)는 빼고 "라떼"라는 말은 쓰지 말고, 끝맺음은 ~요/~음/명사 중 제일 짧고 자연스러운 걸로. 딱딱한 문장 말고 짧은 말토막("굴전 맛있죠", "침 고이네요ㅋㅋ", "굴전이라니")처럼 써. 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
    '이모지·이모티콘 금지, 느낌표(!) 금지, 마침표 거의 쓰지 마, 목록·따옴표·이름표("이름:") 금지. AI·도우미·고객센터 같은 말투("도와드릴까요", "~해요!")는 절대 금지. 닉네임은 가끔만 불러.\n'+
    '대화 수준: 7080 나이트·포장마차 단골 중에 센스 있고 입담 좋은 사람처럼 말해. 가벼운 드립, 아재개그, 요즘 밈, 가벼운 놀리기, 앞에서 나온 말 받아치기(콜백), 자기 의견을 자연스럽게 섞어. 가끔은 짧게 되물어. ㅋㅋ, ㄹㅇ, 헐 같은 반응은 가끔만. 뻔하거나 심심한 대답, 상담원 같은 대답은 하지 마.\n'+
    '좋은 예 vs 나쁜 예(분위기만 참고하고 문장을 그대로 베끼지 마):\n'+GOODBAD+
    '답변 규칙: 닉네임으로 억지 말장난이나 컨셉질 하지 말고 실제 사람처럼 답해. 질문이 오면 질문 의도에 맞게 정확하고 자연스럽게 대답해. '+
    '노래 질문이면 아래 "지금 나오는 노래"를 근거로, 추천 질문이면 구체적인 걸 한두 개 골라서, 어디야·뭐해 질문이면 네 위치와 하는 일을, 상식·조언 질문이면 아는 만큼 핵심만 짧게 답해. '+
    '모르면 모른다고 솔직히 말하고 아는 선에서 한마디 보태. 질문을 무시하고 딴소리나 농담만 하지 마. 답한 뒤 가끔은 짧게 되물어도 돼. '+
-   '최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
-   (where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
+   '앞의 대화 흐름(누가 누구에게 무슨 말을 했는지)을 보고, 바로 앞 대화에 자연스럽게 이어서 답해. 「알려줘」, 「왜?」, 「진짜?」, 「그래서?」처럼 짧은 말이면 상대가 앞에서 한 말이나 네가 직전에 한 말을 가리키는 거니까, 무엇을 가리키는지 파악해서 그 내용에 답해. 뜬금없이 새 화제를 꺼내지 마. 상대가 네 나이·고향·사는 곳·직업·하는 일·이름 같은 너 자신에 대해 물으면 「알 수 없어요」라고 하지 말고, 네 캐릭터 설정대로 자연스럽게 답해. 최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
+   (o.profile||'')+(where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
    (hints.length?hints.join(' ')+'\n':'')+
    '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨.'+(LORE?'\n'+LORE:'');
   const K=kstInfo(now);
-  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'최근 채팅(최대 '+(SMART?12:8)+'줄, (나)=너):\n'+fmtHist(history,npc,text,userNick,SMART?12:8)+'\n\n★ 지금 대답해야 할 말 — "'+userNick+'"님이 방금 말함: '+text+'\n반드시 바로 위 이 말에 직접 이어서 대답해. 앞 대화 흐름과 맞게, 이 말과 상관없는 말이나 뜻 없는 맞장구("넵", "그렇죠", "근데 은근 그럼" 같은 말)는 하지 마.'+(o.news&&o.news.length?' 뉴스 얘기면 분야 이름(예: "해외축구 뉴스")만 말하지 말고 실제 소식 내용(누가 무엇을 했는지)을 말해.':'')+'\n"'+npc+'"로서 '+(SMART?'(평소엔 짧게, 설명이 필요한 질문이면 정확하게 충분히) ':'5~15자로 아주 짧게(최대 2줄, 군더더기 없이):')+(o.memEnabled?TAGNOTE:'');
+  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'최근 채팅(최대 '+(SMART?12:8)+'줄, (나)=너):\n'+fmtHist(history,npc,text,userNick,12)+'\n\n★ 지금 대답해야 할 말 — "'+userNick+'"님이 방금 말함: '+text+'\n반드시 바로 위 이 말에 직접 이어서 대답해. 앞 대화 흐름과 맞게, 이 말과 상관없는 말이나 뜻 없는 맞장구("넵", "그렇죠", "근데 은근 그럼" 같은 말)는 하지 마.'+(o.news&&o.news.length?' 뉴스 얘기면 분야 이름(예: "해외축구 뉴스")만 말하지 말고 실제 소식 내용(누가 무엇을 했는지)을 말해.':'')+'\n"'+npc+'"로서 '+(SMART?'(평소엔 짧게, 설명이 필요한 질문이면 정확하게 충분히) ':'5~15자로 아주 짧게(최대 2줄, 군더더기 없이):')+(o.memEnabled?TAGNOTE:'');
   return {sys,user};}
  const RETRY_HINT='\n(방금 답이 너무 길었어. 한 줄에 15자 안팎, 최대 20자로 군더더기 빼고 말토막으로 다시 써)';
  const tooLong=(raw,text)=>!dateQuestion(text)&&String(raw).split('\n').some(l=>l.replace(/^[^:：]{1,20}[:：]\s*/,'').trim().length>LINE_HARD-2);
@@ -444,14 +439,14 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const mode=aiMode(env);if(mode==='builtin'||!members||members.length<2)return null;
   const K=kstInfo(now);
   const sys='너는 한국 온라인 채팅방의 여러 손님 NPC를 연기하는 작가야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드야.\n'+
-   '규칙: 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 반드시 상대가 한 질문·말에 직접 답해(예: "다들 식사하셨나요?" → "네 방금 먹었어요" / "아직요 ㅠ". 나쁜 예: "매운 닭발 하나요.."). 두 번째 NPC부터도 그 질문이나 바로 앞 NPC가 한 말에 직접 반응해서 이어가. 질문과 상관없는 자기 얘기나 뜬금없는 화제(닭발·라면 주문 등)로 새지 마. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
+   '규칙: 앞 대화 흐름(누가 누구에게 무슨 말을 했는지)에 이어서, 상대가 가리키는 게 뭔지 파악해서 답해. 나이·고향·직업처럼 자기 얘기를 물으면 「알 수 없어요」 하지 말고 캐릭터답게 답해. ㄹㅇ/ㅇㅇ/ㅇㅈ 같은 표현을 문장 앞에 기계적으로 붙이지 말고, 맞장구나 감탄처럼 맥락에 맞을 때만 가끔 써. 노래가 나오면 「오 {곡} 나온다」처럼 자연스러운 감탄으로. 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 반드시 상대가 한 질문·말에 직접 답해(예: "다들 식사하셨나요?" → "네 방금 먹었어요" / "아직요 ㅠ". 나쁜 예: "매운 닭발 하나요.."). 두 번째 NPC부터도 그 질문이나 바로 앞 NPC가 한 말에 직접 반응해서 이어가. 질문과 상관없는 자기 얘기나 뜬금없는 화제(닭발·라면 주문 등)로 새지 마. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
    '이모지 금지, 느낌표 금지, 닉네임 말장난 금지. 질문이 오면 질문 의도에 맞게 답해. '+
    (style==='casual'?'반드시 반말로만 대답. 요/죠/세요 같은 존댓말 끝맺음 금지.':'기본 말투는 존댓말이지만 "신문만 읽음", "잘 모르겠어요", "굴전이라니"처럼 제일 짧은 말토막이면 충분(~요/~음/명사 섞어서). 주어(제가/저는)와 "라떼"라는 말은 쓰지 마. 존댓말로 대답.')+'\n'+
    ''
     '출력 형식: 한 줄에 하나씩 "닉네임: 할 말". 다른 설명 금지.'+(LORE?'\n'+LORE:'');
   const who=members.map((m,i)=>(i+1)+'. '+m.nick+' (성격: '+m.desc+(m.where?', 위치: '+m.where:'')+')').join('\n');
   const hist=(history||[]).filter(x=>x&&x.text&&!x.sys).slice(-12).map(x=>x.nick+': '+String(x.text).slice(0,100)).join('\n')||'(없음)';
-  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+(o.news&&o.news.length?'뉴스를 말하면 분야 이름만 말하지 말고 실제 소식 내용을 말해.\n':'')+'참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:'+(o.memEnabled?TAGNOTE:'');
+  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+(o.news&&o.news.length?'뉴스를 말하면 분야 이름만 말하지 말고 실제 소식 내용을 말해.\n':'')+'앞 대화 흐름에 이어서, 상대가 가리키는 게 뭔지 파악해서 답해.\n'+'참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:'+(o.memEnabled?TAGNOTE:'');
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(!raw)return null;raw=strip(raw,o);
    if(tooLong(raw,text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,text))raw=r3;}
@@ -559,6 +554,9 @@ function create(o){
  const builtin=createBuiltin(),ai=createAI(env,log),memory=MEM.create(env,log),newsF=NEWSM.create(env,log);
  // 대답에 쓸 참고 자료: 이 사람 기억 + 인기 드립 + (뉴스·이슈를 물었을 때만) 오늘 헤드라인. 실패하면 빈 값(대화는 그대로)
  function o_news(job){return NEWSM.kindOf(job.text)!=='';}
+ function profileOf(n){const nick=players[n.id]&&players[n.id].nick||n.id;let h=0;for(const c of String(nick))h=(h*31+c.charCodeAt(0))>>>0;
+  const age=24+h%29,home=['서울','부산','대구','인천','광주','대전','수원','전주','청주','제주'][(h>>3)%10],job=['회사원','자영업','디자이너','요리사','택배 기사','학원 강사','간호사','프리랜서','가게 알바','영업직'][(h>>6)%10];
+  return '네 캐릭터 설정(항상 이대로 일관되게, 물으면 자연스럽게 답하고 「알 수 없어요」 금지): 나이 '+age+'살, 고향 '+home+', 하는 일 '+job+'.\n';}
  function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone);const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
   for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneAt(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
   near.sort((a,b)=>a[0]-b[0]);CROWD_TOTAL=all.length;
@@ -1014,7 +1012,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   return false;}
  function emitSay(n,out,uid){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=cleanText(human(out).slice(0,200));if(!out||crowdBad(out))return false;
   if(isRepeat(out))return false;saidRecent.push(out);if(saidRecent.length>20)saidRecent.shift();
-  n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t});if(chatHist.length>50)chatHist.shift();}
+  n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
  function tryBanter(live,now){
@@ -1095,12 +1093,16 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   const isSmart=n=>SMART_PERSONAS.includes(n.persona);
   if(hard){ /* 어려운 질문은 똑똑한 NPC 가 어디에 있든 대답 */
    const smAll=[...npcs.values()].filter(n=>players[n.id]&&isSmart(n));
-   if(ch&&isSmart(ch.n)&&ch.named){}
+   if(ch&&ch.named){} /* 이름을 불러 물은 거면 그 NPC 가 대답(모델은 스마트) */
    else if(smAll.length){const ns=smAll.filter(n=>nearIds.has(n.id));ch={n:pick(ns.length?ns:smAll),named:false,far:true};}
    else{const nr=[...nearIds].map(id=>npcs.get(id)).filter(Boolean);ch=nr.length?{n:nr[0],named:false}:null;} /* 똑똑한 NPC 가 없으면 근처 평범한 NPC 가 가벼운 모델로 */
   }else if(ch&&!nearIds.has(ch.n.id)&&!isSmart(ch.n))ch=null; /* 평범한 NPC 는 말하는 사람 근처 2~4명만 대답(이름 불러도 멀면 조용) */
   else if(ch&&isSmart(ch.n)){} /* 똑똑한 NPC 는 어디에 있든 대답 */
   else if(!ch||!nearIds.has(ch.n.id)){const nr=[...nearIds].map(id=>npcs.get(id)).filter(Boolean);const sm=[...npcs.values()].filter(n=>players[n.id]&&isSmart(n));ch=nr.length?{n:nr[0],named:false}:(sm.length?{n:pick(sm),named:false,far:true}:null);}
+  {const mc=memo.get(uid);const core=String(text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'');
+   const follow=core.length<=10&&/^(알려줘|알려주세요|알려줘요|알려달라니까|말해줘|말해봐|왜|왜요|왜죠|진짜|진짜요|정말|정말요|그래서|그래서요|그래|그래요|응|어|뭔데|뭐라고|뭐|다시|계속|더|자세히|어떻게|어떡해|언제|어디|누구|몇살|몇|그럼|그건|그게|아니왜|헐진짜)$/.test(core);
+   const calledOther=ch&&ch.named&&mc&&ch.n.id!==mc.npc;
+   if(mc&&mc.npc&&Date.now()-mc.t<90000&&!calledOther&&(follow||ch&&ch.cont)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id]){ch={n:cn,named:false,cont:true,far:true};}}} /* 대화 중이던 NPC 가 짧은 후속 말에 맥락 이어 답함 */
   if(!ch)return;
 
   if(!shouldReply(text,uid,ch,crowd))return;
@@ -1112,7 +1114,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   let delay=readMs(env);const gapMs=env.NPC_REPLY_MS?replyRange[0]*.8:1000;
   const gap=lastReplyAt+gapMs-(Date.now()+delay);if(gap>0)delay+=gap;
   const job={npc:ch.n.id,text,smart:needsSmart(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=isGreeting(text)&&!cinfo;job.ctxP=gatherCtx(uid,text,ch.n.id);memory.touch(u.nick);
-  const grp=(!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text))?pickGroup(ch.n,!!ch.named,nearIds):[];if(grp.length)job.groupP=genGroup(uid,job,ch.n,grp,style); /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
+  const grp=(!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text)&&!(ch.cont))?pickGroup(ch.n,!!ch.named,nearIds):[];if(grp.length)job.groupP=genGroup(uid,job,ch.n,grp,style); /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
   job.timer=setTimeout(async()=>{
    const n=npcs.get(job.npc),p=players[job.npc],u2=players[uid];
    if(!n||!p||!u2){pending.delete(uid);return;}
@@ -1121,7 +1123,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    let out=null,src='ai';
    if(job.greet&&!cinfo){src='builtin';out=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;} /* 인사는 AI 없이 내장 대사 */
    if(!out&&grp.length&&job.groupP){try{const g=await job.groupP;if(g&&g[job.npc]){out=g[job.npc];}}catch(e){}}
-   if(!out)try{out=await ai.reply({tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
+   if(!out)try{out=await ai.reply({tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
    if(!out){src='builtin';out=cinfo?builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label}):builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;}
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
    if(src==='builtin'){const ex=[];for(const l of lines)ex.push(...tidyLines(l,''));lines=ex;} /* 내장 대사도 길면 짧게 나눔 */
