@@ -293,7 +293,7 @@ function createAI(env,log){
     let think=thinks(m)&&!noThink.has(m);
     for(let k=0;k<2;k++){
      let status,j;try{({status,j}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal));}
-     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr=m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;} /* 이 모델만 느림 → 다음 후보 */
+     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr=m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}throw e;} /* 이 모델만 느림 → 다음 후보 */
      if(status===200){const c=(j.candidates||[])[0]||{};const t=(c.content||{}).parts||[];const s=t.filter(p=>p&&!p.thought).map(p=>p.text||'').join('').trim();
       if(s){lastModel=m;lastErr=null;return s;}lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
      const msg=emsg(j);
@@ -324,16 +324,16 @@ function createAI(env,log){
    if(cool[m]&&Date.now()<cool[m])continue;
    let extra=groqExtra(m);
    for(let k=0;k<2;k++){
-    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?300:(tier==='smart'?1600:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||14000):tier==='light'?8000:undefined);}
-    catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
+    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?300:(tier==='smart'?3000:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:undefined);}
+    catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+(tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:PER)+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
     const {status,j,retry}=res;
     if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
-     if(!s){lastErr='groq '+m+': empty'+(c.finish_reason?' ('+c.finish_reason+')':'');break;}
-     if(/[\u4e00-\u9fff\u3040-\u30ff]/.test(s)){lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr);break;}
+     if(!s){lastErr='groq '+m+': empty'+(c.finish_reason?' (finish_reason '+c.finish_reason+')':'');if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
+     if(/[\u4e00-\u9fff\u3040-\u30ff]/.test(s)){lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      lastModel=m;lastErr=null;return s;}
     const msg=emsg(j);
     if(status===400&&k===0&&Object.keys(extra).length){extra={};continue;} /* reasoning 옵션 미지원이면 빼고 재시도 */
-    lastErr='groq '+m+': HTTP '+status+' '+msg;if(log)log('npc-ai model '+lastErr);
+    lastErr='groq '+m+': HTTP '+status+' '+String(msg).slice(0,160);if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));
     if(status===401||status===403){groqOff=Date.now()+10*60e3;return null;} /* 키 문제: 10분 쉼 */
     if(status===429)cool[m]=Date.now()+Math.min(Math.max((retry||60)*1000,5000),3600e3);
     else if(status>=500)cool[m]=Date.now()+60000;else if(status===400||status===404)cool[m]=Date.now()+600000;
@@ -384,7 +384,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
  async function reply(o){
   const {npc}=o;const mode=aiMode(env);if(mode==='builtin')return null;
   const {sys,user}=buildPrompt(o);
-  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),o.tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||16000)+4000:TIMEOUT);
+  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),o.tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000)+5000:TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(raw)raw=strip(raw,o);
    if(raw&&o.tier!=='smart'&&tooLong(raw,o.text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,o.text))raw=r3;} /* 너무 길면 한 번만 더 짧게 다시 만들게 함(그래도 길면 아래에서 줄임) */
    const L2=raw?(o.tier==='smart'&&(String(raw).indexOf(String.fromCharCode(10))>=0||String(raw).trim().length>40)?tidySmart(raw,npc):tidyLines(raw,npc)):[];if(L2.length){lastOk=Date.now();return L2;}}

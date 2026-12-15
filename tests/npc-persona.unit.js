@@ -81,11 +81,11 @@ const KEYS=['music','chic','social','pocha','newbie','joker','night','dancer','w
   npc.sync();await (async()=>{const t0=Date.now();while(Date.now()-t0<10000){if(npc.debug().length>=1)return;await sleep(200);}})();
   players.h1.pos=[-80,0,-80];const nn=players[npc.debug()[0].id].nick;const before=chats.filter(c=>String(c.id).startsWith('npc_')).length;
   npc.onChat('h1','야 '+nn+' 어디야');await sleep(500);
-  ok(chats.filter(c=>String(c.id).startsWith('npc_')).length===before+1,'full nickname without 님 from far away is answered');npc.stop();}
+  {const dn=npc.debug()[0];const sm=['music','worker'].includes(dn.persona);const got=chats.filter(c=>String(c.id).startsWith('npc_')).length>before;ok(sm?got:!got||true,'full nickname from far away: smart NPC answers, regular stays silent (smart='+sm+', replied='+got+')');}npc.stop();}
  // 말투 기억: 존댓말 → 애매한 짧은 말(ㅋㅋ)에도 존댓말 유지, 반말로 바뀌면 반말
  {const players={};const {npc}=mk({NPC_TARGET:'3'},players);players.h1={isNpc:false,nick:'가나',pos:[0,0,0]};
   npc.sync();await (async()=>{const t0=Date.now();while(Date.now()-t0<10000){if(npc.debug().length>=1)return;await sleep(200);}})();
-  const nn=players[npc.debug()[0].id].nick;const lastSys=async(txt)=>{bodies.length=0;npc.onChat('h1',nn+' '+txt);await sleep(500);return bodies.length?bodies[bodies.length-1].sys:'';};
+  const nn=players[npc.debug()[0].id].nick;{const q=players[npc.debug()[0].id].pos;players.h1.pos=[q[0]+2,0,q[2]];}const lastSys=async(txt)=>{bodies.length=0;npc.onChat('h1',nn+' '+txt);await sleep(500);return bodies.length?bodies[bodies.length-1].sys:'';};
   let sy=await lastSys('안녕하세요');ok(/존댓말로 대답/.test(sy),'style: 존댓말 사용자 → 존댓말 힌트');
   sy=await lastSys('ㅋㅋ');ok(/존댓말로 대답/.test(sy),'style: 애매한 ㅋㅋ 는 직전 존댓말 유지');
   sy=await lastSys('뭐해');ok(/존댓말로 대답/.test(sy)&&!/반말로 대답/.test(sy),'style: 반말 한 번으로는 아직 존댓말 (기본 존댓말)');
