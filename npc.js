@@ -1346,6 +1346,20 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    Math.hypot(p[0]-q[0],p[2]-q[2]):Infinity;
  }
  function turnTo(a,b){if(!a.seat&&a.cur?.t!=='walk'&&!players[a.id].dance)face(a,players[b.id]);}
+ function reactToChat(n,other,text,reply){
+  const p=players[n.id];
+  if(!p||!other?.pos||n.seat||n.cmd||n.ready||n.train||transit(n))return;
+  if(n.cur&&!['dance','wait'].includes(n.cur.t))return;
+  if(zoneAt(other.pos[0],other.pos[2])!==n.zone||Math.hypot(p.pos[0]-other.pos[0],p.pos[2]-other.pos[2])>8)return;
+  if(/힘들|지쳤|속상|우울|슬퍼|헤어졌|외로워|미안|죄송/.test(text)){
+   p.dance=0;n.act='idle';n.cur={t:'wait',ms:4800};
+   face(n,other);
+  }else if(n.zone==='club'&&getMusicPlaying()&&!p.dance&&
+    /신난다|신나네|춤추자|한 곡 추자|같이 추자|춤춰야지/.test(reply)&&
+    !/싫|그만|안 춰|말자/.test(text+reply)){
+   n.cur={t:'dance',ms:rnd(4500,8000)};
+  }
+ }
  function tryBanter(live,now){
   if(npcs.size<2||banterUnans>=2)return false;
   if(!banterDue){banterDue=now+rnd(banterRange[0],banterRange[1]);return false;}
@@ -1366,7 +1380,9 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    const tA=Date.now(),wb=env.NPC_REPLY_MS?rnd(...replyRange):rnd(5000,9000);
    const t2=setTimeout(()=>{saying=false;banterDue=Date.now()+rnd(banterRange[0],banterRange[1]);
     const B=alive(A)&&alive(B0)&&chatDistance(A,B0)<=12?B0:null;
-    if(B&&realCount()&&!pending.size&&lastHumanChat<=tA&&emitSay(B,pr.b))turnTo(B,A); // 딱 한 번만 받아치고 끝 (연쇄 없음)
+    if(B&&realCount()&&!pending.size&&lastHumanChat<=tA&&emitSay(B,pr.b)){
+     turnTo(B,A);reactToChat(B,players[A.id],pr.a,pr.b);
+    } // 딱 한 번만 받아치고 끝 (연쇄 없음)
    },wb);t2.unref?.();},wa);t.unref?.();return true;}
  function proactive(){if(!S.enabled||!npcs.size||saying||pending.size)return;const live=liveIds();if(!live.length){banterDue=0;return;}watchHumans();const now=Date.now();
   if(tryBanter(live,now))return;
@@ -1542,6 +1558,11 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    if(pending.get(uid)!==job)return;
    if(!out&&cinfo){src='builtin';out=builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label});if(!cinfo.accept&&cinfo.why==='playful')out=pick(style==='casual'?CMD_LINES.playful.casual:CMD_LINES.playful.formal);if(!cinfo.accept&&cinfo.why==='noplace')out=pick(style==='casual'?CMD_LINES.noplace.casual:CMD_LINES.noplace.formal);}
    if(!out)try{out=await ai.reply({tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
+   if(!out&&!cinfo&&/(헤어졌|속상해|너무 힘들|지쳤어|외로워)/.test(text)){
+    src='builtin';
+    out=style==='casual'?pick(['저런… 무슨 일 있었어?','그랬구나. 나 듣고 있어','오늘은 그냥 좀 쉬어도 돼']):
+     pick(['많이 힘드셨겠어요','말하고 싶으시면 제가 들을게요','그랬군요… 오늘은 좀 쉬어요']);
+   }
    if(!out&&!cinfo&&ctx.relation?.feeling==='서운'&&/(꺼져|닥쳐|싫어|짜증나|별로야)/.test(text)){
     src='builtin';out=style==='casual'?'그 말은 좀 서운하네':'그 말은 좀 서운하네요';
    }
@@ -1572,7 +1593,8 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
      if(same&&d>12&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
-    stats.replies++;stats[src]++;emitSay(n,out,uid,/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')));
+    stats.replies++;stats[src]++;const spoken=emitSay(n,out,uid,/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')));
+    if(spoken&&!cinfo)reactToChat(n,u3,job.text,out);
     if(grp.length&&!cinfo&&lastHumanChat<=job.t0)runGroup(uid,job,n,grp,style,cinfo);
     if(lines[1]&&!grp.length){const t1=Date.now(),second=lines[1],third=lines[2];const gap=secondGapMs(second.length,env);
      if(third){const t3=setTimeout(()=>{if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;if(lastHumanChat>job.t0)return;emitSay(n,third,uid);},gap+secondGapMs(third.length,env)+400);t3.unref?.();}
