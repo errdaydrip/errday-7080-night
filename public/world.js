@@ -221,7 +221,7 @@ let SPIRAL_TEX=null;function spiralTex(){if(SPIRAL_TEX)return SPIRAL_TEX;const c
 let SPIRAL_MAT=null;
 function spiralEyes(c,on,n){if(!c||!c.head)return;
  if(!c.spiral&&on){if(!SPIRAL_MAT)SPIRAL_MAT=new THREE.MeshBasicMaterial({map:spiralTex(),transparent:true,depthWrite:false});c.spiral=[];
-  for(const x of [-.115,.115]){const m=new THREE.Mesh(new THREE.PlaneGeometry(.15,.15),SPIRAL_MAT);m.position.set(x,.28,.322);c.head.add(m);c.spiral.push(m);}}
+  for(const x of [-.115,.115]){const m=new THREE.Mesh(new THREE.PlaneGeometry(.15,.15),SPIRAL_MAT);m.position.set(x,.28,.345);m.renderOrder=5;c.head.add(m);c.spiral.push(m);}}
  if(c.spiral){for(const m of c.spiral){m.visible=!!on;if(on)m.rotation.z=-(n/900)%(Math.PI*2);}}}
 const SHARED_M={eye:shareMat('eye',()=>new THREE.MeshBasicMaterial({color:'#3b2516'})),hl:shareMat('hl',()=>new THREE.MeshBasicMaterial({color:'#fff'})),silver:shareMat('silver',()=>new THREE.MeshStandardMaterial({color:'#dfe3ea',metalness:.35,roughness:.3,emissive:'#6a6e78'}))};
 function chibiMats(o){const T=(c,ex={})=>shareMat('T'+colKey(c)+'|'+exKey(ex),()=>new THREE.MeshToonMaterial({color:c,gradientMap:TOON_GRAD,...ex}));
