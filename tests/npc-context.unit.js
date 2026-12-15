@@ -6,7 +6,7 @@ const bodies=[];
 global.fetch=async(url,opt={})=>{url=String(url);let b=null;try{b=JSON.parse(opt.body);}catch(e){}
  if(b)bodies.push(b);
  if(url.includes('/models'))return {status:200,json:async()=>({data:[{id:'openai/gpt-oss-120b'},{id:'openai/gpt-oss-20b'},{id:'qwen/qwen3.8-27b'}]})};
- const txt=bodies.length<=2?'30살이에요':'어떤 거 알려드릴까요ㅋㅋ 나이나 다른 거 물어보신 건가요';
+ const txt=bodies.length<=2?'서른아홉이에요':'어떤 거 알려드릴까요ㅋㅋ 나이나 다른 거 물어보신 건가요';
  if(url.includes(':generateContent'))return {status:200,json:async()=>({candidates:[{content:{parts:[{text:txt}]},finishReason:'STOP'}]})};
  return {status:200,json:async()=>({choices:[{message:{content:txt},finish_reason:'stop'}]})};};
 (async()=>{try{
@@ -29,7 +29,7 @@ global.fetch=async(url,opt={})=>{url=String(url);let b=null;try{b=JSON.parse(opt
  ok(r2.length>=1&&r2.every(c=>c.id===target.id),'follow-up "알려줘" answered only by the same NPC: '+r2.map(c=>(players[c.id]||{}).nick+': '+c.text).join(' | '));
  const last=JSON.stringify(bodies[bodies.length-1]||{});
  ok(/몇살/.test(last),'follow-up prompt includes previous turn');
- ok(r2.length>=1&&/30살/.test(r2[0].text)&&!/알려드릴까/.test(r2[0].text),'follow-up repeats the concrete info instead of asking back: '+(r2[0]&&r2[0].text));
+ ok(r2.length>=1&&/서른아홉|39살/.test(r2[0].text)&&!/알려드릴까/.test(r2[0].text),'follow-up repeats the concrete info instead of asking back: '+(r2[0]&&r2[0].text));
  console.log('ALL',JSON.stringify(chats.map(c=>c.text)));npc.stop();
 }catch(e){console.log('ERR',e&&e.stack||e);fails.push('exception');}
 console.log(fails.length?'FAILED '+fails.length+': '+fails.join(' | '):'ALL PASS');process.exit(fails.length?1:0);})();

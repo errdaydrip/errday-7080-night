@@ -1148,8 +1148,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
    if(/(몇\s*살|나이|몇살)/.test(job.text)&&lines.some(x=>/봇|나이.{0,4}없|알\s*수\s*없|비밀/.test(x))){const pf=profileOf(n);const ag=(/나이 (\d+)살/.exec(pf)||[])[1];if(ag)lines=[style==='casual'?ag+'살임 ㅋㅋ':ag+'살이요 ㅋㅋ'];} /* 나이 질문에 봇·비밀·알 수 없음 금지 */
    {const core2=String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'');
-    if(/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시말해줘|그래서몇살)/.test(core2)&&mm.ans&&(!lines.length||lines.some(x=>/어떤\s*(거|걸|것)|뭘\s*알려|뭐\s*알려|무엇을\s*알려|알려드릴까|알려줄까/.test(x)))){
-     const prev=String(mm.ans).replace(/\s*[ㅋㅎ]+$/,'').trim();const am=/(\d+)\s*살/.exec(prev);
+    if(/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시말해줘|그래서몇살)/.test(core2)&&mm.ans&&true){ /* 후속 「알려줘」는 항상 직전에 알려준 정보를 다시 말함 */
+     const prev=String(mm.ans).replace(/\s*[ㅋㅎ]+$/,'').trim();const am=/(\d+)\s*살/.exec(prev)||(()=>{const k=/^(열|스물|서른|마흔|쉰|예순)?(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?\s*살/.exec(prev);return k&&k[0].trim()!=='살'?[null,k[0].replace(/\s*살$/,'').trim()]:null;})();
      lines=[am?(style==='casual'?am[1]+'살이라니까 ㅋㅋ':am[1]+'살이라니까요 ㅋㅋ'):(style==='casual'?'아까 말했잖음, '+prev:'아까 말했잖아요, '+prev)];}} /* 후속 「알려줘」에 되묻지 않고 직전 정보를 다시 말함 */
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
