@@ -620,14 +620,14 @@ function createAI(env,log){
  async function cloudflare(sys,user,signal,tier,run){
   run.left--;
   const url='https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID.trim()+'/ai/v1/chat/completions';
-  const body={model:cfModel,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.85,max_tokens:tier==='light'?384:512};
+  const body={model:cfModel,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.85,max_tokens:run.probe?128:tier==='light'?384:512};
   let response;
-  try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,5000);}
-  catch(e){if(signal?.aborted)throw e;response={status:0,j:{}};}
+  try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,run.probe?30000:6000);}
+  catch(e){if(signal?.aborted)throw e;response={status:0,j:{},timeout:isAbort(e)};}
   const {status,j,retry}=response;
   const choice=j?.choices?.[0],content=choice?.message?.content;
   const answer=status===200&&typeof content==='string'&&choice.finish_reason!=='length'?cleanGroq(content):'';
-  const state=answer?'ok':status===200?'empty':status?'HTTP '+status:'network';
+  const state=answer?'ok':status===200?'empty':status?'HTTP '+status:response.timeout?'timeout':'network';
   if(cfStatus!==state)log?.('npc-ai cloudflare '+state);
   cfStatus=state;
   if(!answer){
@@ -643,7 +643,7 @@ function createAI(env,log){
   if(!hasCF(env))log?.('npc-ai cloudflare invalid configuration');
   else setTimeout(()=>{
    if(cfStatus||meter.snapshot().rows.some(r=>r.kind==='cloudflare'&&r.requests))return;
-   cloudflare('한국어로 한 단어만 답해 주세요','인사',undefined,'light',{left:1}).catch(()=>log?.('npc-ai cloudflare startup check failed'));
+   cloudflare('한국어로 한 단어만 답해 주세요','인사',undefined,'light',{left:1,probe:true}).catch(()=>log?.('npc-ai cloudflare startup check failed'));
   },3500).unref?.();
  }
  let rr=0;
