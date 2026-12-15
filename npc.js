@@ -418,7 +418,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    '앞의 대화 흐름(누가 누구에게 무슨 말을 했는지)을 보고, 바로 앞 대화에 자연스럽게 이어서 답해. 「알려줘」, 「왜?」, 「진짜?」, 「그래서?」처럼 짧은 말이면 상대가 앞에서 한 말이나 네가 직전에 한 말을 가리키는 거니까, 무엇을 가리키는지 파악해서 그 내용에 답해. 뜬금없이 새 화제를 꺼내지 마. 상대가 네 나이·고향·사는 곳·직업·하는 일·이름 같은 너 자신에 대해 물으면 「알 수 없어요」라고 하지 말고, 네 캐릭터 설정대로 자연스럽게 답해. 최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
    (o.profile||'')+(where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
    (hints.length?hints.join(' ')+'\n':'')+
-   '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨.'+(LORE?'\n'+LORE:'');
+   '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨. 단 나이·고향·직업처럼 너 자신에 대해 물으면 봇이라거나 나이가 없다거나 알 수 없다고 하지 말고, 위 캐릭터 설정의 나이·고향·하는 일로 사람처럼 답해.'+(LORE?'\n'+LORE:'');
   const K=kstInfo(now);
   const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'최근 채팅(최대 '+(SMART?12:8)+'줄, (나)=너):\n'+fmtHist(history,npc,text,userNick,12)+'\n\n★ 지금 대답해야 할 말 — "'+userNick+'"님이 방금 말함: '+text+'\n반드시 바로 위 이 말에 직접 이어서 대답해. 앞 대화 흐름과 맞게, 이 말과 상관없는 말이나 뜻 없는 맞장구("넵", "그렇죠", "근데 은근 그럼" 같은 말)는 하지 마.'+(o.news&&o.news.length?' 뉴스 얘기면 분야 이름(예: "해외축구 뉴스")만 말하지 말고 실제 소식 내용(누가 무엇을 했는지)을 말해.':'')+'\n"'+npc+'"로서 '+(SMART?'(평소엔 짧게, 설명이 필요한 질문이면 정확하게 충분히) ':'5~15자로 아주 짧게(최대 2줄, 군더더기 없이):')+(o.memEnabled?TAGNOTE:'');
   return {sys,user};}
@@ -1132,6 +1132,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    lines=lines.map(x=>enforceTone(x,style)).map(thinDots);
    if(!cinfo){const keep=lines.filter(x=>!isFiller(x,job.text));if(keep.length<lines.length){if(keep.length)lines=keep;else if(!job.smart){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!isFiller(x,job.text));}else lines=keep;}} /* 빈 맞장구는 버림 */
    if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
+   if(/(몇\s*살|나이|몇살)/.test(job.text)&&lines.some(x=>/봇|나이.{0,4}없|알\s*수\s*없|비밀/.test(x))){const pf=profileOf(n);const ag=(/나이 (\d+)살/.exec(pf)||[])[1];if(ag)lines=[style==='casual'?ag+'살임 ㅋㅋ':ag+'살이요 ㅋㅋ'];} /* 나이 질문에 봇·비밀·알 수 없음 금지 */
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
    job.timer=setTimeout(()=>{
