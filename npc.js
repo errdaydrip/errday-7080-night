@@ -2,7 +2,7 @@
 'use strict';
 const MAP=require('./npc-map');const ROLLER=require('./public/roller.js');const SPOTS=MAP.SPOTS,SEATS=MAP.SEATS; // 클럽·포차·롤라장만 (극장·오락실 제외)
 
-const NICKS=['밤도깨비','디스코킹','롤라장죽돌이','청바지소녀','포차단골','카세트테이프','종로멋쟁이','압구정오렌지','을지로감성','달빛소나타','나이트죽순이','고고장오빠','콜라텍왕자','젊은그대','토요일밤에','빙글빙글','춤추는꼬마','소주한잔','막걸리러버','닭발마니아','골뱅이무침','노가리','LP수집가','워크맨','삐삐세대','공중전화','오락실고수','통기타','별밤지기','밤하늘별','동네오빠','동네언니','부산갈매기','대전블루스','인천짠물','신촌블루스','홍대힙스터','응답하라88','쌍문동','미스터김','미스박','김부장','이대리','박과장','최사장님','순이','영자씨','춤신춤왕','흥부자','댄싱퀸','리듬타는곰','불금요정','야간열차','새벽감성','퇴근했어요','월급루팡','치맥요정','삼겹살','떡볶이','호떡','붕어빵','군고구마','미러볼','롤러스케이트','청춘다방','종이학','빨간구두','은하철도','뽀글파마','나팔바지','도시락','쫄쫄이','추억팔이','반짝이','라떼는말야'];
+const NICKS=['도시의밤','가죽점퍼','은빛안경','밤도깨비','디스코킹','롤라장죽돌이','청바지소녀','포차단골','카세트테이프','종로멋쟁이','압구정오렌지','을지로감성','달빛소나타','나이트죽순이','고고장오빠','콜라텍왕자','젊은그대','토요일밤에','빙글빙글','춤추는꼬마','소주한잔','막걸리러버','닭발마니아','골뱅이무침','노가리','LP수집가','워크맨','삐삐세대','공중전화','오락실고수','통기타','별밤지기','밤하늘별','동네오빠','동네언니','부산갈매기','대전블루스','인천짠물','신촌블루스','홍대힙스터','응답하라88','쌍문동','미스터김','미스박','김부장','이대리','박과장','최사장님','순이','영자씨','춤신춤왕','흥부자','댄싱퀸','리듬타는곰','불금요정','야간열차','새벽감성','퇴근했어요','월급루팡','치맥요정','삼겹살','떡볶이','호떡','붕어빵','군고구마','미러볼','롤러스케이트','청춘다방','종이학','빨간구두','은하철도','뽀글파마','나팔바지','도시락','쫄쫄이','추억팔이','반짝이','라떼는말야'];
 const PERSONAS=[
  {key:'music',name:'7080 음악 박사',desc:'7080 가요·옛날 노래를 줄줄 꿰는 음악 박사. 노래·가수·추억 얘기를 좋아하고 음악 질문엔 아는 대로 잘 답해줌. 편안한 존댓말 또는 반존대',zones:{club:.5,pocha:.3,roller:.2},danceP:.4},
  {key:'chic',name:'쿨한 시크파',desc:'쿨하고 시크한 사람. 말이 짧고 담백하고 괜히 들뜨지 않음. 그래도 질문엔 핵심만 딱 챙겨서 답해줌. 반말 또는 짧은 존댓말',zones:{club:.45,pocha:.35,roller:.2},danceP:.2},
@@ -14,6 +14,72 @@ const PERSONAS=[
  {key:'dancer',name:'텐션 높은 댄서',desc:'춤과 롤라장을 사랑하는 텐션 높은 에너자이저. 신나고 에너지 넘치지만 호들갑·느낌표는 안 씀. 춤·롤라장·분위기 얘기를 좋아함',zones:{club:.6,pocha:.1,roller:.3},danceP:.85},
  {key:'worker',name:'현실 직장인',desc:'퇴근하고 놀러 온 현실 직장인. 야근·주말·피곤함에 공감을 잘하고 현실적이고 털털한 말투',zones:{club:.3,pocha:.55,roller:.15},danceP:.2},
  {key:'curious',name:'호기심 많은 질문러',desc:'호기심 많은 질문러. 상대 얘기에 관심을 갖고 자연스럽게 꼬리 질문을 던져 대화를 이어감. 단, 질문을 받으면 먼저 답부터 해줌',zones:{club:.35,pocha:.3,roller:.35},danceP:.3}];
+// Five regulars per personality. Stable identity is independent of each visit's socket ID.
+const REGULARS=[
+ ['LP수집가','m',48,'서울','음반점 주인','초판 음반을 모으고 산울림을 좋아함'],
+ ['별밤지기','f',41,'춘천','도서관 사서','라디오에 사연을 종종 보냄'],
+ ['카세트테이프','m',45,'부산','음향 기사','녹음한 테이프에 직접 표지를 그려 넣음'],
+ ['통기타','f',39,'대구','기타 강사','주말이면 강변에서 포크송을 연주함'],
+ ['워크맨','m',42,'인천','버스 기사','새벽 첫차 전에 팝송을 들음'],
+ ['종로멋쟁이','m',49,'서울','양복 재단사','옷감과 구두를 유심히 보고 말수가 적음'],
+ ['도시의밤','f',36,'수원','인테리어 디자이너','흑백사진을 찍고 재즈를 즐김'],
+ ['미스터김','m',44,'전주','시계 수리공','약속보다 늘 십 분 먼저 나옴'],
+ ['가죽점퍼','f',38,'강릉','카페 사장','혼자 해안도로를 달리는 게 취미'],
+ ['은빛안경','m',47,'대전','안경사','바둑을 좋아하고 농담도 무표정하게 함'],
+ ['빨간구두','f',43,'인천','미용실 원장','이문세 노래를 좋아하고 손님들 얘기를 잘 기억함'],
+ ['동네오빠','m',40,'서울','꽃집 사장','동네 모임 약속을 도맡아 잡음'],
+ ['동네언니','f',46,'대구','옷가게 사장','친한 사람 생일을 잘 챙김'],
+ ['부산갈매기','m',45,'부산','여행사 직원','야구장 응원가를 줄줄 외움'],
+ ['불금요정','f',35,'광주','행사 기획자','보드게임 모임을 운영함'],
+ ['포차단골','m',50,'목포','수산물 상인','제철 해산물 안주를 좋아함'],
+ ['골뱅이무침','f',42,'서울','분식집 사장','소면 양념에 자신이 있음'],
+ ['닭발마니아','f',37,'청주','간호사','야간 근무 뒤 매운 음식으로 스트레스를 풂'],
+ ['막걸리러버','m',48,'전주','목수','등산 후 파전 먹는 걸 좋아함'],
+ ['치맥요정','f',34,'대전','제빵사','튀김옷이 얇은 치킨을 좋아함'],
+ ['종이학','f',33,'춘천','문구점 직원','낯을 많이 가리고 종이접기를 좋아함'],
+ ['밤하늘별','m',36,'제주','사진사','별 사진을 찍으러 자주 떠남'],
+ ['청바지소녀','f',39,'울산','의류 디자이너','빈티지 청바지를 직접 고쳐 입음'],
+ ['공중전화','m',41,'여수','통신 기사','편지 쓰는 걸 좋아함'],
+ ['달빛소나타','f',38,'광주','피아노 강사','익숙한 노래는 귀로 듣고 연주함'],
+ ['밤도깨비','m',46,'수원','택시 기사','심야 손님에게 들은 농담을 잘 기억함'],
+ ['빙글빙글','f',37,'순천','유치원 교사','성대모사가 특기'],
+ ['나팔바지','m',44,'대구','구두 수선공','자기 춤 실력을 과장하며 웃김'],
+ ['호떡','f',40,'부산','시장 상인','장사할 때도 손님과 농담을 주고받음'],
+ ['리듬타는곰','m',39,'원주','체육 강사','박자를 놓치면 능청스럽게 넘김'],
+ ['야간열차','m',47,'대전','철도 직원','창가에 앉아 옛 가요 듣는 걸 좋아함'],
+ ['영자씨','f',51,'전주','한복 디자이너','비 오는 날에는 꼭 다방 커피를 마심'],
+ ['새벽감성','f',35,'서울','라디오 작가','산책하며 짧은 글을 씀'],
+ ['신촌블루스','m',49,'서울','레코드 수리공','오래된 공연 포스터를 모음'],
+ ['순이','f',44,'안동','꽃집 직원','계절마다 다른 꽃을 말려 둠'],
+ ['디스코킹','m',48,'인천','댄스 강사','디스코 스텝을 알려주는 걸 좋아함'],
+ ['댄싱퀸','f',42,'서울','에어로빅 강사','신나는 곡 전주만 들어도 어깨부터 움직임'],
+ ['롤라장죽돌이','m',37,'대구','자전거 정비사','롤러 뒤로 타기를 연습 중'],
+ ['반짝이','f',40,'부산','의상 제작자','무대 의상에 직접 장식을 붙임'],
+ ['춤신춤왕','m',35,'광주','헬스장 직원','친구들과 매주 춤 연습을 함'],
+ ['김부장','m',51,'천안','영업 부장','주말 낚시를 기다리며 한 주를 버팀'],
+ ['이대리','f',34,'서울','경리 대리','퇴근길에 새 빵집을 찾아다님'],
+ ['박과장','m',43,'수원','물류 과장','점심 메뉴를 매일 기록함'],
+ ['퇴근했어요','f',38,'대전','출판 편집자','마감이 끝나면 노래방에 감'],
+ ['월급루팡','m',36,'인천','회사원','휴가 계획 짜는 시간이 제일 즐거움'],
+ ['오락실고수','f',35,'부산','게임 기획자','벽돌깨기 최고 기록이 궁금함'],
+ ['삐삐세대','m',45,'대구','전자상가 상인','옛 전자기기와 숫자 암호를 좋아함'],
+ ['미스박','f',41,'서울','잡지 기자','동네마다 오래된 가게를 찾아다님'],
+ ['은하철도','m',40,'여수','과학관 직원','별자리와 기차 여행을 좋아함'],
+ ['청춘다방','f',46,'강릉','다방 사장','사람마다 커피 취향이 다른 게 재밌음']
+].map(([nick,gender,age,home,job,detail],i)=>({
+ nick,gender,age,home,job,detail,id:'regular/'+nick,persona:PERSONAS[Math.floor(i/5)].key
+}));
+const guestNames=NICKS.filter(name=>!REGULARS.some(r=>r.nick===name)&&!/[0-9]$/.test(name));
+function dailyRoster(now){
+ const day=Math.floor((now+9*3600000)/86400000);
+ const guests=guestNames.map((name,i)=>{
+  const id='day/'+day+'/'+name;
+  const bytes=require('crypto').createHash('sha256').update(id).digest();
+  return {id,nick:name+(10+(day*17+i*13)%90),gender:bytes[0]%2?'f':'m',
+   persona:PERSONAS[bytes[1]%PERSONAS.length].key,order:bytes.readUInt32BE(2)};
+ }).sort((a,b)=>a.order-b.order).slice(0,20);
+ return {day,guests};
+}
 const SKINS=['','','','#f1c9a5','#e8b98f','#d9a273','#f6d5b8'];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -692,16 +758,19 @@ function create(o){
  // 대답에 쓸 참고 자료: 이 사람 기억 + 인기 드립 + (뉴스·이슈를 물었을 때만) 오늘 헤드라인. 실패하면 빈 값(대화는 그대로)
  function o_news(job){return NEWSM.kindOf(job.text)!=='';}
  function profileOf(n){const nick=players[n.id]&&players[n.id].nick||n.id;let h=0;for(const c of String(nick))h=(h*31+c.charCodeAt(0))>>>0;
-  const age=24+h%29,home=['서울','부산','대구','인천','광주','대전','수원','전주','청주','제주'][(h>>3)%10],job=['회사원','자영업','디자이너','요리사','택배 기사','학원 강사','간호사','프리랜서','가게 알바','영업직'][(h>>6)%10];
-  return '네 캐릭터 설정(항상 이대로 일관되게, 물으면 자연스럽게 답하고 「알 수 없어요」 금지): 나이 '+age+'살, 고향 '+home+', 하는 일 '+job+'.\n';}
+  const {age=24+h%29,home=['서울','부산','대구','인천','광주','대전','수원','전주','청주','제주'][(h>>>3)%10],job=['회사원','자영업','디자이너','요리사','택배 기사','학원 강사','간호사','프리랜서','가게 알바','영업직'][(h>>>6)%10],detail}=n.identity;
+  return '네 캐릭터 설정(항상 이대로 일관되게, 물으면 자연스럽게 답하고 「알 수 없어요」 금지): 나이 '+age+'살, 고향 '+home+', 하는 일 '+job+'.\n'+(detail?'취향과 버릇: '+detail+'. 대화에 어울릴 때만 참고해.\n':'');}
  function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone);const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
   for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneAt(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
   near.sort((a,b)=>a[0]-b[0]);CROWD_TOTAL=all.length;
   return {total:all.length,same:same+1,zone:n&&ZONE_NAME[n.zone],near:near.filter(x=>x[0]<18).slice(0,3).map(x=>x[1])};}
  function crowdText(ci){return '[지금 방 상황(실제 숫자)] 접속자 총 '+ci.total+'명(사람·NPC 구분 없이 눈에 보이는 모두)'+(ci.zone?', 지금 '+ci.zone+'에 '+ci.same+'명':'')+(ci.near.length?', 가까이: '+ci.near.join(', '):'')+'. 이 숫자와 모순되는 말은 금지: "사람 없다·한산하다·텅 비었다·다들 어디갔냐"는 총 3명 이하일 때만 가능, 8명 이상이면 북적인다·사람 많다고 말해도 돼. 4~7명이면 사람 수 얘기는 안 하는 게 좋아.\n';}
  function gatherCtx(uid,text,npcId){const rs=saidRecent.slice(-12);const crowd=crowdText(crowdInfo(npcId));const u=players[uid],nick=u&&u.nick,kind=NEWSM.kindOf(text);
-  return Promise.all([nick?memory.snippet(nick):'',memory.memesSnippet(),kind?newsF.get(kind):[]]).then(([m,me,ns])=>({recentSaid:rs,crowd,memory:m,memes:me,news:ns,newsKind:ns&&ns.length?kind:'',memEnabled:memory.enabled&&!!nick,
-   onTags:t=>{if(nick&&t.facts.length)memory.addFacts(nick,t.facts);if(t.memes.length)memory.addMemes(t.memes);}})).catch(()=>({}));}
+  const identity=npcs.get(npcId)?.identity;
+  const key=identity&&nick?require('crypto').createHash('sha256').update(JSON.stringify([identity.id,u.cid||nick])).digest('hex').slice(0,40):null;
+  if(key)memory.touch(key);
+  return Promise.all([key?memory.snippet(key):'',memory.memesSnippet(),kind?newsF.get(kind):[]]).then(([m,me,ns])=>({recentSaid:rs,crowd,memory:m,memes:me,news:ns,newsKind:ns&&ns.length?kind:'',memEnabled:memory.enabled&&!!key,
+   onTags:t=>{if(key&&t.facts.length)memory.addFacts(key,t.facts);if(t.memes.length)memory.addMemes(t.memes);}})).catch(()=>({}));}
 const styleMemo=new Map(); // 사람 id -> {style,t} (직전 말투 기억)
 const RUDE_RE=/(씨발|시발|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|개새끼|ㄱㅅㄲ|지랄|좆|꺼져|닥쳐|미친놈|미친년|또라이|찐따|멍청이|바보냐|아가리|닥쳐라|엿 ?먹|니애미|느금|fuck|shit|idiot|stupid)/i;
 function isRude(t){return RUDE_RE.test(String(t||''));}
@@ -728,10 +797,12 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  const liveIds=()=>realIds().filter(id=>!players[id].gone);
  const realCount=()=>realIds().length;
  const usedNick=n=>{n=n.toLowerCase();for(const id in players)if(String(players[id].nick||'').trim().toLowerCase()===n)return true;return false;};
- function randomNick(){const free=NICKS.filter(n=>!usedNick(n));if(free.length)return pick(free);for(let i=0;i<50;i++){const n=pick(NICKS)+(10+Math.floor(Math.random()*89));if(!usedNick(n))return n;}return '손님'+Math.floor(Math.random()*9000+1000);}
- function randomLook(){const g=Math.random()<.5?'m':'f';const P=['#1a1a1a','#f5f5f5','#e0262e','#ff8c00','#ffd400','#2f9e44','#2f7bff','#24306e','#7b2cbf','#ff69b4'];
+ function randomLook(identity){
+  const g=identity.gender;
+  const traits=require('crypto').createHash('sha256').update(identity.id).digest();
+  const P=['#1a1a1a','#f5f5f5','#e0262e','#ff8c00','#ffd400','#2f9e44','#2f7bff','#24306e','#7b2cbf','#ff69b4'];
   const HAIR={m:['','m1','m2','m4','m5','m1','m2'],f:['','f1','f2','f3','f4']};const SK=['#ff2d95','#ff5252','#ff8a00','#faff00','#b6ff00','#00ff66','#00ffd5','#00cfff','#2685ff','#bd4dff'];
-  const raw={gender:g,style:pick(['basic','suit','disco','disco','hanbok','aerobic','suit','basic']),top:Math.random()<.6?pick(P):'',bottom:Math.random()<.5?pick(P):'',acc:pick(['none','none','none','glasses','sunglasses','sunglasses']),hair:pick(HAIR[g]),face:Math.floor(Math.random()*5),beard:g==='m'?pick(['','','','stubble','goatee','full','mustache']):'',skin:pick(SKINS),skateBoot:pick(SK),skateWheel:pick(SK),skateLace:pick(SK)};
+  const raw={gender:g,style:pick(['basic','suit','disco','disco','hanbok','aerobic','suit','basic']),top:Math.random()<.6?pick(P):'',bottom:Math.random()<.5?pick(P):'',acc:pick(['none','none','none','glasses','sunglasses','sunglasses']),hair:HAIR[g][traits[0]%HAIR[g].length],face:traits[1]%5,beard:g==='m'?['','','','stubble','goatee','full','mustache'][traits[2]%7]:'',skin:SKINS[traits[3]%SKINS.length],skateBoot:pick(SK),skateWheel:pick(SK),skateLace:pick(SK)};
   return look?look(raw):raw;}
  const open=z=>z==='club'?getClubOpen():z==='roller'?getRollerOpen():true;
  function zoneFor(P){const w=Object.entries(P.zones).filter(([z])=>open(z));let t=Math.random()*w.reduce((a,[,v])=>a+v,0);for(const [z,v] of w){if((t-=v)<=0)return z;}return 'pocha';}
@@ -747,17 +818,35 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function newId(){const pre=env.NPC_ID_PREFIX; /* 기본: 실제 접속자(socket.io) id 와 똑같은 모양의 20자 → 일반 사용자는 NPC 인지 알 수 없음 */ for(let k=0;k<20;k++){let s='';const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';for(let i=0;i<20;i++)s+=A[Math.floor(Math.random()*A.length)];const id=pre?pre+(++seq)+'_'+s.slice(0,5):s;if(!players[id])return id;}return 'x'+Date.now().toString(36)+(++seq);}
  const SMART_PERSONAS=['music','worker'];
  const smartCount=()=>[...npcs.values()].filter(n=>SMART_PERSONAS.includes(n.persona)).length;
- function pickPersona(){
-  if(smartCount()<Math.min(2,Math.max(1,S.target>=4?2:1))&&Math.random()<0.8){const c=SMART_PERSONAS.filter(k=>![...npcs.values()].some(n=>n.persona===k));if(c.length){const f=PERSONAS.find(p=>p.key===pick(c));if(f)return f;}}
-  const cnt={};for(const n of npcs.values())cnt[n.persona]=(cnt[n.persona]||0)+1;const min=Math.min(...PERSONAS.map(p=>cnt[p.key]||0));return pick(PERSONAS.filter(p=>(cnt[p.key]||0)===min));}
+ let roster=dailyRoster(Date.now());
+ function pickIdentity(){
+  const now=Date.now();
+  if(roster.day!==Math.floor((now+9*3600000)/86400000))roster=dailyRoster(now);
+  const active=[...npcs.values()];
+  const available=person=>!usedNick(person.nick)&&!recentLeft.includes(person.nick);
+  const dailyCount=active.filter(n=>n.identity.id.startsWith('day/')).length;
+  const target=Math.round((active.length+1)*20/70);
+  const preferGuests=dailyCount<target||(active.length===0&&Math.random()<2/7);
+  let pool=(preferGuests?roster.guests:REGULARS).filter(available);
+  if(!pool.length)pool=(preferGuests?REGULARS:roster.guests).filter(available);
+  if(!pool.length)return null;
+  const needed=smartCount()<(S.target>=4?2:1);
+  const smart=pool.filter(p=>SMART_PERSONAS.includes(p.persona));
+  if(needed&&smart.length&&Math.random()<.8)pool=smart;
+  const count=p=>active.filter(n=>n.persona===p.persona).length;
+  const min=Math.min(...pool.map(count));
+  return pick(pool.filter(p=>count(p)===min));
+ }
 
  let initialFill=false;
  function spawn(){
-  if(!S.enabled)return null;const P=pickPersona(),zone=zoneFor(P);
+  if(!S.enabled)return null;const identity=pickIdentity();
+  if(!identity)return null;
+  const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=zoneFor(P);
   const L=SP(zone);let si;if(zone==='club')si=pick(idxOf('club',Math.random()<P.danceP?'d':'l'));else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
-  let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}let nick=randomNick();for(let k=0;k<6&&recentLeft.includes(nick);k++)nick=randomNick();
-  players[id]={isNpc:true,cid:id,nick,...randomLook(),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
-  const n={id,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}armStay(n,initialFill);
+  let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}
+  players[id]={isNpc:true,cid:id,nick,...randomLook(identity),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
+  const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}armStay(n,initialFill);
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
  function despawn(id,quiet){if(train&&train.ids.includes(id)&&train.ids[0]===id)endTrain();const p=players[id];const nn=npcs.get(id);if(nn&&nn.stayT)clearTimeout(nn.stayT);npcs.delete(id);for(const [k,t] of pending)if(t.npc===id){clearTimeout(t.timer);pending.delete(k);}if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
  function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
@@ -1255,8 +1344,8 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
  async function genGroup(uid,job,primary,others,style){
   const members=[primary,...others];const u=players[uid];if(!u)return null;
   const song=cleanSong(getSong()),hour=kstHour();
-  const mm=members.map(n=>({id:n.id,nick:players[n.id].nick,desc:(PERSONAS.find(p=>p.key===n.persona)||{}).desc||'',where:ZONE_NAME[n.zone]}));
-  let got=null;try{got=await ai.groupReply({tier:job.smart?'smart':'light',members:mm,text:job.text,userNick:u.nick,song,hour,history:(chatHist||[]).slice(-13),style,now:Date.now(),...(await job.ctxP)});}catch(e){got=null;}
+  const mm=members.map(n=>({id:n.id,nick:players[n.id].nick,desc:n.P.desc+' '+profileOf(n),where:ZONE_NAME[n.zone]}));
+  let got=null;try{got=await ai.groupReply({tier:job.smart?'smart':'light',members:mm,text:job.text,userNick:u.nick,song,hour,history:(chatHist||[]).slice(-13),style,now:Date.now(),...(await job.ctxP),memory:'',memEnabled:false,onTags:undefined});}catch(e){got=null;}
   return got;}
  async function runGroup(uid,job,primary,others,style,cinfo){
   const seq=++groupSeq;groupState.seq=seq;const t0=job.t0;const stale=()=>lastHumanChat>t0||groupState.seq!==seq;
@@ -1313,7 +1402,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   let lines=groupAskLines(text,list,style);
   if(lines.length<list.length){ /* 그 밖의 단체 질문은 AI 한 번으로 각자 답 */
    lines=[];let got=null;
-   try{const mm=list.map(n=>({id:n.id,nick:players[n.id].nick,desc:(PERSONAS.find(p=>p.key===n.persona)||{}).desc||'',where:ZONE_NAME[n.zone]}));
+   try{const mm=list.map(n=>({id:n.id,nick:players[n.id].nick,desc:n.P.desc+' '+profileOf(n),where:ZONE_NAME[n.zone]}));
     got=await ai.groupReply({tier:'smart',members:mm,text,userNick:u.nick,song:cleanSong(getSong()),hour:kstHour(),history:(chatHist||[]).slice(-13),style,now:Date.now()});}catch(e){got=null;}
    const seen=new Set();
    for(const n of list){let tx=got&&got[n.id];tx=tx?thinDots(enforceTone(stripEcho(human(Array.isArray(tx)?tx[0]:tx),text),style)):'';
@@ -1369,7 +1458,7 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
   const mode={called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
   let delay=readMs(env);const gapMs=env.NPC_REPLY_MS?replyRange[0]*.8:1000;
   const gap=lastReplyAt+gapMs-(Date.now()+delay);if(gap>0)delay+=gap;
-  const job={npc:ch.n.id,text,smart:needsSmart(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=isGreeting(text)&&!cinfo;job.ctxP=gatherCtx(uid,text,ch.n.id);memory.touch(u.nick);
+  const job={npc:ch.n.id,text,smart:needsSmart(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=isGreeting(text)&&!cinfo;job.ctxP=gatherCtx(uid,text,ch.n.id);
   const grp=(!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text)&&!(ch.cont))?pickGroup(ch.n,!!ch.named,nearIds):[];if(grp.length)job.groupP=genGroup(uid,job,ch.n,grp,style); /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
   job.timer=setTimeout(async()=>{
    const n=npcs.get(job.npc),p=players[job.npc],u2=players[uid];
@@ -1425,4 +1514,4 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
  const syncT=setInterval(sync,2000);syncT.unref?.();setTimeout(()=>ambDaily().catch(()=>{}),20000).unref?.();const ambT=setInterval(()=>ambDaily().catch(()=>{}),3600e3);ambT.unref?.();
  return {sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
 }
-module.exports={qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
