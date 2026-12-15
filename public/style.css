@@ -410,4 +410,6 @@ body.chatStage.thseat #hud #subsMob{display:block!important}
  body.chatStage #rollerSocialControls button{min-height:28px!important;padding:3px 8px!important;font-size:11px!important;border-radius:9px!important}
 }
 
-@media (max-width:700px),(pointer:coarse){body.adminOpen #mob,body.adminOpen #jumpBtn,body.adminOpen #runBtn,body.adminOpen #rollerSocialControls,body.adminOpen #subsMob,body.adminOpen #actBar{display:none!important}}
+@media (max-width:700px),(pointer:coarse){body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #mob,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #jumpBtn,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #runBtn,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #rollerSocialControls,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #subsMob,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #actBar{display:none!important}}
+@media (max-width:700px),(pointer:coarse){body.adminOpen #hud.showMusic #music{width:94vw;left:3vw;right:auto;max-height:85vh;overflow:auto;font-size:15px;top:auto;bottom:8px}body.adminOpen #hud.showMusic #music button,body.adminOpen #hud.showMusic #music input{font-size:15px}}
+@media (max-width:700px),(pointer:coarse){#hud.showMusic:has(#music.fold) #mob,#hud.showMusic:has(#music.fold) #jumpBtn{display:block!important}}
