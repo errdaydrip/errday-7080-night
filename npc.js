@@ -663,7 +663,7 @@ function createAI(env,log){
  let cfUntil=0,cfStatus=null;
  async function cloudflare(sys,user,signal,tier,run){
   if(Date.now()<cfUntil||signal?.aborted)return null;
-  const model=cfReady();if(!model)return null;run.triedModel=model;
+  const model=run.preferred===qwen&&!(cool[qwen]>Date.now())?qwen:cfReady();if(!model)return null;run.triedModel=model;
   run.left--;
   const url='https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID.trim()+'/ai/v1/chat/completions';
 
@@ -703,9 +703,9 @@ function createAI(env,log){
   latency.set(name,old==null?ms:Math.round(.7*old+.3*ms));
  }
  const checkCloudflareContext=()=>checkContext('cloudflare');
- async function checkContext(name){
+ async function checkContext(name,preferred){
   if(name==='cloudflare'&&(!hasCF(env)||Date.now()<cfUntil||!cfReady()))return false;
-  const started=Date.now(),run={left:1},ac=new AbortController();
+  const started=Date.now(),run={left:1,preferred},ac=new AbortController();
   const {sys,user}=buildPrompt({npc:'노을',userNick:'손님',persona:'music',now:started,
    mode:{cont:true,question:true,style:'formal'},text:'제가 마지막으로 정한 장소가 어디죠?',
    direct:[{role:'user',text:'포차에서 만나요'},{role:'npc',text:'몇 시에요?'},
@@ -750,7 +750,13 @@ function createAI(env,log){
    if(hasCF(env))names.push('cloudflare');
    if(env.GROQ_API_KEY)names.push('groq');
    if(env.GEMINI_API_KEY)names.push('gemini');
-   void Promise.all(names.map(checkContext)).then(results=>{
+   void Promise.all(names.map(async name=>{
+    if(name!=='cloudflare')return checkContext(name);
+    if(await checkContext(name,qwen))return true;
+    if(Date.now()<cfUntil)return false;
+    cool[qwen]=Math.max(cool[qwen]||0,Date.now()+30000);
+    return checkContext(name);
+   })).then(results=>{
     const passed=names.filter((_,i)=>results[i]).sort((a,b)=>latency.get(a)-latency.get(b));
     log?.('npc-ai context priority '+(passed.join(' > ')||'none'));
    });

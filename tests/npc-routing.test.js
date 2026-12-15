@@ -52,6 +52,9 @@ async function run(){
   assert.equal(await e.checkCloudflareContext(),true);
   mode='wrong';assert.equal(await e.checkCloudflareContext(),false);
   assert.deepEqual(calls.map(x=>x.name),['cf','cf']);
+  mode='context';
+  assert(await e.checkContext('cloudflare','@cf/qwen/qwen3.8-27b'));
+  assert.match(calls.at(-1).model,/qwen/);
   mode='race';const f=npc.createAI(env);
   await Promise.all(['cloudflare','gemini','groq'].map(name=>f.checkContext(name)));
   calls.length=0;assert(await f.llm('test','안녕',undefined,'light'));
