@@ -184,6 +184,12 @@ function human(s){s=String(s||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200
 function detect(text){const t=String(text||'').trim();for(const [k,re] of INTENTS)if(re.test(t))return k;return 'fallback';}
 function fill(s,ctx){return s.replace(/\{(\w+)\}/g,(m,k)=>ctx[k]!=null?ctx[k]:'');}
 
+function dcTone(s,style){s=String(s||'').trim();if(!s||s.length>22)return s;
+ if(style==='casual'){s=s.replace(/(이에요|예요)$/,'임').replace(/해요$/,'함').replace(/네요$/,'네');}
+ const r=Math.random();
+ if(r<0.18&&!/ㅋㅋ|ㅎㅎ|ㄹㅇ|ㅇㅈ/.test(s))s+=' ㅋㅋ';
+ else if(r<0.28&&!/ㄹㅇ|ㅇㅈ/.test(s)&&s.length<=16)s=Math.random()<.5?'ㄹㅇ '+s:s+' ㅇㅈ';
+ return s;}
 function createBuiltin(){
  const recent=[];
  let proactive=null;
@@ -199,7 +205,7 @@ function createBuiltin(){
   const useOwn=own&&(!song&&own.some(s=>s.includes('{song}'))?false:Math.random()<.6)&&own.some(x=>!recent.includes(x)); /* 성격 대사를 다 썼으면 공통 대사로 (반복 방지) */
   const list=crowdOk(useOwn?own:(L[intent]||L.fallback));
   const ctx={nick:userNick,song:song||'이 노래',tod:timeOfDay(hour),hour:hour%12||12,topic:memo&&TOPIC_NAME[memo.topic]||'아까',food:food||(zone==='roller'?'라면':'닭발'),act:zone==='club'?'춤추는 중이에요':zone==='pocha'?'한잔하는 중이에요':'스케이트 타는 중이에요'};
-  return {intent,text:adaptStyle(human(fill(choose(list),ctx)),style||'formal')};};
+  return {intent,text:dcTone(adaptStyle(human(fill(choose(list),ctx)),style||'formal'),style||'formal')};};
  reply.command=function({kind,persona,style,item}){const set=CMD_LINES[kind]||CMD_LINES.refuse;const list=set[style==='casual'?'casual':'formal'];const l=persona==='chic'?[list[0]]:list;return human(fill(choose(l),{item:item||'맥주'}));};
  reply.proactive=function({kind,zone,song,hour,userNick,food,now,kst}){
   const k=kst||kstInfo(now);hour=k.h;
@@ -211,7 +217,7 @@ function createBuiltin(){
   if(night)list=list.filter(x=>!/출근했는데|좋은 아침/.test(x));
   list=crowdOk(list.filter(x=>song||!x.includes('{song}')));
   const ctx={nick:userNick||'',song:song||'',food:food||(zone==='roller'?'라면':'닭발'),tod:timeOfDay(hour)};
-  return human(fill(choose(list),ctx));};
+  return dcTone(human(fill(choose(list),ctx)));};
  return reply;
 }
 
@@ -227,6 +233,27 @@ function clipLine(x){x=String(x||'').trim();if(x.length<=LINE_MAX)return x;
  if(cut<0){const c=head.lastIndexOf(',');if(c>=8)cut=c;}
  return (cut>0?x.slice(0,cut):x.slice(0,LINE_MAX)).replace(/[,\s]+$/,'').trim();}
 // 실제 채팅처럼 짧게: 줄바꿈·문장 끝·쉼표로 나눠 한 줄씩 다듬고, 최대 2줄만 남김
+function stripEcho(line,userText){ /* 가벼운 모델이 '오늘 날씨 좋네요 → 네, 맞아요'처럼 사람 말을 따라 붙이는 것 정리 */
+ let s=String(line||'').trim();if(!s)return s;
+ const norm=x=>String(x||'').replace(/[\sㅋㅎㅠㅜ~.,!?]/g,'');
+ const u=norm(userText);
+ s=s.replace(/^\s*(?:답|대답|응답|NPC|답변)\s*[:：]\s*/,'');
+ const parts=s.split(/\s*(?:→|->|=>|⇒)\s*/);
+ if(parts.length>1){const last=parts[parts.length-1].trim();if(last)s=last;}
+ const m=/^(.{1,40}?)\s*[:：]\s*(.+)$/.exec(s);
+ if(m&&(!u||norm(m[1])===u||u.includes(norm(m[1]))||/^(?:상대|사용자|사람|손님)/.test(m[1])))s=m[2].trim();
+ if(u&&u.length>=3){const ns=norm(s);
+  if(ns.startsWith(u)&&ns.length>u.length){ /* 앞부분을 따라 한 경우 글자 단위로 떼어냄 */
+   let k=0,seen=0;while(k<s.length&&seen<u.length){if(!/[\sㅋㅎㅠㅜ~.,!?]/.test(s[k]))seen++;k++;}
+   const rest=s.slice(k).replace(/^[\s\-–—:：,]+/,'').trim();if(rest.length>=2)s=rest;}
+  else if(ns===u)s='';}
+ return s.replace(/\s*(?:→|->|=>|⇒)\s*/g,' ').trim();}
+function isYesNo(t){return /(니|냐|나요|까요|습니까|\?|？)\s*[ㅋㅎ~]*$/.test(String(t||'').trim())&&/(이야|야|니|냐|나요|어|아|해|있|없|맞|돼|되|까)/.test(String(t||''));}
+function isFiller(line,userText){ /* 맥락과 안 이어지는 빈 맞장구 */
+ const s=String(line||'').replace(/[\sㅋㅎㅠㅜ~.,!]/g,'');
+ if(!s)return true;
+ if(isYesNo(userText))return false;
+ return /^(넵|네|넹|네네|응|ㅇㅇ|ㅇㅋ|ㅇㅈ|그렇죠|그렇지|그러게요|그러게요요|그러네|그러네요|그래요|그래|맞아|맞아요|맞죠|인정|근데은근그럼|은근그럼|그러게요ㅋㅋ|아그렇구나|그렇구나|그렇군요|아네|아넵|네맞아요|네맞죠|넵맞아요)$/.test(s);}
 function tidyLines(s,nick){s=String(s||'').replace(/\r/g,'');
  const strip=x=>x.replace(new RegExp('^\\s*'+escRe(nick||'')+'\\s*[:：]\\s*'),'').replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').replace(/^["'“”「『]+|["'“”」』]+$/g,'').trim();
  const units=[];
@@ -283,10 +310,10 @@ function createAI(env,log){
   try{const r=await fetch(GBASE+'?pageSize=1000',{headers:{'x-goog-api-key':env.GEMINI_API_KEY},signal});const j=await r.json().catch(()=>({}));
    if(r.status===200&&Array.isArray(j.models)){disc=j.models;discAt=Date.now();return pickFlash(disc,tried);}lastErr='models list: HTTP '+r.status+' '+emsg(j);}
   catch(e){if(e&&e.name==='AbortError')throw e;lastErr='models list: '+String(e&&e.message||e).slice(0,100);}return [];}
- async function gemini(sys,user,signal){
+ async function gemini(sys,user,signal,tier){
   if(Date.now()<geminiOff)return null; /* 키가 지워졌거나 막힘: 오래 쉼(재시도 폭주 방지) */
-  const tried=new Set();let got404=false,discovered=false;const queue=baseModels();
-  const body=(m,think)=>({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:300,temperature:1.05,topP:.95,...(think?{thinkingConfig:{thinkingBudget:0}}:{})},
+  const tried=new Set();let got404=false,discovered=false;const queue=tier==='light'?['gemini-flash-lite-latest','gemini-2.5-flash-lite',...baseModels().filter(m=>!/lite/.test(m))].filter((m,i,a)=>a.indexOf(m)===i):baseModels().filter(m=>!/lite/.test(m)).concat(baseModels().filter(m=>/lite/.test(m)));
+  const body=(m,think)=>({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:tier==='smart'?4000:600,temperature:1.05,topP:.95,...(think?{thinkingConfig:{thinkingBudget:0}}:{})},
     safetySettings:['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_MEDIUM_AND_ABOVE'}))});
   while(true){
    while(queue.length){const m=queue.shift();if(tried.has(m))continue;tried.add(m);if(cool[m]&&Date.now()<cool[m]){if(cool[m+'_404'])got404=true;continue;}
@@ -319,7 +346,7 @@ function createAI(env,log){
     const miss=[...new Set([...lightModels(),...groqModels()])];if(log)log('npc-ai groq usable: smart=['+groqModels().join(', ')+'] light=['+lightModels().join(', ')+']');}
    else if(log)log('npc-ai groq models check HTTP '+r.status);}catch(e){if(log)log('npc-ai groq models check failed');}})();}
  // 생각(추론) 모델은 추론을 최소로 하고, 추론 글이 답에 섞여 나오지 않게 함
- const groqExtra=m=>/gpt-oss-120b/.test(m)?{reasoning_effort:env.GROQ_EFFORT||'high',include_reasoning:false}:/gpt-oss/.test(m)?{reasoning_effort:'low',include_reasoning:false}:/qwen/.test(m)?{reasoning_effort:'none'}:{};
+ const groqExtra=m=>/gpt-oss-120b/.test(m)?{reasoning_effort:env.GROQ_EFFORT||'high',include_reasoning:false}:/gpt-oss/.test(m)?{reasoning_effort:'medium',include_reasoning:false}:/qwen/.test(m)?{reasoning_effort:'none'}:{};
  function cleanGroq(s,finish){s=String(s||'').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi,'').replace(/<\/?think(?:ing)?>/gi,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[ \t]+$/gm,'').trim();
   if(finish==='length'){const ls=s.split('\n').filter(x=>x.trim());if(ls.length>1)ls.pop();s=ls.join('\n');} /* 길이 제한에 걸려 끊긴 마지막 줄은 버림 */
   return s;}
@@ -346,13 +373,29 @@ function createAI(env,log){
     break;}}
   return null;}
  // 1순위 Groq → 전부 실패하면 Gemini(키가 있을 때)
- async function llm(sys,user,signal,tier){
-  if(env.GROQ_API_KEY){const s=await groq(sys,user,signal,tier);if(s){lastTier=tier||'smart';return s;}}
-  if(tier==='light'&&env.GROQ_API_KEY)return null; /* 가벼운 모델이 안 되면 내장 대사로(똑똑한 NPC 한도는 쓰지 않음) */
-  if(env.GEMINI_API_KEY)return gemini(sys,user,signal);
+ async function groqList(sys,user,signal,tier,list){ /* 지정한 Groq 모델만 차례로 */
+  for(const m of list){if(cool[m]&&Date.now()<cool[m])continue;
+   let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?800:3000,temperature:+env.GROQ_TEMP||1.0,top_p:.95,...groqExtra(m),messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,12000);}catch(e){if(isAbort(e)&&!(signal&&signal.aborted))continue;throw e;}
+   if(res.status===200){const c=(res.j.choices||[])[0]||{};const t=cleanGroq((c.message||{}).content,c.finish_reason);if(t&&!/[一-鿿぀-ヿ]/.test(t)){lastModel=m;lastErr=null;return t;}}
+   else{if(log)log('npc-ai model groq '+m+': HTTP '+res.status+' (예비) tier '+tier);if(res.status===429)cool[m]=Date.now()+60000;}}
   return null;}
- function fmtHist(history,npc,text,userNick){let h=(history||[]).filter(x=>x&&x.text&&!x.sys);
-  if(h.length&&h[h.length-1].text===text&&h[h.length-1].nick===userNick)h=h.slice(0,-1);h=h.slice(-12); /* 방금 말은 따로 표시 */
+ // Groq 와 Gemini 를 번갈아 먼저 쓰고, 실패·429 면 다른 쪽으로, 그래도 안 되면 내장
+ let rr=0;
+ async function llm(sys,user,signal,tier){
+  tier=tier||'smart';
+  const useG=!!env.GROQ_API_KEY&&Date.now()>=groqOff, useM=!!env.GEMINI_API_KEY;
+  const groqTry=async()=>{ if(!useG)return null;
+   if(tier==='light')return groq(sys,user,signal,'light');
+   const s1=await groq(sys,user,signal,'smart'); if(s1)return s1;
+   return groqList(sys,user,signal,'smart',lightModels()); /* 120b 안 되면 qwen/20b */ };
+  const gemTry=async()=>{ if(!useM)return null; return gemini(sys,user,signal,tier); };
+  const firstGem = useM && (!useG || (rr++ % 2 === 1));
+  const order = firstGem ? [['gemini',gemTry],['groq',groqTry]] : [['groq',groqTry],['gemini',gemTry]];
+  for(const [name,fn] of order){ let t=null; try{t=await fn();}catch(e){if(isAbort(e))throw e;}
+   if(t){lastTier=tier+'/'+name;return t;} }
+  return null;}
+ function fmtHist(history,npc,text,userNick,n8){let h=(history||[]).filter(x=>x&&x.text&&!x.sys);
+  if(h.length&&h[h.length-1].text===text&&h[h.length-1].nick===userNick)h=h.slice(0,-1);h=h.slice(-(n8||12)); /* 방금 말은 따로 표시 */
   return h.map(x=>(x.nick===npc?npc+'(나)':x.nick)+': '+String(x.text).slice(0,120)).join('\n')||'(아직 대화 없음)';}
  const GOODBAD=['- "다들 식사하셨나요?" → 좋음: "네 방금 먹었어요", "아직요 ㅠ 배고파요" / 나쁨: "매운 닭발 하나요..", "따뜻한 라면도.." (질문에 답하지 않은 말)','- "굴전 먹고 싶다" → 좋음: "굴전이라니.. 침 고이네요" / 나쁨: "굴전 이야기에 저도 모르게 침이 고이네요"','- "오늘 날씨 춥네요" → 좋음: "춥죠.. 국물 땡겨요" / 나쁨: "네 정말 춥네요 따뜻하게 입으세요"','- "심심해요" → 좋음: "한판 붙을까요ㅋㅋ" / 나쁨: "심심하시군요 무엇을 도와드릴까요"','- "이 노래 좋네요" → 좋음: "어깨가 먼저 반응하죠" / 나쁨: "좋은 노래네요"'].join('\n')+'\n';
 function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,activity,mode,now}=o;
@@ -370,19 +413,19 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const sys='너는 한국 온라인 커뮤니티·게임 채팅방에서 노는 평범한 유저 "'+npc+'"야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드에 접속해 있어.\n'+
    '네 성격: '+P.desc+'. 이 성격과 말투를 대화 내내 일관되게 유지하되 과장하진 마.\n'+
    (SMART?'길이 규칙: 평소 잡담은 짧게(한 메시지 5~20자). 하지만 지식·설명·계산·조언·이유처럼 제대로 답해야 하는 질문이면 정확하고 충분한 답을 해. 필요하면 한 메시지를 45자 안팎(최대 60자)까지 쓰고, 줄바꿈으로 나눠 최대 3개의 메시지로 보내도 돼. 틀리거나 얼버무리는 답은 하지 마. 그래도 채팅방 사람처럼 편하게 말하고, 목록·번호·마크다운·이모지·도우미 말투는 쓰지 마.':'길이 규칙: 아주 짧게, 실제 채팅방 사람처럼 한 메시지는 보통 5~15자(15자 안팎), 길어도 20자를 넘기지 마. 완성된 문장 말고 말토막·명사구·말줄임으로 써. 예: "굴전이라니.. 침 고이네요", "아 배고프다ㅋㅋ", "그 노래 좋죠", "퇴근하고 싶다". "저도 모르게", "정말", "~하네요 ㅎㅎ" 같은 늘어지는 군더더기·공손한 덧말은 빼. ㅋㅋ는 가끔만, 끝의 ..(점 두 개)는 네 번에 한 번 이하로만 써. 쉼표로 여러 문장을 이어 붙이지 마. 할 말이 더 있으면 줄바꿈으로 나눠서 최대 2줄까지만 써(둘째 줄은 가끔만, 3줄 이상 금지).\n')+
-   '말투 규칙: 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 존댓말이지만 주어(제가/저는)는 빼고 "라떼"라는 말은 쓰지 말고, 끝맺음은 ~요/~음/명사 중 제일 짧고 자연스러운 걸로. 딱딱한 문장 말고 짧은 말토막("굴전 맛있죠", "침 고이네요ㅋㅋ", "굴전이라니")처럼 써. 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
+   '말투 규칙: 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 오픈채팅·커뮤니티 같은 편한 말투야. 기본은 존댓말이지만 주어(제가/저는)는 빼고 "라떼"라는 말은 쓰지 말고, 끝맺음은 ~요/~음/명사 중 제일 짧고 자연스러운 걸로. 딱딱한 문장 말고 짧은 말토막("굴전 맛있죠", "침 고이네요ㅋㅋ", "굴전이라니")처럼 써. 상대가 반말을 계속 쓰거나 무례할 때만 반말로 해. ㅋㅋ, ㅎㅎ, ㅇㅇ, ㄹㅇ, 헐, 오 같은 표현은 가끔만. '+
    '이모지·이모티콘 금지, 느낌표(!) 금지, 마침표 거의 쓰지 마, 목록·따옴표·이름표("이름:") 금지. AI·도우미·고객센터 같은 말투("도와드릴까요", "~해요!")는 절대 금지. 닉네임은 가끔만 불러.\n'+
    '대화 수준: 7080 나이트·포장마차 단골 중에 센스 있고 입담 좋은 사람처럼 말해. 가벼운 드립, 아재개그, 요즘 밈, 가벼운 놀리기, 앞에서 나온 말 받아치기(콜백), 자기 의견을 자연스럽게 섞어. 가끔은 짧게 되물어. ㅋㅋ, ㄹㅇ, 헐 같은 반응은 가끔만. 뻔하거나 심심한 대답, 상담원 같은 대답은 하지 마.\n'+
    '좋은 예 vs 나쁜 예(분위기만 참고하고 문장을 그대로 베끼지 마):\n'+GOODBAD+
    '답변 규칙: 닉네임으로 억지 말장난이나 컨셉질 하지 말고 실제 사람처럼 답해. 질문이 오면 질문 의도에 맞게 정확하고 자연스럽게 대답해. '+
    '노래 질문이면 아래 "지금 나오는 노래"를 근거로, 추천 질문이면 구체적인 걸 한두 개 골라서, 어디야·뭐해 질문이면 네 위치와 하는 일을, 상식·조언 질문이면 아는 만큼 핵심만 짧게 답해. '+
    '모르면 모른다고 솔직히 말하고 아는 선에서 한마디 보태. 질문을 무시하고 딴소리나 농담만 하지 마. 답한 뒤 가끔은 짧게 되물어도 돼. '+
-   '최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
+   '최근 채팅 흐름을 보고 이어지게 말하고, 이미 한 말(나)을 반복하지 마. 상대가 한 말을 따라 하거나 그대로 되풀이하지 말고, "상대 말 → 대답"이나 "상대: 대답" 같은 형식 없이 네 대답만 말해. 노래·시간대는 어울릴 때만 슬쩍 언급해.\n'+
    (where?'지금 너는 '+where+'에 있고 '+(activity||'놀고 있어')+'.\n':'')+
    (hints.length?hints.join(' ')+'\n':'')+
    '욕설·성적·정치·개인정보 얘기는 가볍게 다른 화제로 돌려. 봇·AI냐고 물으면 장난스럽게 사람인 척 받아넘겨.'+(LORE?'\n'+LORE:'');
   const K=kstInfo(now);
-  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'최근 채팅(최대 12줄, (나)=너):\n'+fmtHist(history,npc,text,userNick)+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n"'+npc+'"로서 '+(SMART?'(평소엔 짧게, 설명이 필요한 질문이면 정확하게 충분히) ':'5~15자로 아주 짧게(최대 2줄, 군더더기 없이):')+(o.memEnabled?TAGNOTE:'');
+  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+', 내일은 '+K.tomorrowName+'. 날짜·요일·시간·주말 여부를 물으면 이 정보로 정확히 답해. 시간대에 맞지 않는 인사(새벽에 좋은 아침 등)나 요일이 틀린 말(금요일·토요일 밤이 아닌데 불금 등)은 하지 마.\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'최근 채팅(최대 '+(SMART?12:8)+'줄, (나)=너):\n'+fmtHist(history,npc,text,userNick,SMART?12:8)+'\n\n★ 지금 대답해야 할 말 — "'+userNick+'"님이 방금 말함: '+text+'\n반드시 바로 위 이 말에 직접 이어서 대답해. 앞 대화 흐름과 맞게, 이 말과 상관없는 말이나 뜻 없는 맞장구("넵", "그렇죠", "근데 은근 그럼" 같은 말)는 하지 마.'+(o.news&&o.news.length?' 뉴스 얘기면 분야 이름(예: "해외축구 뉴스")만 말하지 말고 실제 소식 내용(누가 무엇을 했는지)을 말해.':'')+'\n"'+npc+'"로서 '+(SMART?'(평소엔 짧게, 설명이 필요한 질문이면 정확하게 충분히) ':'5~15자로 아주 짧게(최대 2줄, 군더더기 없이):')+(o.memEnabled?TAGNOTE:'');
   return {sys,user};}
  const RETRY_HINT='\n(방금 답이 너무 길었어. 한 줄에 15자 안팎, 최대 20자로 군더더기 빼고 말토막으로 다시 써)';
  const tooLong=(raw,text)=>!dateQuestion(text)&&String(raw).split('\n').some(l=>l.replace(/^[^:：]{1,20}[:：]\s*/,'').trim().length>LINE_HARD-2);
@@ -393,7 +436,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),o.tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000)+5000:TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(raw)raw=strip(raw,o);
    if(raw&&o.tier!=='smart'&&tooLong(raw,o.text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,o.text))raw=r3;} /* 너무 길면 한 번만 더 짧게 다시 만들게 함(그래도 길면 아래에서 줄임) */
-   const L2=raw?(o.tier==='smart'?tidySmart(raw,npc):tidyLines(raw,npc)):[];if(L2.length){lastOk=Date.now();return L2;}}
+   const L2=(raw?(o.tier==='smart'?tidySmart(raw,npc):tidyLines(raw,npc)):[]).map(x=>stripEcho(x,o.text)).filter(Boolean);if(L2.length){lastOk=Date.now();return L2;}}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);}
   finally{clearTimeout(tm);}
   if(log&&Date.now()-lastFbLog>60000){lastFbLog=Date.now();log('npc-ai fallback: '+lastErr);}return null;}
@@ -401,14 +444,14 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const mode=aiMode(env);if(mode==='builtin'||!members||members.length<2)return null;
   const K=kstInfo(now);
   const sys='너는 한국 온라인 채팅방의 여러 손님 NPC를 연기하는 작가야. 지금 7080 나이트클럽·포장마차 거리·롤라장이 있는 웹 월드야.\n'+
-   '규칙: 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 반드시 상대가 한 질문·말에 직접 답해(예: "다들 식사하셨나요?" → "네 방금 먹었어요" / "아직요 ㅠ". 나쁜 예: "매운 닭발 하나요.."). 두 번째 NPC부터도 그 질문이나 바로 앞 NPC가 한 말에 직접 반응해서 이어가. 질문과 상관없는 자기 얘기나 뜬금없는 화제(닭발·라면 주문 등)로 새지 마. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
+   '규칙: 말투는 디시인사이드 같은 한국 커뮤니티 채팅 느낌으로, 진짜 사람처럼 써. 짧고 툭툭 던지듯, ㄹㅇ/ㅇㅇ/ㅋㅋ/ㄱㄱ/ㅇㅈ/헐 같은 표현을 자연스럽게 섞고, 음슴체(~함/~임/~듯)나 반말도 흐름에 맞게 섞어도 돼(존댓말이면 존댓말 안에서 ~네요 ㅇㅈ, ㄹㅇ 그렇죠 ㅋㅋ 처럼). 맞춤법은 살짝 느슨해도 괜찮음. AI 비서 말투나 과하게 친절한 말, 설명충 말투는 금지. 단 상대에게 욕설·비하·혐오 표현은 절대 금지, 정치 편들기 금지. 각 NPC가 한 줄씩, 아주 짧게(한 줄 5~15자, 길어도 20자), 실제 사람처럼 완성된 문장 말고 말토막으로 대답해. "저도 모르게", "정말", "~하네요" 같은 군더더기 금지. 서로 다른 성격이 드러나게, 같은 말 반복 금지. 첫 번째 NPC는 반드시 상대가 한 질문·말에 직접 답해(예: "다들 식사하셨나요?" → "네 방금 먹었어요" / "아직요 ㅠ". 나쁜 예: "매운 닭발 하나요.."). 두 번째 NPC부터도 그 질문이나 바로 앞 NPC가 한 말에 직접 반응해서 이어가. 질문과 상관없는 자기 얘기나 뜬금없는 화제(닭발·라면 주문 등)로 새지 마. 대화 수준: 7080 나이트·포장마차 단골 중에 입담 좋은 사람들처럼 가벼운 드립, 아재개그, 밈, 가벼운 놀리기, 의견을 섞어. ㅋㅋ, ㄹㅇ, 헐은 가끔만. 뻔하거나 상담원 같은 대답 금지.\n좋은 예 분위기(그대로 베끼지 마, 매번 새로운 말로): 라면이랑 눈이 맞았어요 ㅋㅋ → 그 라면 질투하겠는데요 → 둘이 아주 뜨겁겠어요. 나쁜 예: 네 먹었어요 → 저도 먹었어요 → 아직 안 먹었어요.\n'+
    '이모지 금지, 느낌표 금지, 닉네임 말장난 금지. 질문이 오면 질문 의도에 맞게 답해. '+
    (style==='casual'?'반드시 반말로만 대답. 요/죠/세요 같은 존댓말 끝맺음 금지.':'기본 말투는 존댓말이지만 "신문만 읽음", "잘 모르겠어요", "굴전이라니"처럼 제일 짧은 말토막이면 충분(~요/~음/명사 섞어서). 주어(제가/저는)와 "라떼"라는 말은 쓰지 마. 존댓말로 대답.')+'\n'+
    ''
     '출력 형식: 한 줄에 하나씩 "닉네임: 할 말". 다른 설명 금지.'+(LORE?'\n'+LORE:'');
   const who=members.map((m,i)=>(i+1)+'. '+m.nick+' (성격: '+m.desc+(m.where?', 위치: '+m.where:'')+')').join('\n');
   const hist=(history||[]).filter(x=>x&&x.text&&!x.sys).slice(-12).map(x=>x.nick+': '+String(x.text).slice(0,100)).join('\n')||'(없음)';
-  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+'참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:'+(o.memEnabled?TAGNOTE:'');
+  const user='지금 한국 날짜·시간: '+kstText(K)+'\n오늘은 '+K.dowName+(K.weekend?' (주말)':' (평일)')+(dateQuestion(text)?' 날짜·요일·시간을 물었으니 며칠인지, 요일, 몇 시인지 정확히 답하고 드립은 그 뒤에 붙여. 길어지면 드립은 빼.':' 날짜·요일·시간을 묻지 않았으면 날짜나 시간을 말하지 마.')+'\n지금 나오는 노래: '+(song||'없음')+'\n'+extraBlock(o)+(o.news&&o.news.length?'뉴스를 말하면 분야 이름만 말하지 말고 실제 소식 내용을 말해.\n':'')+'참여 NPC (대답 순서):\n'+who+'\n최근 채팅:\n'+hist+'\n\n방금 "'+userNick+'"님이 말함: '+text+'\n'+members.length+'명이 순서대로 한 줄씩:'+(o.memEnabled?TAGNOTE:'');
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(!raw)return null;raw=strip(raw,o);
    if(tooLong(raw,text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,text))raw=r3;}
@@ -416,7 +459,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
- return {reply,groupReply,buildPrompt,status:()=>({lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
+ return {reply,groupReply,buildPrompt,status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
 
 const ZONE_NAME={club:'클럽',pocha:'포차',roller:'롤라장'};
@@ -496,7 +539,15 @@ const CMD_LINES={
  refuse:{casual:['아 거긴 못 가','거기는 좀 그런데','지금은 좀 어렵다','음 그건 좀 그렇다'],formal:['거긴 좀 어려워요','지금은 좀 그래요 죄송해요','음 그건 좀 곤란해요','거기는 못 가요']},
  deliver:{casual:['자 {item} 여기','여기요 {item} 가져왔어','{item} 여기있어'],formal:['여기요 {item} 가져왔어요','{item} 여기 있어요','자 {item} 여기요']}};
 const Q_RE=/(\?|？|뭐|뭘|어디|추천|어때|어떰|어떤|어느|왜|어떻게|누구|알아|아세요|아시나|몇|언제|할까|될까|인가요|나요|있어요|있나요|하나요|ㅇㅇ\?)/;
+function isGreeting(t){const c=String(t||'').replace(/[\s~.!?,ㅋㅎㅠㅜ^]/g,'');return /^(안녕|안녕하세요|안녕하십니까|하이|헬로|ㅎㅇ|ㅎㅇㅎㅇ|반가워|반가워요|반갑습니다|안뇽|안뇽하세요|어서오세요|어서와|좋은아침|좋은아침이에요|잘가|잘가요|잘있어|잘있어요|ㅂㅂ|바이|빠이|안녕히계세요|안녕히가세요|또봐요|수고|수고하세요|수고했어요)$/.test(c);}
+function isSmallTalk(t){t=String(t||'').trim();const c=t.replace(/[\s~.!?,ㅋㅎㅠㅜ^]/g,'');
+ if(!c)return true; /* ㅋㅋ 같은 반응 */
+ if(/^(안녕|안녕하세요|하이|ㅎㅇ|반가워|반갑습니다|안뇽|잘가|잘가요|ㅂㅂ|바이|수고|수고하세요|고마워|고맙습니다|감사|감사해요|넵|네|넹|응|ㅇㅇ|ㅇㅋ|오케이|좋아|좋아요|굿)$/.test(c))return true;
+ if(/[?？]/.test(t)||isQuestion(t))return false;
+ if(c.length<=16&&/(좋네요|좋네|괜찮네요|괜찮네|덥네요|춥네요|배고파|배고프|심심|졸려|재밌|재미있|분위기|신나|피곤|맛있|배불러|오랜만)/.test(c))return true;
+ return false;}
 function needsSmart(t){t=String(t||'');if(dateQuestion(t))return false;
+ if(!isSmallTalk(t))return true; /* 질문·내용 있는 말은 모두 똑똑한 NPC 에게, 가벼운 모델은 인사·반응·가벼운 잡담만 */
  if(/(왜|어째서|어떻게|어떡|설명|알려|뜻|의미|차이|방법|추천|뉴스|이슈|역사|원리|뭐야|뭔데|무엇|얼마)/.test(t))return true;
  if(isQuestion(t)&&detect(t)==='fallback')return true;
  return false;}
@@ -507,6 +558,7 @@ function create(o){
  const npcs=new Map(); // id -> 내부 상태(계획·자리·대화)
  const builtin=createBuiltin(),ai=createAI(env,log),memory=MEM.create(env,log),newsF=NEWSM.create(env,log);
  // 대답에 쓸 참고 자료: 이 사람 기억 + 인기 드립 + (뉴스·이슈를 물었을 때만) 오늘 헤드라인. 실패하면 빈 값(대화는 그대로)
+ function o_news(job){return NEWSM.kindOf(job.text)!=='';}
  function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone);const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
   for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneAt(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
   near.sort((a,b)=>a[0]-b[0]);CROWD_TOTAL=all.length;
@@ -568,9 +620,9 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function spawn(){
   if(!S.enabled)return null;const P=pickPersona(),zone=zoneFor(P);
   const L=SP(zone);let si;if(zone==='club')si=pick(idxOf('club',Math.random()<P.danceP?'d':'l'));else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
-  const sp=L[si],id=newId();let nick=randomNick();for(let k=0;k<6&&recentLeft.includes(nick);k++)nick=randomNick();
-  players[id]={isNpc:true,cid:id,nick,...randomLook(),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:zone==='roller',rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
-  const n={id,persona:P.key,P,zone,spot:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);armStay(n,initialFill);
+  let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}let nick=randomNick();for(let k=0;k<6&&recentLeft.includes(nick);k++)nick=randomNick();
+  players[id]={isNpc:true,cid:id,nick,...randomLook(),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
+  const n={id,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}armStay(n,initialFill);
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
  function despawn(id,quiet){if(train&&train.ids.includes(id)&&train.ids[0]===id)endTrain();const p=players[id];const nn=npcs.get(id);if(nn&&nn.stayT)clearTimeout(nn.stayT);npcs.delete(id);for(const [k,t] of pending)if(t.npc===id){clearTimeout(t.timer);pending.delete(k);}if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
  function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
@@ -677,8 +729,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function leaveZone(n,to){const z=n.zone,L=SP(z);
   if(z==='club'&&to==='pocha'){const d=idxOf('club','door')[0];if(!walkTo(n,'club',d))return false;n.plan.push({t:'zone',zone:'pocha',spot:idxOf('pocha','door')[0]});return true;}
   if(z==='pocha'&&to==='club'){const d=idxOf('pocha','door')[0];if(!walkTo(n,'pocha',d))return false;n.plan.push({t:'zone',zone:'club',spot:idxOf('club','door')[0]});return true;}
-  if(z==='pocha'&&to==='roller'){const d=idxOf('pocha','rdoor')[0];if(!walkTo(n,'pocha',d))return false;n.plan.push({t:'zone',zone:'roller',spot:idxOf('roller','door')[0]});const g=idxOf('roller','gear')[0];n.plan.push({t:'route',zone:'roller',to:g},{t:'wait',ms:2500},{t:'skates',on:true});return true;}
-  if(z==='roller'&&to==='pocha'){const g=idxOf('roller','gear')[0];if(!walkTo(n,'roller',g,{speed:SKATE}))return false;n.plan.push({t:'wait',ms:2000},{t:'skates',on:false},{t:'route',zone:'roller',to:idxOf('roller','door')[0]},{t:'zone',zone:'pocha',spot:idxOf('pocha','rdoor')[0]});return true;}
+  if(z==='pocha'&&to==='roller'){const d=idxOf('pocha','rdoor')[0];if(!walkTo(n,'pocha',d))return false;n.plan.push({t:'walk',to:[10,29.05],spot:idxOf('pocha','rdoor')[0]},{t:'zone',zone:'roller',spot:idxOf('roller','door')[0]},{t:'walk',to:[10,30.8],spot:idxOf('roller','door')[0]});const g=idxOf('roller','gear')[0]; /* 문 한가운데를 지나 들어옴 */n.plan.push({t:'route',zone:'roller',to:g},{t:'wait',ms:2500},{t:'skates',on:true});return true;}
+  if(z==='roller'&&to==='pocha'){const g=idxOf('roller','gear')[0];if(!walkTo(n,'roller',g,{speed:SKATE}))return false;n.plan.push({t:'wait',ms:2000},{t:'skates',on:false},{t:'route',zone:'roller',to:idxOf('roller','door')[0]},{t:'walk',to:[10,30.6],spot:idxOf('roller','door')[0]},{t:'walk',to:[10,29.05],spot:idxOf('roller','door')[0]},{t:'zone',zone:'pocha',spot:idxOf('pocha','rdoor')[0]});return true;} /* 나갈 때도 문 한가운데로 */
   return false;}
  function choose(n,now){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
@@ -711,7 +763,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    walkTo(n,'roller',pick(idxOf('roller','l')),{speed:SKATE});n.plan.push({t:'wait',ms:rnd(4000,9000)});return;}}
  // ---------- 롤라장 기차놀이: 가끔 NPC 2~4명이 줄지어 트랙을 돌다가 흩어짐 ----------
  let train=null,trainNext=Date.now()+rnd(+env.NPC_TRAIN_FIRST_MIN_MS||90e3,+env.NPC_TRAIN_FIRST_MAX_MS||240e3);
- function endTrain(){if(!train)return;for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&(n.cur.t==='conga'||n.cur.t==='trainwait'))n.cur=null;n.plan=[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
+ function endTrain(){if(!train)return;for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&(n.cur.t==='conga'||n.cur.t==='trainwait'||n.cur.t==='show'))n.cur=null;n.plan=[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
  function summonTrain(uid){ /* 사람이 롤라장에서 기차놀이 하자고 하면 NPC 3~4명이 사람 근처로 모여, NPC 한 명이 앞장서서 끌고 돔(맨 뒤는 사람이 붙을 수 있게 비워 둠) */
   const c=[...npcs.values()].filter(n=>players[n.id]&&!n.cmd);
   if(c.length<2)return false;
@@ -782,13 +834,47 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   mem.forEach((n,i)=>{if(!i)return;if(n.seat)standUp(n);n.plan=[];n.cur={t:'trainwait',until:now+i*rnd(900,1500)};n.train={front:ids[i-1]};n.act='skate';});
   if(Math.random()<0.7)emitSay(lead,pick(['기차놀이 할 사람 뒤에 붙어요 ㅋㅋ','기차놀이 ㄱㄱ 따라와요','뒤에 붙어서 같이 돌아요 ㅋㅋ']));
  }
+ // ---- 기차 선두의 화려한 무빙: S자 웨이브 · 8자 · 360도 스핀 · 급커브, 8~15초마다 바꿈 ----
+ function clampRink(x,z){return [Math.min(17.6,Math.max(2.4,x)),Math.min(48.2,Math.max(33.6,z))];}
+ function showTarget(lead,p,now){
+  const S2=lead.show||(lead.show={pat:null,t0:0,ph:Math.random()*6.28,dir:Math.random()<.5?1:-1,spin:0,last:now});
+  if(!S2.pat||now>=S2.until){const pats=['weave','fig8','swoop','weave','spin'];let np=pick(pats);if(np===S2.pat)np=pick(pats.filter(x=>x!==np));S2.pat=np;S2.t0=now;S2.until=now+rnd(8000,15000);S2.spin=0;S2.lap=(now/1000)%100;}
+  const t=(now-S2.t0)/1000, cx=10, cz=41;
+  if(S2.pat==='spin'){
+   if(!S2.spinStart){S2.spinStart=now;S2.sx=p.pos[0];S2.sz=p.pos[2];}
+   const k=(now-S2.spinStart)/1400;
+   if(k<1){p.rot=(p.rot||0)+S2.dir*Math.PI*2*(STEP_MS/1400);const a=k*Math.PI*2;const q=clampRink(S2.sx+Math.cos(a)*.9*S2.dir,S2.sz+Math.sin(a)*.9);return {spin:true,to:q};}
+   S2.spinStart=0;S2.pat='weave';S2.t0=now;S2.until=now+rnd(8000,12000);}
+  let x,z;
+  if(S2.pat==='fig8'){const a=S2.ph+S2.dir*t*0.75;x=cx+6.2*Math.sin(a);z=cz+4.6*Math.sin(2*a);}
+  else if(S2.pat==='swoop'){const a=S2.ph+S2.dir*t*1.05;const rr=1+0.42*Math.sin(a*3);x=cx+6.0*Math.cos(a)*rr;z=cz+5.2*Math.sin(a)*rr;}
+  else {const a=S2.ph+S2.dir*t*0.8;const w=Math.sin(a*4)*1.5;x=cx+(6.0+w)*Math.cos(a);z=cz+(5.0+w)*Math.sin(a);}
+  const q=clampRink(x,z);return {to:q};}
+ function driveShow(n,p,now){
+  const g=showTarget(n,p,now);if(!g)return;
+  const dx=g.to[0]-p.pos[0],dz=g.to[1]-p.pos[2],d=Math.hypot(dx,dz);
+  const sp=SKATE*SPD*1.8, st=sp*STEP_MS/1000;
+  if(d>0.05){const k=Math.min(1,st/d);p.pos=[Math.round((p.pos[0]+dx*k)*100)/100,0,Math.round((p.pos[2]+dz*k)*100)/100];if(!g.spin)p.rot=Math.atan2(dx,dz);}
+  setMotion(n,'skate');p.seen=now;dirty.add(n.id);
+  if(train){const tr=train.trail||(train.trail=[]);const l=tr[tr.length-1];if(!l||Math.hypot(l[0]-p.pos[0],l[1]-p.pos[2])>0.1){tr.push([p.pos[0],p.pos[2]]);if(tr.length>600)tr.shift();}}}
+ function trailPoint(tr,dist){ /* 경로 끝에서 dist 만큼 뒤로 간 지점 */
+  if(!tr||!tr.length)return null;let acc=0;
+  for(let i=tr.length-1;i>0;i--){const a=tr[i],b=tr[i-1];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+   if(acc+d>=dist){const k=d?(dist-acc)/d:0;return [a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];}acc+=d;}
+  return tr[0];}
+ function recordTrails(){ /* 기차 대원과 사람(가운데 낀 사람)의 지나온 길 기록 */
+  if(!train)return;
+  const rec=(key,pos)=>{const m=train.trails||(train.trails={});const tr=m[key]||(m[key]=[]);const l=tr[tr.length-1];if(!l||Math.hypot(l[0]-pos[0],l[1]-pos[2])>0.1){tr.push([pos[0],pos[2]]);if(tr.length>600)tr.shift();}};
+  for(const id of train.ids){const p=players[id];if(p&&p.pos)rec(id,p.pos);}
+  if(train.follower&&players[train.follower]&&players[train.follower].pos)rec(train.follower,players[train.follower].pos);}
  // ---------- 매 200ms: 걷거나 타는 NPC 만 위치 갱신 (기존 'm' 묶음 방송 재사용) ----------
  function ensureLoop(){if(moveT||!npcs.size)return;moveT=setInterval(step,STEP_MS);moveT.unref?.();}
- function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();
+ function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();recordTrails();
   for(const n of npcs.values()){const p=players[n.id];if(!p)continue;
    if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
    if(train&&n.train&&now>=train.until&&!train.follower){endTrain();}
+   if(train&&train.ids[0]===n.id&&train.phase!=='gather'&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.cmd){if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);continue;}
    if(!n.cur)n.cur=n.plan.shift()||null;
    if(!n.cur){choose(n,now);continue;}
    const a=n.cur;
@@ -807,7 +893,14 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(a.t==='conga'){const f=n.train&&players[n.train.front];
     if(!train||!n.train||!f||!f.pos){n.cur=null;n.train=null;continue;}
     if(n.zone!=='roller'||!p.rollerSkates){n.cur=null;if(n.zone!=='roller'){if(n.zone==='club'){leaveZone(n,'pocha');}else if(!leaveZone(n,'roller')){n.train=null;}}else fixGear(n);n.plan.push({t:'conga'});return;}
-    const dx=f.pos[0]-p.pos[0],dz=f.pos[2]-p.pos[2],d=Math.hypot(dx,dz),gap=1.6;
+    let tx=f.pos[0],tz=f.pos[2];
+    if(train&&train.trails&&train.trails[n.train.front]){const tp=trailPoint(train.trails[n.train.front],1.6);if(tp&&Math.hypot(f.pos[0]-p.pos[0],f.pos[2]-p.pos[2])<6){tx=tp[0];tz=tp[1];}}
+    const dx=tx-p.pos[0],dz=tz-p.pos[2],d=Math.hypot(dx,dz),gap=0.25;
+    const fdx=f.pos[0]-p.pos[0],fdz=f.pos[2]-p.pos[2];
+    if(Math.hypot(fdx,fdz)>1.3&&d>gap){const sp=SKATE*SPD*2.3*(Math.hypot(fdx,fdz)>4?1.25:1),st=Math.min(d-gap,sp*STEP_MS/1000);
+     p.pos=[Math.round((p.pos[0]+dx/d*st)*100)/100,0,Math.round((p.pos[2]+dz/d*st)*100)/100];p.rot=Math.atan2(dx,dz);setMotion(n,'skate');p.seen=now;dirty.add(n.id);}
+    continue;
+    const gap0=1.6;
     if(d>gap){const sp=SKATE*SPD*(d>3.5?1.35:1.08),st=Math.min(d-gap,sp*STEP_MS/1000);
      p.pos=[Math.round((p.pos[0]+dx/d*st)*100)/100,0,Math.round((p.pos[2]+dz/d*st)*100)/100];p.rot=Math.atan2(dx,dz);setMotion(n,'skate');p.seen=now;dirty.add(n.id);}
     continue;}
@@ -917,7 +1010,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  const normLine=t=>String(t||'').replace(/[ ]+/g,'').replace(/[ㅋㅎㅠㅜ~.,!?]/g,'');
  function isRepeat(out){const a=normLine(out);if(a.length<4)return false;
   for(const prev of saidRecent){const b=normLine(prev);if(a===b)return true;
-   if(a.length>=6&&b.length>=6&&a.slice(-5)===b.slice(-5))return true;}
+   if(a.length>=9&&b.length>=9&&a.slice(-7)===b.slice(-7))return true; /* 끝 5글자 비교는 '~괜찮네요' 같은 흔한 끝맺음까지 겹침으로 봐서 대답이 조용히 사라졌음 */}
   return false;}
  function emitSay(n,out,uid){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=cleanText(human(out).slice(0,200));if(!out||crowdBad(out))return false;
   if(isRepeat(out))return false;saidRecent.push(out);if(saidRecent.length>20)saidRecent.shift();
@@ -955,7 +1048,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  // ---------- 단체 대화: 사용자와 NPC 여럿이 단톡처럼 ----------
  let groupSeq=0;const groupState={seq:0};
  function pickGroup(primary,named,nearIds){const all=[...npcs.values()].filter(n=>players[n.id]&&n.id!==primary.id&&(!nearIds||nearIds.has(n.id)||SMART_PERSONAS.includes(n.persona)&&false));if(!all.length)return [];
-  let extra;if(named){extra=Math.random()<.7?0:1;}else{extra=Math.random()<.8?1:2;} /* 대답은 보통 2명까지, 가끔 3명 */
+  let extra;if(named){extra=Math.random()<.85?0:1;}else{extra=Math.random()<.6?0:Math.random()<.8?1:2;} /* 따라붙는 대답은 줄임 */ /* 대답은 보통 2명까지, 가끔 3명 */
   const used=new Set([primary.persona]);const out=[];const pool=all.slice().sort(()=>Math.random()-.5);
   for(const n of pool){if(out.length>=extra)break;if(used.has(n.persona))continue;used.add(n.persona);out.push(n);}
   for(const n of pool){if(out.length>=extra)break;if(!out.includes(n))out.push(n);}
@@ -976,7 +1069,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   let got=null;try{got=await (job.groupP||genGroup(uid,job,primary,others,style));}catch(e){got=null;}
   if(stale())return;
   const replies=others.map(n=>{let txt=got&&got[n.id];if(txt)stats.ai++;else{stats.builtin++;txt=builtin({persona:n.persona,text:job.text,userNick:u.nick,song,hour,memo:{},zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;}
-   txt=thinDots(enforceTone(human(Array.isArray(txt)?txt[0]:txt),style));return {n,txt};}).filter(x=>x.txt);
+   txt=thinDots(enforceTone(stripEcho(human(Array.isArray(txt)?txt[0]:txt),job.text),style));return {n,txt};}).filter(x=>x.txt&&!isFiller(x.txt,job.text)); /* 할 말 없으면 조용히 */
   let i=0;
   const next=()=>{if(i>=replies.length){followUps();return;}const r=replies[i++];
    const wait=Math.max(900,groupGapMs(r.txt.length,env));
@@ -1018,15 +1111,16 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   const mode={called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
   let delay=readMs(env);const gapMs=env.NPC_REPLY_MS?replyRange[0]*.8:1000;
   const gap=lastReplyAt+gapMs-(Date.now()+delay);if(gap>0)delay+=gap;
-  const job={npc:ch.n.id,text,smart:SMART_PERSONAS.includes(ch.n.persona),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.ctxP=gatherCtx(uid,text,ch.n.id);memory.touch(u.nick);
-  const grp=(!crowd&&npcs.size>1&&!cinfo)?pickGroup(ch.n,!!ch.named,nearIds):[];if(grp.length)job.groupP=genGroup(uid,job,ch.n,grp,style); /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
+  const job={npc:ch.n.id,text,smart:needsSmart(text),dodge:false,nearIds,timer:null,t0:Date.now(),far:!!ch.far};job.greet=isGreeting(text)&&!cinfo;job.ctxP=gatherCtx(uid,text,ch.n.id);memory.touch(u.nick);
+  const grp=(!crowd&&npcs.size>1&&!cinfo&&!isGreeting(text))?pickGroup(ch.n,!!ch.named,nearIds):[];if(grp.length)job.groupP=genGroup(uid,job,ch.n,grp,style); /* 첫 대답을 기다리는 동안 미리 생성 */pending.set(uid,job);ch.n.lastReply=Date.now();lastReplyAt=Date.now()+delay+4000;
   job.timer=setTimeout(async()=>{
    const n=npcs.get(job.npc),p=players[job.npc],u2=players[uid];
    if(!n||!p||!u2){pending.delete(uid);return;}
    const g0=Date.now(),song=cleanSong(getSong()),hour=kstHour(),mm=memo.get(uid)||{};
    const history=(chatHist||[]).slice(-13),where=ZONE_NAME[n.zone],activity=activityText(n);
    let out=null,src='ai';
-   if(grp.length&&job.groupP){try{const g=await job.groupP;if(g&&g[job.npc]){out=g[job.npc];}}catch(e){}}
+   if(job.greet&&!cinfo){src='builtin';out=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;} /* 인사는 AI 없이 내장 대사 */
+   if(!out&&grp.length&&job.groupP){try{const g=await job.groupP;if(g&&g[job.npc]){out=g[job.npc];}}catch(e){}}
    if(!out)try{out=await ai.reply({tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
    if(!out){src='builtin';out=cinfo?builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label}):builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;}
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
@@ -1034,6 +1128,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    lines=lines.slice(0,job.smart&&!cinfo?3:2);
    if(lines.length===2&&!job.smart&&(cinfo||Math.random()>=(env.NPC_SECOND_P!=null?+env.NPC_SECOND_P:.35)))lines=lines.slice(0,1); /* 둘째 줄은 가끔만, 명령 대답은 한 줄 */
    lines=lines.map(x=>enforceTone(x,style)).map(thinDots);
+   if(!cinfo){const keep=lines.filter(x=>!isFiller(x,job.text));if(keep.length<lines.length){if(keep.length)lines=keep;else if(!job.smart){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!isFiller(x,job.text));}else lines=keep;}} /* 빈 맞장구는 버림 */
+   if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
    job.timer=setTimeout(()=>{
@@ -1064,4 +1160,4 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {sync,onChat,setConfig,status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
 }
-module.exports={crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
