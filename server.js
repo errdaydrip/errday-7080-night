@@ -302,7 +302,7 @@ const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k
  canOrder:tb=>{if(!tables[tb]||!/^[YR]/.test(tb))return false;const w=albaWorkers[tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
  order:(id,nick,tb,kind)=>{if(!npcTable.canOrder(tb)||!npcTable.menu(tb).includes(kind))return false;const venue=tb[0]==='R'?'roller':'pocha',w=albaWorkers[venue];w.queue.push({id:++albaSeq,by:id,nick,table:tb,kind});if(venue==='pocha')io.emit('albaQueue',w.queue.length);albaNext(venue);return true;},
  consume:(id,tb,kind,use)=>{if(!tables[tb]||!tables[tb].items.some(i=>i&&i.k===kind))return false;if(use&&!useItem(tb,kind))return false;if(FOODS.includes(kind))io.emit('eat',{id,kind});else io.emit('drink',{id,type:kind});return true;}};
-npc=require('./npc').create({io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
+npc=require('./npc').create({io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
 if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 io.on('connection',s=>{
  rollerSocial.attach(s);

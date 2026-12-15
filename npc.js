@@ -228,6 +228,14 @@ function clipLine(x){x=String(x||'').trim();if(x.length<=LINE_MAX)return x;
  if(cut<0){const c=head.lastIndexOf(',');if(c>=8)cut=c;}
  return (cut>0?x.slice(0,cut):x.slice(0,LINE_MAX)).replace(/[,\s]+$/,'').trim();}
 // 실제 채팅처럼 짧게: 줄바꿈·문장 끝·쉼표로 나눠 한 줄씩 다듬고, 최대 2줄만 남김
+function echoLike(line,userText){ /* 사람 말을 거의 그대로 따라 한 답 */
+ const norm=x=>String(x||'').replace(/[\sㅋㅎㅠㅜ~.,!?'"요]/g,'');
+ let s=norm(line).replace(/^(네|넵|응|예|아니|아니요)/,'');const u=norm(userText).replace(/(하나요|인가요|나요|까요|냐|니|나요)$/,'');
+ if(!s||u.length<3)return false;
+ if(s===u||u.includes(s)&&s.length>=3)return true;
+ const bg=x=>{const r=new Set();for(let i=0;i<x.length-1;i++)r.add(x.slice(i,i+2));return r;};
+ const A=bg(s),B=bg(u);if(!A.size)return false;let hit=0;for(const g of A)if(B.has(g))hit++;
+ return hit/A.size>=0.75;}
 function stripEcho(line,userText){ /* 가벼운 모델이 '오늘 날씨 좋네요 → 네, 맞아요'처럼 사람 말을 따라 붙이는 것 정리 */
  let s=String(line||'').trim();if(!s)return s;
  const norm=x=>String(x||'').replace(/[\sㅋㅎㅠㅜ~.,!?]/g,'');
@@ -292,8 +300,22 @@ function createAI(env,log){
  const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
  const usage={day:'',models:{},r429:{},tokens:{},groqLimits:null};
  const kstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+ function usagePct(){ /* 오늘 AI 사용량 % = 오늘 요청 수 합 / 하루 한도 합 (Groq: UTC 0시=한국 9시 초기화, Gemini: 태평양 0시=한국 17시 초기화) */
+  const now=Date.now();const gd=new Date(now).toISOString().slice(0,10);
+  const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+  if(usage.gDay!==gd){usage.gDay=gd;usage.g={};}if(usage.mDay!==pd){usage.mDay=pd;usage.m={};}
+  let used=0,cap=0,blocked=false;
+  const lim=usage.groqLim||{};const models=new Set([...Object.keys(lim),...Object.keys(usage.g||{})]);
+  for(const m of models){used+=(usage.g||{})[m]||0;cap+=+(lim[m]||100);}
+  if(!models.size)cap+=100;
+  used+=Object.values(usage.m||{}).reduce((a,b)=>a+b,0);cap+=+(env.GEMINI_DAILY_LIMIT||250);
+  const c=Date.now();for(const [k,v] of Object.entries(cool))if(v>c&&usage.r429k&&usage.r429k[k]>c)blocked=true;
+  if(geminiOff>c)blocked=true;
+  return {pct:Math.min(100,Math.round(used/Math.max(1,cap)*100)),used,cap,blocked};}
  function useRec(kind,model,status,j,hdr){const d=kstDay();if(usage.day!==d){usage.day=d;usage.models={};usage.r429={};usage.tokens={};}
-  const k=kind+':'+model;usage.models[k]=(usage.models[k]||0)+1;if(status===429)usage.r429[k]=(usage.r429[k]||0)+1;
+  const k=kind+':'+model;
+  {const gd=new Date().toISOString().slice(0,10);const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());if(usage.gDay!==gd){usage.gDay=gd;usage.g={};}if(usage.mDay!==pd){usage.mDay=pd;usage.m={};}usage.g=usage.g||{};usage.m=usage.m||{};if(kind==='groq')usage.g[model]=(usage.g[model]||0)+1;else if(kind==='gemini')usage.m[model]=(usage.m[model]||0)+1;if(status===429){usage.r429k=usage.r429k||{};usage.r429k[model]=Date.now()+120000;}}
+  if(hdr&&kind==='groq'){const lv=+hdr.get('x-ratelimit-limit-requests');if(lv>0){usage.groqLim=usage.groqLim||{};usage.groqLim[model]=lv;}}usage.models[k]=(usage.models[k]||0)+1;if(status===429)usage.r429[k]=(usage.r429[k]||0)+1;
   let tk=0;if(j){if(j.usage&&j.usage.total_tokens)tk=j.usage.total_tokens;else if(j.usageMetadata&&j.usageMetadata.totalTokenCount)tk=j.usageMetadata.totalTokenCount;}
   usage.tokens[k]=(usage.tokens[k]||0)+tk;
   if(hdr&&kind==='groq'){const g=n=>{const v=hdr.get(n);return v==null?null:v;};usage.groqLimits={at:new Date().toISOString(),model,limitRequestsDay:g('x-ratelimit-limit-requests'),remainingRequestsDay:g('x-ratelimit-remaining-requests'),limitTokensMin:g('x-ratelimit-limit-tokens'),remainingTokensMin:g('x-ratelimit-remaining-tokens')};}}
@@ -439,7 +461,9 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),o.tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000)+5000:TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(raw)raw=strip(raw,o);
    if(raw&&o.tier!=='smart'&&tooLong(raw,o.text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,o.text))raw=r3;} /* 너무 길면 한 번만 더 짧게 다시 만들게 함(그래도 길면 아래에서 줄임) */
-   const L2=(raw?(o.tier==='smart'?tidySmart(raw,npc):tidyLines(raw,npc)):[]).map(x=>stripEcho(x,o.text)).filter(Boolean);if(L2.length){lastOk=Date.now();return L2;}}
+   let L2=(raw?(o.tier==='smart'?tidySmart(raw,npc):tidyLines(raw,npc)):[]).map(x=>stripEcho(x,o.text)).filter(Boolean);
+   if(L2.length&&L2.every(x=>echoLike(x,o.text))){ /* 따라 한 답이면 한 번만 다시, 그래도 따라 하면 버림 */
+    try{const rr=await llm(sys,user+'\n(상대 말을 따라 하지 말고, 질문에 대한 실제 답이나 새로운 내용을 말해)',ac.signal,o.tier);const L3=(rr?tidyLines(strip(rr,o),npc):[]).map(x=>stripEcho(x,o.text)).filter(x=>x&&!echoLike(x,o.text));L2=L3;}catch(e){L2=[];}}if(L2.length){lastOk=Date.now();return L2;}}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);}
   finally{clearTimeout(tm);}
   if(log&&Date.now()-lastFbLog>60000){lastFbLog=Date.now();log('npc-ai fallback: '+lastErr);}return null;}
@@ -462,7 +486,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
- return {reply,groupReply,buildPrompt,usage:()=>({day:usage.day||kstDay(),calls:{...usage.models},rate429:{...usage.r429},tokens:{...usage.tokens},groqLimits:usage.groqLimits}),status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
+ return {reply,groupReply,buildPrompt,usagePct,usage:()=>({pct:usagePct(),day:usage.day||kstDay(),calls:{...usage.models},rate429:{...usage.r429},tokens:{...usage.tokens},groqLimits:usage.groqLimits}),status:()=>({geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
 
 const ZONE_NAME={club:'클럽',pocha:'포차',roller:'롤라장'};
@@ -523,14 +547,16 @@ const CMD_PICK={soju:[-0.7,21.5],beer:[-0.7,21.5],dakbal:[0.8,16.0],kkom:[0.8,16
 const CMD_DESC={come:'이리 오라고',follow:'따라오라고',fetch:'뭔가 가져다 달라고',sit:'앉으라고',dance:'춤추라고',stop:'그만하고 가라고'};
 function parseCommand(text){
  const t=String(text||'').trim();if(!t)return null;const q=/[?？]/.test(t);
- if(/(갖고\s*와|갖고\s*오|가져\s*와|가져\s*오|가져다|갖다\s*(줘|주|와)|사\s*와|사\s*오|사다\s*(줘|주|와)|시켜\s*(와|줘)|들고\s*와)/.test(t)){
+ if(/(극장|영화관|영화\s*보|오락실|아케이드)/.test(t)&&/(가자|가요|가줘|가\s*자|갈래|데려|같이|가자고|ㄱㄱ)/.test(t))return {cmd:'noplace'};
+ if(/기차\s*놀이/.test(t)&&!q)return {cmd:'train'};
+ if(/(갖고\s*와|갖고\s*오|가져\s*와|가지\s*고\s*와|가져\s*오|가져다|갖다\s*(줘|주|와)|사\s*와|사\s*오|사다\s*(줘|주|와)|시켜\s*(와|줘)|들고\s*와)/.test(t)){
   let item=null;for(const [k,re,label] of CMD_ITEMS)if(re.test(t)){item={kind:k,label,found:true};break;}
   if(!item)item={kind:'beer',label:'맥주',found:false};return {cmd:'fetch',item};}
  if(/(따라\s*와|따라\s*오|따라\s*다녀|따라\s*다니|같이\s*가자|같이\s*가요|같이\s*가줘|따라\s*가?\s*줘)/.test(t)&&!/따라\s*오지\s*마/.test(t))return {cmd:'follow'};
  if(/(그만|이제\s*됐|됐어|가\s*봐|가봐|저리\s*가|저리가|가도\s*돼|가도\s*되|돌아가|멈춰|따라오지\s*마|오지\s*마)/.test(t)&&!q)return {cmd:'stop'};
  if(/(이리\s*(와|오|좀)|와\s*봐|와봐|이쪽으로|여기로?\s*(와|오|좀)|(?<!어서\s?)오세요|와줘|와\s*주세요|좀\s*와|이리로|옆으로\s*와|옆에\s*와)/.test(t))return {cmd:'come'};
  if(/(앉아|앉으세요|앉자|앉아봐)/.test(t)&&!q)return {cmd:'sit'};
- if(/(춤\s*춰|춤\s*추[자세]|춤\s*한\s*번|춤춰|춤\s*좀)/.test(t)&&!q)return {cmd:'dance'};
+ if(/(춤\s*춰|춤\s*추[자세러]|춤\s*한\s*번|춤춰|춤\s*좀)/.test(t)&&!q)return {cmd:'dance'};
  return null;}
 const CMD_LINES={
  come:{casual:['ㅇㅋ 간다','알았어 갈게','ㅇㅇ 금방 감','가는 중','응 옆으로 갈게'],formal:['넵 갈게요','네 금방 갈게요','알겠어요 갈게요','가는 중이에요','네 옆으로 갈게요']},
@@ -540,6 +566,9 @@ const CMD_LINES={
  dance:{casual:['ㅇㅋ 한번 춰볼까','좋아 춤추러 간다','ㅋㅋ 그래 한번 추자'],formal:['네 한번 춰볼게요 ㅋㅋ','좋아요 춤추러 갈게요','넵 한번 춰볼까요']},
  stop:{casual:['ㅇㅋ 알았어','그래 이제 쉴게','응 나 놀러감'],formal:['넵 알겠어요','네 이제 쉴게요','알겠어요 놀러 갈게요']},
  refuse:{casual:['아 거긴 못 가','거기는 좀 그런데','지금은 좀 어렵다','음 그건 좀 그렇다'],formal:['거긴 좀 어려워요','지금은 좀 그래요 죄송해요','음 그건 좀 곤란해요','거기는 못 가요']},
+ train:{casual:['ㅇㅋ 롤라장에서 기다릴게','좋아 롤라장 가서 준비할게','ㅇㅇ 롤라장 가 있을게 뒤에 붙어'],formal:['넵 롤라장에서 기다릴게요','좋아요 롤라장 가서 준비할게요','네 롤라장 가 있을게요 뒤에 붙으세요']},
+ noplace:{casual:['거긴 나 안 가 ㅋㅋ 다른 데 가자','거기는 좀 그래 딴 데 가자'],formal:['거기는 제가 안 가요 ㅋㅋ 다른 데 가요','거긴 좀 그래요 다른 데 가요']},
+ playful:{casual:['에이 싫어 ㅋㅋ 나중에','지금은 좀 귀찮은데 ㅋㅋ','난 패스 ㅋㅋ'],formal:['에이 싫어요 ㅋㅋ 나중에 해요','지금은 좀 쉬고 싶어요 ㅋㅋ','저는 패스할게요 ㅋㅋ']},
  deliver:{casual:['자 {item} 여기','여기요 {item} 가져왔어','{item} 여기있어'],formal:['여기요 {item} 가져왔어요','{item} 여기 있어요','자 {item} 여기요']}};
 const Q_RE=/(\?|？|뭐|뭘|어디|추천|어때|어떰|어떤|어느|왜|어떻게|누구|알아|아세요|아시나|몇|언제|할까|될까|인가요|나요|있어요|있나요|하나요|ㅇㅇ\?)/;
 function isGreeting(t){const c=String(t||'').replace(/[\s~.!?,ㅋㅎㅠㅜ^]/g,'');return /^(안녕|안녕하세요|안녕하십니까|하이|헬로|ㅎㅇ|ㅎㅇㅎㅇ|반가워|반가워요|반갑습니다|안뇽|안뇽하세요|어서오세요|어서와|좋은아침|좋은아침이에요|잘가|잘가요|잘있어|잘있어요|ㅂㅂ|바이|빠이|안녕히계세요|안녕히가세요|또봐요|수고|수고하세요|수고했어요)$/.test(c);}
@@ -556,7 +585,7 @@ function needsSmart(t){t=String(t||'');if(dateQuestion(t))return false;
  return false;}
 function isQuestion(t){return Q_RE.test(String(t||''));}
 function create(o){
- const {io,players,dirty,onRoster=()=>{},env=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,table=null,log=()=>{}}=o;
+ const {io,players,dirty,onRoster=()=>{},getLive=()=>false,env=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,table=null,log=()=>{}}=o;
  const S={enabled:!env.NPC_OFF,target:Math.max(0,Math.min(10,env.NPC_TARGET!=null?+env.NPC_TARGET:8))};
  const npcs=new Map(); // id -> 내부 상태(계획·자리·대화)
  const builtin=createBuiltin(),ai=createAI(env,log),memory=MEM.create(env,log),newsF=NEWSM.create(env,log);
@@ -798,7 +827,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   for(const h of humans){
    let lead=null;
    if(train){const mem=train.ids.map(id=>npcs.get(id)).filter(Boolean);lead=mem.find(n=>players[n.id]&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.6))||null;if(lead)lead=npcs.get(train.ids[0]);}
-   if(!lead&&!train){const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.2));
+   if(!lead&&!train){const c=[...npcs.values()].filter(n=>players[n.id]&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.seat&&!n.cmd&&!n.ready&&behindOf(h.pos,players[n.id].pos,players[n.id].rot||0,3.2));
     c.sort((a,b)=>Math.hypot(players[a.id].pos[0]-h.pos[0],players[a.id].pos[2]-h.pos[2])-Math.hypot(players[b.id].pos[0]-h.pos[0],players[b.id].pos[2]-h.pos[2]));
     if(c.length){lead=c[0];train={ids:[lead.id],until:now+60e3};lead.train={front:null};lead.plan=lead.plan.filter(a=>a.t!=='sit');if(lead.cur&&['wait','turn','sit','seated'].includes(lead.cur.t))lead.cur=null;}}
    if(!lead)continue;
@@ -885,6 +914,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
    if(train&&n.train&&now>=train.until&&!train.follower){endTrain();}
+   if(n.ready){if(readyTick(n,p,now))continue;}
    if(train&&train.ids[0]===n.id&&train.phase!=='gather'&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.cmd){if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);continue;}
    if(!n.cur)n.cur=n.plan.shift()||null;
    if(!n.cur){choose(n,now);continue;}
@@ -900,6 +930,14 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
      if(n.zone!=='roller'){if(n.zone==='club')leaveZone(n,'pocha');else leaveZone(n,'roller');n.plan.push({t:'trainwait',until:0,gather:true});}else if(!p.rollerSkates){fixGear(n);n.plan.push({t:'trainwait',until:0,gather:true});}else{if(n.spot!==gi)walkTo(n,'roller',gi,{speed:SKATE});n.plan.push({t:'gatherhold'});}
      continue;}
     n.cur={t:'conga'};continue;}
+   if(a.t==='readyhold'){if(!n.ready)n.cur=null;continue;}
+   if(a.t==='gozone'){n.cur=null;if(n.zone!==a.to){if(n.zone==='pocha')leaveZone(n,a.to);else if(n.zone==='club')leaveZone(n,'pocha');else leaveZone(n,'pocha');}continue;}
+   if(a.t==='dancego'){n.cur=null;const u=players[a.uid];
+    if(n.zone==='roller'){leaveZone(n,'pocha');n.plan.push({...a});continue;}
+    if(n.zone!=='club'){if(!leaveZone(n,'club')){n.cmd=null;}else n.plan.push({...a});continue;}
+    const dd=idxOf('club','d');const inD=u&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='club'&&dd.some(i=>{const L=SP('club');return Math.hypot(L[i][0]-u.pos[0],L[i][1]-u.pos[2])<3.5;});
+    if(u&&u.pos&&!inD&&now<a.until&&zoneAt(u.pos[0],u.pos[2])==='club'){const s0=nearestSpot('club',u.pos[0],u.pos[2],2.2);if(s0&&Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])>3){walkTo(n,'club',s0.i);n.plan.push({...a});return;}n.plan.push({t:'wait',ms:1500},{...a});return;}
+    const d=pick(dd);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});continue;}
    if(a.t==='gatherhold'){if(!train||train.phase!=='gather')n.cur=null;continue;}
    if(a.t==='conga'){const f=n.train&&players[n.train.front];
     if(!train||!n.train||!f||!f.pos){n.cur=null;n.train=null;continue;}
@@ -961,22 +999,69 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   face(n,u);const st=(toneMemo.get(a.uid)||{}).tone||'formal';emitSay(n,builtin.command({kind:'deliver',persona:n.persona,style:st,item:a.label}),a.uid);
   n.dropAt=now+(+env.NPC_DROP_MS||15000);}
  // 부탁을 들어줄 수 있는지 판단 (무리한 부탁은 가볍게 거절)
+ // ---------- 닉네임 불러 「기차놀이 하자」: 롤라장 가서 기다림 → 사람이 앞에서 끌면 뒤에 붙고, 사람이 뒤에 붙으면 「출발」에 출발 ----------
+ const TRAIN_WAIT_MS=()=>+env.NPC_TRAIN_WAIT_MS||60000;
+ function goRoller(n){if(n.zone==='roller')return true;if(n.zone==='club'){if(!leaveZone(n,'pocha'))return false;n.plan.push({t:'gozone',to:'roller'});return true;}return leaveZone(n,'roller');}
+ function startTrainReady(n,uid){const now=Date.now();
+  if(train&&(train.ids.includes(n.id)||(train.tail||[]).includes(n.id))){if(train.ids.length<=1||train.ids[0]===n.id)endTrain();else{train.ids=train.ids.filter(x=>x!==n.id);train.tail=(train.tail||[]).filter(x=>x!==n.id);n.train=null;}}
+  if(n.seat)standUp(n);n.cmd={t:'train',uid};n.with=null;n.train=null;n.plan=[];n.cur=null;
+  n.ready={uid,phase:'go',until:now+TRAIN_WAIT_MS(),trail:[],tries:0,t0:now};return true;}
+ function readySay(n,style,c,f){emitSay(n,pick(style==='casual'?c:f),n.ready&&n.ready.uid);}
+ function endReady(n,say){const p=players[n.id];n.ready=null;n.cmd=null;n.train=null;if(n.cur&&['conga','readyhold'].includes(n.cur.t))n.cur=null;n.plan=[];
+  if(say&&p){const st=(toneMemo.get(say)||{}).tone||'formal';emitSay(n,pick(st==='casual'?['오래 기다렸는데 안 오네 ㅋㅋ 난 좀 놀다 올게','기다리다 지쳤다 다음에 하자 ㅋㅋ']:['오래 기다렸는데 안 오시네요 ㅋㅋ 저는 좀 놀다 올게요','기다리다 지쳤어요 다음에 해요 ㅋㅋ']),say);}}
+ function leadStart(n){const r=n.ready;r.phase='lead';n.train=null;leadLoop(n);n.cur=null;}
+ function readyTick(n,p,now){const r=n.ready,u=players[r.uid];
+  if(!u||u.gone||!u.pos||!getRollerOpen()){endReady(n);return true;}
+  if(r.phase!=='lead'&&now>=r.until){endReady(n,r.uid);return true;}
+  if(r.phase==='go'){
+   if(n.zone!=='roller'){if((n.cur&&n.cur.t==='walk')||n.plan.length)return false;if((r.tries++)>4){endReady(n);return true;}goRoller(n);if(!n.plan.length&&n.zone!=='roller')return false;return false;}
+   if(!p.rollerSkates){if(n.cur)return false;if(n.plan.length)return false;fixGear(n);return false;}
+   if(n.cur&&n.cur.t==='walk')return false;
+   if(!r.near){r.near=1;n.plan=[];const hp=u.pos;if(zoneAt(hp[0],hp[2])==='roller'){const s0=nearestSpot('roller',hp[0],hp[2]);if(s0&&s0.i!==n.spot)walkTo(n,'roller',s0.i,{speed:SKATE});}n.plan.push({t:'readyhold'});return false;}
+   if(n.plan.length)return false;
+   r.phase='wait';n.cur={t:'readyhold'};setMotion(n,'idle');return true;}
+  const hu=u.rollerSkates&&zoneAt(u.pos[0],u.pos[2])==='roller';
+  if(r.phase==='wait'){
+   if(n.cur&&n.cur.t==='walk')return false;
+   if(hu&&behindOf(u.pos,p.pos,p.rot||0,2.6)){r.phase='behind';r.until=now+TRAIN_WAIT_MS();n.cur={t:'readyhold'};const st=(toneMemo.get(r.uid)||{}).tone||'formal';emitSay(n,pick(st==='casual'?['뒤에 붙었네 출발이라고 하면 갈게','준비되면 출발 ㄱㄱ']:['뒤에 붙으셨네요 출발이라고 하면 갈게요','준비되면 출발하세요 ㅋㅋ']),r.uid);return true;}
+   if(hu&&Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])<9&&!behindOf(u.pos,p.pos,p.rot||0,3.6)){ /* 사람이 앞에서 끌고 있으면 뒤에 붙음 */
+    r.phase='follow';r.trail=[];n.cur={t:'readyhold'};return true;}
+   n.cur={t:'readyhold'};if(n.plan.length&&n.plan[0].t!=='readyhold'){}
+   return true;}
+  if(r.phase==='behind'){n.cur={t:'readyhold'};if(!(hu&&behindOf(u.pos,p.pos,p.rot||0,3.2))){r.phase='wait';}return true;}
+  if(r.phase==='follow'){
+   if(!hu||Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])>14){r.phase='wait';n.cur={t:'readyhold'};return true;}
+   r.until=Math.max(r.until,now+20000);
+   const tr=r.trail,l=tr[tr.length-1];if(!l||Math.hypot(l[0]-u.pos[0],l[1]-u.pos[2])>0.1){tr.push([u.pos[0],u.pos[2]]);if(tr.length>400)tr.shift();}
+   let tx=u.pos[0],tz=u.pos[2];const tp=trailPoint(tr,1.5);if(tp){tx=tp[0];tz=tp[1];}
+   const dx=tx-p.pos[0],dz=tz-p.pos[2],d=Math.hypot(dx,dz),fd=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]);
+   if(fd>1.3&&d>0.25){const sp=SKATE*SPD*2.3,st=Math.min(d-0.25,sp*STEP_MS/1000);p.pos=[Math.round((p.pos[0]+dx/d*st)*100)/100,0,Math.round((p.pos[2]+dz/d*st)*100)/100];p.rot=Math.atan2(dx,dz);setMotion(n,'skate');p.seen=now;dirty.add(n.id);}
+   n.cur={t:'readyhold'};return true;}
+  if(r.phase==='lead'){
+   if(now>=r.until+90000){endReady(n);return true;}
+   if(n.zone!=='roller'||!p.rollerSkates){endReady(n);return true;}
+   if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);return true;}
+  return true;}
  function judgeCommand(n,uid,pc){const u=players[uid];const uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const ci={cmd:pc.cmd,item:pc.item,accept:true};
   if(pc.cmd==='stop')return ci;
+  if(pc.cmd==='noplace'){ci.accept=false;ci.why='noplace';return ci;}
   if(transit(n)){ci.accept=false;return ci;}
   if(pc.cmd==='come'||pc.cmd==='follow'||pc.cmd==='fetch'){if(!uz||!open(uz)){ci.accept=false;return ci;}}
   if(pc.cmd==='fetch'&&!open('pocha')){ci.accept=false;}
   if(pc.cmd==='sit'){if(n.seat||!freeSeats(n.zone).length)ci.accept=false;}
-  if(pc.cmd==='dance'){if(n.zone!=='club'||!getMusicPlaying()||!getClubOpen())ci.accept=false;}
+  if(pc.cmd==='dance'){if(!getClubOpen())ci.accept=false;}
+  if(pc.cmd==='train'){if(!getRollerOpen())ci.accept=false;}
+  if(ci.accept&&pc.cmd!=='stop'&&Math.random()>=(+env.NPC_CMD_ACCEPT_P||0.88)){ci.accept=false;ci.why='playful';} /* 닉네임 불러 시킨 일은 대부분(약 88%) 들어주고, 가끔 장난스럽게 거절 */
   return ci;}
  function startCommand(n,uid,ci){const u=players[uid],p=players[n.id];if(!u||!p||!u.pos)return false;const now=Date.now();
   if(ci.cmd==='stop'){n.cmd=null;n.with=null;n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;if(p.rollerSkates)setMotion(n,'idle');dropCarry(n);n.dropAt=0;return true;}
-  n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;dropCarry(n);n.dropAt=0;
+  n.ready=null;  n.target=null;n.plan=[];if(n.cur&&n.cur.t!=='walk')n.cur=null;p.dance=0;dropCarry(n);n.dropAt=0;
   if(ci.cmd==='come'){n.cmd={t:'come',uid};n.with=uid;n.plan=[{t:'approach',uid,tries:0,close:true}];return true;}
   if(ci.cmd==='follow'){n.cmd={t:'follow',uid};n.with=uid;n.plan=[{t:'follow',uid,until:now+FOLLOW_MS(),next:0}];return true;}
   if(ci.cmd==='fetch'){n.cmd={t:'fetch',uid};n.with=uid;n.plan=[{t:'fetch',uid,kind:ci.item.kind,label:ci.item.label,tries:0}];return true;}
   if(ci.cmd==='sit'){n.cmd={t:'sit',uid};if(!planSit(n,rnd(40000,80000)*TS)){n.cmd=null;return false;}return true;}
-  if(ci.cmd==='dance'){n.cmd={t:'dance',uid};if(n.seat)standUp(n);const d=pick(idxOf('club','d'));walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});return true;}
+  if(ci.cmd==='train'){return startTrainReady(n,uid);}
+  if(ci.cmd==='dance'){n.cmd={t:'dance',uid};if(n.seat)standUp(n);if(n.zone==='roller')leaveZone(n,'pocha');if(n.zone!=='club'&&n.zone!=='roller'){if(n.zone==='pocha')leaveZone(n,'club');}n.plan.push({t:'dancego',uid,until:now+45000});n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});return true;}
   return false;}
  // ---------- 대화: 사람 채팅에만 반응 (NPC 가 한 말은 onChat 으로 절대 들어오지 않음) ----------
  // 말한 사람과 같은 구역·가까이(11m 안)에 있는 NPC 만 대답 후보. 이름을 직접 부르면 멀어도 대답.
@@ -1091,6 +1176,23 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
     const gen=(got&&got._follows)||[];const g=gen[k-1];const speaker=g?(members.find(x=>x.id===g.id)||members[0]):members[Math.floor(Math.random()*members.length)];const line=g?g.text:pick(style==='casual'?FOLLOW_C:FOLLOW);
     const t=setTimeout(()=>{if(stale()||!players[uid])return;if(npcs.has(speaker.id))emitSay(speaker,thinDots(enforceTone(line,style)),uid);f();},Math.max(900,groupGapMs(line.length,env)));t.unref?.();};f();};
   next();}
+ function clubInfoAnswer(text,style){
+  const t=String(text||'');const cas=style==='casual';
+  const say=(f,c)=>pick(cas?c:f);
+  if(/라이브|생방송/.test(t)&&/(방송|켜|하|중|틀|하나|해|인가|나요|함|중임|\?)/.test(t)){
+   const on=!!getLive();
+   return on?say(['지금 라이브 켜져 있어요 여기서 바로 볼 수 있음','ㅇㅇ 지금 라이브 방송 중이에요','라이브 지금 하고 있어요 같이 봐요'],['지금 라이브 켜져 있음 여기서 바로 보임','ㅇㅇ 지금 라이브 중','라이브 하고 있다 같이 보자']):
+    say(['지금은 라이브 안 켜져 있어요 켜지면 여기서 바로 나옴','아직 라이브는 안 하네요','지금은 라이브 방송 없어요'],['지금은 라이브 안 켜져 있음 켜지면 여기서 바로 나옴','아직 라이브는 안 하네','지금 라이브 방송 없다']);}
+  if(/롤라|롤러/.test(t)&&/(열|닫|영업|가능|되나|돼|함|하냐)/.test(t)){const on=!!getRollerOpen();
+   return on?say(['롤라장 지금 열려 있어요','ㅇㅇ 롤라장 영업 중이에요'],['롤라장 지금 열려 있음','ㅇㅇ 롤라장 열었다']):say(['롤라장 지금은 닫혀 있어요','아 롤라장 영업 끝났어요'],['롤라장 지금 닫혀 있음','롤라장 영업 끝났음']);}
+  if(/(몇\s*명|사람\s*(많|몇)|접속자|인원)/.test(t)){const n=Object.values(players).filter(p=>p&&!p.gone).length;
+   return say(['지금 '+n+'명 있어요','여기 '+n+'명 있네요 ㅋㅋ'],['지금 '+n+'명 있음','여기 '+n+'명 있네 ㅋㅋ']);}
+  if(/(몇\s*시|시간\s*(몇|알)|지금\s*시간)/.test(t)){const k=kstInfo(Date.now());return say(['지금 '+k.clock+'이에요','한국 시간 '+k.clock+'요'],['지금 '+k.clock+'임','한국 시간 '+k.clock+'']);}
+  if(/(무슨|뭐|어떤).{0,4}(노래|곡)|(노래|곡)\s*(제목|뭐)/.test(t)){const sg=cleanSong(getSong());
+   if(getLive())return say(['지금은 유튜브 라이브 방송 중이에요'],['지금은 유튜브 라이브 방송 중임']);
+   if(!sg)return say(['지금은 노래가 잠깐 쉬고 있어요'],['지금은 노래 잠깐 쉬는 중']);
+   return say(['지금 '+sg+' 나오고 있어요','지금 나오는 건 '+sg+'요'],['지금 '+sg+' 나오는 중','지금 나오는 거 '+sg+'임']);}
+  return null;}
  function onChat(uid,text){
   const u=players[uid];if(!isReal(u)||!S.enabled)return; // NPC 말에는 절대 반응하지 않음
   text=String(text||'').trim();if(!text||text.startsWith('/'))return;
@@ -1099,7 +1201,16 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
   const crowd=speakers.size>=2; // 30초 안에 사람 2명 이상이 말 중
   if(!npcs.size)return;
   const prev=pending.get(uid);if(prev){prev.text=text;return;} // 연달아 치면 마지막 말에 한 번만
-  if(/기차\s*놀이/.test(text)&&!train&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
+  {const infoStyle=(styleMemo.get(uid)||{}).style;const infoAns=clubInfoAnswer(text,updateTone(uid,text));
+   if(infoAns){const me1=players[uid];const d1=n=>me1&&me1.pos&&players[n.id]&&players[n.id].pos?Math.hypot(players[n.id].pos[0]-me1.pos[0],players[n.id].pos[2]-me1.pos[2]):99;
+    const near=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>d1(a)-d1(b));const who=near.find(n=>d1(n)<=NEAR_M*1.4)||near.find(n=>SMART_PERSONAS.includes(n.persona))||near[0];
+    if(who){const tt=setTimeout(()=>{if(npcs.has(who.id))emitSay(who,infoAns,uid);},rnd(1500,3000));tt.unref?.();}return;}}
+  if(/기차\s*놀이/.test(text)&&!chooseNpc(text,uid,crowd)?.named&&!train&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
+  {const rd=[...npcs.values()].find(n=>n.ready&&n.ready.uid===uid&&(n.ready.phase==='behind'||n.ready.phase==='wait'));
+   if(rd&&/^(출발|출발해|출발하자|출발해요|출발하자고|가자|가자고|가요|ㄱㄱ|ㄱㄱㄱ|고고|스타트)[\s~!.ㅋㅎ]*$/.test(text.trim())){
+    if(rd.ready.phase==='behind'){leadStart(rd);rd.ready.until=Date.now();const st=(toneMemo.get(uid)||{}).tone||'formal';setTimeout(()=>{if(npcs.has(rd.id))emitSay(rd,pick(st==='casual'?['출발 ㄱㄱ 꽉 잡아 ㅋㅋ','칙칙폭폭 출발한다']:['출발할게요 꽉 잡으세요 ㅋㅋ','칙칙폭폭 출발합니다']),uid);},rnd(700,1400)).unref?.();}
+    else{const st=(toneMemo.get(uid)||{}).tone||'formal';setTimeout(()=>{if(npcs.has(rd.id))emitSay(rd,pick(st==='casual'?['내 뒤에 붙어야 출발하지 ㅋㅋ','뒤에 와서 붙어봐']:['제 뒤에 붙으셔야 출발해요 ㅋㅋ','뒤로 와서 붙어 주세요']),uid);},rnd(900,1600)).unref?.();}
+    return;}}
   let ch=chooseNpc(text,uid,crowd);
   const hard=needsSmart(text);
   const me0=players[uid];const distU=n=>me0&&me0.pos&&players[n.id]&&players[n.id].pos?Math.hypot(players[n.id].pos[0]-me0.pos[0],players[n.id].pos[2]-me0.pos[2]):0;
@@ -1117,6 +1228,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    const follow=core.length<=10&&/^(알려줘|알려주세요|알려줘요|알려달라니까|말해줘|말해봐|왜|왜요|왜죠|진짜|진짜요|정말|정말요|그래서|그래서요|그래|그래요|응|어|뭔데|뭐라고|뭐|다시|계속|더|자세히|어떻게|어떡해|언제|어디|누구|몇살|몇|그럼|그건|그게|아니왜|헐진짜)$/.test(core);
    const calledOther=ch&&ch.named&&mc&&ch.n.id!==mc.npc;
    if(mc&&mc.npc&&Date.now()-mc.t<90000&&!calledOther&&(follow||ch&&ch.cont)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id]){ch={n:cn,named:false,cont:true,far:true};}}} /* 대화 중이던 NPC 가 짧은 후속 말에 맥락 이어 답함 */
+  {const c0=chooseNpc(text,uid,crowd);if(c0&&c0.named&&parseCommand(text)&&(!ch||ch.n!==c0.n))ch=c0;} /* 닉네임 불러 명령하면 멀어도 그 NPC 가 받음 */
   if(!ch)return;
 
   if(!shouldReply(text,uid,ch,crowd))return;
@@ -1137,6 +1249,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    let out=null,src='ai';
    if(job.greet&&!cinfo){src='builtin';out=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;} /* 인사는 AI 없이 내장 대사 */
    if(!out&&grp.length&&job.groupP){try{const g=await job.groupP;if(g&&g[job.npc]){out=g[job.npc];}}catch(e){}}
+   if(!out&&cinfo){src='builtin';out=builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label});if(!cinfo.accept&&cinfo.why==='playful')out=pick(style==='casual'?CMD_LINES.playful.casual:CMD_LINES.playful.formal);if(!cinfo.accept&&cinfo.why==='noplace')out=pick(style==='casual'?CMD_LINES.noplace.casual:CMD_LINES.noplace.formal);}
    if(!out)try{out=await ai.reply({tier:job.smart?'smart':'light',npc:p.nick,persona:n.persona,text:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
    if(!out){src='builtin';out=cinfo?builtin.command({kind:cinfo.accept?cinfo.cmd:'refuse',persona:n.persona,style,item:cinfo.item&&cinfo.item.label}):builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;}
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
@@ -1151,6 +1264,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
     if(/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시말해줘|그래서몇살)/.test(core2)&&mm.ans&&true){ /* 후속 「알려줘」는 항상 직전에 알려준 정보를 다시 말함 */
      const prev=String(mm.ans).replace(/\s*[ㅋㅎ]+$/,'').trim();const am=/(\d+)\s*살/.exec(prev)||(()=>{const k=/^(열|스물|서른|마흔|쉰|예순)?(한|두|세|네|다섯|여섯|일곱|여덟|아홉)?\s*살/.exec(prev);return k&&k[0].trim()!=='살'?[null,k[0].replace(/\s*살$/,'').trim()]:null;})();
      lines=[am?(style==='casual'?am[1]+'살이라니까 ㅋㅋ':am[1]+'살이라니까요 ㅋㅋ'):(style==='casual'?'아까 말했잖음, '+prev:'아까 말했잖아요, '+prev)];}} /* 후속 「알려줘」에 되묻지 않고 직전 정보를 다시 말함 */
+   if(!cinfo){const keep=lines.filter(x=>!echoLike(x,job.text));if(keep.length<lines.length){lines=keep;if(!lines.length){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!echoLike(x,job.text)&&!isFiller(x,job.text));if(!lines.length)lines=[style==='casual'?'그건 나도 잘 모르겠는데 ㅋㅋ':'그건 저도 잘 모르겠네요 ㅋㅋ'];}}} /* 사람 말을 따라 한 답은 버리고 내장 대사로 */
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
    job.timer=setTimeout(()=>{
@@ -1177,8 +1291,8 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
  function status(){return {enabled:S.enabled,targetCount:S.target,activeCount:npcs.size,realCount:realCount(),zones:zones(),aiMode:aiMode(env),ai:ai.status(),tiers:{smart:[...npcs.values()].filter(n=>SMART_PERSONAS.includes(n.persona)).length,light:npcs.size-smartCount(),lastTier:ai.status().lastTier},mem:memory.status(),news:newsF.status(),replies:stats.replies,aiReplies:stats.ai,builtinReplies:stats.builtin,orders:stats.orders,eats:stats.eats};}
  function settings(){return {enabled:S.enabled,target:S.target,v8:true};}
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
- function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
+ function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);clearTimeout(churnT);}};
 }
-module.exports={isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:BANTER.map(x=>x.a),BANTER_B:BANTER.flatMap(x=>x.b)},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};

@@ -522,7 +522,7 @@ function reportDur(sec){const c=music.playlist[music.index];if(c&&sec>1&&!curDur
 function curPos(){return music.playing?(Date.now()+offset-music.startedAt)/1000:(music.pausedAt||0)/1000;}
 const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=music.liveVideoId?'🔴 유튜브 라이브 방송 중':cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
- $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);$('admFold').textContent=fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
+ $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);document.body.classList.toggle('adminOpen',!!adminToken&&!fold);$('admFold').textContent=fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
 function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
 const isAud=c=>c&&(c.type==='mp3'||c.type==='url');let hls=null,hlsUrl=null;
 function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
@@ -1154,10 +1154,5 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
 })();
 
 (function(){const paint=()=>{const box=document.getElementById('aiUsageBox');if(!box)return;if(!adminToken){box.textContent='';return;}
- socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const u=r.aiUsage;const ks=Object.keys(u.calls||{});
-  const lines=['AI 사용량 ('+(u.day||'오늘')+', 한국시간)'];
-  if(!ks.length)lines.push('아직 호출 없음');
-  for(const k of ks)lines.push(k+' · 호출 '+u.calls[k]+' · 429 '+((u.rate429||{})[k]||0)+' · 토큰 약 '+((u.tokens||{})[k]||0));
-  const g=u.groqLimits;if(g)lines.push('Groq 남은 요청(하루) '+(g.remainingRequestsDay??'?')+'/'+(g.limitRequestsDay??'?')+' · 남은 토큰(분) '+(g.remainingTokensMin??'?')+'/'+(g.limitTokensMin??'?'));
-  box.textContent=lines.join(String.fromCharCode(10));});};
- setInterval(paint,15000);setTimeout(paint,3000);})();
+ socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const p=r.aiUsage.pct;box.textContent=p?('AI 사용량 '+p.pct+'%'+(p.blocked?' (일부 한도 도달)':'')):'AI 사용량 -';});};
+ setInterval(paint,15000);setTimeout(paint,2000);document.addEventListener('click',e=>{if(e.target&&(e.target.id==='adminBtn'||e.target.id==='admFold'))setTimeout(paint,800);});})();
