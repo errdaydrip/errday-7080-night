@@ -300,6 +300,14 @@ function createAI(env,log){
  const isAbort=e=>e&&(e.name==='AbortError'||e.name==='TimeoutError');
  const usage={day:'',models:{},r429:{},tokens:{},groqLimits:null};
  const kstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+ const UURL=String(env.UPSTASH_REDIS_REST_URL||'').replace(/\/+$/,''),UTOK=env.UPSTASH_REDIS_REST_TOKEN||'',UKEY='errday:aiusage';
+ async function ucmd(args){if(!UURL||!UTOK||env.AIUSAGE_REMOTE_OFF)return undefined;try{const r=await fetch(UURL,{method:'POST',headers:{Authorization:'Bearer '+UTOK,'Content-Type':'application/json'},body:JSON.stringify(args)});const j=await r.json().catch(()=>({}));return r.status===200&&!j.error?j.result:undefined;}catch(e){return undefined;}}
+ let uSaveT=null;
+ function uSave(){if(uSaveT)return;uSaveT=setTimeout(async()=>{uSaveT=null;await ucmd(['SET',UKEY,JSON.stringify({gDay:usage.gDay,mDay:usage.mDay,g:usage.g||{},m:usage.m||{},groqLim:usage.groqLim||{}})]);},2000);uSaveT.unref?.();}
+ (async()=>{const r=await ucmd(['GET',UKEY]);if(!r)return;try{const o=JSON.parse(r);const now=Date.now();const gd=new Date(now).toISOString().slice(0,10);const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+   if(o.groqLim)usage.groqLim={...o.groqLim,...(usage.groqLim||{})};
+   if(o.gDay===gd){usage.gDay=gd;const g=usage.g||{};for(const [k,v] of Object.entries(o.g||{}))g[k]=(g[k]||0)+v;usage.g=g;}
+   if(o.mDay===pd){usage.mDay=pd;const m=usage.m||{};for(const [k,v] of Object.entries(o.m||{}))m[k]=(m[k]||0)+v;usage.m=m;}}catch(e){}})();
  function usagePct(){ /* 오늘 AI 사용량 % = 오늘 요청 수 합 / 하루 한도 합 (Groq: UTC 0시=한국 9시 초기화, Gemini: 태평양 0시=한국 17시 초기화) */
   const now=Date.now();const gd=new Date(now).toISOString().slice(0,10);
   const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
@@ -311,10 +319,11 @@ function createAI(env,log){
   used+=Object.values(usage.m||{}).reduce((a,b)=>a+b,0);cap+=+(env.GEMINI_DAILY_LIMIT||250);
   const c=Date.now();for(const [k,v] of Object.entries(cool))if(v>c&&usage.r429k&&usage.r429k[k]>c)blocked=true;
   if(geminiOff>c)blocked=true;
-  return {pct:Math.min(100,Math.round(used/Math.max(1,cap)*100)),used,cap,blocked};}
+  const raw=Math.min(100,used/Math.max(1,cap)*100);return {pct:raw>0&&raw<1?Math.round(raw*10)/10:Math.round(raw),used,cap,blocked};}
  function useRec(kind,model,status,j,hdr){const d=kstDay();if(usage.day!==d){usage.day=d;usage.models={};usage.r429={};usage.tokens={};}
   const k=kind+':'+model;
   {const gd=new Date().toISOString().slice(0,10);const pd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(new Date());if(usage.gDay!==gd){usage.gDay=gd;usage.g={};}if(usage.mDay!==pd){usage.mDay=pd;usage.m={};}usage.g=usage.g||{};usage.m=usage.m||{};if(kind==='groq')usage.g[model]=(usage.g[model]||0)+1;else if(kind==='gemini')usage.m[model]=(usage.m[model]||0)+1;if(status===429){usage.r429k=usage.r429k||{};usage.r429k[model]=Date.now()+120000;}}
+  uSave();
   if(hdr&&kind==='groq'){const lv=+hdr.get('x-ratelimit-limit-requests');if(lv>0){usage.groqLim=usage.groqLim||{};usage.groqLim[model]=lv;}}usage.models[k]=(usage.models[k]||0)+1;if(status===429)usage.r429[k]=(usage.r429[k]||0)+1;
   let tk=0;if(j){if(j.usage&&j.usage.total_tokens)tk=j.usage.total_tokens;else if(j.usageMetadata&&j.usageMetadata.totalTokenCount)tk=j.usageMetadata.totalTokenCount;}
   usage.tokens[k]=(usage.tokens[k]||0)+tk;

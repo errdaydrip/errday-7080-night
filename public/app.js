@@ -1154,6 +1154,26 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  sync();
 })();
 
+/* 모바일: 관리자 설정창이 열려 있을 때 뒤로가기를 누르면 설정창만 닫힘 (채팅창과 같은 방식) */
+(function(){
+ const hud=$('hud'),music=$('music');const mob=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+ const open=()=>hud.classList.contains('showMusic')&&!hud.classList.contains('hidden')&&!!adminToken&&!music.classList.contains('fold');
+ let marked=false,consuming=false;
+ const isMark=()=>{try{return !!(history.state&&history.state.errdayAdmin);}catch(e){return false;}};
+ function sync(){
+  if(!mob())return;
+  if(open()){if(marked||consuming)return;
+   try{if(isMark()){marked=true;return;}history.pushState({errdayAdmin:1},'',location.href);marked=true;}catch(e){}}
+  else if(marked){marked=false;if(isMark()){consuming=true;try{history.back();}catch(e){consuming=false;}}}
+ }
+ const mo=new MutationObserver(sync);mo.observe(hud,{attributes:true,attributeFilter:['class']});mo.observe(music,{attributes:true,attributeFilter:['class']});mo.observe(document.body,{attributes:true,attributeFilter:['class']});
+ addEventListener('popstate',()=>{
+  if(consuming){consuming=false;if(open())sync();return;}
+  if(marked){marked=false;if(open())hud.classList.remove('showMusic');}
+ });
+ if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
+ sync();
+})();
 (function(){const paint=()=>{const box=document.getElementById('aiUsageBox');if(!box)return;if(!adminToken){box.textContent='';return;}
  socket.emit('npcDebug',adminToken,r=>{if(!r||!r.ok||!r.aiUsage){return;}const p=r.aiUsage.pct;box.textContent=p?('AI 사용량 '+p.pct+'%'+(p.blocked?' (일부 한도 도달)':'')):'AI 사용량 -';});};
  setInterval(paint,15000);setTimeout(paint,2000);document.addEventListener('click',e=>{if(e.target&&(e.target.id==='adminBtn'||e.target.id==='admFold'))setTimeout(paint,800);});})();

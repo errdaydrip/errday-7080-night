@@ -416,3 +416,4 @@ body.chatStage.thseat #hud #subsMob{display:block!important}
 
 #adminMobBtn{display:none!important}
 @media (max-width:700px),(pointer:coarse){#adminMobBtn:not(.hidden){display:block!important;position:fixed;left:calc(112px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:9}}
+@media (max-width:700px),(pointer:coarse){body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #adminMobBtn{display:none!important}}
