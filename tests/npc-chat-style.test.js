@@ -52,3 +52,13 @@ async function scenes(){
  console.log('usage label and NPC scene checks passed');
 }
 scenes().catch(e=>{console.error(e);process.exitCode=1;});
+const example='그거 랩 파트 중독성 장난 아니죠';
+for(const pace of [.91,1,1.09]){
+ for(let i=0;i<100;i++){
+  const len=example.length;
+  const ms=npc.firstTargetMs(len,{},pace);assert(ms>=3400&&ms<=4800);
+  assert.equal(npc.replyWait(len,9000,{},pace),1190);
+  const gap=npc.secondGapMs(len,{},pace);assert(gap>=2800&&gap<=4200);
+  const group=npc.groupGapMs(len,{},pace);assert(group>=3100&&group<=4500);
+ }
+}

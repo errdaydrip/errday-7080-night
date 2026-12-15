@@ -85,7 +85,7 @@ const SKINS=['','','','#f1c9a5','#e8b98f','#d9a273','#f6d5b8'];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const rnd=(a,b)=>a+Math.random()*(b-a);
 
-// 사람 타자 속도: 반응 0.8~1.5초 + 글자당 약 0.19초 + 흔들림. "ㅋㅋ" 약 1~1.5초, 15자 약 4~5초, 20자 약 5초
+// 짧은 반응은 빠르게, 18자 첫 답장은 보통 4초.
 function rangeOf(v,d){if(v==null||v==='')return d;const a=String(v).split('-').map(Number);return [a[0]||d[0],a[1]||a[0]||d[1]];}
 function readMs(env){const r=rangeOf(env&&env.NPC_REPLY_MS,null);return r?rnd(r[0],r[1]):rnd(800,1500);}
 // 같은 NPC의 평소 속도를 유지하되 문장마다 조금씩 다르게 입력한다.
@@ -96,16 +96,21 @@ function typingPace(n){
 }
 function typeMs(len,env,pace=1){
  if(env?.NPC_REPLY_MS)return 0;
- return Math.round(Math.max(1,Math.min(20,len||1))*rnd(174,214)*pace);
+ return Math.round(Math.max(1,Math.min(20,len||1))*rnd(150,179)*pace);
 }
-function humanTypeMs(len,env,pace=1){return Math.round(rnd(950,1450)+typeMs(len,env,pace));}
+function humanTypeMs(len,env,pace=1){return Math.round(rnd(950,1250)+typeMs(len,env,pace));}
 function visibleFirstMs(len,pace=1){return humanTypeMs(len,null,pace);}
 function firstTargetMs(len,env,pace=1){return env?.NPC_REPLY_MS?readMs(env):visibleFirstMs(len,pace);}
 function secondGapMs(len,env={},pace=1){
  if(+env.NPC_LINE_GAP_MS>0)return +env.NPC_LINE_GAP_MS;
- return env.NPC_REPLY_MS?60:Math.round(rnd(330,720)+typeMs(len,env,pace));
+ return env.NPC_REPLY_MS?60:Math.round(rnd(380,650)+typeMs(len,env,pace));
 }
-function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.round(rnd(680,1280)+typeMs(len,env,pace));}
+function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.round(rnd(650,980)+typeMs(len,env,pace));}
+function replyWait(len,elapsed,env,pace){
+ const target=firstTargetMs(len,env,pace);
+ // 생성이 오래 걸려도 긴 답이 완성 직후 곧바로 전송되지 않게 한다.
+ return Math.max(target-elapsed,env?.NPC_REPLY_MS?0:Math.round(200+Math.min(20,len)*55));
+}
 function kstHour(now){return new Date((now||Date.now())+9*3600e3).getUTCHours();}
 function timeOfDay(h){return h<6?'새벽':h<11?'아침':h<17?'오후':h<21?'저녁':'밤';}
 const DOW=['일','월','화','수','목','금','토'];
@@ -510,6 +515,13 @@ function extraBlock(o){let s=o.relation?.hint||'';if(o.recentSaid&&o.recentSaid.
  if(o.memes)s+='[요즘 이 방에서 도는 말(가끔 슬쩍 써도 됨)] '+o.memes+'\n';
  if(o.news&&o.newsKind)s+=NEWSM.block(o.newsKind,o.news);return s;}
 const LORE=(()=>{try{return String(require('./npc-lore/errdaydrip.json').promptBlock||'').trim();}catch(e){return '';}})();
+function validKorean(s){
+ return typeof s==='string'&&/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(s)&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|<think/iu.test(s);
+}
+function privateText(s){
+ return String(s||'').replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[메일]')
+  .replace(/(?:\+?82[ .-]?)?0?1[016789][ .-]?\d{3,4}[ .-]?\d{4}|\b\d{6}[- ]?\d{7}\b/g,'[개인정보]');
+}
 function createAI(env,log){
  const pins=new Map(),strikes=new Map();
  function defer(m,status,j,retry){
@@ -525,7 +537,7 @@ function createAI(env,log){
   return preferred&&list.includes(preferred)?[preferred,...list.filter(x=>x!==preferred)]:list;
  }
  const cool={};let geminiOff=0,groqOff=0,lastFbLog=0;let lastTier=null;let lastErr=null,lastOk=null,lastModel=null,disc=null,discAt=0,noThink=new Set();
- const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||12000; /* 전체 제한(후보 여러 개 시도 포함) */
+ const TIMEOUT=+env.NPC_AI_TIMEOUT_MS||16500; /* 전체 제한(후보 여러 개 시도 포함) */
  const GBASE='https://generativelanguage.googleapis.com/v1beta/models';
  const PER=+env.NPC_AI_MODEL_TIMEOUT_MS||4500; /* 모델 하나가 느리면 그 모델만 포기하고 다음 후보로 */
  function sub(signal,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||PER);const f=()=>c.abort();if(signal){if(signal.aborted)c.abort();else signal.addEventListener('abort',f,{once:true});}return {signal:c.signal,done(){clearTimeout(t);signal&&signal.removeEventListener('abort',f);}};}
@@ -560,13 +572,13 @@ function createAI(env,log){
     let think=thinks(m)&&!noThink.has(m);
     for(let k=0;k<2;k++){
      if(run.left<=0||signal?.aborted)return null;run.left--;
-     let status,j,retry;try{({status,j,retry}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal));}
+     let status,j,retry;try{({status,j,retry}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal,run.probe?12000:PER));}
      catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr=m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}throw e;} /* 이 모델만 느림 → 다음 후보 */
      if(status===200){const c=(j.candidates||[])[0]||{};const t=(c.content||{}).parts||[];const s=t.filter(p=>p&&!p.thought).map(p=>p.text||'').join('').trim();
-      if(s){run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
+      if(validKorean(s)&&c.finishReason!=='MAX_TOKENS'){run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}cool[m]=Date.now()+15000;lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
      const msg=emsg(j);
      if(status===400&&think){noThink.add(m);think=false;continue;} /* thinkingConfig 미지원이면 빼고 재시도 */
-     lastErr=m+': HTTP '+status+' '+msg;delete cool[m+'_404'];if(log)log('npc-ai model '+lastErr);
+     lastErr=m+': HTTP '+status;delete cool[m+'_404'];if(log)log('npc-ai model '+lastErr);
      if(status===404){got404=true;cool[m+'_404']=true;}
      defer(m,status,j,retry);
      if(status===401||status===403||(status===400&&/api[ _]?key|expired|invalid.*key/i.test(msg))){geminiOff=Date.now()+(+env.GEMINI_OFF_MS||6*3600e3);lastErr='gemini: 키 사용 불가(HTTP '+status+') → 6시간 쉼';if(log)log('npc-ai '+lastErr);return null;}
@@ -593,7 +605,7 @@ function createAI(env,log){
   return s;}
  async function groq(sys,user,signal,tier,run){
   if(Date.now()<groqOff)return null;
-  const pool=tier==='light'?lightModels():[...new Set([...groqModels(),...lightModels()])];
+  const pool=tier==='light'?lightModels():run.probe?groqModels():[...new Set([...groqModels(),...lightModels()])];
   for(const m of ordered(pool,run.preferred)){
    if(run.left<=0||signal?.aborted)return null;
    if(cool[m]&&Date.now()<cool[m])continue;
@@ -605,12 +617,12 @@ function createAI(env,log){
     const {status,j,retry}=res;
     if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
      if(!s&&c.finish_reason==='length'&&extra.reasoning_effort==='high'&&k===0){extra={...extra,reasoning_effort:'medium'};if(log)log('npc-ai model groq '+m+': empty (finish_reason length) -> retry reasoning medium');continue;}
-     if(!s){lastErr='groq '+m+': empty'+(c.finish_reason?' (finish_reason '+c.finish_reason+')':'');if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
-     if(/[\u4e00-\u9fff\u3040-\u30ff]/.test(s)){lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
+     if(!s){cool[m]=Date.now()+15000;lastErr='groq '+m+': empty'+(c.finish_reason?' (finish_reason '+c.finish_reason+')':'');if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
+     if(!validKorean(s)){cool[m]=Date.now()+30000;lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}
     const msg=emsg(j);
     if(status===400&&k===0&&Object.keys(extra).length){extra={};continue;} /* reasoning 옵션 미지원이면 빼고 재시도 */
-    lastErr='groq '+m+': HTTP '+status+' '+String(msg).slice(0,160);if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));
+    lastErr='groq '+m+': HTTP '+status;if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));
     if(status===401||status===403){groqOff=Date.now()+10*60e3;return null;} /* 키 문제: 10분 쉼 */
     defer(m,status,j,retry);
     break;}}
@@ -625,13 +637,14 @@ function createAI(env,log){
   const body={model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.75,
    ...(model===qwen?{max_tokens:768,chat_template_kwargs:{enable_thinking:false}}:{max_completion_tokens:1024})};
   let response;
-  try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,run.probe?30000:6000);}
+  try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,run.probe?15000:8200);}
   catch(e){if(signal?.aborted)throw e;response={status:0,j:{},timeout:isAbort(e)};}
   const {status,j,retry}=response;
   const data=j?.result??j,choice=data?.choices?.[0];
   const raw=choice?.message?.content??data?.response;
   const content=Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):raw;
-  const answer=status===200&&typeof content==='string'&&choice?.finish_reason!=='length'&&!/<think>[^]*$/i.test(content.split('</think>').at(-1))?cleanGroq(content):'';
+  const cleaned=status===200&&typeof content==='string'&&choice?.finish_reason!=='length'&&!/<think>[^]*$/i.test(content.split('</think>').at(-1))?cleanGroq(content):'';
+  const answer=validKorean(cleaned)?cleaned:'';
   const state=answer?'ok':status===200?'empty':status?'HTTP '+status:response.timeout?'timeout':'network';
   if(cfStatus!==state)log?.('npc-ai cloudflare '+state+' '+model+(state==='empty'&&choice?.finish_reason==='length'?' length':''));
   cfStatus=state;
@@ -644,15 +657,36 @@ function createAI(env,log){
   cfUntil=0;run.model=lastModel=cfModel=model;
   return answer;
  }
- // Verify the provider on Render without sending any player text or posting to chat.
- if(env.RENDER_SERVICE_ID&&!env.NPC_OFF&&env.NPC_CF_OFF!=='1'&&env.CLOUDFLARE_API_TOKEN){
-  if(!hasCF(env))log?.('npc-ai cloudflare invalid configuration');
-  else setTimeout(()=>{
-   if(cfStatus)return;
-   const check=model=>cloudflare('한글로 짧은 존댓말 한 줄만 답하세요','안녕하세요',undefined,'light',{left:1,probe:true,model});
-   check(gemma).then(answer=>{
-    if(!answer&&['empty','HTTP 404','HTTP 403','HTTP 400','HTTP 410','HTTP 503','timeout','network'].includes(cfStatus))return check(qwen);
-   }).catch(()=>log?.('npc-ai cloudflare startup check failed'));
+ // One synthetic greeting per provider on Render. Never log replies or send player data.
+ const providers={cloudflare,groq,gemini};
+ async function checkProvider(name,tier='light'){
+  const started=Date.now(),ac=new AbortController();
+  const timer=setTimeout(()=>ac.abort(),32000);
+  const run={left:1,probe:true};
+  try{
+   const check=()=>providers[name]('한국어 존댓말로 인사만 짧게 한 줄 써 주세요','안녕하세요',ac.signal,tier,run);
+   let answer=await check();
+   if(!answer&&!ac.signal.aborted&&(
+      (name==='cloudflare'&&['empty','HTTP 404','HTTP 403','HTTP 400','HTTP 410','HTTP 503','timeout','network'].includes(cfStatus))||
+      (name==='groq'&&tier==='light'&&Date.now()>=groqOff)||(name==='gemini'&&Date.now()>=geminiOff))){
+    run.left=1;
+    if(name==='cloudflare')run.model=qwen;
+    if(name==='gemini')run.preferred='gemini-flash-latest';
+    if(name==='groq')run.preferred=lightModels()[1];
+    answer=await check();
+   }
+   const ok=validKorean(answer);
+   log?.('npc-ai check '+name+' '+tier+' '+(ok?'ok':'unavailable')+' '+(run.model||'-')+' '+(Date.now()-started)+'ms');
+   return ok;
+  }catch{log?.('npc-ai check '+name+' '+(ac.signal.aborted?'timeout':'network'));return false;}
+  finally{clearTimeout(timer);}
+ }
+ if(env.RENDER_SERVICE_ID&&!env.NPC_OFF&&env.NPC_AI_CHECK_OFF!=='1'){
+  setTimeout(()=>{
+   if(hasCF(env))void checkProvider('cloudflare');
+   else if(env.CLOUDFLARE_API_TOKEN&&env.NPC_CF_OFF!=='1')log?.('npc-ai cloudflare invalid configuration');
+   if(env.GROQ_API_KEY){void checkProvider('groq');void checkProvider('groq','smart');}
+   if(env.GEMINI_API_KEY)void checkProvider('gemini');
   },3500).unref?.();
  }
  let rr=0;
@@ -666,13 +700,21 @@ function createAI(env,log){
    if(pin?.provider==='cloudflare'||(!pin&&tier==='light'))order.unshift('cloudflare');
    else order.push('cloudflare');
   }
-  let remaining=budget??(hasCF(env)?2:3);
+  // Reserve one attempt and time for each remaining provider, stopping at first success.
+  let remaining=budget??3;
+  const deadline=Date.now()+(tier==='smart'?Math.min(18000,(+env.NPC_AI_SMART_TIMEOUT_MS||13000)+5000):TIMEOUT);
+  sys=privateText(sys)+'\n한국어 채팅으로만 답해. 한자와 일본어 문자는 쓰지 마.';
+  user=privateText(user);
   for(let i=0;i<order.length&&!signal?.aborted&&remaining>0;i++){
-   const provider=order[i],fn=provider==='cloudflare'?cloudflare:provider==='groq'?groq:gemini;
-   const run={preferred:provider===pin?.provider?pin.model:null,left:Math.max(1,remaining-(i+1<order.length?1:0))};
+   const provider=order[i],fn=providers[provider];
+   const reserve=Math.min(order.length-i-1,remaining-1);
+   const ms=deadline-Date.now();
+   if(ms<=0)break;
+   const attempt=sub(signal,Math.max(1,ms-Math.min(3800,Math.floor(ms/(reserve+1)))*reserve));
+   const run={preferred:provider===pin?.provider?pin.model:null,left:remaining-reserve};
    const before=run.left;
    try{
-    const answer=await fn(sys,user,signal,tier,run);
+    const answer=await fn(sys,user,attempt.signal,tier,run);
     if(answer&&!signal?.aborted){
      lastTier=tier+'/'+provider;
      if(key){
@@ -682,6 +724,7 @@ function createAI(env,log){
      return answer;
     }
    }catch(e){if(signal?.aborted)throw e;lastErr=provider+' 연결 실패';}
+   finally{attempt.done();}
    remaining-=before-run.left;
   }
   return null;
@@ -758,7 +801,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
    if(Object.keys(out).length){lastOk=Date.now();Object.defineProperty(out,'_follows',{value:follows,enumerable:false});return out;}return null;}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);return null;}
   finally{clearTimeout(tm);}}
- return {llm,reply,groupReply,buildPrompt,usagePct,usage:meter.snapshot,status:()=>({cloudflareConfigured:hasCF(env),cfStatus,geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
+ return {llm,reply,groupReply,buildPrompt,checkProvider,usagePct,usage:meter.snapshot,status:()=>({cloudflareConfigured:hasCF(env),cfStatus,geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
 
 const ZONE_NAME={club:'클럽',pocha:'포차',roller:'롤라장'};
@@ -1469,7 +1512,7 @@ function updateTone(key,recognized,utterance){
   return false;}
 function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=chatText(cleanText(out));if(out.length>20)out=tidySmart(out,'')[0]||'';if(out&&out.length<20)out=qMark(out);if(!out||crowdBad(out)||(!uid&&stockLine(out)))return false;
   if(!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>20)saidRecent.shift();
-  n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
+  n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
  function chatDistance(a,b){
@@ -1800,10 +1843,15 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
    if(!cinfo&&!recognized){const keep=lines.filter(x=>!echoLike(x,job.text));if(keep.length<lines.length){lines=keep;if(!lines.length){const b=builtin({persona:n.persona,text:job.text,userNick:u2.nick,song,hour,memo:mm,zone:n.zone,food:FOOD_NAME[n.food]||'',style,now:Date.now()}).text;lines=[thinDots(enforceTone(human(Array.isArray(b)?b[0]:b),style))].filter(x=>x&&!echoLike(x,job.text)&&!isFiller(x,job.text));if(!lines.length)lines=[style==='casual'?'그건 나도 잘 모르겠는데 ㅋㅋ':'그건 저도 잘 모르겠네요 ㅋㅋ'];}}} /* 사람 말을 따라 한 답은 버리고 내장 대사로 */
    lines=tidySmart(lines.join('\n'),'').slice(0,cinfo?1:2);
    out=lines[0]||'';
-   const target=firstTargetMs(out.length,env,typingPace(n));
-   const type=Math.max(0,job.t0+target-Date.now(),env.NPC_REPLY_MS?0:lastReplyAt+550-Date.now()); // AI 응답 대기 시간 포함
-   job.timer=setTimeout(()=>{
+   const type=replyWait(out.length,Date.now()-job.t0,env,typingPace(n));
+   const spacing=secondGapMs(out.length,env,typingPace(n));
+   job.timer=setTimeout(function sendReply(){
     if(pending.get(uid)!==job)return;
+    const now=Date.now();
+    const remaining=env.NPC_REPLY_MS?0:Math.max((n.lastSentAt||0)+spacing,lastReplyAt+900)-now;
+    if(remaining>0&&now-job.t0<20000){
+     job.timer=setTimeout(sendReply,remaining);job.timer.unref?.();return;
+    }
     pending.delete(uid);if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;
     if(!out)return;
     const remember=(line,first=false)=>{
@@ -1829,8 +1877,8 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
     if(!cinfo)reactToChat(n,u3,job.text,out);
     if(!cinfo&&!grp.length&&(ch.named||ch.cont||!crowd))react(n,uid,src==='ai'?job.action:DIALOG.actions(job.text)[0],job.text);
     if(grp.length&&!cinfo&&lastHumanChat<=job.t0)runGroup(uid,job,n,grp,style,cinfo);
-    if(lines[1]&&!grp.length){const second=lines[1];const gap=secondGapMs(second.length,env,typingPace(n));
-     const t2=setTimeout(()=>{if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;if(lastHumanChat>job.t0)return; /* 대답을 정한 뒤 사람이 말했으면 둘째 줄은 취소 */ if(emitSay(n,second,uid))remember(second);},gap);t2.unref?.();}
+    if(lines[1]&&!grp.length){const second=lines[1],firstSent=n.lastSentAt;const gap=secondGapMs(second.length,env,typingPace(n));
+     const t2=setTimeout(()=>{if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;if(n.lastSentAt!==firstSent||lastHumanChat>job.t0)return; /* 대답을 정한 뒤 사람이 말했으면 둘째 줄은 취소 */ if(emitSay(n,second,uid))remember(second);},gap);t2.unref?.();}
    },type);job.timer.unref?.();
   },env.NPC_REPLY_MS?0:850);job.timer.unref?.();} // 짧은 연속 입력을 모아 한 번만 생성
  function setConfig(c){c=c||{};if(typeof c.enabled==='boolean')S.enabled=c.enabled;if(c.target!=null&&c.target!==''&&Number.isFinite(+c.target))S.target=Math.max(0,Math.min(10,Math.round(+c.target)));
@@ -1845,4 +1893,4 @@ function emitSay(n,out,uid,allowRepeat){const p=players[n.id];if(!p||!npcs.has(n
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);}pending.clear();}};
 }
-module.exports={createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
