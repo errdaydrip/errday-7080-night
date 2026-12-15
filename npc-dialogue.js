@@ -85,11 +85,6 @@ function fallback(t,style,persona){
  if(/심심|외로워/.test(t))return casual?'나랑 얘기 좀 할까?':'저랑 얘기 좀 할까요?';
  return '';
 }
-const stories={
- club:[['이 곡 끝나면 한 곡만 더?','지난번에도 그 말 세 번 했잖아요','이번엔 진짜 딱 한 곡만요','그럼 제가 세고 있을게요 ㅋㅋ'],['첫 박자 또 놓쳤어요','저도 보고 있었어요 ㅋㅋ','못 본 걸로 합시다']],
- pocha:[['오늘도 안주부터 고를까요?','저번엔 메뉴만 한참 봤잖아요','그럼 오늘은 딱 두 개만 골라요'],['지난번 그 자리 기억나요?','바람 제일 잘 들어오던 자리요?','오늘은 거기 양보할게요','웬일로 이렇게 선뜻 ㅋㅋ']],
- roller:[['오늘은 뒤로 타기 어때요?','지난번에도 그러다 벽 잡았잖아요','그래서 오늘은 천천히요 ㅋㅋ'],['먼저 한 바퀴 돌까요?','또 혼자 앞서가려고요?','이번엔 속도 맞출게요']]
-};
 function create(){
  const chats=new Map(),pairs=new Map();
  function recent(key){
@@ -111,14 +106,15 @@ function create(){
   }
   return v;
  }
- function meet(a,b){
-  const v=link(a,b);v.count++;if(v.count===1)v.kind='안면 있는 사이';
+ function meet(a,b,zone,next){
+  const v=link(a,b);v.count++;
+  v.follow=next?.length?{zone,starter:a.id,lines:next.slice()}:null;
+  if(v.count===1)v.kind='안면 있는 사이';
   if(v.count>=2)v.kind=['편한 단골','서로 장난치는 친구','서로 챙기는 사이'][(a.nick.length+b.nick.length)%3];
  }
  function story(a,b,zone){
-  const v=link(a,b);if(!v.count)return null;
-  const pool=stories[zone];if(!pool)return null;
-  return pool[(v.count-1)%pool.length];
+  const f=link(a,b).follow;
+  return f?.zone===zone&&f?.starter===a.id?f.lines:null;
  }
  return {recent,remember,link,meet,story};
 }
