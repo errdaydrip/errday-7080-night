@@ -12,7 +12,7 @@ async function main(){
   if(cf){
    assert.equal(opts.headers.Authorization,'Bearer mock-secret');
    assert(!opts.body.includes('mock-secret'));
-   assert.match(opts.body,/no_think/);
+   assert.equal(JSON.parse(opts.body).model,'@cf/google/gemma-4-26b-a4b-it');
    if(status!==200)return Response.json({error:'mock-secret'},{status});
   }
   return Response.json({choices:[{message:{content:'반가워요 ㅋㅋ'},finish_reason:'stop'}],usage:{total_tokens:123}});

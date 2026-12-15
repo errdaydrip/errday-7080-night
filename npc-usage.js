@@ -83,7 +83,7 @@ function create(env,getGroqModels){
    const total=kind!=='gemini'?(positive(u?.total_tokens)||positive(u?.prompt_tokens)+positive(u?.completion_tokens)):positive(j?.usageMetadata?.totalTokenCount);
    const cached=kind==='groq'?positive(u?.prompt_tokens_details?.cached_tokens):0;
    if(kind==='cloudflare'){
-    const [inRate,outRate]=model==='@cf/qwen/qwen3-30b-a3b-fp8'?[4625,30475]:[9091,27273];
+    const [inRate,outRate]=model==='@cf/qwen/qwen3.8-27b'?[40909,290909]:[9091,27273];
     const output=positive(u?.completion_tokens),input=positive(u?.prompt_tokens)||Math.max(0,total-output);
     row.neurons+=(inRate*input+outRate*output)/1e6;
    }
@@ -141,7 +141,7 @@ function create(env,getGroqModels){
    const neurons=rows.filter(r=>r.kind==='cloudflare').reduce((sum,r)=>sum+r.neurons,0);
    const limit=positive(env.CLOUDFLARE_DAILY_NEURONS)||10000;
    const cfRows=rows.filter(r=>r.kind==='cloudflare'&&r.requests);
-   const perTurn=cfRows.length?cfRows.reduce((s,r)=>s+r.requests*(r.model==='@cf/qwen/qwen3-30b-a3b-fp8'?6.14875:10.45465),0)/cfRows.reduce((s,r)=>s+r.requests,0):6.14875;
+   const perTurn=cfRows.length?cfRows.reduce((s,r)=>s+r.requests*(r.model==='@cf/qwen/qwen3.8-27b'?55.45445:10.45465),0)/cfRows.reduce((s,r)=>s+r.requests,0):10.45465;
    capacity+=limit/perTurn;spent+=Math.min(neurons,limit)/perTurn;
   }
   const ratio=capacity?spent/capacity:0;

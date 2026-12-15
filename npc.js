@@ -615,15 +615,15 @@ function createAI(env,log){
     defer(m,status,j,retry);
     break;}}
   return null;}
- const qwen='@cf/qwen/qwen3-30b-a3b-fp8',gemma='@cf/google/gemma-4-26b-a4b-it';
- let cfModel=qwen;
+ const qwen='@cf/qwen/qwen3.8-27b',gemma='@cf/google/gemma-4-26b-a4b-it';
+ let cfModel=gemma;
  let cfUntil=0,cfStatus=null;
  async function cloudflare(sys,user,signal,tier,run){
   run.left--;
   const url='https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID.trim()+'/ai/v1/chat/completions';
   const model=run.model||cfModel;
-  const body={model,messages:[{role:'system',content:sys},{role:'user',content:model===qwen?user+'\n/no_think':user}],temperature:0.75,
-   ...(model===qwen?{max_tokens:384}:{max_completion_tokens:1024})};
+  const body={model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.75,
+   ...(model===qwen?{max_tokens:768,chat_template_kwargs:{enable_thinking:false}}:{max_completion_tokens:1024})};
   let response;
   try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,run.probe?30000:6000);}
   catch(e){if(signal?.aborted)throw e;response={status:0,j:{},timeout:isAbort(e)};}
@@ -636,6 +636,7 @@ function createAI(env,log){
   if(cfStatus!==state)log?.('npc-ai cloudflare '+state+' '+model+(state==='empty'&&choice?.finish_reason==='length'?' length':''));
   cfStatus=state;
   if(!answer){
+   if(status===410||status===404)cfModel=model===gemma?qwen:gemma;
    cfUntil=Date.now()+1000*([401,403,404].includes(status)?1800:status===429?Math.max(60,retry||0):15);
    lastErr='cloudflare '+state;
    return null;
@@ -649,8 +650,8 @@ function createAI(env,log){
   else setTimeout(()=>{
    if(cfStatus)return;
    const check=model=>cloudflare('한글로 짧은 존댓말 한 줄만 답하세요','안녕하세요',undefined,'light',{left:1,probe:true,model});
-   check(qwen).then(answer=>{
-    if(!answer&&['empty','HTTP 404','HTTP 403','HTTP 400','timeout'].includes(cfStatus))return check(gemma);
+   check(gemma).then(answer=>{
+    if(!answer&&['empty','HTTP 404','HTTP 403','HTTP 400','HTTP 410','HTTP 503','timeout','network'].includes(cfStatus))return check(qwen);
    }).catch(()=>log?.('npc-ai cloudflare startup check failed'));
   },3500).unref?.();
  }
