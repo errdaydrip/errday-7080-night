@@ -247,8 +247,8 @@ function tidyLines(s,nick){s=String(s||'').replace(/\r/g,'');
 function tidySmart(s,nick){s=String(s||'').replace(/\r/g,'');
  const out=[];
  for(const raw of s.split(NL_RE)){let u=raw.replace(new RegExp('^\s*'+escRe(nick||'')+'\s*[:：]\s*'),'').replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').replace(/^["'“”「『]+|["'“”」』]+$/g,'').trim();u=human(u).replace(/!+/g,'').trim();if(!u)continue;
-  while(u.length>60&&out.length<3){let k=u.lastIndexOf(' ',58);if(k<25)k=58;out.push(u.slice(0,k).trim());u=u.slice(k).trim();}
-  if(u)out.push(u.length>64?u.slice(0,62)+'..':u);
+  while(u.length>120&&out.length<3){let k=u.lastIndexOf(' ',118);if(k<50)k=118;out.push(u.slice(0,k).trim());u=u.slice(k).trim();}
+  if(u)out.push(u.length>124?u.slice(0,120)+'..':u);
   if(out.length>=3)break;}
  return out.slice(0,3);}
 const NL_RE=/\n/;
@@ -309,10 +309,15 @@ function createAI(env,log){
   return null;}
  // ---------- Groq (OpenAI 호환, 무료) : 1순위. 모델 여러 개를 차례로 시도, 429 는 retry-after 만큼(없으면 60초) 쉬게 함 ----------
  const GROQ_URL='https://api.groq.com/openai/v1/chat/completions';
- const GROQ_DEFAULTS=['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'];
- const LIGHT_DEFAULTS=['llama-3.1-8b-instant','llama-3.3-70b-versatile']; /* 평범한 NPC 용: 똑똑한 NPC 모델과 한도가 따로인 가벼운 모델 */
- const lightModels=()=>{const o=String(env.GROQ_LIGHT_MODEL||'').trim();return o?[o,...LIGHT_DEFAULTS.filter(m=>m!==o)]:LIGHT_DEFAULTS.slice();};
- const groqModels=()=>{const o=String(env.GROQ_MODEL||'').trim();return o?[o,...GROQ_DEFAULTS.filter(m=>m!==o)]:GROQ_DEFAULTS.slice();};
+ const GROQ_DEFAULTS=['openai/gpt-oss-120b']; /* 똑똑한 NPC 는 120b 만 (+ medium 재시도) */
+ const LIGHT_DEFAULTS=['openai/gpt-oss-20b','qwen/qwen3.8-27b']; /* 평범한 NPC 용. 120b 는 절대 쓰지 않음 */ /* 평범한 NPC 용: 똑똑한 NPC 모델과 한도가 따로인 가벼운 모델 */
+ let availModels=null; /* 시작 시 Groq 모델 목록 */
+ const lightModels=()=>{const o=String(env.GROQ_LIGHT_MODEL||'').trim();let l=o?[o,...LIGHT_DEFAULTS.filter(m=>m!==o)]:LIGHT_DEFAULTS.slice();l=l.filter(m=>!/gpt-oss-120b/.test(m));return availModels?l.filter(m=>availModels.has(m)):l;};
+ const groqModels=()=>{const o=String(env.GROQ_MODEL||'').trim();const l=o?[o,...GROQ_DEFAULTS.filter(m=>m!==o)]:GROQ_DEFAULTS.slice();return availModels?l.filter(m=>availModels.has(m)):l;};
+ if(env.GROQ_API_KEY){(async()=>{try{const r=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+env.GROQ_API_KEY}});const j=await r.json().catch(()=>({}));
+   if(r.status===200&&Array.isArray(j.data)){const ids=j.data.map(x=>x.id).sort();availModels=new Set(ids);if(log)log('npc-ai groq models: '+ids.join(', '));
+    const miss=[...new Set([...lightModels(),...groqModels()])];if(log)log('npc-ai groq usable: smart=['+groqModels().join(', ')+'] light=['+lightModels().join(', ')+']');}
+   else if(log)log('npc-ai groq models check HTTP '+r.status);}catch(e){if(log)log('npc-ai groq models check failed');}})();}
  // 생각(추론) 모델은 추론을 최소로 하고, 추론 글이 답에 섞여 나오지 않게 함
  const groqExtra=m=>/gpt-oss-120b/.test(m)?{reasoning_effort:env.GROQ_EFFORT||'high',include_reasoning:false}:/gpt-oss/.test(m)?{reasoning_effort:'low',include_reasoning:false}:/qwen/.test(m)?{reasoning_effort:'none'}:{};
  function cleanGroq(s,finish){s=String(s||'').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi,'').replace(/<\/?think(?:ing)?>/gi,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[ \t]+$/gm,'').trim();
@@ -324,7 +329,7 @@ function createAI(env,log){
    if(cool[m]&&Date.now()<cool[m])continue;
    let extra=groqExtra(m);
    for(let k=0;k<2;k++){
-    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?300:(tier==='smart'?6000:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:undefined);}
+    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?800:(tier==='smart'?6000:400),temperature:+env.GROQ_TEMP||1.0,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:undefined);}
     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+(tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000):tier==='light'?8000:PER)+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
     const {status,j,retry}=res;
     if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
@@ -388,7 +393,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
   const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),o.tier==='smart'?(+env.NPC_AI_SMART_TIMEOUT_MS||25000)+5000:TIMEOUT);
   try{let raw=await llm(sys,user,ac.signal,o.tier);if(raw)raw=strip(raw,o);
    if(raw&&o.tier!=='smart'&&tooLong(raw,o.text)){const r2=await llm(sys,user+RETRY_HINT,ac.signal,o.tier);const r3=r2&&strip(r2,o);if(r3&&!tooLong(r3,o.text))raw=r3;} /* 너무 길면 한 번만 더 짧게 다시 만들게 함(그래도 길면 아래에서 줄임) */
-   const L2=raw?(o.tier==='smart'&&(String(raw).indexOf(String.fromCharCode(10))>=0||String(raw).trim().length>40)?tidySmart(raw,npc):tidyLines(raw,npc)):[];if(L2.length){lastOk=Date.now();return L2;}}
+   const L2=raw?(o.tier==='smart'?tidySmart(raw,npc):tidyLines(raw,npc)):[];if(L2.length){lastOk=Date.now();return L2;}}
   catch(e){lastErr=(e&&e.name==='AbortError')?'timeout':String(e&&e.message||e).slice(0,120);}
   finally{clearTimeout(tm);}
   if(log&&Date.now()-lastFbLog>60000){lastFbLog=Date.now();log('npc-ai fallback: '+lastErr);}return null;}
@@ -1027,7 +1032,7 @@ function updateTone(uid,text){const m=toneMemo.get(uid)||{hist:[],tone:'formal',
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
    if(src==='builtin'){const ex=[];for(const l of lines)ex.push(...tidyLines(l,''));lines=ex;} /* 내장 대사도 길면 짧게 나눔 */
    lines=lines.slice(0,job.smart&&!cinfo?3:2);
-   if(lines.length===2&&!(job.smart&&lines.some(l=>l.length>24))&&(cinfo||Math.random()>=(env.NPC_SECOND_P!=null?+env.NPC_SECOND_P:.35)))lines=lines.slice(0,1); /* 둘째 줄은 가끔만, 명령 대답은 한 줄 */
+   if(lines.length===2&&!job.smart&&(cinfo||Math.random()>=(env.NPC_SECOND_P!=null?+env.NPC_SECOND_P:.35)))lines=lines.slice(0,1); /* 둘째 줄은 가끔만, 명령 대답은 한 줄 */
    lines=lines.map(x=>enforceTone(x,style)).map(thinDots);
    out=lines[0]||'';
    const target=firstTargetMs((Array.isArray(out)?String(out[0]||''):String(out||'')).length,env);const type=Math.max(0,job.t0+target-Date.now()); // 사용자 말 뒤 약 1.5~3초에 첫 대답 (생성 시간은 그 안에 포함)
