@@ -247,7 +247,7 @@ function mesh(g,m,p=[0,0,0],s=null,r=null){const o=new THREE.Mesh(g,m);o.positio
 let ROBOT_MATS=null;
 function tinTex(draw,size=256){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
  if(!x.roundRect)x.roundRect=function(a,b,w,h){this.rect(a,b,w,h);};
- const g=x.createLinearGradient(0,0,size,size);g.addColorStop(0,'#d7dce2');g.addColorStop(.45,'#aeb6bf');g.addColorStop(.72,'#c9cfd6');g.addColorStop(1,'#98a1ab');x.fillStyle=g;x.fillRect(0,0,size,size);
+ const g=x.createLinearGradient(0,0,size,size);g.addColorStop(0,'#f0f3f7');g.addColorStop(.45,'#ccd3dc');g.addColorStop(.72,'#e4e9ef');g.addColorStop(1,'#b6c0cb');x.fillStyle=g;x.fillRect(0,0,size,size);
  for(let i=0;i<260;i++){x.strokeStyle=`rgba(${Math.random()<.5?'255,255,255':'70,78,88'},${.04+Math.random()*.07})`;x.lineWidth=1;const y=Math.random()*size;x.beginPath();x.moveTo(0,y);x.lineTo(size,y+(Math.random()*6-3));x.stroke();} /* 양철 결 */
  x.strokeStyle='rgba(60,66,74,.55)';x.lineWidth=5;x.strokeRect(3,3,size-6,size-6); /* 캔 테두리 이음새 */
  x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=2;x.strokeRect(9,9,size-18,size-18);
@@ -256,7 +256,7 @@ function tinTex(draw,size=256){const c=document.createElement('canvas');c.width=
  if(draw)draw(x,size,rivet);
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 function robotMats(){if(ROBOT_MATS)return ROBOT_MATS;
- const std=(map,rough=.38)=>{const m=new THREE.MeshStandardMaterial({map,metalness:.82,roughness:rough});m.userData.shared=true;return m;};
+ const std=(map,rough=.38)=>{const m=new THREE.MeshStandardMaterial({map,metalness:.5,roughness:rough,emissive:0x14171a});m.userData.shared=true;return m;};
  const plain=(color,rough=.35,metal=.85)=>{const m=new THREE.MeshStandardMaterial({color,metalness:metal,roughness:rough});m.userData.shared=true;return m;};
  const face=std(tinTex((x,s)=>{
   /* 눈: 계기판 동그라미 눈 */
@@ -311,7 +311,7 @@ function robotMats(){if(ROBOT_MATS)return ROBOT_MATS;
    x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=2;x.beginPath();x.moveTo(6,s*fy+5);x.lineTo(s-6,s*fy+5);x.stroke();} /* 캔 골 */
  }));
  ROBOT_MATS={face,chest,side,back,lid,limb,
-  dark:plain('#3a4048',.45),darker:plain('#24282e',.5),red:plain('#c8281a',.3,.4),yellow:plain('#f7c531',.3,.4),green:plain('#2f9e44',.3,.4),
+  dark:plain('#5a636e',.45),darker:plain('#3e454f',.5),red:plain('#c8281a',.3,.4),yellow:plain('#f7c531',.3,.4),green:plain('#2f9e44',.3,.4),
   lamp:(()=>{const m=new THREE.MeshStandardMaterial({color:'#ff3b30',emissive:'#ff3b30',emissiveIntensity:.9,roughness:.3});m.userData.shared=true;return m;})()};
  return ROBOT_MATS;}
 function makeBoxRobot(opts){const M=chibiMats(opts),R=robotMats();

@@ -1351,7 +1351,7 @@ function updateTone(key,recognized,utterance){
   if(!S.enabled||robotNpc()||usedNick('얼봇'))return null;
   const P=PERSONAS.find(p=>p.key==='robot'),si=idxOf('club','door')[0],sp=SP('club')[si],id=newId();
   players[id]={isNpc:true,cid:id,nick:'얼봇',robot:true,gender:'m',style:'basic',top:'#aeb6bf',bottom:'#3a4048',acc:'none',hair:'',face:0,beard:'',skin:'#c9ced6',pos:[sp[0]+1.2,0,sp[1]-0.8],rot:Math.PI,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
-  const n={id,identity:ROBOT,persona:'robot',P,zone:'club',spot:si,seat:null,act:'idle',plan:[{t:'wait',ms:+env.NPC_ROBOT_STAY_MS||45000}],cur:null,zoneT:Date.now(),lastReply:0,food:null,robot:true};
+  const n={id,identity:ROBOT,persona:'robot',P,zone:'club',spot:si,seat:null,act:'idle',plan:[{t:'wait',ms:+env.NPC_ROBOT_STAY_MS||rnd(1500,3000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null,robot:true};
   npcs.set(id,n);io.emit('player',pubOf(id));ensureLoop();try{onRoster();}catch(e){}return id;
  }
  function spawn(){
@@ -1594,10 +1594,21 @@ function updateTone(key,recognized,utterance){
  }
  function choose(n,now){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
-  if(n.robot){p.dance=0;n.act='idle';const to=z==='club'?'pocha':'club';
-   if(to==='club'&&!getClubOpen()){n.plan.push({t:'wait',ms:30000});return;}
-   if(!leaveZone(n,to))n.plan.push({t:'wait',ms:10000});
-   n.plan.push({t:'wait',ms:+env.NPC_ROBOT_STAY_MS||rnd(45000,75000)});return;}
+  if(n.robot){p.dance=0;n.act='idle';
+   const stay=+env.NPC_ROBOT_STAY_MS||0;
+   /* 계속 돌아다님: 대부분 구역 안 먼 지점으로 이동, 가끔 클럽↔포차 이동. 무대 위 spot은 지도에 없어 올라가지 않음 */
+   if(!stay&&Math.random()<.72){
+    const kinds=z==='club'?['l','d']:['p'];
+    const cand=L.map((sp,i)=>i).filter(i=>kinds.includes(L[i][2])&&i!==n.spot)
+     .sort((a,b)=>Math.hypot(L[b][0]-p.pos[0],L[b][1]-p.pos[2])-Math.hypot(L[a][0]-p.pos[0],L[a][1]-p.pos[2]));
+    const far=cand.slice(0,Math.max(3,Math.ceil(cand.length/2)));
+    if(far.length&&walkTo(n,z,pick(far),{speed:WALK*rnd(1.05,1.35)})){n.plan.push({t:'wait',ms:rnd(2000,5000)});return;}
+   }
+   const to=z==='club'?'pocha':'club';
+   if(to==='club'&&!getClubOpen()){n.plan.push({t:'wait',ms:stay||rnd(4000,8000)});return;}
+   if(!leaveZone(n,to))n.plan.push({t:'wait',ms:stay||rnd(3000,6000)});
+   else n.plan.push({t:'wait',ms:stay||rnd(2000,5000)});
+   return;}
   p.dance=0;n.act='idle';if(p.rollerSkates)setMotion(n,'idle');n.target=null;n.cmd=null;
   if(fixGear(n))return;
   if(z==='club'&&!getClubOpen()){n.zone='pocha';n.zoneT=now;const si=pick(idxOf('pocha','p')),sp=SP('pocha')[si];n.spot=si;n.seat=null;p.seat=null;p.pos=[jitter(sp[0]),0,jitter(sp[1])];io.emit('player',pubOf(n.id));n.plan.push({t:'wait',ms:3000});return;}

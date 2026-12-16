@@ -8,7 +8,7 @@ ok(!/nick:'얼봇'[^}]*sunglasses/.test(npc),'얼봇 사람 외형(선글라스 
 ok(/robot:!!p\.robot/.test(app),'클라이언트 humanOpts가 robot 플래그 전달');
 ok(/p\.robot\?1:0/.test(app),'외형 변경 감지 키에 robot 포함');
 ok(/function makeBoxRobot\(opts\)/.test(world)&&/if\(opts\.robot\)return makeBoxRobot\(opts\)/.test(world),'makeChibi가 robot이면 깡통 로봇 렌더링');
-ok(/tinTex/.test(world)&&/metalness:\.82/.test(world),'양철 캔 질감(금속성) 텍스처 사용');
+ok(/tinTex/.test(world)&&/metalness:\.[4-9]/.test(world),'양철 캔 질감(금속성) 텍스처 사용');
 ok(/delete rp\.robot/.test(server),'실제 플레이어는 robot 외형 위조 불가');
 ok(/world\.js\?v=20261217bot/.test(index)&&/app\.js\?v=20261217bot/.test(index),'캐시 무효화 버전 갱신');
 console.log(fails.length?'FAILED '+fails.length+': '+fails.join(' | '):'ALL PASS');
