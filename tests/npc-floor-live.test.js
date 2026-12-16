@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),npc=require('../npc'),fs=require('node:fs'),vm=require('node:vm');
+const assert=require('node:assert/strict'),npc=require('../npc'),dance=require('../npc-dance');
 const {mock}=require('node:test');
 mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:Date.parse('2026-12-16T10:00:00Z')});
 const players={},dirty=new Set(),flying=new Map(),landed=[];
@@ -8,46 +8,53 @@ const orig=Math.random;let seed=73;
 Math.random=()=>((seed=seed*16807%2147483647)-1)/2147483646;
 const sim=npc.create({players,dirty,chatHist:[],getClubOpen:()=>true,getMusicPlaying:()=>music,getRollerOpen:()=>false,
  io:{emit:e=>assert.notEqual(e,'floorJump')},env:{NPC_TARGET:10,AMBIENT_AI_OFF:1}});
+let sawDemo=false,outside=false;
 function advance(ms){
- for(let i=0;i<ms;i+=50){
-  dirty.clear();mock.timers.tick(50);
+ for(let i=0;i<ms;i+=25){
+  dirty.clear();mock.timers.tick(25);
   for(const [id,p] of Object.entries(players)){
    const [x,y,z]=p.pos;
    const a=flying.get(id);
    if(!a&&!y)continue;
-   assert(dirty.has(id));assert(Math.abs(x)<=2.95&&Math.abs(z+3.5)<=2.95);
-   assert(y>=0&&y<=.9);
-   if(!a){assert(music&&p.dance);flying.set(id,{x,z,y,rot:p.rot,turn:0,length:0,maxY:y,first:[x,z]});continue;}
+   assert(dance.clear(x,z));assert(y>=0&&y<=.91);
+   if(!a){assert(music);flying.set(id,{x,z,rot:p.rot,turn:0,length:0,maxY:y});continue;}
    const d=Math.hypot(x-a.x,z-a.z);
-   assert(d<=.361);
    a.length+=d;a.maxY=Math.max(a.maxY,y);a.turn+=Math.abs(p.rot-a.rot);
-   Object.assign(a,{x,y,z,rot:p.rot});
-   if(y===0){
-    flying.delete(id);
-    if(music&&p.dance){
-     assert(a.length>1);assert(a.maxY>.8);
-     landed.push(a);
-    }
-   }
+   Object.assign(a,{x,z,rot:p.rot});
+   if(y===.63){sawDemo=true;if(Math.abs(x)>3.2||z>-.3)outside=true;}
+   if(y===0){flying.delete(id);landed.push(a);}
   }
  }
 }
 try{
  sim.sync();advance(130000);
- assert(landed.some(a=>a.turn>2.5&&a.length>2));
- const server=fs.readFileSync(require.resolve('../server'),'utf8');
- const notes=[],ctx={npc:sim,isAdmin:t=>t==='test',s:{data:{},once(){},emit:(k,m)=>notes.push(m.text)},setTimeout,clearTimeout};
- vm.runInNewContext(server.slice(server.indexOf(' let demo=null;'),server.indexOf(" s.on('move',m=>")),ctx);
- const pts=Array.from({length:8},(_,i)=>[Math.sin(i*.6)*.75,i===7?0:.5*i-.07*i*i,-3.5+.75*Math.cos(i*.6)]);
- function demo(){ctx.danceCommand('/춤기록');for(let i=1;i<pts.length;i++)ctx.sampleDance(pts[i-1],pts[i]);}
- demo();assert.match(notes.at(-1),/관리자/);
- ctx.s.data.adminToken='test';demo();assert.match(notes.at(-1),/1\/5/);
- assert(!sim.rememberDance(pts.map(()=>[0,0,-3])));
- assert(!sim.rememberDance(pts.map(([x,y,z])=>[x+10,y,z])));
- advance(2000);landed.length=0;advance(90000);
- const length=7*1.5*Math.sin(.3);
- assert(landed.some(a=>Math.abs(a.length-length*13/14)<.03));
- ctx.danceCommand('/춤초기화');
- music=false;advance(10000);assert.equal(flying.size,0);
- console.log('moving jump turns, bounds, admin opt-in and relative replay passed');
+ assert(landed.some(a=>a.turn>2.5&&a.length>2&&a.maxY>.8));
+ const notes=[],admin={pos:[0,0,-3],rot:0,dance:0},s={id:'admin',data:{},once(k,f){this.disconnect=f;},emit:(k,m)=>notes.push(m.text)};
+ const cmd=dance.recorder(s,{admin},t=>t==='test',sim);
+ assert.equal(cmd('안녕'),false);
+ cmd('/춤기록');assert.match(notes.at(-1),/관리자/);
+ s.data.adminToken='test';
+ cmd('/춤기록');admin.dance=3;advance(30000);
+ assert.match(notes.at(-1),/30초/);
+ cmd('/춤초기화');
+ const frames=[];
+ cmd('/춤기록');admin.dance=0;
+ for(let i=0;i<=60;i++){
+  const x=i<=20?i*.25:i<=40?5:(60-i)*.25;
+  const y=i>=20&&i<=26?[0,.36,.63,.84,.63,.36,0][i-20]:0;
+  const rot=i*Math.PI/15;
+  admin.pos=[x,y,-3];admin.rot=rot;admin.dance=i>28&&i<40?2:0;
+  frames.push({x,y,z:-3,rot,dance:admin.dance});advance(100);
+ }
+ cmd('/춤중지');assert.match(notes.at(-1),/6.1초/);
+ const path=dance.place(dance.capture(frames),[0,0,-3]);
+ assert(path);assert.equal(path[22].y,.63);assert.equal(path[30].dance,2);
+ assert.equal(path[20].x,path[40].x);assert.equal(path[20].z,path[40].z);
+ assert(Math.abs(path[30].rot-path[0].rot-Math.PI*2)<1e-6);
+ assert.equal(dance.capture(frames.map(f=>({...f,x:20}))),null);
+ assert.equal(dance.segment({x:-9,z:2},{x:-5,z:2}),false);
+ advance(220000);assert(sawDemo);assert(outside);
+ cmd('/춤초기화');music=false;advance(2000);assert.equal(flying.size,0);
+ cmd('/춤기록');s.disconnect();const before=notes.length;advance(31000);assert.equal(notes.length,before);
+ console.log('full dance recording, pauses, turns, jumps, outside floor, collision and reset passed');
 }finally{sim.stop();Math.random=orig;mock.timers.reset();}

@@ -382,43 +382,7 @@ io.on('connection',s=>{
   if(typeof ack==='function')ack({ok:!!s.data.adminToken});
   if(s.data.adminToken)sendNpcIds(s);
  });
- // Admin demonstration is opt-in. Never record key presses, chat, names or other players.
- let demo=null;
- const notifyDance=text=>s.emit('chat',{sys:true,text});
- function stopDemo(){
-  if(demo)clearTimeout(demo.timer);
-  demo=null;
- }
- s.once('disconnect',stopDemo);
- function danceCommand(text){
-  const cmd=text.trim();
-  if(!['/춤기록','/춤중지','/춤초기화'].includes(cmd))return false;
-  if(!isAdmin(s.data.adminToken)){notifyDance('관리자 로그인 후 사용할 수 있어요');return true;}
-  stopDemo();
-  if(cmd==='/춤초기화'){npc.resetDance();notifyDance('기본 점프 동작으로 돌아갑니다');return true;}
-  if(cmd==='/춤중지'){notifyDance('점프 기록을 멈췄어요');return true;}
-  demo={count:0,points:null,timer:setTimeout(()=>{
-   notifyDance('기록 종료 · 점프 '+demo.count+'개 반영');stopDemo();
-  },30000)};
-  notifyDance('30초 동안 플로어에서 방향을 바꿔 가며 점프해 주세요');
-  return true;
- }
- function sampleDance(prev,pos){
-  if(!demo)return;
-  if(!isAdmin(s.data.adminToken))return stopDemo();
-  if(!demo.points){
-   if(prev[1]>.08||pos[1]<=.08)return;
-   demo.points=[prev.slice()];
-  }
-  demo.points.push(pos.slice());
-  if(demo.points.length>13){demo.points=null;return;}
-  if(pos[1]>.08)return;
-  if(npc.rememberDance(demo.points)){
-   notifyDance('점프 동작 반영 '+(++demo.count)+'/5');
-   if(demo.count===5)stopDemo();
-  }
-  if(demo)demo.points=null;
- }
+ const danceCommand=require('./npc-dance').recorder(s,players,isAdmin,npc);
  s.on('move',m=>{
   const pl=players[s.id];
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
@@ -441,7 +405,6 @@ io.on('connection',s=>{
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
-  if(demo)sampleDance(pl.pos,m.pos);
   pl.pos=m.pos;pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('seat',seat=>{

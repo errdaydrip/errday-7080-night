@@ -1211,7 +1211,47 @@ function updateTone(key,recognized,utterance){
   const raw={gender:g,style:pick(['basic','suit','disco','disco','hanbok','aerobic','suit','basic']),top:Math.random()<.6?pick(P):'',bottom:Math.random()<.5?pick(P):'',acc:pick(['none','none','none','glasses','sunglasses','sunglasses']),hair:HAIR[g][traits[0]%HAIR[g].length],face:traits[1]%5,beard:g==='m'?['','','','stubble','goatee','full','mustache'][traits[2]%7]:'',skin:SKINS[traits[3]%SKINS.length],skateBoot:pick(SK),skateWheel:pick(SK),skateLace:pick(SK)};
   return look?look(raw):raw;}
  const open=z=>z==='club'?getClubOpen():z==='roller'?getRollerOpen():true;
- function zoneFor(P){const w=Object.entries(P.zones).filter(([z])=>open(z));let t=Math.random()*w.reduce((a,[,v])=>a+v,0);for(const [z,v] of w){if((t-=v)<=0)return z;}return 'pocha';}
+ function population(size){
+  const zones=['club','pocha','roller'].filter(open);
+  const count={club:0,pocha:0,roller:0},quota={...count};
+  zones.forEach((z,i)=>quota[z]=Math.floor(size/zones.length)+(i<size%zones.length?1:0));
+  for(const n of npcs.values()){
+   let z=n.zone;
+   for(const a of [n.cur,...n.plan]){
+    if(a?.throughRink)z=a.throughRink;
+    if(a?.t==='zone')z=a.zone;
+    if(a?.t==='gozone')z=a.to;
+   }
+   count[z]++;
+  }
+  return {count,quota,need:zones.filter(z=>count[z]<quota[z])};
+ }
+ function zoneFor(P){
+  const {need}=population(npcs.size+1);
+  return need.sort((a,b)=>(P.zones[b]||0)-(P.zones[a]||0))[0]||'pocha';
+ }
+ function danceSpot(){
+  const spots=idxOf('club','d');
+  const free=spots.filter(i=>![...npcs.values()].some(n=>n.zone==='club'&&(n.spot===i||n.plan.some(a=>a.spot===i))));
+  return pick(free.length?free:spots);
+ }
+ let nextBalance=0;
+ function balance(now){
+  if(now<nextBalance||spawnQ||gapPending||[...npcs.values()].some(n=>n.cmd?.group))return;
+  nextBalance=now+2500;
+  const {count,quota,need}=population(npcs.size);
+  if(!need.length)return;
+  const candidates=[...npcs.values()].filter(n=>count[n.zone]>quota[n.zone]&&!transit(n)&&
+   !n.cmd&&!n.with&&!n.ready&&!n.train&&!n.cur?.playing&&!players[n.id]?.carry&&
+   !n.plan.some(a=>a.t==='gozone')&&(!n.cur||['seated','wait','turn','dance'].includes(n.cur.t)));
+  const n=candidates.sort((a,b)=>a.lastReply-b.lastReply)[0];
+  if(!n)return;
+  const to=need.includes('pocha')?'pocha':need[0];
+  n.cur=null;n.plan=[];players[n.id].dance=0;dirty.add(n.id);
+  if(n.seat)standUp(n);
+  const via=n.zone!=='pocha'&&to!=='pocha'?'pocha':to;
+  if(leaveZone(n,via)&&via!==to)n.plan.push({t:'gozone',to});
+ }
  const SP=z=>SPOTS[z];
  function idxOf(z,kind){const L=SP(z);const a=L.map((s,i)=>i).filter(i=>L[i][2]===kind);return a;}
  function jitter(v,j=.3){return Math.round((v+rnd(-j,j))*100)/100;}
@@ -1244,7 +1284,7 @@ function updateTone(key,recognized,utterance){
   if(!S.enabled)return null;const identity=pickIdentity();
   if(!identity)return null;
   const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=zoneFor(P);
-  const L=SP(zone);let si;if(zone==='club')si=pick(idxOf('club',Math.random()<P.danceP?'d':'l'));else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
+  const L=SP(zone);let si;if(zone==='club')si=danceSpot();else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
   let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}
   players[id]={isNpc:true,cid:id,nick,...randomLook(identity),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
   const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}
@@ -1274,7 +1314,7 @@ function updateTone(key,recognized,utterance){
  function attract(uid,k){const u=players[uid];if(!u||!u.pos)return 0;const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz)return 0;
   const all=[...npcs.values()],cap=liveIds().length>=3?2:1;k=Math.min(k,cap-all.filter(n=>n.with===uid).length,Math.ceil(all.length/2)-all.filter(n=>n.with).length);if(k<=0)return 0;
   const hop=z=>z===uz?0:(z==='pocha'||uz==='pocha')?1:2;
-  const cand=all.filter(n=>!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
+  const cand=all.filter(n=>n.zone===uz&&!n.cur?.playing&&!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
   for(const {n} of cand){n.with=uid;n.plan=[{t:'wait',ms:rnd(8000,20000)},{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 바로 달려오지 않고 하던 걸 하다가 슬쩍 이동
   return cand.length;}
  function face(n,u){const p=players[n.id];if(!p||!u||!u.pos||n.seat)return;p.rot=Math.atan2(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]);dirty.add(n.id);}
@@ -1283,13 +1323,13 @@ function updateTone(key,recognized,utterance){
  function approach(n,a){const u=players[a.uid],p=players[n.id];if(!u||u.gone||!isReal(u)||!u.pos){n.with=null;return;}
   const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz){n.with=null;return;} // 극장·오락실 등은 따라가지 않음
   if(n.seat){standUp(n);n.plan.push({...a});return;}
-  if(uz!==n.zone){if(a.tries>3){n.with=null;return;}const hop=n.zone!=='pocha'?'pocha':uz;if(!open(hop)||!leaveZone(n,hop)){n.with=null;return;}n.plan.push({...a,tries:a.tries+1});return;}
+  if(uz!==n.zone){if(!a.close&&!n.cmd){n.with=null;return;}if(a.tries>3){n.with=null;return;}const hop=n.zone!=='pocha'?'pocha':uz;if(!open(hop)||!leaveZone(n,hop)){n.with=null;return;}n.plan.push({...a,tries:a.tries+1});return;}
   if(fixGear(n)){n.plan.push({...a});return;}
   if(a.close){ // 명령(이리와·갖고와): 개인공간 1.8m 정도 옆까지 자연스럽게
    const L2=SP(n.zone),cand=L2.map((sp,i)=>({i,d:Math.hypot(sp[0]-u.pos[0],sp[1]-u.pos[2])})).filter(o=>!['door','rdoor','gear'].includes(L2[o.i][2])).sort((x,y)=>x.d-y.d);
-   if(!cand.length){n.with=null;n.cmd=null;return;}const s0=cand.find(o=>o.d>=1.7)||cand[cand.length-1];n.target=s0.i; // 사람 발밑 자리는 피해서 1.7m 이상 떨어진 가장 가까운 자리
+   if(!cand.length){n.with=null;n.cmd=null;return;}const s0=a.slot!=null?cand[a.slot%cand.length]:cand.find(o=>o.d>=1.7)||cand[cand.length-1];n.target=s0.i; // 사람 발밑 자리는 피해서 1.7m 이상 떨어진 가장 가까운 자리
    if(!walkTo(n,n.zone,s0.i,{speed:p.rollerSkates?SKATE:WALK})){n.with=null;n.cmd=null;n.target=null;return;}
-   n.plan.push({t:'near',uid:a.uid,dist:1.8,spot:s0.i});if(a.deliver)n.plan.push({t:'deliver',uid:a.uid,kind:a.deliver.kind,label:a.deliver.label,rd:a.rd||0});
+   n.plan.push({t:'near',uid:a.uid,dist:a.slot!=null?1.65+.22*(a.slot%3):1.8,spot:s0.i});if(a.deliver)n.plan.push({t:'deliver',uid:a.uid,kind:a.deliver.kind,label:a.deliver.label,rd:a.rd||0});
    n.plan.push({t:'hang',uid:a.uid,ms:rnd(30000,60000)*TS,re:a.re||0,close:true});return;}
   // 얼굴 앞까지 가지 않고, 사람에게서 3.5~7m 떨어진 자연스러운 자리로 (정 없으면 3.3m 이상)
   const L=SP(n.zone),taken=new Set([...npcs.values()].filter(m=>m!==n&&m.target!=null).map(m=>m.target));
@@ -1303,7 +1343,7 @@ function updateTone(key,recognized,utterance){
   if(now>=a.end){n.with=null;n.cmd=null;n.target=null;p.dance=0;a.done=true;dirty.add(n.id);return;}
   if(now<a.next)return;a.next=now+rnd(3000,7000);
   const d=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]),uz=zoneAt(u.pos[0],u.pos[2]);
-  if(uz!==n.zone||d>11){p.dance=0;a.done=true;n.target=null;if(uz&&a.re<2)n.plan.unshift({t:'approach',uid:a.uid,tries:0,re:a.re+1,close:a.close});else n.with=null;return;}
+  if(uz!==n.zone||d>11){p.dance=0;a.done=true;n.target=null;if(uz&&a.close&&a.re<2)n.plan.unshift({t:'approach',uid:a.uid,tries:0,re:a.re+1,close:a.close});else n.with=null;return;}
   const r=Math.random(); // 계속 쳐다보지 않고 두리번거림
   if(r<.18&&!n.seat)face(n,u);else if(r<.5&&!n.seat){p.rot=rnd(-Math.PI,Math.PI);dirty.add(n.id);}
   if(n.zone==='club'&&getMusicPlaying()&&L_DANCE(n)){if(!p.dance){p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}}else if(p.dance&&Math.random()<.2){p.dance=0;dirty.add(n.id);}}
@@ -1409,92 +1449,72 @@ function updateTone(key,recognized,utterance){
   if(Math.random()<.65)n.plan.push({t:'wander',zone,kind,origin:n.spot});
   n.plan.push({t:'wait',ms:rnd(2800,7200)});
  }
- // Only relative horizontal jump paths are retained, in memory, after an admin opts in.
- const floorPaths=[],flights=new Set();
- const onFloor=([x,,z])=>Math.abs(x)<=2.95&&Math.abs(z+3.5)<=2.95;
- function resetDance(){floorPaths.length=0;}
- function rememberDance(points){
-  if(!Array.isArray(points)||points.length<5||points.length>13||
-     !points.every(p=>p.length===3&&p.every(Number.isFinite)&&onFloor(p))||
-     Math.max(...points.map(p=>p[1]))<.6||points.some(p=>p[1]>1.1||p[1]<-.1))return false;
-  const steps=[],dist=[0];
-  for(let i=1;i<points.length;i++){
-   const dx=points[i][0]-points[i-1][0],dz=points[i][2]-points[i-1][2];
-   const length=Math.hypot(dx,dz);
-   if(length>1.3)return false;
-   if(length<.035)continue;
-   steps.push([dx,dz]);dist.push(dist.at(-1)+length);
-  }
-  const length=dist.at(-1);
-  if(length<1.3||length>5.8)return false;
-  const path=[[0,0]];
-  for(let j=1;j<=14;j++){
-   const d=j===14?length:length*j/14,i=Math.min(steps.length-1,dist.findIndex(l=>l>=d)-1);
-   if(i<0)return false;
-   const r=(d-dist[i])/(dist[i+1]-dist[i]);
-   let x=0,z=0;
-   for(let k=0;k<i;k++){x+=steps[k][0];z+=steps[k][1];}
-   path.push([x+r*steps[i][0],z+r*steps[i][1]]);
-  }
-  if(Math.hypot(...path.at(-1))<.45)return false;
-  floorPaths.push(path);
-  if(floorPaths.length>5)floorPaths.shift();
-  return true;
+ const dance=require('./npc-dance'),clips=[],flights=new Set();
+ function resetDance(){
+  clips.length=0;
+  for(const finish of flights)finish();
  }
- function floorRoute(p){
-  const [x,,z]=p.pos;
-  for(let trial=0;trial<36;trial++){
-   const angle=rnd(0,2*Math.PI),c=Math.cos(angle),s=Math.sin(angle);
-   const path=floorPaths.length&&trial<24?pick(floorPaths):null;
-   const direction=Math.random()<.5?-1:1;
-   const sweep=direction*rnd(3.45,5.25),stride=rnd(.175,.2);
-   const route=[[x,0,z]];
-   for(let i=1;i<=14;i++){
-    let nx,nz;
-    if(path){
-     const [dx,dz]=path[i];
-     nx=x+c*dx-s*dz;nz=z+s*dx+c*dz;
-    }else{
-     // Eight-way controls, turning every few frames, at up to 4 units/s.
-     const yaw=angle+Math.round(sweep*(i-1)/13/(Math.PI/4))*Math.PI/4;
-     nx=route[i-1][0]+Math.sin(yaw)*stride;nz=route[i-1][2]+Math.cos(yaw)*stride;
-    }
-    const t=i*.05,point=[nx,i===14?0:5*t-7*t*t,nz];
-    if(!onFloor(point))break;
-    route.push(point);
-   }
-   if(route.length===15&&Math.hypot(route[14][0]-x,route[14][2]-z)>.45)return route;
-  }
-  return null;
+ function rememberDance(frames){
+  const clip=dance.capture(frames);
+  if(!clip)return 0;
+  clips.push(clip);if(clips.length>5)clips.shift();
+  return (clip.length-1)/10;
  }
- let nextFloorJump=0;
+ function freestyle(){
+  const turn=Math.random()<.5?-1:1,arc=turn*rnd(3.4,5.3);
+  const jumping=Math.random()<.42;
+  const path=[{x:0,y:0,z:0,rot:0,dance:0}];
+  for(let i=1;i<=14;i++){
+   const t=i*.05,prev=path.at(-1);
+   const yaw=Math.round(arc*(i-1)/13/(Math.PI/4))*Math.PI/4;
+   const stride=jumping?.19:.14;
+   path.push({x:prev.x+Math.sin(yaw)*stride,z:prev.z+Math.cos(yaw)*stride,
+    y:jumping&&i<14?5*t-7*t*t:0,rot:prev.rot+(yaw-prev.rot)*.49,dance:0});
+  }
+  return path;
+ }
+ let nextDance=0;
  function floorAccent(n,p,a,now){
-  if(n.zone!=='club'||!getClubOpen()||n.seat||n.train||n.ready||p.rollerSkates||!p.dance||
-     a.end-now<1000||now<a.accentAt||now<nextFloorJump||!onFloor(p.pos))return;
-  const route=floorRoute(p);
-  if(!route){a.accentAt=now+2000;return;}
-  if(!a.hops)a.hops=Math.floor(rnd(2,5));
-  a.accentAt=now+(--a.hops?rnd(870,1420):rnd(8500,18500));
-  nextFloorJump=now+800;
-  let i=0;
+  if(a.playing||n.zone!=='club'||!getClubOpen()||n.seat||n.train||n.ready||p.rollerSkates||!p.dance||
+     a.end-now<1000||now<a.accentAt||now<nextDance||!dance.clear(p.pos[0],p.pos[2]))return;
+  let path,recorded=false;
+  if(clips.length&&a.ms>=10000&&!a.copied){
+   const start=Math.floor(Math.random()*clips.length);
+   for(let k=0;k<clips.length&&!path;k++)path=dance.place(clips[(start+k)%clips.length],p.pos);
+   recorded=!!path;
+  }
+  if(!path)path=dance.place(freestyle(),p.pos);
+  if(!path){a.accentAt=now+2000;return;}
+  const ms=recorded?rnd(97,106):50;
+  const duration=(path.length-1)*ms;
+  if(recorded){a.copied=true;a.end=Math.max(a.end,now+duration+600);}
+  a.accentAt=now+duration+(recorded?rnd(4000,8500):rnd(500,3200));
+  nextDance=now+(recorded?2400:700);
+  let i=0,last=p.pos;
+  const baseDance=p.dance;
+  a.playing=true;
   function finish(){
-   clearInterval(timer);flights.delete(finish);
-   if(players[n.id]!==p||p.seat)return;
-   if(p.pos===route[i])p.pos=[p.pos[0],0,p.pos[2]];
-   if(n.zone==='club'&&onFloor(p.pos)){
-    const spot=nearestSpot('club',p.pos[0],p.pos[2]);
-    if(spot)n.spot=spot.i;
+   clearInterval(timer);flights.delete(finish);a.playing=false;
+   if(players[n.id]!==p||p.seat||p.pos!==last||n.zone!=='club')return;
+   p.pos=[last[0],0,last[2]];
+   if(n.cur===a)p.dance=getMusicPlaying()&&getClubOpen()?baseDance:0;
+   const origin={x:last[0],z:last[2]};
+   const near=SP('club').map(([x,z,k],spot)=>({x,z,k,spot,d:Math.hypot(x-origin.x,z-origin.z)}))
+    .filter(v=>v.k!=='door'&&dance.segment(origin,v)).sort((u,v)=>u.d-v.d)[0];
+   if(near){
+    n.spot=near.spot;
+    if(n.cur===a&&near.d>.4)a.returnTo={t:'walk',to:[near.x,near.z],spot:near.spot,speed:2.6};
+    else delete a.returnTo;
    }
    dirty.add(n.id);
   }
   const timer=setInterval(()=>{
-   if(!S.enabled||players[n.id]!==p||n.cur!==a||n.seat||!p.dance||!getMusicPlaying()||!getClubOpen()||n.zone!=='club'||(i&&p.pos!==route[i]))return finish();
-   const [x,,z]=route[i];p.pos=route[++i];
-   const target=Math.atan2(p.pos[0]-x,p.pos[2]-z),delta=target-(p.rot||0);
-   p.rot=(p.rot||0)+Math.atan2(Math.sin(delta),Math.cos(delta))*.49;
+   if(!S.enabled||players[n.id]!==p||n.cur!==a||n.seat||p.pos!==last||!getMusicPlaying()||!getClubOpen()||n.zone!=='club')return finish();
+   const f=path[++i];
+   last=p.pos=[f.x,f.y,f.z];p.rot=f.rot;p.dance=f.dance;
    dirty.add(n.id);p.seen=Date.now();
-   if(i===14)finish();
-  },50);
+   if(i===path.length-1)finish();
+  },ms);
   timer.unref?.();flights.add(finish);
  }
  function choose(n,now){
@@ -1502,15 +1522,9 @@ function updateTone(key,recognized,utterance){
   p.dance=0;n.act='idle';if(p.rollerSkates)setMotion(n,'idle');n.target=null;n.cmd=null;
   if(fixGear(n))return;
   if(z==='club'&&!getClubOpen()){n.zone='pocha';n.zoneT=now;const si=pick(idxOf('pocha','p')),sp=SP('pocha')[si];n.spot=si;n.seat=null;p.seat=null;p.pos=[jitter(sp[0]),0,jitter(sp[1])];io.emit('player',pubOf(n.id));n.plan.push({t:'wait',ms:3000});return;}
-  // 다른 구역으로 이동 (극장·오락실은 안 감)
-  const stay=+env.NPC_ZONE_MS||60000;
-  if(inZone>stay&&Math.random()<.22){const opts=Object.entries(P.zones).filter(([k])=>k!==z&&open(k)).filter(([k])=>!(z==='club'&&k==='roller')&&!(z==='roller'&&k==='club'));
-   if(z==='club'&&!opts.length)opts.push(['pocha',1]);
-   if(opts.length){let t=Math.random()*opts.reduce((a,[,v])=>a+v,0),to=opts[0][0];for(const [k,v] of opts){if((t-=v)<=0){to=k;break;}}
-    if(z==='club'&&to==='roller')to='pocha';if(leaveZone(n,to))return;}}
   const r=Math.random();
   if(z==='club'){
-   if(musicOn&&r<P.danceP*.8+.1){const d=pick(idxOf('club','d'));walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(20000,50000)*TS});return;}
+   if(musicOn){const d=danceSpot();walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(20000,50000)*TS});return;}
    if(r<.75&&Math.random()<.45&&planSit(n,rnd(30000,70000)*TS))return;
    if(r<.85){stroll(n,'club','l');return;}
    n.plan.push({t:'turn'},{t:'wait',ms:rnd(5000,12000)});return;}
@@ -1679,7 +1693,7 @@ function updateTone(key,recognized,utterance){
   }
   p.seen=now;dirty.add(n.id);io.emit('player',pubOf(n.id));
  }
- function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();recordTrails();
+ function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();recordTrails();balance(now);
   for(const n of npcs.values()){const p=players[n.id];if(!p)continue;
    if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
    const [px,,pz]=p.pos;
@@ -1751,11 +1765,11 @@ function updateTone(key,recognized,utterance){
    if(a.t==='wait'){if(!a.end)a.end=now+a.ms*TS;if(now>=a.end)n.cur=null;continue;}
    if(a.t==='turn'){p.rot=rnd(-Math.PI,Math.PI);dirty.add(n.id);n.cur=null;continue;}
    if(a.t==='dance'){if(!a.end){a.end=now+a.ms;a.accentAt=now+rnd(3500,12500);n.act='dance';p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}
-    if(now>=a.end||!getMusicPlaying()){p.dance=0;n.act='idle';dirty.add(n.id);n.cur=null;}else floorAccent(n,p,a,now);continue;}
+    if(now>=a.end||!getMusicPlaying()||!getClubOpen()){if(a.returnTo&&!a.playing)n.plan.unshift(a.returnTo);p.dance=0;n.act='idle';dirty.add(n.id);n.cur=null;}else floorAccent(n,p,a,now);continue;}
    if(a.t==='approach'){n.cur=null;approach(n,a);continue;}
    if(a.t==='near'){n.cur=null;const u=players[a.uid];if(u&&u.pos&&zoneAt(u.pos[0],u.pos[2])===n.zone){const dx=u.pos[0]-p.pos[0],dz=u.pos[2]-p.pos[2],d=Math.hypot(dx,dz);if(d>a.dist+.3){
      const k=(d-a.dist)/d,x=Math.round((p.pos[0]+dx*k)*100)/100,z=Math.round((p.pos[2]+dz*k)*100)/100;
-     if(!ROLLER.obstacles.some(o=>x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25))
+     if((n.zone!=='club'||dance.segment({x:p.pos[0],z:p.pos[2]},{x,z}))&&!ROLLER.obstacles.some(o=>x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25))
       n.plan.unshift({t:'walk',to:[x,z],spot:a.spot});
     }}continue;}
    if(a.t==='follow'){followTick(n,a,now);continue;}
@@ -2171,6 +2185,24 @@ function updateTone(key,recognized,utterance){
   if(liveIds().length>1&&!listeningCue(text)&&!DIALOG.tender.test(text)&&!isQuestion(text)&&!isGreeting(text)&&!parseCommand(text)&&!recognizesNpc(text,''))return null;
   return {};
  }
+ function gatherCall(text){
+  const q=text.replace(/[\s,.~!?？ㅋㅎ]/g,'');
+  return /^(?:자|다들|모두|다같이|전부|여러분|다|얘들아|친구들|사람들|엔피씨들?|npcs?|좀|한번|빨리|얼른)*(?:여기(?:로)?|이쪽(?:으로)?|이리(?:로)?|내쪽으로|나한테|저한테|내옆으로)?(?:다들|다|빨리|좀|전부|모두|한번)*(?:모여(?:라|봐|봐요|주세요|요|줘|줘요|봅시다|보세요|봐라|주세요)?|모이(?:세요|자|자고|실래요)|집합|와(?:라|봐|줘|요|주세요|봐요|보세요|줘요)?|오(?:세요|라고|너라|시죠|라|실래요))$/i.test(q)&&/모여|모이|집합|이쪽|이리|여기|한테|옆으로|쪽으로|다들|모두|전부/.test(q);
+ }
+ function gather(uid){
+  const user=players[uid],where=user?.pos&&zoneAt(user.pos[0],user.pos[2]);
+  if(!where||!open(where))return;
+  const list=[...npcs.values()].filter(n=>players[n.id]&&!n.cmd&&!n.ready&&!n.train&&!players[n.id].carry&&!transit(n)&&!n.plan.some(a=>a.t==='gozone'));
+  const rank=n=>(n.zone===where?0:100)+Math.hypot(players[n.id].pos[0]-user.pos[0],players[n.id].pos[2]-user.pos[2]);
+  const active=[...npcs.values()].filter(n=>n.cmd?.group&&n.cmd.uid===uid).length;
+  const take=Math.max(0,Math.round(npcs.size*.7)-active);
+  list.sort((a,b)=>rank(a)-rank(b)).slice(0,take).forEach((n,i)=>{
+   n.cur=null;n.plan=[];n.with=uid;n.cmd={t:'come',group:true,uid};n.target=null;
+   players[n.id].dance=0;dirty.add(n.id);
+   if(n.seat)standUp(n);
+   n.plan.push({t:'wait',ms:rnd(850,1550)+i*rnd(500,1000)},{t:'approach',uid,tries:0,close:true,slot:active+i});
+  });
+ }
  function onChat(uid,text){
   const u=players[uid];if(!isReal(u)||!S.enabled)return; // NPC 말에는 절대 반응하지 않음
   text=String(text||'').trim();if(!text||text.startsWith('/'))return;
@@ -2184,6 +2216,7 @@ function updateTone(key,recognized,utterance){
   for(const [id,j] of pending)if(id!==uid&&!j.direct)cancelJob(id,j);
   const latestMessage=text;
   let prev=pending.get(uid);
+  if(gatherCall(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);gather(uid);return;}
   if(listeningCue(text)==='quiet'){
    if(prev)cancelJob(uid,prev);
    wantsQuiet.add(u);memo.delete(uid);return;
@@ -2233,7 +2266,7 @@ function updateTone(key,recognized,utterance){
   const style=updateTone(uid+'|'+ch.n.identity.id,recognized,utterance);
   const cue=listeningCue(utterance)||listeningCue(text);
   const describingDance=/(?:^|\s)(?:나|난|나는|내가|저|전|저는|제가|혼자|몸치|\S+만)\s.*춤\s*춰(?:요)?[ㅋㅎ~!.\s]*$/.test(utterance)&&!/같이|줘|주세요/.test(utterance);
-  const pc=!!utterance&&!describingDance&&!cue&&(ch.named||ch.cont)&&!/아까|어제|말고|하지\s*마|말라는|아니라|았어|했어|했는데|했잖|왜\s|무슨\s*뜻/.test(text)?parseCommand(text):null,cinfo=pc?judgeCommand(ch.n,uid,pc):null;
+  const pc=ch.named&&gatherCall(utterance)?{cmd:'come'}:!!utterance&&!describingDance&&!cue&&(ch.named||ch.cont)&&!/아까|어제|말고|하지\s*마|말라는|아니라|았어|했어|했는데|했잖|왜\s|무슨\s*뜻/.test(text)?parseCommand(text):null,cinfo=pc?judgeCommand(ch.n,uid,pc):null;
   const mode={cue,roomActive:crowd,called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
   const recentRoom=(chatHist||[]).filter(x=>!x.t||x.t>=Date.now()-120000).slice(-13);
   const repair=/내 말은|내말은|잘못 이해|그게 아니라|그게아니라|동문서답|말귀|무슨 소리|뭔 소리|말을 못 알아/.test(utterance);
