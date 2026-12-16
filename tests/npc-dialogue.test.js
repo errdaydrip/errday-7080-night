@@ -88,10 +88,10 @@ async function main(){
  assert.equal(said.at(-1),'좋아');
  await talk('u','너 봇이지?');
  assert.match(said.at(-1),/NPC|봇/);
- response='기타 치는 중이야';
+ response='잠깐 쉬고 있어';
  await talk('u','지금 뭐 하세요?');
  assert.match(calls.at(-1).messages[0].content,/반말로만/);
- assert.equal(said.at(-1),'기타 치는 중이야');
+ assert.equal(said.at(-1),'잠깐 쉬고 있어');
  response='뭐 하고 있어?';
  players.v={nick:'새손님',cid:'other',pos:n.pos.slice()};
  await talk('v','기타 잘 쳐?');
