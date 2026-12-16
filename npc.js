@@ -1408,15 +1408,93 @@ function updateTone(key,recognized,utterance){
   if(Math.random()<.65)n.plan.push({t:'wander',zone,kind,origin:n.spot});
   n.plan.push({t:'wait',ms:rnd(2800,7200)});
  }
+ // Only relative horizontal jump paths are retained, in memory, after an admin opts in.
+ const floorPaths=[],flights=new Set();
+ const onFloor=([x,,z])=>Math.abs(x)<=2.95&&Math.abs(z+3.5)<=2.95;
+ function resetDance(){floorPaths.length=0;}
+ function rememberDance(points){
+  if(!Array.isArray(points)||points.length<5||points.length>13||
+     !points.every(p=>p.length===3&&p.every(Number.isFinite)&&onFloor(p))||
+     Math.max(...points.map(p=>p[1]))<.6||points.some(p=>p[1]>1.1||p[1]<-.1))return false;
+  const steps=[],dist=[0];
+  for(let i=1;i<points.length;i++){
+   const dx=points[i][0]-points[i-1][0],dz=points[i][2]-points[i-1][2];
+   const length=Math.hypot(dx,dz);
+   if(length>1.3)return false;
+   if(length<.035)continue;
+   steps.push([dx,dz]);dist.push(dist.at(-1)+length);
+  }
+  const length=dist.at(-1);
+  if(length<1.3||length>5.8)return false;
+  const path=[[0,0]];
+  for(let j=1;j<=14;j++){
+   const d=j===14?length:length*j/14,i=Math.min(steps.length-1,dist.findIndex(l=>l>=d)-1);
+   if(i<0)return false;
+   const r=(d-dist[i])/(dist[i+1]-dist[i]);
+   let x=0,z=0;
+   for(let k=0;k<i;k++){x+=steps[k][0];z+=steps[k][1];}
+   path.push([x+r*steps[i][0],z+r*steps[i][1]]);
+  }
+  if(Math.hypot(...path.at(-1))<.45)return false;
+  floorPaths.push(path);
+  if(floorPaths.length>5)floorPaths.shift();
+  return true;
+ }
+ function floorRoute(p){
+  const [x,,z]=p.pos;
+  for(let trial=0;trial<36;trial++){
+   const angle=rnd(0,2*Math.PI),c=Math.cos(angle),s=Math.sin(angle);
+   const path=floorPaths.length&&trial<24?pick(floorPaths):null;
+   const direction=Math.random()<.5?-1:1;
+   const sweep=direction*rnd(3.45,5.25),stride=rnd(.175,.2);
+   const route=[[x,0,z]];
+   for(let i=1;i<=14;i++){
+    let nx,nz;
+    if(path){
+     const [dx,dz]=path[i];
+     nx=x+c*dx-s*dz;nz=z+s*dx+c*dz;
+    }else{
+     // Eight-way controls, turning every few frames, at up to 4 units/s.
+     const yaw=angle+Math.round(sweep*(i-1)/13/(Math.PI/4))*Math.PI/4;
+     nx=route[i-1][0]+Math.sin(yaw)*stride;nz=route[i-1][2]+Math.cos(yaw)*stride;
+    }
+    const t=i*.05,point=[nx,i===14?0:5*t-7*t*t,nz];
+    if(!onFloor(point))break;
+    route.push(point);
+   }
+   if(route.length===15&&Math.hypot(route[14][0]-x,route[14][2]-z)>.45)return route;
+  }
+  return null;
+ }
  let nextFloorJump=0;
  function floorAccent(n,p,a,now){
   if(n.zone!=='club'||!getClubOpen()||n.seat||n.train||n.ready||p.rollerSkates||!p.dance||
-     a.end-now<1000||now<a.accentAt||now<nextFloorJump)return;
-  if(!SP('club').some(([x,z,k])=>k==='d'&&Math.hypot(p.pos[0]-x,p.pos[2]-z)<.65))return;
-  const duration=Math.round(rnd(645,795));
-  io.emit('floorJump',{id:n.id,duration,direction:Math.random()<.5?-1:1});
-  nextFloorJump=now+rnd(1500,3300);
-  a.accentAt=now+rnd(11000,25000);
+     a.end-now<1000||now<a.accentAt||now<nextFloorJump||!onFloor(p.pos))return;
+  const route=floorRoute(p);
+  if(!route){a.accentAt=now+2000;return;}
+  if(!a.hops)a.hops=Math.floor(rnd(2,5));
+  a.accentAt=now+(--a.hops?rnd(870,1420):rnd(8500,18500));
+  nextFloorJump=now+800;
+  let i=0;
+  function finish(){
+   clearInterval(timer);flights.delete(finish);
+   if(players[n.id]!==p||p.seat)return;
+   if(p.pos===route[i])p.pos=[p.pos[0],0,p.pos[2]];
+   if(n.zone==='club'&&onFloor(p.pos)){
+    const spot=nearestSpot('club',p.pos[0],p.pos[2]);
+    if(spot)n.spot=spot.i;
+   }
+   dirty.add(n.id);
+  }
+  const timer=setInterval(()=>{
+   if(!S.enabled||players[n.id]!==p||n.cur!==a||n.seat||!p.dance||!getMusicPlaying()||!getClubOpen()||n.zone!=='club'||(i&&p.pos!==route[i]))return finish();
+   const [x,,z]=route[i];p.pos=route[++i];
+   const target=Math.atan2(p.pos[0]-x,p.pos[2]-z),delta=target-(p.rot||0);
+   p.rot=(p.rot||0)+Math.atan2(Math.sin(delta),Math.cos(delta))*.49;
+   dirty.add(n.id);p.seen=Date.now();
+   if(i===14)finish();
+  },50);
+  timer.unref?.();flights.add(finish);
  }
  function choose(n,now){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
@@ -2338,6 +2416,6 @@ function updateTone(key,recognized,utterance){
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
- return {sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetRotation();clearTimeout(publicTimer);clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);}pending.clear();}};
+ return {rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){for(const finish of flights)finish();resetRotation();clearTimeout(publicTimer);clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);}pending.clear();}};
 }
 module.exports={unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};

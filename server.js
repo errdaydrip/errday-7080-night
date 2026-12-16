@@ -6,7 +6,7 @@ const ytFail=require('./yt-fail');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
 const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
-const ADMIN_PW=String(process.env.ADMIN_PASSWORD||'6651'); // 제작자가 정한 고정 비밀번호
+const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
 const tokens=new Set();const isAdmin=t=>!!t&&tokens.has(t);
 const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:1e6,transports:['websocket','polling']});
 app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
@@ -15,7 +15,7 @@ app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cro
 app.use(express.static(path.join(__dirname,'public'),{setHeaders:(res,fp)=>{if(/\.(html|js|css|webmanifest)$/.test(fp)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}}}));
 app.use(express.json());
 app.get('/health',(req,res)=>res.json({ok:true,remote:REMOTE.status(),uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
-app.post('/admin/login',(req,res)=>{if(req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
+app.post('/admin/login',(req,res)=>{if(ADMIN_PW&&req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
 app.use('/uploads',express.static(UP));
 // ---- 유튜브: 링크 → 영상 ID 목록 (API 키 없이, 최선 노력) ----
 function parseYT(u){try{const x=new URL(u);const list=x.searchParams.get('list');let v=x.searchParams.get('v');
@@ -382,6 +382,43 @@ io.on('connection',s=>{
   if(typeof ack==='function')ack({ok:!!s.data.adminToken});
   if(s.data.adminToken)sendNpcIds(s);
  });
+ // Admin demonstration is opt-in. Never record key presses, chat, names or other players.
+ let demo=null;
+ const notifyDance=text=>s.emit('chat',{sys:true,text});
+ function stopDemo(){
+  if(demo)clearTimeout(demo.timer);
+  demo=null;
+ }
+ s.once('disconnect',stopDemo);
+ function danceCommand(text){
+  const cmd=text.trim();
+  if(!['/춤기록','/춤중지','/춤초기화'].includes(cmd))return false;
+  if(!isAdmin(s.data.adminToken)){notifyDance('관리자 로그인 후 사용할 수 있어요');return true;}
+  stopDemo();
+  if(cmd==='/춤초기화'){npc.resetDance();notifyDance('기본 점프 동작으로 돌아갑니다');return true;}
+  if(cmd==='/춤중지'){notifyDance('점프 기록을 멈췄어요');return true;}
+  demo={count:0,points:null,timer:setTimeout(()=>{
+   notifyDance('기록 종료 · 점프 '+demo.count+'개 반영');stopDemo();
+  },30000)};
+  notifyDance('30초 동안 플로어에서 방향을 바꿔 가며 점프해 주세요');
+  return true;
+ }
+ function sampleDance(prev,pos){
+  if(!demo)return;
+  if(!isAdmin(s.data.adminToken))return stopDemo();
+  if(!demo.points){
+   if(prev[1]>.08||pos[1]<=.08)return;
+   demo.points=[prev.slice()];
+  }
+  demo.points.push(pos.slice());
+  if(demo.points.length>13){demo.points=null;return;}
+  if(pos[1]>.08)return;
+  if(npc.rememberDance(demo.points)){
+   notifyDance('점프 동작 반영 '+(++demo.count)+'/5');
+   if(demo.count===5)stopDemo();
+  }
+  if(demo)demo.points=null;
+ }
  s.on('move',m=>{
   const pl=players[s.id];
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
@@ -404,6 +441,7 @@ io.on('connection',s=>{
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
+  if(demo)sampleDance(pl.pos,m.pos);
   pl.pos=m.pos;pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('seat',seat=>{
@@ -569,7 +607,7 @@ io.on('connection',s=>{
   const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;pl.carry=kind;io.emit('carry',{id:s.id,kind});});
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
- s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(!text.trim())return;if(text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
+ s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
   const t=Date.now();chatHist.push({nick:pl.nick,text,t});if(chatHist.length>50)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t});npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
