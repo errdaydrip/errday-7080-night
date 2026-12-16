@@ -7,13 +7,13 @@ function rotate(target,count){
  const players={},exits=[],joins=[];
  const sim=npc.create({players,dirty:new Set(),chatHist:[],getClubOpen:()=>false,getRollerOpen:()=>false,
   io:{emit:(e,p)=>{if(e==='leave')exits.push(p);if(e==='player')joins.push(p.nick);}},
-  env:{NPC_CHURN_MS:300000,NPC_TARGET:target,AMBIENT_AI_OFF:1}});
+  env:{NPC_CHURN_MS:500000,NPC_TARGET:target,AMBIENT_AI_OFF:1}});
  try{
   sim.sync();advance(13000);assert.equal(sim.debug().length,target);
   const old=sim.debug().map(a=>a.nick);
   players.a={nick:'테스트',cid:'a',pos:[0,0,20]};sim.sync();joins.length=0;
-  advance(405000);assert.equal(exits.length,count);
-  advance(170000);assert.equal(joins.length,count);
+  advance(605000);assert.equal(exits.length,count);
+  advance(245000);assert.equal(joins.length,count);
   assert(!joins.some(nick=>old.includes(nick)));assert.equal(sim.debug().length,target);
  }finally{sim.stop();}
 }
