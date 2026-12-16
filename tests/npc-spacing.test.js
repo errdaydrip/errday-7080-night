@@ -19,13 +19,13 @@ async function run(){
   assert.equal(said.length,0);
   const interrupt=Date.now();
   sim.onChat('다라','가나님 오셨어요?');
-  await advance(8000);
+  await advance(10475);assert.equal(said.length,0);await advance(525);
   assert.equal(said.length,1);
   const first=said[0];
-  assert.ok(first.t-interrupt>=3000+first.text.length*220);
-  await advance(7000);
+  assert.ok(first.t-interrupt>=5000+first.text.length*500);
+  await advance(12000);
   assert.equal(said.length,2);
-  assert.ok(said[1].t-first.t>=3000+said[1].text.length*220);
+  assert.ok(said[1].t-first.t>=4500+said[1].text.length*350);
  }finally{sim.stop();mock.timers.reset();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

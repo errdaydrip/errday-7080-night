@@ -94,21 +94,22 @@ function typingPace(n){
  for(const c of n?.identity?.id||'')hash=(hash*31+c.charCodeAt(0))>>>0;
  return hash?0.91+(hash%19)/100:1;
 }
+function minimumFirst(len){return 5000+500*Math.min(20,Math.max(1,len||1));}
+function minimumChatGap(len){return 4500+350*Math.min(20,Math.max(1,len||1));}
 function typeMs(len,env,pace=1){
  if(env?.NPC_REPLY_MS)return 0;
- return Math.round(Math.max(1,Math.min(20,len||1))*rnd(265,307)*pace);
+ return Math.round(Math.max(1,Math.min(20,len||1))*rnd(360,410)*pace);
 }
 function humanTypeMs(len,env,pace=1){
- const normal=Math.round(rnd(3050,3560)+typeMs(len,env,pace)+len*12);
- return Math.max(4250+Math.round((pace-1)*1000),normal);
+ return minimumFirst(len)+Math.round(rnd(150,950)*pace+Math.max(0,pace-1)*len*350);
 }
 function visibleFirstMs(len,pace=1){return humanTypeMs(len,null,pace);}
 function firstTargetMs(len,env,pace=1){return env?.NPC_REPLY_MS?readMs(env):visibleFirstMs(len,pace);}
 function secondGapMs(len,env={},pace=1){
  if(+env.NPC_LINE_GAP_MS>0)return +env.NPC_LINE_GAP_MS;
- return env.NPC_REPLY_MS?60:Math.max(3650,Math.round(rnd(2140,2650)+typeMs(len,env,pace)+len*10));
+ return env.NPC_REPLY_MS?60:Math.max(minimumChatGap(len),Math.round(rnd(4390,4820)+typeMs(len,env,pace)+len*10));
 }
-function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.max(4300,Math.round(rnd(2500,3050)+typeMs(len,env,pace)));}
+function groupGapMs(len,env={},pace=1){return env.NPC_REPLY_MS?120:Math.max(minimumChatGap(len),Math.round(rnd(4550,5050)+typeMs(len,env,pace)));}
 function replyWait(len,elapsed,env,pace){
  const target=firstTargetMs(len,env,pace);
  // 생성이 오래 걸려도 긴 답이 완성 직후 곧바로 전송되지 않게 한다.
@@ -1897,8 +1898,9 @@ function updateTone(key,recognized,utterance){
  // 모든 대사는 방의 마지막 실제 발화 기준으로 최소 간격을 적용한다.
  function waitForRoom(line){
   if(env.NPC_REPLY_MS)return 0;
-  const gap=3000+220*Math.min(20,Array.from(String(line)).length);
-  return Math.max(0,Math.max(lastHumanChat,lastReplyAt)+gap-Date.now());
+  const len=Array.from(String(line)).length;
+  const due=Math.max(lastHumanChat+minimumFirst(len),lastReplyAt+minimumChatGap(len));
+  return Math.max(0,due-Date.now());
  }
  function actionSay(n,line,uid){
   if(!line)return;
@@ -1909,7 +1911,6 @@ function updateTone(key,recognized,utterance){
    if(!S.enabled||npcs.get(n.id)!==n||token!==n.actionToken||n.lastSentAt!==lastSentAt||
       n.ready!==ready||n.ready?.phase!==phase||n.train!==train||n.zone!==zone)return;
    if(uid&&(!recipient||recipient.gone||players[uid]!==recipient||lastTurnByUser.get(uid)!==turnAtStart))return;
-   if(!env.NPC_REPLY_MS&&Date.now()-lastReplyAt<3800)return;
    emitSay(n,line,uid);
   },firstTargetMs(line.length,env,typingPace(n))).unref?.();
  }
@@ -2079,7 +2080,6 @@ function updateTone(key,recognized,utterance){
     publicTimer=null;
     if(turn!==job.turn||!S.enabled||!players[uid]||players[uid].gone)return;
     if(npcs.get(n.id)!==n||!players[n.id]||isRepeat(line))return next();
-    if(!env.NPC_REPLY_MS&&Date.now()-lastReplyAt<3750)return;
     if(emitSay(n,line,uid)){
      stats.replies++;stats.ai++;
      const pair=pairKey(n.identity,players[uid]);
@@ -2354,14 +2354,14 @@ function updateTone(key,recognized,utterance){
    out=lines[0]||'';
    const wasLive=!!getLive();
    const type=replyWait(out.length,Date.now()-job.t0,env,typingPace(n));
-   const spacing=secondGapMs(out.length,env,typingPace(n));
    job.timer=setTimeout(function sendReply(){
     if(pending.get(uid)!==job)return;
     const now=Date.now();
     if(job.ownerLive&&wasLive!==!!getLive())lines[0]=out=ownerLiveAnswer(utterance,getLive(),style,followOwner);
     if(dateKind)out=dateAnswer(dateKind,kstInfo(now),style).split('\n')[0];
-    const remaining=env.NPC_REPLY_MS?0:Math.max(waitForRoom(out),lastReplyAt+3800-now,(n.lastSentAt||0)+Math.min(spacing,3500)-now);
-    if(remaining>0&&now-job.t0<30000){
+    const remaining=env.NPC_REPLY_MS?0:Math.max(waitForRoom(out),job.t0+minimumFirst(out.length)-now);
+    if(remaining>0&&now-job.t0+remaining>30000){pending.delete(uid);return;}
+    if(remaining>0){
      job.timer=setTimeout(sendReply,remaining);job.timer.unref?.();return;
     }
     pending.delete(uid);if(!players[job.npc]||!npcs.has(job.npc)||!players[uid])return;
@@ -2398,7 +2398,7 @@ function updateTone(key,recognized,utterance){
     if(lines[1]){const second=lines[1],firstSent=n.lastSentAt;const gap=secondGapMs(second.length,env,typingPace(n));
      const t2=setTimeout(function sendSecond(){
       if(!players[job.npc]||!npcs.has(job.npc)||!players[uid]||n.lastSentAt!==firstSent||lastTurnByUser.get(uid)!==job.turn||(!job.direct&&turn!==job.turn))return;
-      const remaining=env.NPC_REPLY_MS?0:Math.max(waitForRoom(second),lastReplyAt+3800-Date.now());
+      const remaining=waitForRoom(second);
       if(remaining>0){if(Date.now()-firstSent<gap+4000)setTimeout(sendSecond,remaining).unref?.();return;}
       const nextLine=dateKind?dateAnswer(dateKind,kstInfo(Date.now()),style).split('\n')[1]:second;
       if(nextLine&&emitSay(n,nextLine,uid,job.fact))remember(nextLine);

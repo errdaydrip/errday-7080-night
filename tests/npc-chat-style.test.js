@@ -56,13 +56,23 @@ const example='그거 랩 파트 중독성 장난 아니죠';
 for(const pace of [.91,1,1.09]){
  for(let i=0;i<100;i++){
   const len=example.length;
-  const ms=npc.firstTargetMs(len,{},pace);assert(ms>=7500&&ms<=9900);
-  assert.equal(npc.replyWait(len,9000,{},pace),2280);
-  const gap=npc.secondGapMs(len,{},pace);assert(gap>=6600&&gap<=8900);
-  const group=npc.groupGapMs(len,{},pace);assert(group>=6800&&group<=9100);
+  const ms=npc.firstTargetMs(len,{},pace);assert(ms>=14000&&ms<=15700);
+  assert.equal(npc.replyWait(len,15000,{},pace),2280);
+  const gap=npc.secondGapMs(len,{},pace);assert(gap>=10800&&gap<=13500);
+  const group=npc.groupGapMs(len,{},pace);assert(group>=10800&&group<=13500);
  }
 }
 
-assert(npc.firstTargetMs(2,{})>=4250);
-assert(npc.secondGapMs(2,{})>=3650);
-assert(npc.groupGapMs(2,{})>=4250);
+for(const fn of [npc.firstTargetMs,npc.secondGapMs,npc.groupGapMs]){
+ for(const len of [1,2,5,10,15,20]){
+  for(const pace of [.91,1,1.09])assert(fn(len,{},pace)>=4500+350*len);
+ }
+}
+
+for(const pace of [.91,1,1.09]){
+ for(const len of [1,5,10,15,20]){
+  for(const elapsed of [0,350,1300,4500,9000,16000]){
+   assert(elapsed+npc.replyWait(len,elapsed,{},pace)>=5000+500*len);
+  }
+ }
+}
