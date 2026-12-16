@@ -78,7 +78,6 @@ function enterOk(){
 $('setBtn').onclick=()=>{$('enter').textContent='저장';$('entry').classList.remove('hidden');};
 // 모바일: 채팅/음악 패널은 같은 자리라 하나만 열림 (음악 패널이 채팅을 가리던 문제 수정)
 $('chatToggle').onclick=()=>{const h=$('hud');h.classList.toggle('showChat');if(h.classList.contains('showChat')){h.classList.remove('showMusic');clearTimeout(chatHoldT);chatHold=0;chatBottom(true);}};
-$('musicToggle').onclick=()=>{const h=$('hud');h.classList.toggle('showMusic');if(h.classList.contains('showMusic'))h.classList.remove('showChat');};
 function placeYtWindow(){const yw=$('ytWrap'),btn=$('ytToggle'),m=$('music'),tb=$('topbar');if(!yw||yw.classList.contains('theater')||!yw.classList.contains('shown')){if(yw&&!yw.classList.contains('theater'))yw.style.top='';return;}const below=el=>{if(!el||getComputedStyle(el).display==='none')return;const r=el.getBoundingClientRect();if(r.height>0&&r.top<innerHeight/2)bottom=Math.max(bottom,r.bottom);};let bottom=0;below(btn);below(tb);if(m&&matchMedia('(min-width:701px) and (pointer:fine)').matches)below(m);yw.style.top=Math.round(bottom+8)+'px';}
 function setYtWindow(open){const yw=$('ytWrap'),btn=$('ytToggle'),hud=$('hud');if(yw)yw.classList.toggle('shown',!!open);if(hud)hud.classList.toggle('ytShown',!!open);if(btn){btn.classList.toggle('on',!!open);btn.setAttribute('aria-pressed',open?'true':'false');btn.title=open?'유튜브 화면 숨기기':'유튜브 화면 보기';btn.setAttribute('aria-label',btn.title);}placeYtWindow();}
 $('ytToggle').onclick=e=>{e.preventDefault();e.stopPropagation();setYtWindow(!$('ytWrap').classList.contains('shown'));};
@@ -584,8 +583,44 @@ audio.addEventListener('ended',()=>socket.emit('music',{type:'ended',index:music
 audio.addEventListener('error',()=>{if(music.playlist[music.index]&&isAud(music.playlist[music.index])&&audio.src){socket.emit('music',{type:'error',index:music.index,src:'audio'});}});
 setInterval(()=>{if(music.playing&&!muted&&userGesture)applyMusic(false);},5000);
 // ---------- 관리자 ----------
-function askPw(){return new Promise(ok=>{const d=document.createElement('div');d.id='pwBox';d.innerHTML='<form><div>🔑 관리자 비밀번호</div><input type="password" autocomplete="off" inputmode="numeric" maxlength="40"><div><button>확인</button> <button type="button">취소</button></div></form>';
- document.body.appendChild(d);const f=d.querySelector('form'),i=d.querySelector('input');i.focus();const done=v=>{d.remove();ok(v);};
+function askPw(){
+ if(!matchMedia('(max-width:700px), (pointer:coarse)').matches)return askTextPw();
+ return new Promise(resolve=>{
+  const d=document.createElement('div');d.id='pwBox';d.tabIndex=-1;
+  d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','관리자 비밀번호');
+  d.innerHTML='<div class="pinPanel"><strong>관리자 비밀번호</strong><div class="pinDots" aria-live="polite"></div><div class="pinGrid"></div><div class="pinActions"><button type="button">취소</button><button type="button">문자 입력</button><button type="button">확인</button></div></div>';
+  const dots=d.querySelector('.pinDots'),grid=d.querySelector('.pinGrid');
+  const [cancel,letters,submit]=d.querySelectorAll('.pinActions button');
+  let value='';
+  function finish(next){value='';dots.textContent='';d.remove();resolve(next);}
+  function edit(key){
+   if(key==='⌫')value=value.slice(0,-1);
+   else if(key==='지움')value='';
+   else if(value.length<40)value+=key;
+   dots.textContent='●'.repeat(value.length);dots.setAttribute('aria-label',value.length+'자리 입력');
+   submit.disabled=!value;
+  }
+  for(const key of ['1','2','3','4','5','6','7','8','9','지움','0','⌫']){
+   const button=document.createElement('button');button.type='button';button.textContent=key;
+   if(key==='⌫')button.setAttribute('aria-label','한 자리 지우기');
+   button.onclick=()=>edit(key);grid.appendChild(button);
+  }
+  cancel.onclick=()=>finish('');submit.onclick=()=>finish(value);
+  letters.onclick=()=>finish(askTextPw(value));
+  d.onkeydown=e=>{
+   e.stopPropagation();
+   if(/^\d$/.test(e.key))edit(e.key);
+   else if(e.key==='Backspace')edit('⌫');
+   else if(e.key==='Escape')finish('');
+   else if(e.key==='Enter'&&e.target===d&&value)finish(value);
+   else return;
+   e.preventDefault();
+  };
+  document.body.appendChild(d);edit('지움');d.focus();
+ });
+}
+function askTextPw(initial=''){return new Promise(ok=>{const d=document.createElement('div');d.id='pwBox';d.innerHTML='<form autocomplete="off"><div>관리자 비밀번호</div><input type="password" autocomplete="off" inputmode="text" maxlength="40"><div><button>확인</button> <button type="button">취소</button></div></form>';
+ document.body.appendChild(d);const f=d.querySelector('form'),i=d.querySelector('input');i.value=initial;i.focus();const done=v=>{d.remove();ok(v);};
  f.onsubmit=e=>{e.preventDefault();done(i.value);};d.querySelector('button[type=button]').onclick=()=>done('');i.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')done('');};});}
 $('adminMobBtn').onclick=()=>{const h=$('hud');const open=h.classList.contains('showMusic')&&localStorage.getItem('admFold')!=='1';if(open){h.classList.remove('showMusic');}else{localStorage.setItem('admFold','0');h.classList.add('showMusic');h.classList.remove('showChat');renderMusic();}};
 $('admFold').onclick=()=>{localStorage.setItem('admFold',localStorage.getItem('admFold')==='1'?'0':'1');renderMusic();};
@@ -1174,6 +1209,49 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
  sync();
 })();
+// Mobile movement recorder
+(function mobileRecorder(){
+ const btn=$('motionRec'),label=$('motionLabel');
+ let active='',until=0,pending=false;
+ function kindHere(){
+  const p=rig.object3D?.position;
+  if(!p||mySeat||rollerSelectOpen||window.ARCADE_PLAYING)return '';
+  if(ROLLER.inside(p.x,p.z))return me.rollerSkates?'기차':'';
+  return Math.abs(p.x)<=3.2&&Math.abs(p.z+3.5)<=3.2?'춤':'';
+ }
+ function paint(){
+  const visible=joined&&adminToken&&adminAccess&&!adminAccessPending&&socket.connected;
+  btn.classList.toggle('hidden',!visible);
+  if(!visible)return;
+  const kind=active||kindHere();
+  const sec=Math.max(0,Math.ceil((until-performance.now())/1000));
+  const name=active?active+' 녹화 중지':kind?kind+' 녹화 시작':'댄스플로어나 롤라장에서 녹화';
+  btn.disabled=pending||!kind;
+  btn.setAttribute('aria-label',name);btn.title=name;
+  btn.setAttribute('aria-pressed',String(!!active));
+  label.textContent=active?sec+'초':kind||'녹화';
+ }
+ function update(state){
+  active=state?.kind||'';until=performance.now()+(state?.remaining||0);pending=false;paint();
+ }
+ function control(kind,action){
+  if(pending||!kind||!adminAccess||!socket.connected)return;
+  pending=true;paint();
+  socket.timeout(5000).emit('motionControl',{kind,action},(err,state)=>{
+   if(err){pending=false;paint();sys('녹화 상태를 확인하지 못했어요');return;}
+   update(state);
+  });
+ }
+ btn.onclick=()=>control(active||kindHere(),active?'stop':'start');
+ for(const [id,kind] of [['resetDance','춤'],['resetTrain','기차']]){
+  $(id).onclick=()=>{if(confirm(kind+' 녹화 기록을 모두 삭제할까요?'))control(kind,'reset');};
+ }
+ socket.on('motionState',update);
+ socket.on('disconnect',()=>update(null));
+ setInterval(paint,200);paint();
+})();
+// End mobile movement recorder
+
 (function(){
  const box=document.getElementById('aiUsageBox');if(!box)return;
  let seq=0;
@@ -1192,3 +1270,4 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  setInterval(paint,15000);setTimeout(paint,2000);
  document.addEventListener('click',e=>{if(['adminBtn','admFold'].includes(e.target?.id))setTimeout(paint,800);});
 })();
+

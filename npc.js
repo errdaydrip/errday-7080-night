@@ -1230,9 +1230,19 @@ function updateTone(key,recognized,utterance){
   const {need}=population(npcs.size+1);
   return need.sort((a,b)=>(P.zones[b]||0)-(P.zones[a]||0))[0]||'pocha';
  }
- function danceSpot(){
-  const spots=idxOf('club','d');
-  const free=spots.filter(i=>![...npcs.values()].some(n=>n.zone==='club'&&(n.spot===i||n.plan.some(a=>a.spot===i))));
+ function danceSpots(){
+  return idxOf('club','l').filter(i=>{
+   const [x,z]=SP('club')[i];
+   return Math.abs(x)<=7.1&&z<=6.2&&dance.clear(x,z);
+  });
+ }
+ function danceSpot(self){
+  const edges=danceSpots();
+  const dancers=[...npcs.values()].filter(n=>n!==self&&n.zone==='club');
+  const targets=dancers.map(n=>n.plan.findLast(a=>a.t==='walk')?.spot??n.cur?.spot??n.spot);
+  const outside=targets.filter(i=>edges.includes(i)).length;
+  const spots=edges.length&&outside<Math.round((dancers.length+1)/3)?edges:idxOf('club','d');
+  const free=spots.filter(i=>i!==self?.spot&&!targets.includes(i));
   return pick(free.length?free:spots);
  }
  let nextBalance=0;
@@ -1289,7 +1299,7 @@ function updateTone(key,recognized,utterance){
   players[id]={isNpc:true,cid:id,nick,...randomLook(identity),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
   const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
- function despawn(id,quiet){if(train&&train.ids.includes(id)&&train.ids[0]===id)endTrain();const p=players[id];npcs.delete(id);for(const [k,t] of pending)if(t.npc===id)cancelJob(k,t);if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
+ function despawn(id,quiet){if(train?.user)train.ids=train.ids.filter(k=>k!==id);else if(train&&train.ids[0]===id)endTrain();const p=players[id];npcs.delete(id);for(const [k,t] of pending)if(t.npc===id)cancelJob(k,t);if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
  function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
  function sync(){CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone).length;
   proactive();trainTick(Date.now());
@@ -1524,7 +1534,7 @@ function updateTone(key,recognized,utterance){
   if(z==='club'&&!getClubOpen()){n.zone='pocha';n.zoneT=now;const si=pick(idxOf('pocha','p')),sp=SP('pocha')[si];n.spot=si;n.seat=null;p.seat=null;p.pos=[jitter(sp[0]),0,jitter(sp[1])];io.emit('player',pubOf(n.id));n.plan.push({t:'wait',ms:3000});return;}
   const r=Math.random();
   if(z==='club'){
-   if(musicOn){const d=danceSpot();walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(20000,50000)*TS});return;}
+   if(musicOn){const d=danceSpot(n);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(20000,50000)*TS});return;}
    if(r<.75&&Math.random()<.45&&planSit(n,rnd(30000,70000)*TS))return;
    if(r<.85){stroll(n,'club','l');return;}
    n.plan.push({t:'turn'},{t:'wait',ms:rnd(5000,12000)});return;}
@@ -1542,7 +1552,118 @@ function updateTone(key,recognized,utterance){
    walkTo(n,'roller',pick(idxOf('roller','l')),{speed:SKATE});n.plan.push({t:'wait',ms:rnd(4000,9000)});return;}}
  // ---------- 롤라장 기차놀이: 가끔 NPC 2~4명이 줄지어 트랙을 돌다가 흩어짐 ----------
  let train=null,trainNext=Date.now()+rnd(+env.NPC_TRAIN_FIRST_MIN_MS||90e3,+env.NPC_TRAIN_FIRST_MAX_MS||240e3);
- function endTrain(){if(!train)return;for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(['conga','trainwait','show','gatherhold'].includes(n.cur?.t))n.cur=null;
+ const rail=require('./npc-train'),trainClips=[],replays=new Set();
+ let lastClip=null;
+ function resetTrain(){
+  trainClips.length=0;lastClip=null;
+  for(const cancel of replays)cancel();
+ }
+ function rememberTrain(frames){
+  const clip=rail.capture(frames);
+  if(!clip)return 0;
+  trainClips.push(clip);if(trainClips.length>5)trainClips.shift();
+  return (clip.length-1)/10;
+ }
+ function motionSnapshot(){return {v:1,dance:clips,train:trainClips};}
+ function restoreMotions(data){
+  if(data?.v!==1||!Array.isArray(data.dance)||!Array.isArray(data.train))throw Error('Invalid motion data');
+  resetDance();resetTrain();
+  for(const clip of data.dance.slice(-5)){
+   if(Array.isArray(clip)&&clip.length>=11&&clip.length<=301&&clip.every(f=>f&&[f.x,f.y,f.z,f.rot].every(Number.isFinite)&&f.y>=0&&f.y<=1.05&&[0,1,2,3].includes(f.dance)))clips.push(clip);
+  }
+  for(const clip of data.train.slice(-5))rememberTrain(clip);
+ }
+ function tryReplay(leader,group){
+  if(!group||!trainClips.length||group.replayPlayed)return false;
+  const ids=group.ids||[leader.id],actors=ids.map(id=>players[id]);
+  if(actors.some(p=>!p||!p.rollerSkates||p.seat))return false;
+  const clip=pick(trainClips.filter(c=>c!==lastClip))||trainClips[0];
+  const tick=rail.playback(clip,actors);if(!tick)return false;
+  lastClip=clip;group.replayPlayed=true;
+  if(group.ids)group.until=Math.max(group.until,Date.now()+clip.length*100+17000);
+  const members=ids.map(id=>npcs.get(id));
+  members.forEach(n=>{n.replay=cancel;});
+  function cancel(){
+   clearInterval(timer);replays.delete(cancel);
+   members.forEach((n,i)=>{
+    if(n.replay!==cancel)return;
+    delete n.replay;const p=actors[i];
+    if(players[n.id]!==p||n.zone!=='roller'||p.seat)return;
+    p.pos[1]=0;dirty.add(n.id);setMotion(n,'idle');
+    const spot=nearestSpot('roller',p.pos[0],p.pos[2]);if(spot)n.spot=spot.i;
+   });
+  }
+  const timer=setInterval(()=>{
+   if(!S.enabled||!getRollerOpen()||(group.ids?train!==group:leader.ready!==group)||
+    members.some((n,i)=>npcs.get(n.id)!==n||players[n.id]!==actors[i]||n.zone!=='roller'||n.seat||
+     !actors[i].rollerSkates||(group.ids?(!n.train||group.ids[i]!==n.id):group.phase!=='lead')))return cancel();
+   if(!tick((p,f)=>{
+    p.pos=[f.x,f.y,f.z];p.rot=f.rot;p.seen=Date.now();
+    const n=members[actors.indexOf(p)];setMotion(n,f.y>.06?'jump':f.motion);dirty.add(n.id);
+   }))cancel();
+  },100);
+  timer.unref?.();replays.add(cancel);
+  return true;
+ }
+ function userTrain(uid){
+  const u=players[uid];
+  if(!getRollerOpen()||!u?.rollerSkates||!ROLLER.inside(u.pos[0],u.pos[2]))return;
+  if(train?.user)return;
+  endTrain();
+  const score=n=>(n.zone==='roller'?0:n.zone==='pocha'?100:200)+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2]);
+  const members=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>score(a)-score(b));
+  train={user:uid,ids:members.map(n=>n.id),until:Date.now()+180000,path:rail.followPath()};
+  train.path.add(u);
+  members.forEach((n,i)=>{
+   n.replay?.();n.ready=null;n.with=null;n.cmd=null;n.target=null;
+   const p=players[n.id];p.dance=0;dirty.add(n.id);
+   if(p.carry)dropCarry(n);
+   if(transit(n)){
+    n.plan=n.plan.filter(a=>!['trainwait','gatherhold','readyhold','conga','approach','hang','follow','joinuser'].includes(a.t));
+   }else{
+    n.cur=null;n.plan=[];
+    if(n.seat)standUp(n);
+   }
+   n.train={front:i?members[i-1].id:uid};
+   n.plan.push({t:'joinuser',uid});
+  });
+ }
+ function joinUser(n,p,a){
+  if(!train?.user||train.user!==a.uid||!n.train){n.cur=null;return;}
+  if(n.zone!=='roller'||!p.rollerSkates){
+   n.cur=null;
+   if(n.zone!=='roller')leaveZone(n,n.zone==='club'?'pocha':'roller');
+   else fixGear(n);
+   n.plan.push(a);return;
+  }
+  const index=train.ids.indexOf(n.id);
+  const goal=train.path.behind(index);if(!goal)return;
+  const from={x:p.pos[0],y:p.pos[1],z:p.pos[2],rot:p.rot};
+  const target=rail.safe(from,goal)?goal:rail.approach(p.pos,goal)?.[0];
+  if(!target)return;
+  const dx=target.x-from.x,dz=target.z-from.z,d=Math.hypot(dx,dz),k=Math.min(1,1.55/(d||1));
+  p.pos=[from.x+k*dx,k===1?target.y:0,from.z+k*dz];
+  p.rot=k===1?target.rot:Math.atan2(dx,dz);
+  n.act='train';p.seen=Date.now();dirty.add(n.id);
+  setMotion(n,p.pos[1]>.06?'jump':d<.04?'idle':d>.95?'run':'skate');
+ }
+ function finishUserTrain(){
+  for(const id of train.ids){
+   const n=npcs.get(id),p=players[id];if(!n||!p)continue;
+   n.train=null;n.plan=n.plan.filter(a=>a.t!=='joinuser');
+   if(n.cur?.t==='joinuser'){
+    n.cur=null;n.act='idle';p.pos[1]=0;dirty.add(n.id);setMotion(n,'idle');
+    const spot=nearestSpot(n.zone,p.pos[0],p.pos[2]);if(spot)n.spot=spot.i;
+   }
+  }
+  train=null;trainNext=Date.now()+180000;
+ }
+ function userTrainTick(){
+  const u=players[train.user];
+  if(!u||u.gone||!getRollerOpen()||!u.rollerSkates||!ROLLER.inside(u.pos[0],u.pos[2])||Date.now()>=train.until)return finishUserTrain();
+  if(train.path.add(u))train.until=Date.now()+180000;
+ }
+ function endTrain(){if(!train)return;if(train.user)return finishUserTrain();npcs.get(train.ids[0])?.replay?.();for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(['conga','trainwait','show','gatherhold'].includes(n.cur?.t))n.cur=null;
    n.plan=transit(n)?n.plan.filter(a=>!['conga','trainwait','gatherhold'].includes(a.t)):[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
  function summonTrain(uid){ /* 사람이 롤라장에서 기차놀이 하자고 하면 NPC 3~4명이 사람 근처로 모여, NPC 한 명이 앞장서서 끌고 돔(맨 뒤는 사람이 붙을 수 있게 비워 둠) */
   const c=[...npcs.values()].filter(n=>players[n.id]&&!n.cmd&&!transit(n)&&!n.ready);
@@ -1587,6 +1708,7 @@ function updateTone(key,recognized,utterance){
   if(train&&train.follower&&now-(train.followSeen||0)>8000){for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}train.tail=[];train.follower=null;if(train.ids.length<2)endTrain();}
   return null;}
  function trainTick(now){
+  if(train?.user)return userTrainTick();
   humanFollow();
   if(train){
    const ids=train.ids.filter(id=>{
@@ -1649,6 +1771,7 @@ function updateTone(key,recognized,utterance){
   const q=clampRink(x,z);const ah=aheadPoint(S2,t,cx,cz);return {to:ah||q};}
  function aheadPoint(S2,t,cx,cz){const tt=t+0.9;let x,z;if(S2.pat==='fig8'){const a=S2.ph+S2.dir*tt*0.75;x=cx+6.2*Math.sin(a);z=cz+4.6*Math.sin(2*a);}else if(S2.pat==='swoop'){const a=S2.ph+S2.dir*tt*1.05;const rr=1+0.42*Math.sin(a*3);x=cx+6.0*Math.cos(a)*rr;z=cz+5.2*Math.sin(a)*rr;}else{const a=S2.ph+S2.dir*tt*0.8;const w=Math.sin(a*4)*1.5;x=cx+(6.0+w)*Math.cos(a);z=cz+(5.0+w)*Math.sin(a);}return clampRink(x,z);}
  function driveShow(n,p,now){
+  if(tryReplay(n,n.ready?.phase==='lead'?n.ready:train))return;
   const g=showTarget(n,p,now);if(!g)return;
   const dx=g.to[0]-p.pos[0],dz=g.to[1]-p.pos[2],d=Math.hypot(dx,dz);
   const V=n.show||(n.show={}); /* 빠르게(1.8배) ↔ 보통(1배) 을 3~7초마다 번갈아, 부드럽게 바꿈 */
@@ -1693,7 +1816,7 @@ function updateTone(key,recognized,utterance){
   }
   p.seen=now;dirty.add(n.id);io.emit('player',pubOf(n.id));
  }
- function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();recordTrails();balance(now);
+ function step(){if(!npcs.size){clearInterval(moveT);moveT=null;return;}const now=Date.now();if(train?.user)userTrainTick();else recordTrails();balance(now);
   for(const n of npcs.values()){const p=players[n.id];if(!p)continue;
    if(!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)){p.pos=n.lastGood?n.lastGood.slice():[0,0,6];n.cur=null;dirty.add(n.id);}else n.lastGood=p.pos; /* 좌표가 NaN 이 되면 접속자 화면이 통째로 비므로 마지막 정상 위치로 */
    const [px,,pz]=p.pos;
@@ -1703,11 +1826,13 @@ function updateTone(key,recognized,utterance){
    }
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
    if(train&&n.train&&now>=train.until&&!train.follower){endTrain();}
+   if(n.replay)continue;
    if(n.ready){if(readyTick(n,p,now))continue;}
-   if(train&&train.ids[0]===n.id&&train.phase!=='gather'&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.cmd){if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);continue;}
+   if(train&&!train.user&&train.ids[0]===n.id&&train.phase!=='gather'&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.cmd){if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);continue;}
    if(!n.cur)n.cur=n.plan.shift()||null;
    if(!n.cur){choose(n,now);continue;}
    const a=n.cur;
+   if(a.t==='joinuser'){joinUser(n,p,a);continue;}
    if(a.t==='wander'){
     n.cur=null;
     if(n.zone!==a.zone||n.cmd||n.seat||n.with||n.train||transit(n))continue;
@@ -1743,9 +1868,9 @@ function updateTone(key,recognized,utterance){
    if(a.t==='dancego'){n.cur=null;const u=players[a.uid];
     if(n.zone==='roller'){leaveZone(n,'pocha');n.plan.push({...a});continue;}
     if(n.zone!=='club'){if(!leaveZone(n,'club')){n.cmd=null;}else n.plan.push({...a});continue;}
-    const dd=idxOf('club','d');const inD=u&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='club'&&dd.some(i=>{const L=SP('club');return Math.hypot(L[i][0]-u.pos[0],L[i][1]-u.pos[2])<3.5;});
+    const dd=[...idxOf('club','d'),...danceSpots()];const inD=u&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='club'&&dd.some(i=>{const L=SP('club');return Math.hypot(L[i][0]-u.pos[0],L[i][1]-u.pos[2])<3.5;});
     if(u&&u.pos&&!inD&&now<a.until&&zoneAt(u.pos[0],u.pos[2])==='club'){const s0=nearestSpot('club',u.pos[0],u.pos[2],2.2);if(s0&&Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])>3){walkTo(n,'club',s0.i);n.plan.push({...a});return;}n.plan.push({t:'wait',ms:1500},{...a});return;}
-    const d=pick(dd);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});continue;}
+    const nearby=inD?dd.filter(i=>Math.hypot(SP('club')[i][0]-u.pos[0],SP('club')[i][1]-u.pos[2])<3.5):[];const d=nearby.length?pick(nearby):danceSpot(n);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});continue;}
    if(a.t==='gatherhold'){if(!train||train.phase!=='gather')n.cur=null;continue;}
    if(a.t==='conga'){const f=n.train&&players[n.train.front];
     if(!train||!n.train||!f||!f.pos||!ROLLER.inside(f.pos[0],f.pos[2])){n.cur=null;n.train=null;continue;}
@@ -2216,6 +2341,15 @@ function updateTone(key,recognized,utterance){
   for(const [id,j] of pending)if(id!==uid&&!j.direct)cancelJob(id,j);
   const latestMessage=text;
   let prev=pending.get(uid);
+  const order=text.replace(/[\s,~.ㅋㅎ!]+/g,'');
+  if(/^(?:기차놀이|기차|자|다|전부|모두|다들|내|제|나|저|한줄로)*뒤(?:로|에)?(?:다|좀|딱|바짝)*붙(?:어|어라|어요|어줘|어주세요|으세요|자|어봐)$/.test(order)){
+   if(prev)cancelJob(uid,prev);
+   if(!getRollerOpen()||!u.rollerSkates||!u.pos||!ROLLER.inside(u.pos[0],u.pos[2])){
+    io.to?.(uid)?.emit('chat',{sys:true,text:'롤라장에서 스케이트를 신고 불러 주세요'});return;
+   }
+   userTrain(uid);return;
+  }
+  if(train?.user===uid&&/^(?:기차놀이|기차)?(?:그만|해산|멈춰|끝|풀어|따라오지마)$/.test(order)){endTrain();return;}
   if(gatherCall(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);gather(uid);return;}
   if(listeningCue(text)==='quiet'){
    if(prev)cancelJob(uid,prev);
@@ -2449,6 +2583,6 @@ function updateTone(key,recognized,utterance){
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
- return {rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){for(const finish of flights)finish();resetRotation();clearTimeout(publicTimer);clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);}pending.clear();}};
+ return {rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();clearTimeout(publicTimer);clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);}pending.clear();}};
 }
 module.exports={unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};

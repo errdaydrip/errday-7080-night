@@ -50,36 +50,67 @@ function place(clip,pos){
  }
  return null;
 }
-function recorder(socket,players,isAdmin,npc){
+function recorder(socket,players,isAdmin,npc,store){
  let demo=null;
  const notify=text=>socket.emit('chat',{sys:true,text});
+ const state=()=>demo?{kind:demo.kind,remaining:Math.max(0,demo.end-Date.now())}:{kind:'',remaining:0};
+ const publish=()=>socket.emit('motionState',state());
  function stop(){
-  if(demo)clearInterval(demo.timer);
-  demo=null;
+  if(!demo)return;
+  clearInterval(demo.timer);
+  demo=null;publish();
+ }
+ function persist(){
+  if(!store)return;
+  store.save().then(ok=>{
+   if(!ok)notify('저장 실패 · 현재 서버에서만 반영될 수 있어요');
+   else if(!store.remote)notify('이 서버에만 저장됐어요');
+   else notify('재배포 후에도 유지되도록 저장했어요');
+  });
  }
  function save(){
-  const frames=demo.frames;stop();
-  const seconds=npc.rememberDance(frames);
-  notify(seconds?'기록한 '+seconds+'초 동작을 반영했어요':'나이트 안에서 1초 이상 움직이거나 춤춰 주세요');
+  const {frames,kind}=demo;stop();
+  const seconds=kind==='춤'?npc.rememberDance(frames):npc.rememberTrain(frames);
+  if(!seconds)return notify(kind==='춤'?'나이트 안에서 1초 이상 움직이거나 춤춰 주세요':'롤라장 안에서 스케이트로 1초 이상 움직여 주세요');
+  notify('기록한 '+seconds+'초 동작을 반영했어요');persist();
  }
  function sample(){
   const p=players[socket.id];
   if(!p||p.gone||!isAdmin(socket.data.adminToken))return stop();
-  const [x,y,z]=p.pos;
-  demo.frames.push(p.seat||p.rollerSkates?null:{x,y,z,rot:p.rot||0,dance:p.dance});
-  if(demo.frames.length>=301)save();
+  const [x,y,z]=p.pos,train=demo.kind==='기차';
+  if(p.seat||(train&&!p.rollerSkates)||(!train&&z>=12))return save();
+  demo.frames.push(p.seat||!!p.rollerSkates!==train?null:{x,y,z,rot:p.rot||0,dance:p.dance,motion:p.rollerMotion});
+  if(demo.frames.length>=(train?601:301))save();
  }
  socket.once('disconnect',stop);
- return text=>{
-  const cmd=text.trim();
-  if(!['/춤기록','/춤중지','/춤초기화'].includes(cmd))return false;
+ function command(text){
+  const match=/^\/(춤|기차)(기록|중지|초기화)$/.exec(text.trim());
+  if(!match)return false;
   if(!isAdmin(socket.data.adminToken)){stop();notify('관리자 로그인 후 사용할 수 있어요');return true;}
-  if(cmd==='/춤중지'){if(demo)save();else notify('기록 중인 춤이 없어요');return true;}
-  stop();
-  if(cmd==='/춤초기화'){npc.resetDance();notify('기본 춤으로 돌아갑니다');return true;}
-  demo={frames:[],timer:setInterval(sample,100)};
-  sample();notify('30초 동안 나이트 안에서 자유롭게 춤춰 주세요');
+  if(store&&!store.ready()){notify('동작 기록 복원 중이에요 잠시 후 다시 시도해 주세요');return true;}
+  const [,kind,cmd]=match;
+  if(cmd==='중지'){if(demo?.kind===kind)save();else notify('기록 중인 '+kind+' 동작이 없어요');return true;}
+  if(cmd==='초기화'){
+   if(demo?.kind===kind)stop();
+   if(kind==='춤')npc.resetDance();else npc.resetTrain();
+   notify('기본 '+kind+' 동작으로 돌아갑니다');persist();return true;
+  }
+  if(demo){notify('진행 중인 녹화를 먼저 멈춰 주세요');return true;}
+  if(kind==='기차'&&!players[socket.id]?.rollerSkates){notify('롤라장에서 스케이트를 신고 시작해 주세요');return true;}
+  demo={kind,frames:[],end:Date.now()+(kind==='춤'?30000:60000),timer:setInterval(sample,100)};publish();
+  sample();notify(kind==='춤'?'30초 동안 나이트 안에서 자유롭게 춤춰 주세요':'60초 동안 롤라장에서 선두 동작을 보여 주세요');
   return true;
- };
+ }
+ socket.on?.('motionControl',(data,ack)=>{
+  if(!isAdmin(socket.data.adminToken)){stop();if(typeof ack==='function')ack(state());return;}
+  const p=players[socket.id],kind=data?.kind,action=data?.action;
+  if(p&&!p.gone&&(kind==='춤'||kind==='기차')&&['start','stop','reset'].includes(action)){
+   const [x,,z]=p.pos;
+   if(action==='start'&&(p.seat||(kind==='춤'?(Math.abs(x)>3.2||Math.abs(z+3.5)>3.2):!p.rollerSkates)))notify('댄스플로어나 롤라장에서 시작해 주세요');
+   else command('/'+kind+({start:'기록',stop:'중지',reset:'초기화'})[action]);
+  }
+  if(typeof ack==='function')ack(state());
+ });
+ return command;
 }
 module.exports={clear,segment,capture,place,recorder};

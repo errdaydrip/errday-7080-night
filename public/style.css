@@ -38,13 +38,13 @@ body:has(#entry:not(.hidden)) #ytWrap:not(.theater){opacity:0;pointer-events:non
 }
 /* 모바일 */
 @media (max-width:700px),(pointer:coarse){
- .fab{display:block}#chatToggle{left:8px;bottom:8px}#musicToggle{left:60px;bottom:8px}
+ .fab{display:block}#chatToggle{left:8px;bottom:8px}
  #chat{bottom:62px;width:calc(100vw - 16px);box-sizing:border-box}#msgs{height:22vh}
  #music{top:auto;bottom:62px;left:8px;right:auto;width:calc(100vw - 16px);box-sizing:border-box;max-height:40vh}
  #hud:not(.showChat) #chat{display:none}#hud:not(.showMusic) #music{display:none}
  #mob{display:block}#vol{width:70px}
 }
-@media (max-width:700px),(pointer:coarse){#hud.showChat #mob,#hud.showMusic #mob{display:none}#msgs{height:18vh}}
+@media (max-width:700px),(pointer:coarse){#hud.showChat #mob{display:none}#msgs{height:18vh}}
 
 .pv{text-align:center}#preview{width:150px;height:162px;background:radial-gradient(circle,#5a0a2a,#1a0010);border-radius:50%;border:2px solid #d4a017}
 @media (max-height:700px){#preview{width:110px;height:119px}}
@@ -57,7 +57,7 @@ body:has(#entry:not(.hidden)) #ytWrap:not(.theater){opacity:0;pointer-events:non
 @media (max-width:700px),(pointer:coarse){#actBar{right:10px;bottom:70px;flex-direction:column;align-items:flex-end;max-width:45vw}#actBar button{font-size:14px;padding:7px 11px}}
 
 #jumpBtn{position:fixed;right:12px;bottom:90px;width:64px;height:64px;border-radius:50%;background:rgba(255,60,172,.35);border:2px solid rgba(255,216,74,.7);color:#fff;font-size:22px;line-height:1;text-align:center;padding-top:10px;box-sizing:border-box;display:none;touch-action:none;pointer-events:auto;z-index:20;user-select:none}#jumpBtn small{font-size:11px}
-@media (max-width:700px),(pointer:coarse){#jumpBtn{display:block}#hud.showChat #jumpBtn,#hud.showMusic #jumpBtn{display:none}}
+@media (max-width:700px),(pointer:coarse){#jumpBtn{display:block}#hud.showChat #jumpBtn{display:none}}
 #actBar button.uses{border:4px solid transparent}
 
 /* 가로모드/전체화면 */
@@ -71,7 +71,7 @@ html,body{height:100%;height:100dvh}a-scene{height:100dvh!important}
 #fsHint{left:50%;top:60px;transform:translateX(-50%);width:min(340px,90vw);background:#000c;border:1px solid #d4a017;border-radius:10px;padding:8px 10px;font-size:13px;z-index:30}
 #topbar{top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left))}
 @media (max-width:700px),(pointer:coarse){
- #chatToggle{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}#musicToggle{left:calc(60px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}
+ #chatToggle{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom))}
  #mob{left:calc(18px + env(safe-area-inset-left))}
  #jumpBtn{right:calc(12px + env(safe-area-inset-right))}#actBar{right:calc(10px + env(safe-area-inset-right))}
 }
@@ -129,7 +129,7 @@ body.pfs{height:100dvh;overflow:hidden;overscroll-behavior:none}
 
 /* 모바일 채팅 입력 중: 안 쓰는 버튼 숨기고 채팅창 넓게 */
 @media (max-width:700px),(pointer:coarse){
- body.typing #actBar,body.typing #mob,body.typing #jumpBtn,body.typing #subsMob,body.typing #hud #musicToggle{display:none!important}
+ body.typing #actBar,body.typing #mob,body.typing #jumpBtn,body.typing #subsMob{display:none!important}
  body.typing #hud #chat{left:calc(6px + env(safe-area-inset-left))!important;right:calc(6px + env(safe-area-inset-right));bottom:6px!important;width:auto!important;max-width:none!important;box-sizing:border-box}
  body.typing #hud #msgs{height:38vh!important;font-size:15px}
  body.typing #hud #chatIn{font-size:16px;padding:10px}
@@ -412,9 +412,40 @@ body.chatStage.thseat #hud #subsMob{display:block!important}
 
 @media (max-width:700px),(pointer:coarse){body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #mob,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #jumpBtn,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #runBtn,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #rollerSocialControls,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #subsMob,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #actBar{display:none!important}}
 @media (max-width:700px),(pointer:coarse){body.adminOpen #hud.showMusic #music{width:94vw;left:3vw;right:auto;max-height:85vh;overflow:auto;font-size:15px;top:auto;bottom:8px}body.adminOpen #hud.showMusic #music button,body.adminOpen #hud.showMusic #music input{font-size:15px}}
-@media (max-width:700px),(pointer:coarse){#hud.showMusic:has(#music.fold) #mob,#hud.showMusic:has(#music.fold) #jumpBtn{display:block!important}}
 
 #adminMobBtn{display:none!important}
-@media (max-width:700px),(pointer:coarse){#adminMobBtn:not(.hidden){display:block!important;position:fixed;left:calc(112px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:9}}
+@media (max-width:700px),(pointer:coarse){#adminMobBtn:not(.hidden){display:block!important;position:fixed;left:calc(60px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));z-index:9}}
 @media (max-width:700px),(pointer:coarse){body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #adminMobBtn{display:none!important}}
 @media (max-width:700px),(pointer:coarse){#hud.showChat #adminMobBtn,body.chatStage #adminMobBtn{display:none!important}}
+
+#motionRec{display:none}
+@media (max-width:700px),(pointer:coarse){
+ #hud.showMusic #music:has(#adminCtl.hidden),#hud.showMusic #music.fold{
+  bottom:calc(243px + env(safe-area-inset-bottom));max-height:min(22dvh,140px);overflow:auto
+ }
+ #hud:not(.showChat) #motionRec:not(.hidden){
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  left:calc(112px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));
+  background:#351020;border:2px solid #f1c454;color:#fff;line-height:1;padding:0;z-index:9;touch-action:manipulation
+ }
+ #motionRec span{display:block;width:14px;height:14px;border-radius:50%;background:#ff4957}
+ #motionRec small{font:bold 11px/1 sans-serif}
+ #motionRec[aria-pressed=true]{background:#ad152c!important;border-color:white!important}
+ #motionRec[aria-pressed=true] span{border-radius:2px;background:#fff;width:12px;height:12px}
+ #motionRec:disabled{opacity:.55}
+ body.chatStage #motionRec,body.typing #motionRec,body.adminOpen #hud.showMusic #motionRec{display:none!important}
+}
+@media (orientation:landscape) and (max-height:500px){
+ #hud.showMusic #music:has(#adminCtl.hidden),#hud.showMusic #music.fold{
+  bottom:calc(132px + env(safe-area-inset-bottom));width:min(65vw,440px)
+ }
+}
+#pwBox .pinPanel{box-sizing:border-box;width:min(300px,94vw);max-height:94dvh;overflow:auto;padding:16px;border:1px solid #a67624;border-radius:18px;background:#1d101a;color:#fff;text-align:center;box-shadow:0 8px 36px #0009}
+#pwBox .pinDots{height:32px;line-height:32px;margin:8px 0;background:#100811;border-radius:8px;color:#ffd65c;letter-spacing:3px;white-space:nowrap;overflow:hidden;direction:rtl}
+#pwBox .pinGrid,#pwBox .pinActions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#pwBox .pinPanel button{font-size:19px;min-height:45px;padding:2px;touch-action:manipulation}
+#pwBox .pinActions{margin-top:10px}
+#pwBox .pinActions button,#pwBox .pinGrid button:nth-child(10){font-size:14px}
+#pwBox .pinActions button:last-child{background:#ffd65c;color:#261220;font-weight:bold}
+#pwBox .pinActions button:disabled{opacity:.45}
+@media(max-height:420px){#pwBox .pinPanel{padding:8px;width:min(390px,94vw)}#pwBox .pinDots{margin:4px 0;height:24px;line-height:24px}#pwBox .pinPanel button{min-height:36px}#pwBox .pinActions{margin-top:5px}}
