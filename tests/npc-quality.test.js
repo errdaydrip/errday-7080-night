@@ -63,7 +63,7 @@ async function run(){
   assert.equal(said.length,total);
   assert.equal(requests.length,prior+1);
   await say('화성에서 막차 몇 시에 출발해요?');
-  assert.match(said.at(-1),/모르겠/);
+  assert.match(said.at(-1),/몰라|모르겠|왜 저한테|왜 나한테/);
   await say('아까 그거 뭐였지?');assert.match(said.at(-1),/어느 얘기/);
   console.log('context, correction, identity, live counts and rate-limit fallback passed');
  }finally{sim.stop();global.fetch=old;}

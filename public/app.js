@@ -119,8 +119,30 @@ const CULL=IS_MOBILE?{max:6,dist:20,at:0}:{max:14,dist:30,at:0}; /* PC: 30m 안 
 function cullOthers(){const rp=rig.object3D.position,L=[];for(const id in others){const o=others[id],p=o.el.object3D.position;L.push([Math.hypot(p.x-rp.x,p.z-rp.z),o]);}L.sort((a,b)=>a[0]-b[0]);
  L.forEach(([d,o],i)=>{const vis=i<CULL.max&&d<=CULL.dist;if(o.el.object3D.visible!==vis)o.el.object3D.visible=vis;if(o.el._h)o.el._h.culled=!vis;});}
 window.cullOthers=cullOthers;
-AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id],p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
- let r=o.rot-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
+// Apply an additive jump after remote movement interpolation. The network pose stays grounded.
+function applyFloorJump(o,now){
+ const a=o.floorJump;
+ if(!a)return;
+ const u=(now-a.start)/a.duration;
+ if(u>=1||o.seat||o.data?.rollerSkates||!o.dance){o.floorJump=null;return;}
+ const t=Math.max(0,u),seconds=a.duration/1000;
+ o.lift=7*seconds*seconds*t*(1-t);
+ o.twist=a.direction*2*Math.PI*t*t*(3-2*t);
+ o.el.object3D.position.y+=o.lift;
+ o.el.object3D.rotation.y+=o.twist;
+}
+function removeFloorOffset(o){
+ if(o.lift)o.el.object3D.position.y-=o.lift;
+ if(o.twist)o.el.object3D.rotation.y-=o.twist;
+ o.lift=o.twist=0;
+}
+socket.on('floorJump',({id,duration,direction})=>{
+ const o=others[id];
+ if(!o||o.seat||!o.dance||!Number.isFinite(duration))return;
+ o.floorJump={start:performance.now(),duration:Math.min(850,Math.max(550,duration)),direction:direction===-1?-1:1};
+});
+AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];removeFloorOffset(o);const p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
+ let r=o.rot-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;applyFloorJump(o,performance.now());
  const h=o.el._h;if(!h)continue;
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
  else h.play(o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});

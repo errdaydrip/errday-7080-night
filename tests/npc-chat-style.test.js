@@ -56,13 +56,13 @@ const example='그거 랩 파트 중독성 장난 아니죠';
 for(const pace of [.91,1,1.09]){
  for(let i=0;i<100;i++){
   const len=example.length;
-  const ms=npc.firstTargetMs(len,{},pace);assert(ms>=6100&&ms<=7900);
-  assert.equal(npc.replyWait(len,9000,{},pace),1720);
-  const gap=npc.secondGapMs(len,{},pace);assert(gap>=5350&&gap<=7050);
-  const group=npc.groupGapMs(len,{},pace);assert(group>=5450&&group<=7200);
+  const ms=npc.firstTargetMs(len,{},pace);assert(ms>=7500&&ms<=9900);
+  assert.equal(npc.replyWait(len,9000,{},pace),2280);
+  const gap=npc.secondGapMs(len,{},pace);assert(gap>=6600&&gap<=8900);
+  const group=npc.groupGapMs(len,{},pace);assert(group>=6800&&group<=9100);
  }
 }
 
-assert(npc.firstTargetMs(2,{})>=3250);
-assert(npc.secondGapMs(2,{})>=2850);
-assert(npc.groupGapMs(2,{})>=3250);
+assert(npc.firstTargetMs(2,{})>=4250);
+assert(npc.secondGapMs(2,{})>=3650);
+assert(npc.groupGapMs(2,{})>=4250);
