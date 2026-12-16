@@ -202,7 +202,7 @@ const L={
  dance:['춤은 못추는데 ㅋㅋ 구경만','플로어 사람 없어서 민망함 ㅋㅋ','ㅋㅋ 한곡만 추고 올까','춤 버튼 누르면 웃긴 포즈 나옴 ㅋㅋ','저는 막춤 ㅋㅋ','트위스트 한번 가야죠 ㅎㅎ','다리 아파서 좀 쉬는중 ㅋㅋ'],
  meal:['저는 아까 먹었어요','아직 안 먹었어요 ㅋㅋ','라면 먹었어요','대충 먹었어요','아직이요 배고파요','조금 전에 먹었어요','밥은 먹었는데 또 배고파요 ㅋㅋ','저는 김밥 먹었어요'],
  drink:['소주 땡기네 ㅋㅋ','저는 맥주파 ㅎㅎ','포차 닭발 은근 맛있음','안주 뭐 시킴','아 배고프다','한잔 해야하는데 ㅋㅋ','건배 ㅋㅋ','{tod}엔 국물에 소주지'],
- love:['연애 ㅋㅋ 저는 모솔 아닌 모솔','썸이요? 썰 좀 풀어봐요 ㅋㅋ','솔로 ㅠㅠ 님은요','ㅋㅋ 여기 오면 다 솔로임'],
+ love:['연애요? 저는 솔로예요 ㅋㅋ','썸이요? 썰 좀 풀어봐요 ㅋㅋ','솔로 ㅠㅠ 님은요','ㅋㅋ 여기 오면 다 솔로임'],
  tired:['고생했네요 ㅠㅠ','아 저도 피곤함 ㅋㅋ','{tod}까지 일하셨어요 ㅠ','쉬다 가요 ㅎㅎ 노래나 듣고','힘내요 ㅠㅠ 한잔 하고 털어요','ㅇㅈ 요즘 다 피곤하죠'],
  compliment:['ㅋㅋ 감사해요 님도 괜찮은데요','아 옷 신경쓰고 왔는데 ㅎㅎ','오 알아봐주시네 ㅋㅋ','님 옷 괜찮다','ㅎㅎ 고마워요'],
  happy:['무슨 일인데요 ㅎㅎ','ㅋㅋ 개좋네','ㄹㅇ 오늘 노래 좋다','ㅎㅎ 저도 기분 좋음'],
@@ -221,13 +221,13 @@ const L={
  loc_roller:['롤라장 한바퀴 돌았더니 숨참 ㅋㅋ','스케이트 오랜만이라 다리 후들거림','롤라장 은근 재밌네'],
  topic:['아까 {topic} 얘기 있잖아요 ㅋㅋ','{topic} 얘기 더 해봐요 ㅎㅎ','근데 {topic} 얘기 더 해요']};
 const PL={ // 성격별 말투(일부 대사를 덮어씀)
- music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['오 {song} 나온다, 편곡 괜찮네','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑에서 놀았지 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그시절 생각나네']},
+ music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['오 {song} 나온다, 편곡 괜찮네','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑이 제일 좋죠 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그시절 생각나네']},
  chic:{greet:['ㅎㅇ','왔네'],song:['{song} 나쁘지 않음','{song} 괜찮네'],drink:['소주면 충분함','안주는 닭발'],question:['글쎄 난 별로 상관없음','나는 그냥 그런듯','굳이 고르자면 첫번째'],fallback:['ㅇㅇ','그렇구나','음','나쁘진 않네'],laugh:['ㅋ','ㅋㅋ']},
  social:{greet:['어 안녕하세요 ㅋㅋ 처음 보는 분이네요','ㅎㅇㅎㅇ 반가워요 오늘 뭐하다 왔어요'],song:['오 {song} 좋죠 ㅋㅋ 님은요','{song} 나오네요 ㅋㅋ 좋아하세요'],question:['저도 궁금했는데 님은 어떻게 생각해요','음 저는 이렇게 생각하는데 님은요'],fallback:['오 진짜요 ㅋㅋ 그래서 어떻게 됐어요','헐 대박 ㅋㅋ 더 얘기해줘요','ㅋㅋㅋ 아 그래서요']},
  pocha:{greet:['ㅎㅇ 한잔 하실래요 ㅋㅋ','안녕하세요 포차 분위기 좋음 ㅎㅎ'],drink:['소주는 닭발이지 ㅋㅋ','포차 불빛 밑에서 한잔이 최고임','야식이면 어묵탕이나 닭발 추천','비오는 날엔 파전에 막걸리죠'],question:['안주 추천이면 닭발 아니면 어묵탕이요 ㅎㅎ','야식은 국물 있는게 최고죠 라면도 좋고'],fallback:['그쵸 이런 얘기는 한잔하면서 해야 제맛','ㅎㅎ 밤공기 좋다','천천히 얘기해요 ㅎㅎ']},
  newbie:{greet:['안녕하세요 저 오늘 처음 와봤어요 ㅎㅎ','ㅎㅇ 여기 자주 오세요'],question:['저도 처음이라 잘 몰라요 ㅠㅠ','음 저는 잘 모르겠어요','헐 저도 그거 궁금했는데'],fallback:['오 그렇군요','님 덕분에 적응하는중 ㅋㅋ','여기 원래 이래요']},
  joker:{greet:['ㅎㅇ 입장료는 웃음임 ㅋㅋ','왔다 ㅋㅋ 오늘도 출근 도장 찍으셨네'],drink:['한잔은 기본이고 안주는 닭발임','술은 마시되 말은 취하지 말자 ㅋㅋ'],question:['진지하게 말하면 잘 모르겠음 ㅋㅋ','농담 빼고 말하면 저는 첫번째요'],fallback:['ㅋㅋㅋ 아 웃기네','그건 반칙이지 ㅋㅋ','인정 ㅋㅋㅋ']},
- night:{greet:['안녕하세요 잘 오셨어요','어서와요 조용히 쉬다가요'],tired:['고생 많았어요 오늘 하루','쉬엄쉬엄 해요 진짜','이럴 땐 노래 들으면서 좀 쉬어요'],time:['새벽 감성 오네요','이 시간이 제일 조용하고 좋아요'],fallback:['그렇구나 천천히 얘기해요','마음이 좀 편해지네요','공감돼요']},
+ night:{greet:['안녕하세요 잘 오셨어요','어서 와요 조용히 쉬다 가요'],tired:['고생 많았어요 오늘 하루','쉬엄쉬엄 해요 진짜','이럴 땐 노래 들으면서 좀 쉬어요'],time:['새벽 감성 오네요','이 시간이 제일 조용하고 좋아요'],fallback:['그렇구나 천천히 얘기해요','마음이 좀 편해지네요','공감돼요']},
  dancer:{greet:['ㅎㅇ 춤추러 왔죠 ㅋㅋ','왔다 ㅋㅋㅋ 안녕하세요'],dance:['춤 얘기 나오면 못참지 ㅋㅋ','저 지금도 추는중 ㅋㅋㅋ','일단 플로어 가서 몸부터 푸는거죠'],where_roller:['롤라장이요 ㅋㅋ 신나게 타는중'],fallback:['ㅋㅋㅋ 일단 춤부터','신난다 ㅋㅋ','텐션 좋네 ㅋㅋ']},
  worker:{greet:['ㅎㅇ 퇴근하셨어요 ㅋㅋ','안녕하세요 저도 방금 퇴근함'],tired:['아 진짜 공감 야근 지겹다','저도 오늘 너무 피곤했음 ㅋㅋ','고생했어요 ㅠ 맥주 한잔 하고 털어요'],time:['내일 출근이라 ㅋㅋ 벌써 걱정임','주말이 빨리 왔으면 좋겠다'],fallback:['ㄹㅇ 현실이 그렇죠','월급날만 기다림 ㅋㅋ','아 맞아요 그거 있음']},
  curious:{greet:['안녕하세요 여기 자주 오세요','ㅎㅇ 혹시 어떤 노래 좋아하세요'],song:['{song} 이거 누구 노래예요 ㅋㅋ','{song} 좋네요 님은 뭐 좋아해요'],question:['음 잘 모르겠는데 님은 어때요','오 저도 궁금한데 님은요'],fallback:['오 진짜요 어쩌다가요','그건 왜 그런거예요 ㅋㅋ','궁금하다 더 말해줘요']}};
@@ -257,7 +257,7 @@ const threads=[
  ['roller','dancer','천천히 타도 괜찮죠?|네 속도는 편한 대로요'],
  ['roller','social','여기 코너가 좀 어렵네요|살짝 일찍 꺾어 보세요'],
  ['roller','worker','잠깐 쉬었다 해도 되죠?|네 무리할 필요 없죠'],
- ['roller','curious','뒤로 타는 분들 대단함|저도 아직은 못 해요'],
+ ['roller','curious','뒤로 타는 분들 대단해요|저도 아직은 못 해요'],
  ['roller','music','빠른 노래가 더 좋으세요?|저는 무난한 게 좋아요'],
  ['pocha','pocha','라면이랑 떡볶이 중 뭐요?|저라면 떡볶이요','아까 라면 얘기했잖아요|네 갑자기 배고프네요'],
  ['pocha','worker','저녁 메뉴 고르는 게 일이죠|맨날 비슷하게 먹게 돼요'],
@@ -551,7 +551,13 @@ const CHAT_STYLE=[
  '상담원식 인사나 감상평은 빼. 성격과 지정한 존댓말 또는 반말에 맞춰 말해. 정말 웃긴 이야기는 ㅋㅋㅋㅋ 또는 ㅎㅎㅎㅎ 한마디로도 충분해. 억지로 웃지 마. 직전 반응을 반복하지 마.',
  '닉네임은 단지 호칭이야. 닉네임 뜻과 직업이나 취미나 대사를 연결하지 마. 호떡이면 호떡을 굽는다거나 카세트면 테이프를 돌린다는 식의 역할극은 금지. 말장난을 만들지 말고 평범한 성인 채팅처럼 말해.',
  '음식이나 음악 등은 지금 대화에서 나온 주제일 때만 이야기해. 게임에서 하지 않은 행동, 실제 생활 체험이나 소지품을 꾸며내지 마.',
- '예: 오늘 야근했어요 → 몇 시에 끝나셨어요? / 요즘 잠을 못 자요 → 무슨 일 있으셨어요? / 이거 해봤어요? → 아직 안 해봤어요. 짧고 직접적으로 답해. 매번 되묻거나 억지 농담하지 마.'
+ '맞춤법이 완벽할 필요는 없어. 사람처럼 줄여 말하고 ㅋㅋ ㅎㅎ 붙여도 돼. 대신 뜻이 안 통하는 깨진 문장, 번역투, 한 문장 안에서 존댓말과 반말을 섞는 건 금지.',
+ '예: 오늘 야근 세 시간 했어요 → 헐 세 시간은 너무한데요 / 저녁은 먹었어요? (구체적인 부분에 반응, 되묻기는 한 번만)',
+ '예: 나 몸치라 오른발만 춤춰 ㅋㅋ → 왼발은 쉬는 날임? ㅋㅋ (상대가 꺼낸 소재를 살짝 비틀기)',
+ '예: 아니 시간 말고 장소 → 아 장소 말한 거구나 (정정한 내용을 먼저 받기)',
+ '예: 면접 또 떨어졌어 ㅋㅋ → 아 준비 많이 했을 텐데 (웃음 뒤의 속상함을 보고 ㅋㅋ 붙이지 않기)',
+ '예: 배고파 죽겠다 → 포차 닭발 각인데 ㅋㅋ / 이 노래 뭐예요? → 제목은 저도 못 봤어요 (모르면 짧게 인정)',
+ '예(반말 지정일 때): 너 몇 살이야? → 비밀이야 ㅋㅋ 너는? / 예(해요체 지정일 때): 몇 살이에요? → 그건 비밀이에요 ㅋㅋ'
 ].join('\n');
 // A nickname is an address, not a character role. Reject invented name-themed actions.
 function nicknameGag(nick,raw,topic=''){
@@ -650,6 +656,20 @@ const LORE=(()=>{try{return String(require('./npc-lore/errdaydrip.json').promptB
 function validKorean(s){
  return typeof s==='string'&&(/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(s)||/^\s*(?:SKIP|(?:\d+\s*[|:：.)]\s*SKIP\s*)+)\s*$/i.test(s))&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|<think/iu.test(s);
 }
+// 사람다운 오타·줄임말은 허용한다. 뜻이 깨진 문장, 번역투, 존댓말·반말 혼용만 거른다.
+function brokenKorean(s){
+ const t=String(s||'').trim();if(!t)return true;
+ if(/(을를|를을|은는|는은|와과|과와|으로로|에서에서|에게에게|한테한테|이가\s|를\s*를|을\s*을)/.test(t))return true; /* 조사 겹침 */
+ if(/[가-힣][ㄱ-ㅂㅅ-ㅈㅊ-ㅍㅏ-ㅣ]|[ㄱ-ㅂㅅ-ㅈㅊ-ㅍㅏ-ㅣ][가-힣]/.test(t.replace(/[ㅋㅎㅠㅜ]/g,'')))return true; /* 자모가 단어에 끼어 깨짐 (ㅋㅎㅠㅜ 제외) */
+ if(/(\S{2,})\s+\1(?:\s|$)/.test(t))return true; /* 같은 말 반복 실수 */
+ if(/(?:^|\s)(?:은|는|이|가|와|과)$|(?:을|를|에서|으로|랑|에게|한테)$/.test(t.replace(/[\sㅋㅎ~?]+$/,'')))return true; /* 조사에서 끊긴 문장 */
+ if(/(?:^|\s)(저는|제가|저도)(\s|$).*(했어|갔어|먹었어|봤어|좋아해|몰라|있어|없어|할게|갈게)$/.test(t.replace(/[\sㅋㅎ~]+$/,'')))return true; /* 존댓말 주어 + 반말 끝 */
+ if(/(?:^|\s)(나는|난|내가|나도)(\s|$).*(했어요|갔어요|먹었어요|좋아요|있어요|없어요|할게요|갈게요|이에요|예요)$/.test(t.replace(/[\sㅋㅎ~]+$/,'')))return true; /* 반말 주어 + 존댓말 끝 */
+ if(/인 것 같습니다|라고 생각합니다|에 있어서|것으로 보입니다|즐거운 시간 되세요|도움이 되셨으면|궁금하신 점|문의해 주세요|확인해 보시기 바랍니다/.test(t))return true; /* 번역투·상담원식 (인 것 같아요 같은 구어체는 허용) */
+ const en=t.match(/\b[a-z]{3,}\b/gi)||[];
+ if(en.filter(w=>!/^(npc|ai|ok|dj|lp|cd|mv|ost|bgm|gpt)$/i.test(w)).length>=2)return true; /* 영어 문장 섞임 (단어 하나·곡명은 허용) */
+ return false;
+}
 function privateText(s){
  return String(s||'').replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[메일]')
   .replace(/(?:\+?82[ .-]?)?0?1[016789][ .-]?\d{3,4}[ .-]?\d{4}|\b\d{6}[- ]?\d{7}\b/g,'[개인정보]');
@@ -698,11 +718,11 @@ function createAI(env,log){
    if(r.status===200&&Array.isArray(j.models)){disc=j.models;discAt=Date.now();return pickFlash(disc,tried);}lastErr='models list: HTTP '+r.status+' '+emsg(j);}
   catch(e){if(e&&e.name==='AbortError')throw e;lastErr='models list: '+String(e&&e.message||e).slice(0,100);}finally{check.done();}return [];}
  let discoverAfter=0;
- async function gemini(sys,user,signal,tier,run){
+ async function gemini(sys,user,signal,tier,run,accept){
   if(Date.now()<geminiOff)return null; /* 키가 지워졌거나 막힘: 오래 쉼(재시도 폭주 방지) */
   const tried=new Set();let discovered=false;const queue=tier==='light'?['gemini-flash-lite-latest',...baseModels().filter(m=>/lite/.test(m))].filter((m,i,a)=>a.indexOf(m)===i):baseModels().filter(m=>!/lite/.test(m)).concat(baseModels().filter(m=>/lite/.test(m)));
   if(run.preferred&&(queue.includes(run.preferred)||disc?.some(x=>x.name==='models/'+run.preferred)))queue.unshift(run.preferred);
-  const body=(m,think)=>({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:tier==='smart'?1200:600,temperature:0.7,topP:.95,...(think?{thinkingConfig:{thinkingBudget:0}}:{})},
+  const body=(m,think)=>({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:tier==='smart'?1200:600,temperature:+env.GEMINI_TEMP||0.65,topP:.95,...(think?{thinkingConfig:{thinkingBudget:0}}:{})},
     safetySettings:['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_MEDIUM_AND_ABOVE'}))});
   while(true){
    while(queue.length&&run.left>0&&!signal?.aborted){const m=queue.shift();if(tried.has(m))continue;tried.add(m);if(cool[m]>Date.now())continue;
@@ -712,7 +732,7 @@ function createAI(env,log){
      let status,j,retry;try{({status,j,retry}=await post(GBASE+'/'+m+':generateContent',body(m,think),{'x-goog-api-key':env.GEMINI_API_KEY},signal,run.probe?12000:PER));}
      catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr=m+': timeout '+PER+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}throw e;} /* 이 모델만 느림 → 다음 후보 */
      if(status===200){const c=(j.candidates||[])[0]||{};const t=(c.content||{}).parts||[];const s=t.filter(p=>p&&!p.thought).map(p=>p.text||'').join('').trim();
-      if(validKorean(s)&&c.finishReason!=='MAX_TOKENS'){run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}cool[m]=Date.now()+15000;lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
+      if(validKorean(s)&&c.finishReason!=='MAX_TOKENS'&&(!accept||accept(s))){run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}cool[m]=Date.now()+15000;lastErr=m+': empty'+(c.finishReason?' ('+c.finishReason+')':'');break;}
      const msg=emsg(j);
      if(status===400&&think){noThink.add(m);think=false;continue;} /* thinkingConfig 미지원이면 빼고 재시도 */
      lastErr=m+': HTTP '+status;if(log)log('npc-ai model '+lastErr);
@@ -739,7 +759,7 @@ function createAI(env,log){
  function cleanGroq(s,finish){s=String(s||'').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi,'').replace(/<\/?think(?:ing)?>/gi,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[ \t]+$/gm,'').trim();
   if(finish==='length')return ''; /* 길이 제한에 걸려 끊긴 마지막 줄은 버림 */
   return s;}
- async function groq(sys,user,signal,tier,run){
+ async function groq(sys,user,signal,tier,run,accept){
   if(Date.now()<groqOff)return null;
   const pool=tier==='light'?lightModels():run.probe?groqModels():[...new Set([...groqModels(),...lightModels()])];
   for(const m of ordered(pool,run.preferred)){
@@ -748,13 +768,14 @@ function createAI(env,log){
    let extra=groqExtra(m);
    for(let k=0;k<2;k++){
     if(run.left<=0||signal?.aborted)return null;run.left--;
-    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?800:(tier==='smart'?1200:400),temperature:+env.GROQ_TEMP||0.65,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?Math.min(12000,+env.NPC_AI_SMART_TIMEOUT_MS||12000):6000);}
+    let res;try{res=await post(GROQ_URL,{model:m,max_completion_tokens:tier==='light'?800:(tier==='smart'?1200:400),temperature:+env.GROQ_TEMP||0.6,top_p:.95,...extra,messages:[{role:'system',content:sys},{role:'user',content:user}]},{Authorization:'Bearer '+env.GROQ_API_KEY},signal,tier==='smart'?Math.min(12000,+env.NPC_AI_SMART_TIMEOUT_MS||12000):6000);}
     catch(e){if(isAbort(e)&&!(signal&&signal.aborted)){lastErr='groq '+m+': timeout '+(tier==='smart'?Math.min(12000,+env.NPC_AI_SMART_TIMEOUT_MS||12000):6000)+'ms';cool[m]=Date.now()+30000;if(log)log('npc-ai model '+lastErr);break;}throw e;}
     const {status,j,retry}=res;
     if(status===200){const c=(j.choices||[])[0]||{};const s=cleanGroq((c.message||{}).content,c.finish_reason);
      if(!s&&c.finish_reason==='length'&&extra.reasoning_effort==='high'&&k===0){extra={...extra,reasoning_effort:'medium'};if(log)log('npc-ai model groq '+m+': empty (finish_reason length) -> retry reasoning medium');continue;}
      if(!s){cool[m]=Date.now()+15000;lastErr='groq '+m+': empty'+(c.finish_reason?' (finish_reason '+c.finish_reason+')':'');if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      if(!validKorean(s)){cool[m]=Date.now()+30000;lastErr='groq '+m+': 한자/가나 섞임 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
+     if(accept&&!accept(s)){lastErr='groq '+m+': 깨진 답 거부 → 다음 모델';if(log)log('npc-ai model '+lastErr+' tier '+(tier||'smart'));break;}
      run.model=m;strikes.delete(m);lastModel=m;lastErr=null;return s;}
     const msg=emsg(j);
     if(status===400&&k===0&&Object.keys(extra).length){extra={};continue;} /* reasoning 옵션 미지원이면 빼고 재시도 */
@@ -767,13 +788,13 @@ function createAI(env,log){
  let cfModel=gemma;
  const cfReady=()=>[cfModel,cfModel===gemma?qwen:gemma].find(m=>!(cool[m]>Date.now()));
  let cfUntil=0,cfStatus=null;
- async function cloudflare(sys,user,signal,tier,run){
+ async function cloudflare(sys,user,signal,tier,run,accept){
   if(Date.now()<cfUntil||signal?.aborted)return null;
   const model=run.preferred===qwen&&!(cool[qwen]>Date.now())?qwen:cfReady();if(!model)return null;run.triedModel=model;
   run.left--;
   const url='https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID.trim()+'/ai/v1/chat/completions';
 
-  const body={model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.75,
+  const body={model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:+env.CF_TEMP||0.7,
    ...(model===qwen?{max_tokens:768,chat_template_kwargs:{enable_thinking:false}}:{max_completion_tokens:1024})};
   let response;
   try{response=await post(url,body,{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN.trim()},signal,run.probe?15000:8200);}
@@ -783,7 +804,7 @@ function createAI(env,log){
   const raw=choice?.message?.content??data?.response;
   const content=Array.isArray(raw)?raw.map(part=>part?.text||'').join(''):raw;
   const cleaned=status===200&&typeof content==='string'&&choice?.finish_reason!=='length'&&!/<think>[^]*$/i.test(content.split('</think>').at(-1))?cleanGroq(content):'';
-  const answer=validKorean(cleaned)?cleaned:'';
+  const answer=validKorean(cleaned)&&(!accept||accept(cleaned))?cleaned:'';
   const state=answer?'ok':status===200?'empty':status?'HTTP '+status:response.timeout?'timeout':'network';
   if(cfStatus!==state)log?.('npc-ai cloudflare '+state+' '+model+(state==='empty'&&choice?.finish_reason==='length'?' length':''));
   cfStatus=state;
@@ -794,8 +815,9 @@ function createAI(env,log){
     cool[model]=Date.now()+([410,404,400].includes(status)?3600000:30000);
    }
    lastErr='cloudflare '+state;
-   if(run.left>0&&!signal?.aborted&&[400,404,410].includes(status)&&cfReady()){
-    return cloudflare(sys,user,signal,tier,run);
+   if(run.left>0&&!signal?.aborted&&([400,404,410].includes(status)||status===200)&&cfReady()){
+    if(status===200)cool[model]=Date.now()+1000; /* 깨진 답이면 다른 모델로 한 번 더 */
+    return cloudflare(sys,user,signal,tier,run,accept);
    }
    return null;
   }
@@ -917,7 +939,7 @@ function createAI(env,log){
    inFlight[provider]++;
    const before=run.left,started=Date.now();
    try{
-    const answer=await fn(sys,user,attempt.signal,tier,run);
+    const answer=await fn(sys,user,attempt.signal,tier,run,accept);
     if(answer&&!attempt.signal.aborted&&(!accept||accept(answer))){
      if(tier==='light')observe(provider,Date.now()-started);
      slowCount[provider]=0;
@@ -1010,7 +1032,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
     const last=(o.direct||[]).filter(v=>v.role==='npc').slice(-3);
     if(!/다시|뭐라고|한번 더|한 번 더/.test(o.text)&&lines.some(line=>key(line).length>=5&&last.some(v=>key(v.text)===key(line))))return false;
     if(!lines.length||lines.every(line=>isFiller(line,o.text)&&!(laughOnly(line)&&funnyCue(o.text,o.history))))return false;
-    if(lines.some(line=>stockLine(line)||/환율.*\d|\d\s+\d+번/.test(line)))return false;
+    if(lines.some(line=>stockLine(line)||brokenKorean(line)||/환율.*\d|\d\s+\d+번/.test(line)))return false;
     if(!/다시|뭐라고|한번 더|한 번 더/.test(o.text)&&lines.some(line=>o.isRepeat?.(line)))return false;
     accepted={lines,parsed,tags};return true;
    };
@@ -1051,7 +1073,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
     if(/^SKIP$/i.test(m[2].trim())){skipped++;lines[slot]=null;continue;}
     const line=chatText(m[2]),laugh=laughOnly(line);
     if(laugh&&(!funnyCue(currentText,history)||lines.some(x=>laughOnly(x))||recent.some(x=>laughOnly(x))))continue;
-    if(!line||line.length>20||stockLine(line)||isRepeat(line)||!laugh&&(echoLike(line,text)||isFiller(line,text))||
+    if(!line||line.length>20||stockLine(line)||brokenKorean(line)||isRepeat(line)||!laugh&&(echoLike(line,text)||isFiller(line,text))||
        nicknameGag(members[slot].nick,line,currentText)||toneMismatch(listeningCue(currentText),line)||
        /[|:：]|(?:기억|행동|번역결과|원문)\s*[:：]|환율|\d\s+\d+번|(?:진짜|실제|그냥)\s*사람(?:이|임)|(?:봇|npc|ai)\s*(?:이?아니|아닙)/i.test(line)||lines.some(x=>x&&similarChat(x,line)))continue;
     if(/몰라|모르겠/.test(line)){if(slot===0)lines[0]=line;break;}
@@ -2620,7 +2642,7 @@ function updateTone(key,recognized,utterance){
     }
    }
    if(audience.observer&&!out){job.releaseTyping?.();pending.delete(uid);return;}
-   if(!out&&pending.get(uid)===job)try{out=await ai.reply({isRepeat,signal:job.abort.signal,allowed:!describingDance&&!cue&&(ch.named||ch.cont||!crowd)?DIALOG.actions(job.text):[],onAction:action=>{job.action=action;},tier:repair?'smart':'light',npc:p.nick,persona:n.persona,text:call&&!prev?utterance:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
+   if(!out&&pending.get(uid)===job)try{out=await ai.reply({isRepeat,signal:job.abort.signal,allowed:!describingDance&&!cue&&(ch.named||ch.cont||!crowd)?DIALOG.actions(job.text):[],onAction:action=>{job.action=action;},tier:(repair||(job.direct&&!env.NPC_DIRECT_SMART_OFF&&(DIALOG.smart(job.text)||(isQuestion(job.text)&&!isSmallTalk(job.text)))&&(ai.usagePct?.().pct??0)<75))?'smart':'light',npc:p.nick,persona:n.persona,text:call&&!prev?utterance:job.text,userNick:u2.nick,song,hour,history,where,activity,mode,profile:profileOf(n),now:Date.now(),...(await job.ctxP)});}catch(e){out=null;}
    if(pending.get(uid)!==job)return;
    if(!out&&!cinfo){
     src='builtin';
@@ -2716,4 +2738,4 @@ function updateTone(key,recognized,utterance){
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
-module.exports={isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
