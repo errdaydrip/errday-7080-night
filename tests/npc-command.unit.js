@@ -42,7 +42,8 @@ const until=async(f,ms,step=100)=>{const t=Date.now();while(Date.now()-t<ms){if(
  const npc=N.create({io,players,dirty:new Set(),env,look:()=>({}),chatHist:[]});
  players.h={isNpc:false,nick:'시형',pos:[0,0,0]};npc.sync();
  await until(()=>npc.debug().length>=1,15000);await sleep(300);
- const dbg=()=>npc.debug()[0];const me=players.h;
+ const dbg=()=>npc.debug().find(d=>d.nick!=='얼봇')||npc.debug()[0]; // 얼봇은 명령을 받지 않으므로 일반 NPC 대상
+ const me=players.h;
  const dist=()=>Math.hypot(players[dbg().id].pos[0]-me.pos[0],players[dbg().id].pos[2]-me.pos[2]);
  const nick=()=>players[dbg().id].nick;const zone=()=>dbg().zone;
  const spots=()=>N.SPOTS[zone()].map((s,i)=>({i,x:s[0],z:s[1],k:s[2]})).filter(s=>!['door','rdoor','gear'].includes(s.k));

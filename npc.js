@@ -607,7 +607,8 @@ function songLines(song){
  return ['곡명이 길어요','재생 목록에 떠 있어요'];
 }
 function exchangeQuestion(t){
- return /환율|환률|(?:달러|달라|엔화|유로|위안화|USD)\s*(?:지금|오늘|가|는|당)?\s*(?:얼마|몇\s*원|시세)/i.test(t)&&!/뜻|정의|의미|원리|이유|무슨\s*뜻/.test(t);
+ // "얼봇 환율" 같은 키워드형 호출도 환율 질문으로 본다
+ return (/환율|환률/.test(t)||/(?:달러|달라|엔화|유로|위안화|USD)\s*(?:지금|오늘|가|는|당)?\s*(?:얼마|몇\s*원|시세|알려|말해)/i.test(t))&&!/뜻|정의|의미|원리|이유|무슨\s*뜻/.test(t);
 }
 function unknownLine(persona,style,recent=[],gentle=false){
  const casual=style==='casual';
@@ -1212,7 +1213,7 @@ function create(o){
  function o_news(job){return !job.dateKind&&!!newsIntent(job.text);}
  function profileOf(n){const nick=players[n.id]&&players[n.id].nick||n.id;let h=0;for(const c of String(nick))h=(h*31+c.charCodeAt(0))>>>0;
   const {age=24+h%29,home=['서울','부산','대구','인천','광주','대전','수원','전주','청주','제주'][(h>>>3)%10],job=['회사원','자영업','디자이너','사무직','물류직','학원 강사','기술직','프리랜서','서비스직','영업직'][(h>>>6)%10]}=n.identity;
-  if(n.identity.robot)return '너는 얼데이 나이트 안내 로봇 얼봇이다. 정보·뉴스·날씨·시간·곡 정보는 실제 자료(헤드라인·현재 곡·한국 시간)만 근거로 정확히 짧게 답해. 자료에 없으면 지어내지 말고 모른다고 해. 가끔 삐리릭을 섞는 커뮤니티 스타일, 앵커 말투 금지. 나이 3살, 고향 얼데이 나이트, 하는 일 안내 로봇. 직접 물었을 때만 신상을 답해.\n';
+  if(n.identity.robot)return '너는 얼데이 나이트 안내 로봇 얼봇이다. 정보·뉴스·날씨·시간·곡 정보는 실제 자료(헤드라인·현재 곡·한국 시간)만 근거로 정확히 답해. 봇이니까 짧은 두 줄로 쪼개지 말고 한 번에 길게 붙여서 써도 돼. 자료에 없으면 지어내지 말고 모른다고 해. 가끔 삐리릭을 섞는 커뮤니티 스타일, 앵커 말투 금지. 나이 3살, 고향 얼데이 나이트, 하는 일 안내 로봇. 직접 물었을 때만 신상을 답해.\n';
   return '네 캐릭터 설정(항상 이대로 일관되게, 물으면 자연스럽게 답하고 「알 수 없어요」 금지): 나이 '+age+'살, 고향 '+home+', 하는 일 '+job+'.\n(나이 고향 직업은 직접 물었을 때만 답하고 평소 채팅에서 꺼내지 마.)\n'+(n.identity.voice?'대화 성향: '+n.identity.voice+'\n':'');}
  function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone);const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
   for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneAt(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
@@ -1222,6 +1223,16 @@ function create(o){
  function pairKey(identity,u){
   return identity&&u?.nick?require('crypto').createHash('sha256').update(JSON.stringify([identity.id,u.cid||u.nick])).digest('hex').slice(0,40):null;
  }
+ let fxCache=null,fxAt=0;
+ async function fxRates(){ // 무료 환율 API(키 불필요), 30분 캐시. 실패하면 null → 얼봇이 솔직히 말함
+  if(fxCache&&Date.now()-fxAt<30*60e3)return fxCache;
+  try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),2500);
+   const r=await fetch('https://open.er-api.com/v6/latest/USD',{signal:ac.signal});clearTimeout(t);
+   if(r.status!==200)return fxCache;
+   const j=await r.json();const rates=j&&j.rates;
+   if(rates&&rates.KRW>0){fxCache={krw:rates.KRW,jpy:rates.JPY,eur:rates.EUR,at:j.time_last_update_unix?j.time_last_update_unix*1000:Date.now()};fxAt=Date.now();}
+  }catch(e){}
+  return fxCache;}
  function gatherCtx(uid,text,npcId){const rs=saidRecent.slice(-5);const crowd=crowdText(crowdInfo(npcId));const u=players[uid],nick=u&&u.nick,kind=newsIntent(text);
   const identity=npcs.get(npcId)?.identity;
   const key=pairKey(identity,u);
@@ -1230,7 +1241,7 @@ function create(o){
    .filter(x=>x.count).sort((a,b)=>b.count-a.count).slice(0,3);
   const social=peers.length?'주변 단골과의 관계 '+peers.map(x=>x.nick+'('+x.kind+')').join(', ')+'\n':'';
   const bond=memory.relation(key,text);
-  return Promise.all([key?memory.snippet(key):'',memory.memesSnippet(),kind?newsF.get(kind):[],bond]).then(([m,me,ns,relation])=>({pair:key,direct:env.NPC_MEM_OFF?[]:dialogue.recent(key),relation,recentSaid:rs,crowd:crowd+social,memory:m,memes:me,news:ns,newsKind:ns&&ns.length?kind:'',memEnabled:memory.enabled&&!!key,
+  return Promise.all([key?memory.snippet(key):'',memory.memesSnippet(),kind?newsF.get(kind):[],bond,exchangeQuestion(text)?fxRates():null]).then(([m,me,ns,relation,fx])=>({pair:key,direct:env.NPC_MEM_OFF?[]:dialogue.recent(key),relation,recentSaid:rs,crowd:crowd+social,memory:m,memes:me,news:ns,newsKind:ns&&ns.length?kind:'',fx,memEnabled:memory.enabled&&!!key,
    onTags:t=>{if(key&&t.facts.length)memory.addFacts(key,t.facts);if(t.memes.length)memory.addMemes(t.memes);}})).catch(()=>({}));}
 const toneMemo=new Map(); // 접속자와 NPC 조합별로만 말투를 기억
 function updateTone(key,recognized,utterance){
@@ -1323,8 +1334,22 @@ function updateTone(key,recognized,utterance){
  function pubOf(id){const {isNpc,...r}=players[id];return {id,...r};}
  function sys(text){io.emit('chat',{sys:true,text});}
  function setMotion(n,m){const p=players[n.id];if(!p||p.rollerMotion===m)return;p.rollerMotion=m;io.emit('rollerMotion',{id:n.id,motion:m});}
- function route(z,a,b){const L=SP(z);if(!L?.[a]||!L[b])return null;if(a===b)return [b];const prev=new Map([[a,-1]]),q=[a];while(q.length){const i=q.shift();if(i===b)break;for(const j of L[i][3])if(!prev.has(j)){prev.set(j,i);q.push(j);}}if(!prev.has(b))return null;const r=[];for(let i=b;i!==a;i=prev.get(i))r.unshift(i);return r;}
- function walkTo(n,z,target,opt={}){const r=route(z,n.spot,target);if(!r)return false;const L=SP(z);for(const i of r){const j=i===target&&opt.exact?0:(L[i][2]==='oval'?.15:.25);n.plan.push({t:'walk',to:[jitter(L[i][0],j),jitter(L[i][1],j)],spot:i,speed:opt.speed});}return true;}
+ /* 댄스 플로어 영역(world.js: 중심 0,-3.5 크기 6.4×6.4) + 여유. 얼봇은 무대·플로어에 올라가지 않는다 */
+ const FLOOR={x0:-3.55,x1:3.55,z0:-7.05,z1:0.05};
+ function segCrossFloor(x1,z1,x2,z2){ // 선분-직사각형 교차 (Liang-Barsky)
+  let t0=0,t1=1;const dx=x2-x1,dz=z2-z1;
+  for(const [p,q] of [[-dx,x1-FLOOR.x0],[dx,FLOOR.x1-x1],[-dz,z1-FLOOR.z0],[dz,FLOOR.z1-z1]]){
+   if(!p){if(q<0)return false;continue;}
+   const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}
+  }
+  return true;}
+ function route(z,a,b,avoidFloor){const L=SP(z);if(!L?.[a]||!L[b])return null;if(a===b)return [b];
+  const banned=i=>avoidFloor&&z==='club'&&L[i][2]==='d';
+  if(banned(b))return null;
+  const prev=new Map([[a,-1]]),q=[a];while(q.length){const i=q.shift();if(i===b)break;for(const j of L[i][3]){if(prev.has(j)||banned(j))continue;
+   if(avoidFloor&&z==='club'&&segCrossFloor(L[i][0],L[i][1],L[j][0],L[j][1]))continue;
+   prev.set(j,i);q.push(j);}}if(!prev.has(b))return null;const r=[];for(let i=b;i!==a;i=prev.get(i))r.unshift(i);return r;}
+ function walkTo(n,z,target,opt={}){const r=route(z,n.spot,target,opt.avoidFloor||(n.robot&&z==='club'));if(!r)return false;const L=SP(z);for(const i of r){const j=i===target&&opt.exact?0:(L[i][2]==='oval'?.15:.25);n.plan.push({t:'walk',to:[jitter(L[i][0],j),jitter(L[i][1],j)],spot:i,speed:opt.speed});}return true;}
  // ---------- 생성/퇴장 ----------
  function newId(){const pre=env.NPC_ID_PREFIX; /* 기본: 실제 접속자(socket.io) id 와 똑같은 모양의 20자 → 일반 사용자는 NPC 인지 알 수 없음 */ for(let k=0;k<20;k++){let s='';const A='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';for(let i=0;i<20;i++)s+=A[Math.floor(Math.random()*A.length)];const id=pre?pre+(++seq)+'_'+s.slice(0,5):s;if(!players[id])return id;}return 'x'+Date.now().toString(36)+(++seq);}
  let roster=dailyRoster(Date.now());
@@ -1596,9 +1621,10 @@ function updateTone(key,recognized,utterance){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
   if(n.robot){p.dance=0;n.act='idle';
    const stay=+env.NPC_ROBOT_STAY_MS||0;
-   /* 계속 돌아다님: 대부분 구역 안 먼 지점으로 이동, 가끔 클럽↔포차 이동. 무대 위 spot은 지도에 없어 올라가지 않음 */
+   /* 계속 돌아다님: 대부분 구역 안 먼 지점으로 이동, 가끔 클럽↔포차 이동.
+      클럽에서는 무대·댄스 플로어('d')를 제외하고 입구·바·테이블 주변('l','door')으로만 다닌다 */
    if(!stay&&Math.random()<.72){
-    const kinds=z==='club'?['l','d']:['p'];
+    const kinds=z==='club'?['l','door']:['p'];
     const cand=L.map((sp,i)=>i).filter(i=>kinds.includes(L[i][2])&&i!==n.spot)
      .sort((a,b)=>Math.hypot(L[b][0]-p.pos[0],L[b][1]-p.pos[2])-Math.hypot(L[a][0]-p.pos[0],L[a][1]-p.pos[2]));
     const far=cand.slice(0,Math.max(3,Math.ceil(cand.length/2)));
@@ -2103,6 +2129,7 @@ function updateTone(key,recognized,utterance){
   return true;}
  function judgeCommand(n,uid,pc,recheck=false){const u=players[uid];const uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const ci={cmd:pc.cmd,item:pc.item,accept:true};
   if(pc.cmd==='stop')return ci;
+  if(n.robot){ci.accept=false;ci.why='noplace';return ci;} /* 얼봇은 안내 동선만: 이리 와·춤 명령으로 플로어에 들어가지 않음 */
   if(pc.cmd==='noplace'){ci.accept=false;ci.why='noplace';return ci;}
   if(transit(n)){ci.accept=false;return ci;}
   if(pc.cmd==='come'||pc.cmd==='follow'||pc.cmd==='fetch'){if(!uz||!open(uz)){ci.accept=false;return ci;}}
@@ -2180,7 +2207,11 @@ function updateTone(key,recognized,utterance){
    emitSay(n,line,uid);
   },delay).unref?.();
  }
- function emitSay(n,out,uid,allowRepeat,startedAt,topic){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=chatText(cleanText(out));if(out.length>20)out=tidySmart(out,'')[0]||'';if(!uid&&out&&out.length<20)out=qMark(out);if(!out||crowdBad(out)||stockLine(out)||nicknameGag(p.nick,out,topic)||/환율.*\d|\d\s+\d+번/.test(out))return false;
+ function emitSay(n,out,uid,allowRepeat,startedAt,topic){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=chatText(cleanText(out));
+  if(n.robot){out=out.slice(0,240);} /* 얼봇은 봇이라 길게 한 번에: 20자 절단·두 줄 분리 면제 (긴 헤드라인이 통째로 버려지던 버그) */
+  else if(out.length>20)out=tidySmart(out,'')[0]||'';
+  if(!uid&&out&&out.length<20)out=qMark(out);
+  if(!out||(!n.robot&&(crowdBad(out)||stockLine(out)||nicknameGag(p.nick,out,topic)||/환율.*\d|\d\s+\d+번/.test(out))))return false;
   if(!n.robot&&waitForRoom(out,startedAt)>0)return false; /* 얼봇은 즉시 응답: 사람 타이핑 최소 간격 적용하면 답이 버려짐 */
   if(laughOnly(out)&&saidRecent.slice(-5).some(laughOnly))return false;
   if(!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>48)saidRecent.shift();
@@ -2349,23 +2380,34 @@ function updateTone(key,recognized,utterance){
   }
   return count>=2?out:null;
  }
- function infoQuestion(t){return !!newsIntent(t)||/날씨|기온|비\s*(와|올|오)|눈\s*(와|올|오)|무슨\s*노래|곡명|지금\s*노래|몇\s*명|접속자|몇\s*시(?!간)|지금\s*시간/.test(t)||exchangeQuestion(t);}
+ function infoQuestion(t){return !!newsIntent(t)||/날씨|기온|비\s*(와|올|오)|눈\s*(와|올|오)|무슨\s*노래\s*(?:나와|나오|틀|재생|제목|예요|이에요|인가요|야)|곡명|지금\s*노래|현재\s*곡|몇\s*명|접속자|몇\s*시(?!간)|지금\s*시간|얼봇\s*(?:시간|날짜|요일|노래|곡)|시간\s*알려/.test(t)||exchangeQuestion(t);}
  function robotInfoLine(text,ctx){
   const kind=newsIntent(text);
   if(kind){
-   const items=ctx?.news||[];
-   if(!items.length)return '삐리릭 지금은 가져온 소식이 없어요';
-   const title=String(items[0].title||'').slice(0,30).trim();
-   return '삐리릭 '+title+(kind==='chat'?' 이게 화제예요':' 이 소식이 있어요');
+   const items=(ctx?.news||[]).filter(x=>x&&x.title);
+   if(!items.length)return '삐리릭 지금은 뉴스를 못 가져왔어요 잠시 뒤에 다시 물어봐 주세요';
+   // 얼봇은 봇이라 두 줄로 쪼개지 않고 헤드라인을 한 메시지에 길게 붙여서 전한다
+   const heads=items.slice(0,3).map((x,i)=>(i+1)+') '+String(x.title).slice(0,48).trim());
+   return '삐리릭 '+(kind==='chat'?'지금 화제인 소식이에요 ':'오늘 주요 소식이에요 ')+heads.join(' · ');
   }
   if(/날씨|기온|비\s*(와|올|오)|눈\s*(와|올|오)/.test(text))return '삐리릭 날씨는 제가 못 봐요';
-  if(exchangeQuestion(text))return '삐리릭 환율은 제가 못 봐요';
-  if(/무슨\s*노래|곡명|지금\s*노래/.test(text)){const sg=cleanSong(getSong());return sg?'삐리릭 지금은 '+sg.slice(0,24)+' 나와요':'삐리릭 지금은 노래가 쉬고 있어요';}
+  if(exchangeQuestion(text)){
+   const fx=ctx?.fx;
+   if(!fx)return '삐리릭 지금은 환율을 못 가져왔어요 잠시 뒤에 다시 물어봐 주세요';
+   const won=n=>Math.round(n).toLocaleString('ko-KR');
+   let s='삐리릭 지금 환율이에요 달러 1달러에 '+won(fx.krw)+'원';
+   if(fx.jpy>0)s+=' · 엔화 100엔에 '+won(fx.krw/fx.jpy*100)+'원';
+   if(fx.eur>0)s+=' · 유로 1유로에 '+won(fx.krw/fx.eur)+'원';
+   return s+'이에요';
+  }
+  if(/무슨\s*노래\s*(?:나와|나오|틀|재생|제목|예요|이에요|인가요|야)|곡명|지금\s*노래|현재\s*곡|얼봇\s*(?:노래|곡)/.test(text)){const sg=cleanSong(getSong());return sg?'삐리릭 지금 나오는 곡은 '+sg.slice(0,60)+'이에요':'삐리릭 지금은 노래가 쉬고 있어요';}
   if(/몇\s*명|접속자/.test(text)){const a=clubInfoAnswer(text,'formal');if(a)return '삐리릭 '+(Array.isArray(a)?a[0]:a);}
+  if(/몇\s*시(?!간)|시간|날짜|요일/.test(text))return '삐리릭 지금은 '+kstText(kstInfo(Date.now()))+'이에요';
   return null;
  }
  function react(n,uid,action,text){
   const p=players[n.id],u=players[uid],now=Date.now();
+  if(n.robot)return; /* 얼봇은 이동 명령·춤 반응으로 플로어에 들어가지 않는다 */
   if(!action||!DIALOG.actions(text).includes(action)||!p||!u?.pos||u.gone||!S.enabled||
     n.cmd||n.ready||n.train||n.seat||transit(n)||p.carry||n.dropAt||n.reactionUntil>now||
     (n.with&&n.with!==uid)||zoneAt(u.pos[0],u.pos[2])!==n.zone)return;
@@ -2395,7 +2437,7 @@ function updateTone(key,recognized,utterance){
    if(i>=lines.length||publicTurn!==job.publicTurn||!S.enabled)return;
    const item=lines[i++];if(!item?.line)return next();
    const {n,line,src='ai'}=item,started=Date.now();
-   if(npcs.get(n.id)!==n||!players[n.id]||(!job.fact&&isRepeat(line))||nicknameGag(players[n.id].nick,line,job.text))return next();
+   if(npcs.get(n.id)!==n||!players[n.id]||(!job.fact&&isRepeat(line))||(!n.robot&&nicknameGag(players[n.id].nick,line,job.text)))return next();
    n.lastReply=started;publicRelease=beginTyping(n,started+45000);
    function send(){
     publicTimer=null;
@@ -2502,6 +2544,9 @@ function updateTone(key,recognized,utterance){
   if(/^(?:@[^\s]+|[가-힣a-z0-9]{2,12}님)(?:[\s,:：!?]|$)/i.test(text)&&!openFloor(text))return null;
   if(/(?:ai|인공지능|봇|npc|엔피씨)\s*(?:채팅|대화|\d+명|비활성|끄기|꺼|끈|없애|차단)/i.test(text)&&!isQuestion(text))return null;
   if(openFloor(text))return {open:true};
+  /* 정보 요청("뉴스 알려줘", "환율", "날씨 어때")은 사람이 여럿 말하는 중이어도 얼봇이 받는다.
+     과거 서술("어제 뉴스 봤어")은 제외 */
+  if(infoQuestion(text)&&!/봤|봤다|들었|읽었/.test(text))return {open:true};
   const m=memo.get(uid);
   const active=m?.direct&&Date.now()-m.t<45000&&npcs.has(m.npc);
   if(!crowd&&!prev?.direct&&!m?.named&&publicSocial(text))return {open:true};
@@ -2631,7 +2676,7 @@ function updateTone(key,recognized,utterance){
    const local={pair,direct:pair&&!env.NPC_MEM_OFF?dialogue.recent(pair):[]};
    // Calendar answers never wait on RSS, remote memory, or an LLM.
    job.ctxP=dateKind?Promise.resolve(local):new Promise(resolve=>{
-    const timer=setTimeout(()=>resolve(local),newsIntent(text)?3500:1200);
+    const timer=setTimeout(()=>resolve(local),(newsIntent(text)||exchangeQuestion(text))?3500:1200);
     gatherCtx(uid,text,n.id).then(ctx=>{clearTimeout(timer);resolve({...local,...ctx});},()=>{clearTimeout(timer);resolve(local);});
    });
    const ctx=await job.ctxP;
@@ -2648,7 +2693,7 @@ function updateTone(key,recognized,utterance){
    }
    let out=null,src='ai';
    if(job.deflect&&robotNpc()){src='builtin';job.fact=true;out=style==='casual'?'그건 얼봇한테 물어봐':'그건 얼봇한테 물어봐요';
-    const rl=robotInfoLine(job.text,ctx);if(rl){job.extra=tidySmart(rl,'').map(line=>({n:robotNpc(),line,src:'builtin'}));job.publicGroup=true;}}
+    const rl=robotInfoLine(job.text,ctx);if(rl){job.extra=[{n:robotNpc(),line:rl,src:'builtin'}];job.publicGroup=true;}}
    if(!out&&job.info&&n.robot){const rl=robotInfoLine(job.text,ctx);if(rl){src='builtin';job.fact=true;out=rl;}}
    if(owner&&!cinfo){
     src='builtin';job.fact=true;
@@ -2751,14 +2796,17 @@ function updateTone(key,recognized,utterance){
    }
    if(pending.get(uid)!==job)return;
    let lines=(Array.isArray(out)?out:[out]).map(x=>human(x)).filter(Boolean);
-   if(src==='builtin')lines=lines.flatMap(l=>tidySmart(l,'')); /* 내장 대사도 길면 짧게 나눔 */
-   lines=lines.slice(0,2);
-   if(cinfo)lines=lines.slice(0,1);
-   lines=lines.map(x=>enforceTone(x,style));
-   if(!cinfo&&!job.fact&&!job.greet)lines=lines.filter(x=>!isFiller(x,job.text)||laughOnly(x)&&funnyCue(job.text,history));
-   if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
-   if(!cinfo&&!recognized&&!job.fact&&!job.greet)lines=lines.filter(x=>!echoLike(x,job.text)||laughOnly(x)&&funnyCue(job.text,history));
-   lines=tidySmart(lines.join('\n'),'').slice(0,cinfo?1:2);
+   if(n.robot){lines=lines.length?[lines.join(' ')]:[];} /* 얼봇은 봇이라 짧은 두 줄로 쪼개지 않고 길게 한 번에 */
+   else{
+    if(src==='builtin')lines=lines.flatMap(l=>tidySmart(l,'')); /* 내장 대사도 길면 짧게 나눔 */
+    lines=lines.slice(0,2);
+    if(cinfo)lines=lines.slice(0,1);
+    lines=lines.map(x=>enforceTone(x,style));
+    if(!cinfo&&!job.fact&&!job.greet)lines=lines.filter(x=>!isFiller(x,job.text)||laughOnly(x)&&funnyCue(job.text,history));
+    if(!cinfo&&o_news(job)&&lines.length&&lines.every(x=>/(뉴스|소식|헤드라인)\s*$/.test(String(x).trim())&&String(x).trim().length<=14))lines=[]; /* "해외축구 뉴스"처럼 분야만 말한 답은 버림 */
+    if(!cinfo&&!recognized&&!job.fact&&!job.greet)lines=lines.filter(x=>!echoLike(x,job.text)||laughOnly(x)&&funnyCue(job.text,history));
+    lines=tidySmart(lines.join('\n'),'').slice(0,cinfo?1:2);
+   }
    out=lines[0]||'';
    const wasLive=!!getLive();
    const type=n.robot?0:replyWait(out.length,Date.now()-job.t0,env,typingPace(n));
@@ -2793,7 +2841,7 @@ function updateTone(key,recognized,utterance){
     const u3=players[uid];if(u3.gone)return;
     if(cinfo&&cinfo.accept&&judgeCommand(n,uid,pc,true).accept){stats.replies++;stats[src]++;startCommand(n,uid,cinfo);if(emitSay(n,out,uid,false,job.t0,job.text))remember(out,true);return;}
     if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
-     if(same&&d>12&&!n.train&&!n.ready&&!n.cmd&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감
+     if(same&&d>12&&!n.robot&&!n.train&&!n.ready&&!n.cmd&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감 (얼봇은 플로어 진입 방지로 제외)
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
     const delivered=emitSay(n,out,uid,job.fact||recognized||job.greet||/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')),job.t0,job.text);
     if(!delivered)return;stats.replies++;stats[src]++;

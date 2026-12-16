@@ -24,7 +24,7 @@ async function run(){
   env:{NPC_TARGET:2,NPC_REPLY_MS:10,GROQ_API_KEY:'test',AMBIENT_AI_OFF:1}});
  try{
   sim.sync();await wait(1600);
-  const [n]=sim.debug();
+  const n=sim.debug().find(d=>d.nick!=='얼봇')||sim.debug()[0]; // 얼봇은 정보 질문을 내장 답으로 처리하므로 일반 NPC 대상
   players.u={nick:'질문자',cid:'u',pos:n.pos.slice()};
   const say=async t=>{
    const text=n.nick+'님 '+t;

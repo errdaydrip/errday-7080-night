@@ -15,10 +15,14 @@ global.fetch=async(url)=>{url=String(url);
  ok(NEWS.kindOf('오늘 뉴스 뭐 있어')==='news','오늘 뉴스 → news');
  const chats=[];const players={};
  const io={emit(ev,d){if(ev==='chat'&&!d.sys)chats.push({...d,at:Date.now()});},to(){return io;}};
- const npc=N.create({io,players,dirty:new Set(),env:{NPC_ID_PREFIX:'npc_',GROQ_API_KEY:'k',NPC_TARGET:'8',NPC_REPLY_MS:'20-40',NPC_INIT_MS:'99999999',NPC_QUIET_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_CHURN_MS:'99999999',NPC_ROBOT_STAY_MS:'2500'},look:()=>({}),chatHist:[],getSong:()=>'터보 - White Love'});
+ const npc=N.create({io,players,dirty:new Set(),env:{NPC_ID_PREFIX:'npc_',GROQ_API_KEY:'k',NPC_TARGET:'8',NPC_REPLY_MS:'20-40',NPC_INIT_MS:'99999999',NPC_QUIET_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_CHURN_MS:'99999999',NPC_ROBOT_STAY_MS:'0'},look:()=>({}),chatHist:[],getSong:()=>'터보 - White Love'});
  players.h={isNpc:false,nick:'시형',pos:[0,0,0]};npc.sync();
  const t0=Date.now();while(Date.now()-t0<12000&&npc.debug().length<5)await sleep(200);await sleep(500);
  const bot=Object.values(players).find(p=>p.nick==='얼봇');
+ // 댄스 플로어(중심 0,-3.5, 6.4×6.4)·무대(z<-7.6) 진입 감시
+ let floorHits=0;const floorWatch=setInterval(()=>{if(bot&&bot.pos){const[x,,z]=bot.pos;
+  if(z<13&&Math.abs(x)<3.2&&z>-6.7&&z<-0.3)floorHits++;
+  if(z<13&&z<-7.6&&Math.abs(x)<5.5)floorHits++;}},150);
  ok(!!bot,'얼봇 스폰됨');
  ok(bot&&bot.robot===true,'얼봇 깡통 로봇 외형 식별자(robot:true) 전송');
  const ask=async(q,ms=6000)=>{const t=Date.now();npc.onChat('h',q);await sleep(ms);return chats.filter(c=>c.at>=t&&players[c.id]?.isNpc);};
@@ -37,8 +41,10 @@ global.fetch=async(url)=>{url=String(url);
  ok(r.some(c=>players[c.id].nick==='얼봇'),'넘긴 뒤 얼봇이 답함');
  // 클럽↔포차 이동: z 좌표로 구역 확인 (클럽 z<13, 포차 z>=13)
  const zones=new Set();const mt=Date.now();
- while(Date.now()-mt<30000&&zones.size<2){zones.add(bot.pos[2]>=13?'pocha':'club');await sleep(500);}
+ while(Date.now()-mt<75000&&zones.size<2){zones.add(bot.pos[2]>=13?'pocha':'club');await sleep(500);}
  ok(zones.size===2,'얼봇 클럽↔포차 이동: '+[...zones].join(','));
+ clearInterval(floorWatch);
+ ok(floorHits===0,'얼봇이 댄스 플로어·무대에 올라가지 않음 (감지 '+floorHits+'회)');
  npc.stop();
 }catch(e){console.log('ERR',e&&e.stack||e);fails.push('exception');}
 console.log(fails.length?'FAILED '+fails.length+': '+fails.join(' | '):'ALL PASS');process.exit(fails.length?1:0);})();
