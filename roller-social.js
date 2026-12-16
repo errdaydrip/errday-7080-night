@@ -33,11 +33,18 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
  function publicState() {
   const ids=new Set([...modes.keys(),...Object.keys(players).filter(isNpcTrainLeader)]);
   return Object.fromEntries([...ids].filter(id=>players[id]&&(modes.get(id)?.leader||modes.get(id)?.backwards||hasFollowers(id)||isNpcTrainLeader(id))).map(id=>{
-   const m=state(id),p=players[id];return [id,{...m,leading:hasFollowers(id)||isNpcTrainLeader(id),pos:p.pos,rot:p.rot,motion:p.rollerMotion||'idle'}];
+   const m=state(id),p=players[id],npcLeading=isNpcTrainLeader(id);return [id,{...m,leader:npcLeading?null:m.leader,npcLeading,leading:hasFollowers(id)||npcLeading,pos:p.pos,rot:p.rot,motion:p.rollerMotion||'idle'}];
   }));
  }
  let lastBroadcast='';
  function broadcast(){const data=publicState(),key=JSON.stringify(data);if(key!==lastBroadcast){lastBroadcast=key;io.emit('rollerSocialState',data);}}
+ // Starting an NPC-led group as its human head only releases the old upstream link.
+ // Do not call leave(): that would also release the new NPC group and downstream riders.
+ function promote(id){
+  if(!players[id])return;
+  state(id).leader=null;
+  broadcast();
+ }
  // An explicit release by the head dissolves the whole line, not merely the first link.
  function leave(id) {
   const descendants=[id],seen=new Set(descendants);
@@ -56,7 +63,7 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
   leave(id);modes.delete(id);paths.delete(id);broadcast();
  }
  function connect(id,leaderId) {
-  if(id===leaderId||modes.get(id)?.leader||!behind(players[id],players[leaderId]))return false;
+  if(id===leaderId||isNpcTrainLeader(id)||modes.get(id)?.leader||!behind(players[id],players[leaderId]))return false;
   if([...modes.entries()].some(([other,m])=>other!==id&&m.leader===leaderId))return false;
   const visited=new Set([id]);let next=leaderId;
   while(next){if(visited.has(next))return false;visited.add(next);next=modes.get(next)?.leader;}
@@ -91,11 +98,11 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
   return clearPath(from,to)?to:null;
  }
  function tick(dt) {
-  for(const id of Object.keys(players))sample(id);
+  for(const id of Object.keys(players)){if(isNpcTrainLeader(id)&&modes.get(id)?.leader)promote(id);sample(id);}
   const updated=new Set();
   function follow(id,depth=0) {
    if(updated.has(id)||depth>100)return;updated.add(id);
-   const m=modes.get(id);if(!m?.leader)return;
+   const m=modes.get(id);if(!m?.leader||isNpcTrainLeader(id))return;
    follow(m.leader,depth+1);
    const p=players[id],leader=players[m.leader];
    if(!eligible(p)||!eligible(leader)){leave(id);return;}
@@ -141,7 +148,7 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
   socket.on('bye',()=>remove(socket.id));
   socket.on('disconnect',()=>remove(socket.id));
  }
- return {attach,tick,connect,leave,isFollowing:id=>!!modes.get(id)?.leader,close:()=>clearInterval(timer)};
+ return {attach,tick,connect,leave,promote,isFollowing:id=>!isNpcTrainLeader(id)&&!!modes.get(id)?.leader,close:()=>clearInterval(timer)};
 }
 module.exports={create,eligible,behind,clearPath};
 

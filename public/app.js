@@ -424,7 +424,13 @@ function chatInTrimLen(){const el=$('chatIn');const t=chatInText();if(t.length>C
  });
  el.addEventListener('blur',chatInClean);
 })();
-$('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit('chat',t);chatInSet('');};
+$('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit('chat',t);chatInSet('');
+ // Train commands immediately hand keyboard/joystick control back to the player.
+ // Normal chat keeps its focus for consecutive messages.
+ if(ROLLER.isTrainJoinCall(t)){
+  $('chatIn').blur();clearTimeout(window._typT);document.body.classList.remove('typing');
+ }
+};
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
 let npcSet=new Set(),lastOnlineN=0;const npcSuffix=()=>adminToken&&npcSet.size?' (NPC '+npcSet.size+')':'';

@@ -5,6 +5,7 @@
  const train=$('rollerTrainButton'),back=$('rollerBackButton');
  let states={},armed=false,pending=false,tryingAt=0;
  function own(){return states[myId]||{};}
+ const follows=m=>!!m.leader&&!m.npcLeading;
  function manual(){ /* route and direction changes never release a train */ }
  function release(){
   armed=false;pending=true;
@@ -25,7 +26,7 @@
    pending=false;if(error||!result?.ok)sys('롤러를 신고 서 있는 상태에서 이용해 주세요');
   });
  };
- socket.on('rollerSocialState',data=>{states=data||{};});
+ socket.on('rollerSocialState',data=>{states=data||{};if(own().npcLeading)armed=false;});
  socket.on('disconnect',()=>{states={};armed=false;pending=false;});
  function tick(dt,hasInput){
   const p=rig.object3D.position,inside=ROLLER.inside(p.x,p.z)&&joined&&me.rollerSkates&&!mySeat;
@@ -37,7 +38,7 @@
   train.textContent=active?'기차 해제':armed?'기차 연결 대기':'기차놀이';
   train.setAttribute('aria-pressed',String(armed||active));back.setAttribute('aria-pressed',String(!!m.backwards));
   if(document.body.classList.contains('chatStage')){train.textContent=active?'기차 해제':'기차';back.textContent='뒤로';}
-  if(m.leader){
+  if(follows(m)){
    resetRollerMovement();p.lerp(new THREE.Vector3(...m.pos),1-Math.exp(-dt*16));myYaw=m.rot;
    moving=['skate','run','jump'].includes(m.motion);
    return true;
@@ -52,7 +53,7 @@
    if(candidates.length){
     tryingAt=performance.now();pending=true;
     socket.timeout(4000).emit('rollerTrainJoin',candidates[0][0],(error,result)=>{
-     pending=false;if(!error&&result?.ok){armed=false;resetRollerMovement();sys('기차에 연결됐어요 · 기차 해제 버튼으로 종료할 수 있어요');}
+     pending=false;if(!error&&result?.ok&&!own().npcLeading){armed=false;resetRollerMovement();sys('기차에 연결됐어요 · 기차 해제 버튼으로 종료할 수 있어요');}
     });
    }
   }
@@ -60,9 +61,9 @@
  }
  function pose(id,c){
   const m=states[id];if(!m)return;
-  if(m.leader){c.torso.rotation.x=.12;c.arms.forEach((arm,i)=>arm.rotation.set(-1.35,0,i?.18:-.18));}
+  if(follows(m)){c.torso.rotation.x=.12;c.arms.forEach((arm,i)=>arm.rotation.set(-1.35,0,i?.18:-.18));}
   else if(m.backwards)c.torso.rotation.x=-.12;
  }
- window.rollerSocial={tick,manual,pose,backwards:()=>!!own().backwards,backwardsFor:id=>!!states[id]?.backwards,isFollowing:()=>!!own().leader,motion:()=>own().motion||'idle'};
+ window.rollerSocial={tick,manual,pose,backwards:()=>!!own().backwards,backwardsFor:id=>!!states[id]?.backwards,isFollowing:()=>follows(own()),motion:()=>own().motion||'idle'};
 })();
 

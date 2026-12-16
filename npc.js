@@ -1171,7 +1171,7 @@ function isTrainDismissal(text){
  return /^(?:자|그럼|이제|이제는|다들|모두|전부|다|기차놀이|기차|오늘은)*(?:그만(?:해|하자|해요|하세요|타자)?|해산(?:해|하자|해라|하세요|해요|하겠습니다)?|멈춰(?:요|주세요)?|끝(?:내|내자|내요|났어|났어요|이야|입니다|이에요)?|풀어(?:요|주세요|줘)?|따라오지마(?:세요)?|각자(?:알아서)?(?:할거|할것|할일)(?:해|하세요|해요|하자|하라고|하면돼|하면돼요)|각자(?:알아서)?(?:놀아|놀아요|노세요|놀자|가|가세요)|흩어져(?:요|주세요|라)?)$/.test(t);
 }
 function create(o){
- const {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,table=null,log=()=>{}}=o;
+ const {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,onUserTrainStart=()=>{},table=null,log=()=>{}}=o;
  // Test timing overrides must not bypass real typing delays on Render.
  const env=(config===process.env||config.RENDER_SERVICE_ID)?{...config,NPC_REPLY_MS:undefined,NPC_LINE_GAP_MS:undefined}:config;
  const S={enabled:!env.NPC_OFF,target:Math.max(0,Math.min(10,env.NPC_TARGET!=null?+env.NPC_TARGET:8))};
@@ -1638,12 +1638,13 @@ function updateTone(key,recognized,utterance){
  function userTrain(uid){
   const u=players[uid];
   if(!getRollerOpen()||!u?.rollerSkates||!ROLLER.inside(u.pos[0],u.pos[2]))return;
-  if(train?.user)return;
+  if(train?.user){if(train.user===uid)onUserTrainStart(uid);return;}
   endTrain();
   const score=n=>(n.zone==='roller'?0:n.zone==='pocha'?100:200)+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2]);
   const members=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>score(a)-score(b));
   train={user:uid,ids:members.map(n=>n.id),until:Infinity,path:rail.followPath()};
   train.path.add(u);
+  onUserTrainStart(uid); // The new head must never remain attached to another skater.
   members.forEach((n,i)=>{
    n.replay?.();n.ready=null;n.with=null;n.cmd=null;n.target=null;
    const p=players[n.id];p.dance=0;dirty.add(n.id);
@@ -2453,8 +2454,7 @@ function updateTone(key,recognized,utterance){
   const latestMessage=text;
   let prev=pending.get(uid);
   if(continuation&&!(train?.user===uid&&isTrainDismissal(text)))return;
-  const order=text.replace(/[\s,~.ㅋㅎ!]+/g,'');
-  if(/^(?:기차놀이|기차|자|다|전부|모두|다들|내|제|나|저|한줄로)*뒤(?:로|에)?(?:다|좀|딱|바짝)*붙(?:어|어라|어요|어줘|어주세요|으세요|자|어봐)$/.test(order)){
+  if(ROLLER.isTrainJoinCall(text)){
    if(prev)cancelJob(uid,prev);
    if(!getRollerOpen()||!u.rollerSkates||!u.pos||!ROLLER.inside(u.pos[0],u.pos[2])){
     io.to?.(uid)?.emit('chat',{sys:true,text:'롤라장에서 스케이트를 신고 불러 주세요'});return;

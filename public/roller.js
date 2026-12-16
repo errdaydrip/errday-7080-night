@@ -59,7 +59,9 @@
     {x0:6,x1:11,z0:48.9,z1:49.9}, {x0:-2.8,x1:2.8,z0:67.55,z1:68.65,jumpTop:DJ.consoleH}
   ].map(o=>({...o,x0:o.x0+OFFSET.x,x1:o.x1+OFFSET.x,z0:o.z0+OFFSET.z,z1:o.z1+OFFSET.z}));
   obstacles.push(...tables.map(t=>({x0:t.x-.78,x1:t.x+.78,z0:t.z-.78,z1:t.z+.78})));
-  const api = {MENU,CHANGE,DJ,ramps,onDeck,floorAt,STAFF,tables,seats,T,DOOR,OFFSET,PALETTE,ENTRY,ARRIVE,EXIT,SHOP,inside,near,colours,obstacles};
+  // Shared chat command so both the game controls and NPC logic agree.
+  const isTrainJoinCall = text => /^(?:기차놀이|기차|자|다|전부|모두|다들|내|제|나|저|한줄로)*뒤(?:로|에)?(?:다|좀|딱|바짝)*붙(?:어|어라|어요|어줘|어주세요|으세요|자|어봐)$/.test(String(text||'').replace(/[\s,~.ㅋㅎ!?？]+/g,''));
+  const api = {isTrainJoinCall,MENU,CHANGE,DJ,ramps,onDeck,floorAt,STAFF,tables,seats,T,DOOR,OFFSET,PALETTE,ENTRY,ARRIVE,EXIT,SHOP,inside,near,colours,obstacles};
   if(typeof module!=='undefined') module.exports=api;
   else root.ROLLER=api;
 })(typeof window!=='undefined'?window:this);
