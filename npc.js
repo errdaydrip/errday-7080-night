@@ -2170,7 +2170,7 @@ function updateTone(key,recognized,utterance){
   },delay).unref?.();
  }
  function emitSay(n,out,uid,allowRepeat,startedAt,topic){const p=players[n.id];if(!p||!npcs.has(n.id))return false;out=chatText(cleanText(out));if(out.length>20)out=tidySmart(out,'')[0]||'';if(!uid&&out&&out.length<20)out=qMark(out);if(!out||crowdBad(out)||stockLine(out)||nicknameGag(p.nick,out,topic)||/환율.*\d|\d\s+\d+번/.test(out))return false;
-  if(waitForRoom(out,startedAt)>0)return false;
+  if(!n.robot&&waitForRoom(out,startedAt)>0)return false; /* 얼봇은 즉시 응답: 사람 타이핑 최소 간격 적용하면 답이 버려짐 */
   if(laughOnly(out)&&saidRecent.slice(-5).some(laughOnly))return false;
   if(!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>48)saidRecent.shift();
   n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
@@ -2338,7 +2338,7 @@ function updateTone(key,recognized,utterance){
   }
   return count>=2?out:null;
  }
- function infoQuestion(t){return !!newsIntent(t)||/날씨|기온|비\s*(와|올|오)|눈\s*(와|올|오)|무슨\s*노래|곡명|지금\s*노래|몇\s*명|접속자/.test(t)||exchangeQuestion(t);}
+ function infoQuestion(t){return !!newsIntent(t)||/날씨|기온|비\s*(와|올|오)|눈\s*(와|올|오)|무슨\s*노래|곡명|지금\s*노래|몇\s*명|접속자|몇\s*시(?!간)|지금\s*시간/.test(t)||exchangeQuestion(t);}
  function robotInfoLine(text,ctx){
   const kind=newsIntent(text);
   if(kind){
@@ -2390,8 +2390,8 @@ function updateTone(key,recognized,utterance){
     publicTimer=null;
     if(publicTurn!==job.publicTurn||!S.enabled||!players[uid]||players[uid].gone||Date.now()-begun>Math.max(80000,lines.length*19000)){publicRelease?.();publicRelease=null;return;}
     if(npcs.get(n.id)!==n||!players[n.id]||(!job.fact&&isRepeat(line))){publicRelease?.();publicRelease=null;return next();}
-    const remaining=waitForRoom(line,started);
-    if(remaining>0||pending.size){
+    const remaining=n.robot?0:waitForRoom(line,started);
+    if(remaining>0||(!n.robot&&pending.size)){
      publicTimer=setTimeout(send,Math.max(remaining,pending.size?1000:0));publicTimer.unref?.();return;
     }
     publicRelease?.();publicRelease=null;
@@ -2784,8 +2784,8 @@ function updateTone(key,recognized,utterance){
     if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
      if(same&&d>12&&!n.train&&!n.ready&&!n.cmd&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
-    stats.replies++;stats[src]++;const delivered=emitSay(n,out,uid,job.fact||recognized||job.greet||/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')),job.t0,job.text);
-    if(!delivered)return;
+    const delivered=emitSay(n,out,uid,job.fact||recognized||job.greet||/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')),job.t0,job.text);
+    if(!delivered)return;stats.replies++;stats[src]++;
     if(src==='ai'&&job.tags&&!env.NPC_MEM_OFF)commitTags?.(job.tags);
 
     remember(out,true);
@@ -2796,7 +2796,7 @@ function updateTone(key,recognized,utterance){
      const releaseSecond=beginTyping(n,firstSent+gap+16000);
      const t2=setTimeout(function sendSecond(){
       if(!players[job.npc]||!npcs.has(job.npc)||!players[uid]||n.lastSentAt!==firstSent||lastTurnByUser.get(uid)!==job.turn||(!job.direct&&publicTurn!==job.publicTurn)){releaseSecond();return;}
-      const remaining=waitForRoom(second,firstSent);
+      const remaining=n.robot?0:waitForRoom(second,firstSent);
       if(remaining>0){if(Date.now()-firstSent+remaining<gap+16000)setTimeout(sendSecond,remaining).unref?.();else releaseSecond();return;}
       releaseSecond();
       const nextLine=dateKind?dateAnswer(dateKind,kstInfo(Date.now()),style).split('\n')[1]:second;
