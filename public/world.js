@@ -243,7 +243,123 @@ function disposeObj(o){if(!o)return;if(o.parent)o.parent.remove(o);o.traverse(n=
 window.disposeObj=disposeObj;window.shareProp=shareProp;window.AVATAR_SHARED.propMat=PROPMAT;
 function shareGeos(root){root.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.userData.shared||!o.geometry.parameters)return;const k=o.geometry.type+JSON.stringify(o.geometry.parameters);const s=GEOCACHE.get(k);if(s){o.geometry.dispose();o.geometry=s;}else if(GEOCACHE.size<700&&!/d.d{6,}/.test(k)){o.geometry.userData.shared=true;GEOCACHE.set(k,o.geometry);}});} /* 무작위 크기(소수점 긴 값)는 공유하지 않고 치울 때 반납, 공유 목록은 700개까지만 */
 function mesh(g,m,p=[0,0,0],s=null,r=null){const o=new THREE.Mesh(g,m);o.position.set(...p);if(s)o.scale.set(...s);if(r)o.rotation.set(...r);return o;}
-function makeChibi(opts){const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
+/* ---------- 얼봇: 네모난 깡통(양철 캔) 로봇 ---------- */
+let ROBOT_MATS=null;
+function tinTex(draw,size=256){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+ if(!x.roundRect)x.roundRect=function(a,b,w,h){this.rect(a,b,w,h);};
+ const g=x.createLinearGradient(0,0,size,size);g.addColorStop(0,'#d7dce2');g.addColorStop(.45,'#aeb6bf');g.addColorStop(.72,'#c9cfd6');g.addColorStop(1,'#98a1ab');x.fillStyle=g;x.fillRect(0,0,size,size);
+ for(let i=0;i<260;i++){x.strokeStyle=`rgba(${Math.random()<.5?'255,255,255':'70,78,88'},${.04+Math.random()*.07})`;x.lineWidth=1;const y=Math.random()*size;x.beginPath();x.moveTo(0,y);x.lineTo(size,y+(Math.random()*6-3));x.stroke();} /* 양철 결 */
+ x.strokeStyle='rgba(60,66,74,.55)';x.lineWidth=5;x.strokeRect(3,3,size-6,size-6); /* 캔 테두리 이음새 */
+ x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=2;x.strokeRect(9,9,size-18,size-18);
+ const rivet=(rx,ry)=>{const rg=x.createRadialGradient(rx-2,ry-2,1,rx,ry,7);rg.addColorStop(0,'#f4f7fa');rg.addColorStop(.6,'#9aa3ad');rg.addColorStop(1,'#5c646e');x.fillStyle=rg;x.beginPath();x.arc(rx,ry,6,0,7);x.fill();x.strokeStyle='rgba(50,56,64,.7)';x.lineWidth=1.5;x.beginPath();x.moveTo(rx-4,ry);x.lineTo(rx+4,ry);x.stroke();};
+ [[20,20],[size-20,20],[20,size-20],[size-20,size-20]].forEach(([a,b])=>rivet(a,b));
+ if(draw)draw(x,size,rivet);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
+function robotMats(){if(ROBOT_MATS)return ROBOT_MATS;
+ const std=(map,rough=.38)=>{const m=new THREE.MeshStandardMaterial({map,metalness:.82,roughness:rough});m.userData.shared=true;return m;};
+ const plain=(color,rough=.35,metal=.85)=>{const m=new THREE.MeshStandardMaterial({color,metalness:metal,roughness:rough});m.userData.shared=true;return m;};
+ const face=std(tinTex((x,s)=>{
+  /* 눈: 계기판 동그라미 눈 */
+  for(const ex of [s*.3,s*.7]){x.fillStyle='#2c3138';x.beginPath();x.arc(ex,s*.4,s*.135,0,7);x.fill();
+   x.fillStyle='#f2f6fa';x.beginPath();x.arc(ex,s*.4,s*.11,0,7);x.fill();
+   x.fillStyle='#161a1f';x.beginPath();x.arc(ex,s*.41,s*.052,0,7);x.fill();
+   x.fillStyle='#fff';x.beginPath();x.arc(ex-s*.02,s*.375,s*.02,0,7);x.fill();}
+  /* 눈썹: 마커로 그린 듯한 선 */
+  x.strokeStyle='#3a4048';x.lineWidth=7;x.lineCap='round';
+  x.beginPath();x.moveTo(s*.2,s*.22);x.lineTo(s*.4,s*.19);x.stroke();
+  x.beginPath();x.moveTo(s*.6,s*.19);x.lineTo(s*.8,s*.22);x.stroke();
+  /* 입: 스피커 그릴 */
+  x.fillStyle='#22262c';x.beginPath();x.roundRect(s*.3,s*.62,s*.4,s*.2,14);x.fill();
+  x.fillStyle='#cfd6dd';for(let i=0;i<5;i++)x.fillRect(s*(.345+i*.068),s*.655,s*.032,s*.13);
+  /* 볼 나사 */
+  for(const bx of [s*.13,s*.87]){x.fillStyle='#7d868f';x.beginPath();x.arc(bx,s*.66,s*.035,0,7);x.fill();x.strokeStyle='#454c55';x.lineWidth=3;x.beginPath();x.moveTo(bx-s*.02,s*.66);x.lineTo(bx+s*.02,s*.66);x.stroke();}
+ }));
+ const chest=std(tinTex((x,s,rivet)=>{
+  x.strokeStyle='rgba(70,78,88,.65)';x.lineWidth=4;x.strokeRect(s*.09,s*.07,s*.82,s*.86); /* 앞판 */
+  /* 큰 게이지 */
+  const gx=s*.5,gy=s*.3,gr=s*.17;x.fillStyle='#2c3138';x.beginPath();x.arc(gx,gy,gr,0,7);x.fill();
+  x.fillStyle='#f4ecd8';x.beginPath();x.arc(gx,gy,gr*.86,0,7);x.fill();
+  x.strokeStyle='#3a4048';x.lineWidth=3;for(let i=0;i<=8;i++){const a=Math.PI*.75+i*Math.PI*1.5/8;x.beginPath();x.moveTo(gx+Math.cos(a)*gr*.66,gy+Math.sin(a)*gr*.66);x.lineTo(gx+Math.cos(a)*gr*.8,gy+Math.sin(a)*gr*.8);x.stroke();}
+  x.strokeStyle='#c8281a';x.lineWidth=6;x.lineCap='round';const na=Math.PI*1.72;x.beginPath();x.moveTo(gx,gy);x.lineTo(gx+Math.cos(na)*gr*.72,gy+Math.sin(na)*gr*.72);x.stroke();
+  x.fillStyle='#2c3138';x.beginPath();x.arc(gx,gy,7,0,7);x.fill();
+  /* 이름표 */
+  x.fillStyle='#24306e';x.beginPath();x.roundRect(s*.32,s*.52,s*.36,s*.13,8);x.fill();
+  x.fillStyle='#fff';x.font=`bold ${s*.085}px "Malgun Gothic",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('얼봇',s*.5,s*.59);
+  /* 아래 경고 줄무늬 */
+  x.save();x.beginPath();x.rect(s*.09,s*.86,s*.82,s*.07);x.clip();
+  for(let i=-2;i<12;i++){x.fillStyle=i%2?'#2c3138':'#f7c531';x.beginPath();const bx=s*.09+i*s*.09;x.moveTo(bx,s*.93);x.lineTo(bx+s*.045,s*.86);x.lineTo(bx+s*.09,s*.86);x.lineTo(bx+s*.045,s*.93);x.fill();}
+  x.restore();rivet(s*.16,s*.76);rivet(s*.84,s*.76);
+ }));
+ const side=std(tinTex((x,s)=>{
+  x.strokeStyle='rgba(70,78,88,.7)';x.lineWidth=5;x.beginPath();x.moveTo(s*.5,10);x.lineTo(s*.5,s-10);x.stroke(); /* 세로 이음새 */
+  x.fillStyle='rgba(60,66,74,.8)';for(let i=0;i<5;i++)x.fillRect(s*.18,s*(.2+i*.07),s*.24,s*.032); /* 통풍구 */
+  x.fillStyle='#8a4a2a';x.font=`bold ${s*.11}px "Malgun Gothic",sans-serif`;x.textAlign='center';
+  x.save();x.translate(s*.72,s*.62);x.rotate(-.06);x.globalAlpha=.75;x.strokeStyle='#8a4a2a';x.lineWidth=3;x.strokeRect(-s*.17,-s*.09,s*.34,s*.18);x.fillText('안내',0,s*.04);x.restore();x.globalAlpha=1;
+ }));
+ const back=std(tinTex((x,s)=>{
+  x.strokeStyle='rgba(70,78,88,.65)';x.lineWidth=4;x.strokeRect(s*.18,s*.16,s*.64,s*.6); /* 배터리 덮개 */
+  x.fillStyle='rgba(60,66,74,.85)';for(let i=0;i<6;i++)x.fillRect(s*.3,s*(.28+i*.07),s*.4,s*.03);
+  x.fillStyle='#5c646e';x.font=`bold ${s*.07}px sans-serif`;x.textAlign='center';x.fillText('ERRDAY-7080',s*.5,s*.86);
+ }));
+ const lid=std(tinTex((x,s)=>{
+  /* 깡통 뚜껑: 겹겹이 눌린 테 */
+  for(const [inset,col] of [[.06,'rgba(60,66,74,.7)'],[.14,'rgba(255,255,255,.55)'],[.22,'rgba(60,66,74,.55)'],[.3,'rgba(255,255,255,.4)']]){x.strokeStyle=col;x.lineWidth=6;x.strokeRect(s*inset,s*inset,s*(1-inset*2),s*(1-inset*2));}
+  x.fillStyle='rgba(90,98,108,.5)';x.beginPath();x.arc(s*.5,s*.5,s*.09,0,7);x.fill();
+ }));
+ const limb=std(tinTex((x,s)=>{
+  for(const fy of [.24,.5,.76]){x.strokeStyle='rgba(60,66,74,.6)';x.lineWidth=5;x.beginPath();x.moveTo(6,s*fy);x.lineTo(s-6,s*fy);x.stroke();
+   x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=2;x.beginPath();x.moveTo(6,s*fy+5);x.lineTo(s-6,s*fy+5);x.stroke();} /* 캔 골 */
+ }));
+ ROBOT_MATS={face,chest,side,back,lid,limb,
+  dark:plain('#3a4048',.45),darker:plain('#24282e',.5),red:plain('#c8281a',.3,.4),yellow:plain('#f7c531',.3,.4),green:plain('#2f9e44',.3,.4),
+  lamp:(()=>{const m=new THREE.MeshStandardMaterial({color:'#ff3b30',emissive:'#ff3b30',emissiveIntensity:.9,roughness:.3});m.userData.shared=true;return m;})()};
+ return ROBOT_MATS;}
+function makeBoxRobot(opts){const M=chibiMats(opts),R=robotMats();
+ const root=new THREE.Group(),hips=new THREE.Group();hips.position.y=.42;root.add(hips);
+ const torso=new THREE.Group();hips.add(torso);
+ /* 몸통: 네모난 깡통 */
+ torso.add(mesh(G.box(.58,.6,.42),[R.side,R.side,R.lid,R.dark,R.chest,R.back],[0,.3,0]));
+ torso.add(mesh(G.box(.6,.07,.44),R.dark,[0,.015,0])); /* 허리띠 테 */
+ torso.add(mesh(G.cyl(.09,.11,.09,20),R.dark,[0,.645,0])); /* 목 */
+ /* 가슴 버튼 3개 (튀어나온 실제 버튼) */
+ [[-.16,R.red],[0,R.yellow],[.16,R.green]].forEach(([bx,bm])=>{
+  torso.add(mesh(G.cyl(.045,.045,.03,20),R.dark,[bx,.14,.21],null,[Math.PI/2,0,0]));
+  torso.add(mesh(G.sph(.034,18,12),bm,[bx,.14,.235],[1,1,.7]));});
+ /* 게이지 테두리 링 */
+ torso.add(mesh(new THREE.TorusGeometry(.105,.014,10,36),R.dark,[0,.42,.212]));
+ /* 머리: 네모난 깡통 + 뚜껑 */
+ const head=new THREE.Group();head.position.y=.68;torso.add(head);
+ head.add(mesh(G.box(.64,.56,.56),[R.side,R.side,R.lid,R.dark,R.face,R.back],[0,.28,0]));
+ head.add(mesh(G.box(.68,.05,.6),R.dark,[0,.575,0])); /* 뚜껑 테 */
+ head.add(mesh(G.box(.6,.035,.52),R.limb,[0,.615,0])); /* 뚜껑판 */
+ /* 안테나 + 신호등 */
+ head.add(mesh(G.cyl(.014,.014,.22,10),R.dark,[.18,.74,0]));
+ head.add(mesh(G.sph(.045,18,14),R.lamp,[.18,.875,0]));
+ head.add(mesh(G.cyl(.035,.045,.04,16),R.dark,[.18,.64,0]));
+ /* 옆 다이얼 귀 */
+ [-1,1].forEach(s=>{head.add(mesh(G.cyl(.09,.09,.06,24),R.dark,[s*.345,.3,0],null,[0,0,Math.PI/2]));
+  head.add(mesh(G.cyl(.055,.055,.075,24),R.red,[s*.35,.3,0],null,[0,0,Math.PI/2]));
+  head.add(mesh(G.box(.02,.07,.02),R.darker,[s*.39,.34,0]));});
+ /* 팔: 깡통 팔 + 집게 손 */
+ const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*.35,.52,0);torso.add(a);
+  a.add(mesh(G.cyl(.1,.1,.08,24),R.dark,[0,0,0],null,[0,0,Math.PI/2])); /* 어깨 관절 */
+  const arm=new THREE.Group();arm.rotation.z=s*.14;a.add(arm);
+  arm.add(mesh(G.box(.17,.42,.17),R.limb,[0,-.24,0]));
+  arm.add(mesh(G.box(.19,.05,.19),R.dark,[0,-.45,0])); /* 손목 테 */
+  [-1,1].forEach(f=>arm.add(mesh(G.box(.055,.13,.055),R.dark,[f*.045,-.54,.01],null,[0,0,f*.18]))); /* 집게 손가락 */
+  return a;});
+ /* 다리: 깡통 다리 + 납작한 발 */
+ const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*.15,0,0);hips.add(l);
+  l.add(mesh(G.box(.2,.4,.2),R.limb,[0,-.2,0]));
+  l.add(mesh(G.cyl(.045,.045,.03,16),R.dark,[0,-.2,.105],null,[Math.PI/2,0,0])); /* 무릎 볼트 */
+  const foot=mesh(G.box(.24,.07,.34),R.dark,[0,-.385,.05]);l.add(foot);
+  l.add(mesh(G.box(.24,.025,.34),R.darker,[0,-.4075,.05])); /* 고무 밑창 */
+  l.userData.skates={roller:null,normalShoes:[foot]};
+  return l;});
+ root.scale.setScalar(.85); /* 사람 캐릭터와 비슷한 키로 */
+ shareGeos(root);
+ return {root,hips,torso,head,arms,legs,M,robot:true,skatesOn:false,skateColours:ROLLER.colours(opts)};}
+function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||!opts.top; // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
  const root=new THREE.Group(),hips=new THREE.Group();hips.position.y=.42;root.add(hips);

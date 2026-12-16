@@ -20,7 +20,7 @@ global.fetch=async(url)=>{url=String(url);
  const t0=Date.now();while(Date.now()-t0<12000&&npc.debug().length<5)await sleep(200);await sleep(500);
  const bot=Object.values(players).find(p=>p.nick==='얼봇');
  ok(!!bot,'얼봇 스폰됨');
- ok(bot&&bot.acc==='sunglasses'&&bot.hair==='m5'&&bot.skin==='#c9ced6','얼봇 로봇 외형(선글라스·대머리·은색 피부)');
+ ok(bot&&bot.robot===true,'얼봇 깡통 로봇 외형 식별자(robot:true) 전송');
  const ask=async(q,ms=6000)=>{const t=Date.now();npc.onChat('h',q);await sleep(ms);return chats.filter(c=>c.at>=t&&players[c.id]?.isNpc);};
  let r=await ask('재밌는 뉴스 없어?');
  console.log(r.map(c=>players[c.id].nick+': '+c.text).join(' | '));

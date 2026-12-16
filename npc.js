@@ -1350,7 +1350,7 @@ function updateTone(key,recognized,utterance){
  function spawnRobot(){
   if(!S.enabled||robotNpc()||usedNick('얼봇'))return null;
   const P=PERSONAS.find(p=>p.key==='robot'),si=idxOf('club','door')[0],sp=SP('club')[si],id=newId();
-  players[id]={isNpc:true,cid:id,nick:'얼봇',gender:'m',style:'suit',top:'#f5f5f5',bottom:'#f5f5f5',acc:'sunglasses',hair:'m5',face:0,beard:'',skin:'#c9ced6',pos:[sp[0]+1.2,0,sp[1]-0.8],rot:Math.PI,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
+  players[id]={isNpc:true,cid:id,nick:'얼봇',robot:true,gender:'m',style:'basic',top:'#aeb6bf',bottom:'#3a4048',acc:'none',hair:'',face:0,beard:'',skin:'#c9ced6',pos:[sp[0]+1.2,0,sp[1]-0.8],rot:Math.PI,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
   const n={id,identity:ROBOT,persona:'robot',P,zone:'club',spot:si,seat:null,act:'idle',plan:[{t:'wait',ms:+env.NPC_ROBOT_STAY_MS||45000}],cur:null,zoneT:Date.now(),lastReply:0,food:null,robot:true};
   npcs.set(id,n);io.emit('player',pubOf(id));ensureLoop();try{onRoster();}catch(e){}return id;
  }
