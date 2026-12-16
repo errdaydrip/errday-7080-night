@@ -242,8 +242,8 @@ function poolShot(id,a,p,sx,sy){sx=Math.max(-1,Math.min(1,+sx||0));sy=Math.max(-
  if(!over&&!keep&&!scratch)msg=`다음: ${pool.players[pool.turn].nick}`;
  pool.msg=msg;pool.over=over;pool.shots++;pool.t=Date.now();pool.busy=Date.now()+r.steps/240*1000+300;pool.deadline=over?0:pool.busy+POOL_TURN;
  return{ok:true,shot:{by:id,nick:pl.nick,a,p,before,sx,sy},msg,over};}
-const rollerSocial=require('./roller-social').create({io,players,dirty});
-let npc=null; // 🤖 NPC 손님 (아래에서 생성)
+let npc=null;
+const rollerSocial=require('./roller-social').create({io,players,dirty,isNpcTrainLeader:id=>!!npc?.isUserTrainLeader(id),stopNpcTrain:id=>!!npc?.stopUserTrain(id)}); // 🤖 NPC 손님 (아래에서 생성)
 
 const YTL=require('./yt-live');
 let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';let ytLiveMiss=0;const YT_LIVE_END_MISSES=3; /* 라이브 종료는 '방송 아님' 판정이 연속 3번(약 3분) 나와야 확정 */
@@ -520,7 +520,7 @@ io.on('connection',s=>{
   io.emit('player',{id:s.id,...pub()[s.id]});ack({ok:true,rollerSkates:pl.rollerSkates,...ROLLER.colours(pl)});
  });
  s.on('rollerMotion',motion=>{
-  const pl=players[s.id];if(!pl||!pl.rollerSkates||!ROLLER.inside(pl.pos[0],pl.pos[2]))return;
+  const pl=players[s.id];if(!pl||!pl.rollerSkates||!ROLLER.inside(pl.pos[0],pl.pos[2])||rollerSocial.isFollowing(s.id))return;
   if(!['idle','skate','run','jump'].includes(motion)||pl.rollerMotion===motion)return;
   pl.rollerMotion=motion;io.emit('rollerMotion',{id:s.id,motion});
  });

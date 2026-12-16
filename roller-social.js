@@ -4,7 +4,7 @@ const GAP = .85;
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2]);
 function eligible(player) {
  return player && !player.gone && !player.seat && player.rollerSkates &&
-  R.inside(player.pos[0],player.pos[2]);
+  Array.isArray(player.pos)&&player.pos.length===3&&player.pos.every(Number.isFinite)&&R.inside(player.pos[0],player.pos[2]);
 }
 function behind(follower,leader) {
  if (!eligible(follower) || !eligible(leader)) return false;
@@ -23,44 +23,72 @@ function clearPath(a,b) {
  }
  return true;
 }
-function create({io,players,dirty}) {
+function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>false}) {
  const modes=new Map(),paths=new Map();
  const state=id=>{if(!modes.has(id))modes.set(id,{leader:null,backwards:false});return modes.get(id);};
+ const hasFollowers=id=>[...modes.values()].some(m=>m.leader===id);
+ function setMotion(id,motion){
+  const p=players[id];if(p&&p.rollerMotion!==motion){p.rollerMotion=motion;io.emit('rollerMotion',{id,motion});}
+ }
  function publicState() {
-  return Object.fromEntries([...modes].filter(([id,m])=>players[id]&&(m.leader||m.backwards)).map(([id,m])=>[id,{...m,pos:players[id].pos,rot:players[id].rot}]));
+  const ids=new Set([...modes.keys(),...Object.keys(players).filter(isNpcTrainLeader)]);
+  return Object.fromEntries([...ids].filter(id=>players[id]&&(modes.get(id)?.leader||modes.get(id)?.backwards||hasFollowers(id)||isNpcTrainLeader(id))).map(id=>{
+   const m=state(id),p=players[id];return [id,{...m,leading:hasFollowers(id)||isNpcTrainLeader(id),pos:p.pos,rot:p.rot,motion:p.rollerMotion||'idle'}];
+  }));
  }
  let lastBroadcast='';
  function broadcast(){const data=publicState(),key=JSON.stringify(data);if(key!==lastBroadcast){lastBroadcast=key;io.emit('rollerSocialState',data);}}
- function leave(id) {const m=modes.get(id);if(m?.leader){m.leader=null;broadcast();}}
- function remove(id) {
-  modes.delete(id);paths.delete(id);
-  for(const m of modes.values())if(m.leader===id)m.leader=null;
+ // An explicit release by the head dissolves the whole line, not merely the first link.
+ function leave(id) {
+  const descendants=[id],seen=new Set(descendants);
+  for(let i=0;i<descendants.length;i++)for(const [child,m] of modes)if(m.leader===descendants[i]&&!seen.has(child)){
+   seen.add(child);descendants.push(child);
+  }
+  for(const member of descendants){
+   const m=modes.get(member);
+   if(m?.leader){m.leader=null;setMotion(member,'idle');}
+   paths.delete(member);
+  }
+  stopNpcTrain(id);
   broadcast();
  }
+ function remove(id) {
+  leave(id);modes.delete(id);paths.delete(id);broadcast();
+ }
  function connect(id,leaderId) {
-  if(id===leaderId||!behind(players[id],players[leaderId]))return false;
+  if(id===leaderId||modes.get(id)?.leader||!behind(players[id],players[leaderId]))return false;
   if([...modes.entries()].some(([other,m])=>other!==id&&m.leader===leaderId))return false;
   const visited=new Set([id]);let next=leaderId;
   while(next){if(visited.has(next))return false;visited.add(next);next=modes.get(next)?.leader;}
   if(!clearPath(players[id].pos,players[leaderId].pos))return false;
-  const m=state(id);m.leader=leaderId;m.backwards=false;
-  if(!paths.has(leaderId))paths.set(leaderId,[players[id].pos.slice(),players[leaderId].pos.slice()]);
+  const m=state(id);m.leader=leaderId;m.backwards=false;state(leaderId);
+  // Seed a route from the joining skater. Existing stale samples from before the connection must not be followed.
+  paths.set(leaderId,[players[id].pos.slice(),players[leaderId].pos.slice()]);
+  paths.set(id,[players[id].pos.slice()]);
   broadcast();return true;
  }
  function sample(id) {
   const p=players[id];if(!eligible(p)){paths.delete(id);return;}
   let trail=paths.get(id);if(!trail){trail=[];paths.set(id,trail);}
-  if(!trail.length||distance(trail[trail.length-1],p.pos)>.025)trail.push(p.pos.slice());
+  if(!trail.length||distance(trail.at(-1),p.pos)>.025||Math.abs(trail.at(-1)[1]-p.pos[1])>.025)trail.push(p.pos.slice());
   if(trail.length>240)trail.splice(0,trail.length-240);
  }
  function target(id) {
   const trail=paths.get(id)||[];let remaining=GAP;
   for(let i=trail.length-1;i>0;i--){
    const newer=trail[i],older=trail[i-1],length=distance(newer,older);
-   if(length>=remaining){const k=remaining/length;return newer.map((v,j)=>v+(older[j]-v)*k);}
+   if(length>=remaining&&length>0){const k=remaining/length;return {pos:newer.map((v,j)=>v+(older[j]-v)*k),index:i-1};}
    remaining-=length;
   }
-  return null;
+  return trail.length?{pos:trail[0],index:0}:null;
+ }
+ // Follow the recorded route. A blocked shortcut means wait or take an older safe waypoint;
+ // transient height/distance differences must never delete the relationship.
+ function nextStep(from,goal,dt){
+  const planar=distance(from,goal),vertical=Math.abs(goal[1]-from[1]);
+  const ratio=Math.min(1,dt*9/Math.max(.001,planar),dt*10/Math.max(.001,vertical));
+  const to=from.map((v,i)=>v+(goal[i]-v)*ratio);
+  return clearPath(from,to)?to:null;
  }
  function tick(dt) {
   for(const id of Object.keys(players))sample(id);
@@ -70,16 +98,30 @@ function create({io,players,dirty}) {
    const m=modes.get(id);if(!m?.leader)return;
    follow(m.leader,depth+1);
    const p=players[id],leader=players[m.leader];
-   if(!eligible(p)||!eligible(leader)||distance(p.pos,leader.pos)>5){m.leader=null;return;}
+   if(!eligible(p)||!eligible(leader)){leave(id);return;}
    const goal=target(m.leader);if(!goal)return;
-   const d=distance(p.pos,goal),k=d?Math.min(1,dt*8/d):0;
-   const next=p.pos.map((v,j)=>v+(goal[j]-v)*k);
-   if(Math.abs(next[1]-p.pos[1])>.3||!clearPath(p.pos,next)){m.leader=null;return;}
-   p.pos=next;p.rot=Math.atan2(leader.pos[0]-p.pos[0],leader.pos[2]-p.pos[2]);
-   p.rollerMotion=d>.04?'skate':'idle';p.dance=0;dirty.add(id);sample(id);
+   const before=p.pos;
+   let next=nextStep(before,goal.pos,dt);
+   if(!next){
+    const trail=paths.get(m.leader)||[];
+    // Prefer reachable points along the travelled path, not a straight line through an obstacle.
+    for(let i=goal.index;i>=0;i--){
+     if(distance(before,trail[i])<.04&&Math.abs(before[1]-trail[i][1])<.04)continue;
+     if(!clearPath(before,trail[i]))continue;
+     next=nextStep(before,trail[i],dt);if(next)break;
+    }
+   }
+   if(!next){setMotion(id,p.pos[1]>.12?'jump':'idle');return;}
+   const dx=next[0]-before[0],dz=next[2]-before[2],d=Math.hypot(dx,dz);
+   p.pos=next;
+   if(d>.005)p.rot=Math.atan2(dx,dz);
+   else if(distance(p.pos,leader.pos)>.1)p.rot=Math.atan2(leader.pos[0]-p.pos[0],leader.pos[2]-p.pos[2]);
+   const floor=R.floorAt(next[0],next[2])||0;
+   setMotion(id,next[1]-floor>.12?'jump':d>.01?(d/dt>5?'run':'skate'):'idle');
+   p.dance=0;dirty.add(id);sample(id);
   }
   for(const id of modes.keys())follow(id);
-  for(const [id,m] of modes)if(!eligible(players[id])){m.leader=null;m.backwards=false;}
+  for(const [id,m] of modes)if(!eligible(players[id])){if(m.leader||hasFollowers(id)||isNpcTrainLeader(id))leave(id);m.backwards=false;}
  }
  let previous=Date.now(),frames=0;
  const timer=setInterval(()=>{const t=Date.now();tick(Math.min(.1,(t-previous)/1000));previous=t;if(frames++%2===0)broadcast();},50);timer.unref();
@@ -89,16 +131,17 @@ function create({io,players,dirty}) {
    const ok=typeof leader==='string'&&connect(socket.id,leader);
    if(typeof ack==='function')ack({ok,error:ok?null:'앞사람 등 뒤의 빈자리에 가까이 와 주세요'});
   });
-  socket.on('rollerTrainLeave',()=>leave(socket.id));
+  socket.on('rollerTrainLeave',ack=>{leave(socket.id);if(typeof ack==='function')ack({ok:true});});
   socket.on('rollerBackwards',(on,ack)=>{
    const ok=eligible(players[socket.id])&&typeof on==='boolean';
-   if(ok){leave(socket.id);state(socket.id).backwards=on;broadcast();}
+   if(ok){state(socket.id).backwards=on;broadcast();}
    if(typeof ack==='function')ack({ok});
   });
-  socket.on('seat',()=>leave(socket.id));
+  // The authoritative seat handler must actually accept a seat before the next tick unlinks.
   socket.on('bye',()=>remove(socket.id));
   socket.on('disconnect',()=>remove(socket.id));
  }
  return {attach,tick,connect,leave,isFollowing:id=>!!modes.get(id)?.leader,close:()=>clearInterval(timer)};
 }
 module.exports={create,eligible,behind,clearPath};
+

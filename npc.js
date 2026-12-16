@@ -1166,6 +1166,10 @@ function needsSmart(t){t=String(t||'');if(dateQuestion(t))return false;
  if(isQuestion(t)&&detect(t)==='fallback')return true;
  return false;}
 function isQuestion(t){return Q_RE.test(String(t||''));}
+function isTrainDismissal(text){
+ const t=String(text||'').replace(/[\s,.!?？~ㅋㅎ"“”'‘’]/g,'');
+ return /^(?:자|그럼|이제|이제는|다들|모두|전부|다|기차놀이|기차|오늘은)*(?:그만(?:해|하자|해요|하세요|타자)?|해산(?:해|하자|해라|하세요|해요|하겠습니다)?|멈춰(?:요|주세요)?|끝(?:내|내자|내요|났어|났어요|이야|입니다|이에요)?|풀어(?:요|주세요|줘)?|따라오지마(?:세요)?|각자(?:알아서)?(?:할거|할것|할일)(?:해|하세요|해요|하자|하라고|하면돼|하면돼요)|각자(?:알아서)?(?:놀아|놀아요|노세요|놀자|가|가세요)|흩어져(?:요|주세요|라)?)$/.test(t);
+}
 function create(o){
  const {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,table=null,log=()=>{}}=o;
  // Test timing overrides must not bypass real typing delays on Render.
@@ -1576,7 +1580,7 @@ function updateTone(key,recognized,utterance){
    if(r<.85&&planSit(n,rnd(30000,60000)*TS))return;
    walkTo(n,'roller',pick(idxOf('roller','l')),{speed:SKATE});n.plan.push({t:'wait',ms:rnd(4000,9000)});return;}}
  // ---------- 롤라장 기차놀이: 가끔 NPC 2~4명이 줄지어 트랙을 돌다가 흩어짐 ----------
- let train=null,trainNext=Date.now()+rnd(+env.NPC_TRAIN_FIRST_MIN_MS||90e3,+env.NPC_TRAIN_FIRST_MAX_MS||240e3);
+ let train=null,trainDismissedUntil=0,trainNext=Date.now()+rnd(+env.NPC_TRAIN_FIRST_MIN_MS||90e3,+env.NPC_TRAIN_FIRST_MAX_MS||240e3);
  const rail=require('./npc-train'),trainClips=[],replays=new Set();
  let lastClip=null;
  function resetTrain(){
@@ -1638,7 +1642,7 @@ function updateTone(key,recognized,utterance){
   endTrain();
   const score=n=>(n.zone==='roller'?0:n.zone==='pocha'?100:200)+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2]);
   const members=[...npcs.values()].filter(n=>players[n.id]).sort((a,b)=>score(a)-score(b));
-  train={user:uid,ids:members.map(n=>n.id),until:Date.now()+180000,path:rail.followPath()};
+  train={user:uid,ids:members.map(n=>n.id),until:Infinity,path:rail.followPath()};
   train.path.add(u);
   members.forEach((n,i)=>{
    n.replay?.();n.ready=null;n.with=null;n.cmd=null;n.target=null;
@@ -1676,18 +1680,24 @@ function updateTone(key,recognized,utterance){
  function finishUserTrain(){
   for(const id of train.ids){
    const n=npcs.get(id),p=players[id];if(!n||!p)continue;
-   n.train=null;n.plan=n.plan.filter(a=>a.t!=='joinuser');
-   if(n.cur?.t==='joinuser'){
+   n.train=null;n.with=null;n.target=null;n.cmd=null;n.ready=null;
+   if(transit(n)){
+    // Finish only the safe door transition, never leave anyone stuck inside a wall.
+    const last=n.plan.findLastIndex(a=>a.throughRink||a.t==='zone'||a.t==='skates');
+    n.plan=last>=0?n.plan.slice(0,last+1).filter(a=>a.t!=='joinuser'):[];
+   }else{
     n.cur=null;n.act='idle';p.pos[1]=0;dirty.add(n.id);setMotion(n,'idle');
     const spot=nearestSpot(n.zone,p.pos[0],p.pos[2]);if(spot)n.spot=spot.i;
+    // Each rider chooses its own next activity at a slightly different time.
+    n.plan=[{t:'wait',ms:rnd(350,2000)}];
    }
   }
-  train=null;trainNext=Date.now()+180000;
+  train=null;trainDismissedUntil=Date.now()+90000;trainNext=Date.now()+180000;
  }
  function userTrainTick(){
   const u=players[train.user];
-  if(!u||u.gone||!getRollerOpen()||!u.rollerSkates||!ROLLER.inside(u.pos[0],u.pos[2])||Date.now()>=train.until)return finishUserTrain();
-  if(train.path.add(u))train.until=Date.now()+180000;
+  if(!u||u.gone||!getRollerOpen()||u.seat||!u.rollerSkates||!u.pos||!ROLLER.inside(u.pos[0],u.pos[2]))return finishUserTrain();
+  train.path.add(u);
  }
  function endTrain(){if(!train)return;if(train.user)return finishUserTrain();npcs.get(train.ids[0])?.replay?.();for(const id of train.tail||[]){const n=npcs.get(id);if(n){n.train=null;if(n.cur&&n.cur.t==='conga')n.cur=null;n.plan=[];}}for(const id of train.ids){const n=npcs.get(id);if(n){n.train=null;if(['conga','trainwait','show','gatherhold'].includes(n.cur?.t))n.cur=null;
    n.plan=transit(n)?n.plan.filter(a=>!['conga','trainwait','gatherhold'].includes(a.t)):[];}}train=null;trainNext=Date.now()+rnd(+env.NPC_TRAIN_GAP_MIN_MS||4*60e3,+env.NPC_TRAIN_GAP_MAX_MS||9*60e3);}
@@ -1714,6 +1724,7 @@ function updateTone(key,recognized,utterance){
  function behindOf(hp,np,rot,maxD){const dx=hp[0]-np[0],dz=hp[2]-np[2],d=Math.hypot(dx,dz);if(d<.4||d>maxD)return false;return (dx*Math.sin(rot)+dz*Math.cos(rot))/d<-.25;}
  function humanFollow(){ /* 사람이 NPC 뒤에 붙어 따라오면: 그 NPC(대장)가 계속 돌고, 다른 NPC 가 사람 뒤로 붙음 */
   if(!S.enabled||!getRollerOpen())return null;const now=Date.now();
+  if(!train&&now<trainDismissedUntil)return null;
   const humans=realIds().map(id=>Object.assign(Object.create(players[id]),{cid:id})).filter(h=>h&&!h.gone&&h.pos&&h.rollerSkates&&zoneAt(h.pos[0],h.pos[2])==='roller');
   if(train&&train.phase==='gather')return null;
   for(const h of humans){
@@ -1827,7 +1838,8 @@ function updateTone(key,recognized,utterance){
   return Math.abs(x-t.x0)<pad||Math.abs(x-t.x1)<pad||Math.abs(z-t.z1)<pad;
  }
  function recoverRink(n,p,now){
-  if(n.train&&train)endTrain();
+  const userGroup=train?.user&&train.ids.includes(n.id)?train:null;
+  if(n.train&&train&&!userGroup)endTrain();
   const inside=n.zone==='roller'&&ROLLER.inside(p.pos[0],p.pos[2]);
   n.zone=inside?'roller':'pocha';n.zoneT=now;
   n.spot=idxOf(n.zone,inside?'door':'rdoor')[0];
@@ -1839,6 +1851,11 @@ function updateTone(key,recognized,utterance){
    const path=SP(n.zone),type=inside?'oval':'p';
    const next=idxOf(n.zone,type).sort((a,b)=>Math.hypot(path[a][0]-x,path[a][1]-z)-Math.hypot(path[b][0]-x,path[b][1]-z))[0];
    if(next!=null)walkTo(n,n.zone,next);
+  }
+  if(userGroup&&train===userGroup){
+   const i=train.ids.indexOf(n.id);
+   n.train={front:i?train.ids[i-1]:train.user};
+   n.plan.push({t:'joinuser',uid:train.user});
   }
   p.seen=now;dirty.add(n.id);io.emit('player',pubOf(n.id));
  }
@@ -1878,7 +1895,7 @@ function updateTone(key,recognized,utterance){
    if(typing(n,now)){if(p.dance){p.dance=0;dirty.add(n.id);}if(p.rollerSkates)setMotion(n,'idle');continue;}
    if(n.typingUntil)n.releaseTyping?.();
    if(n.dropAt&&now>=n.dropAt){n.dropAt=0;dropCarry(n);}
-   if(train&&n.train&&now>=train.until&&!train.follower){endTrain();}
+   if(train&&!train.user&&n.train&&now>=train.until&&!train.follower){endTrain();}
    if(n.replay)continue;
    if(n.ready){if(readyTick(n,p,now))continue;}
    if(train&&!train.user&&train.ids[0]===n.id&&train.phase!=='gather'&&n.zone==='roller'&&players[n.id].rollerSkates&&!n.cmd){if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);continue;}
@@ -2435,7 +2452,7 @@ function updateTone(key,recognized,utterance){
   for(const [id,j] of pending)if(id!==uid&&!j.direct&&!harmless)cancelJob(id,j);
   const latestMessage=text;
   let prev=pending.get(uid);
-  if(continuation)return;
+  if(continuation&&!(train?.user===uid&&isTrainDismissal(text)))return;
   const order=text.replace(/[\s,~.ㅋㅎ!]+/g,'');
   if(/^(?:기차놀이|기차|자|다|전부|모두|다들|내|제|나|저|한줄로)*뒤(?:로|에)?(?:다|좀|딱|바짝)*붙(?:어|어라|어요|어줘|어주세요|으세요|자|어봐)$/.test(order)){
    if(prev)cancelJob(uid,prev);
@@ -2444,7 +2461,7 @@ function updateTone(key,recognized,utterance){
    }
    userTrain(uid);return;
   }
-  if(train?.user===uid&&/^(?:기차놀이|기차)?(?:그만|해산|멈춰|끝|풀어|따라오지마)$/.test(order)){endTrain();return;}
+  if(train?.user===uid&&isTrainDismissal(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);endTrain();return;}
   if(gatherCall(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);gather(uid);return;}
   if(listeningCue(text)==='quiet'){
    if(prev)cancelJob(uid,prev);
@@ -2697,6 +2714,6 @@ function updateTone(key,recognized,utterance){
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,typing:typing(n),cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
- return {rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
+ return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
-module.exports={nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
