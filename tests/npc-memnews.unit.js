@@ -34,11 +34,11 @@ const feed=(titles)=>'<?xml?><rss><channel><title>x</title>'+titles.map(t=>'<ite
  ok(/닭발 좋아함 \(어제\)/.test(bp.user)&&/이게 원곡임/.test(bp.user)&&/기억: 짧은 사실/.test(bp.user),'prompt includes memory, memes and the 기억: tag ask');
  bp=ai.buildPrompt({npc:'a',persona:'chic',text:'안녕',userNick:'b',hour:10,history:[]});ok(!/기억/.test(bp.user),'no memory block when memory is off');
  // ---- 뉴스 ----
- const Q={'요즘 뉴스 뭐 있어요?':'news','오늘 뭐 재밌는 얘기 없어?':'chat','이슈 없어?':'chat','무슨 일 있어?':'chat','핫한 거 없어?':'chat','요즘 무슨 일 있어요':'chat','다들 식사하셨나요?':'','지금 몇 시예요?':'','노래 좋네요':''};
+ const Q={'요즘 뉴스 뭐 있어요?':'news','오늘 뭐 재밌는 얘기 없어?':'chat','이슈 없어?':'chat','무슨 일 있어?':'chat','핫한 거 없어?':'chat','요즘 무슨 일 있어요':'chat','재밌는 뉴스 없어?':'chat','웃긴 소식 없어요':'chat','연예 뉴스 뭐 있어':'chat','오늘 뉴스 뭐 있어':'news','속보 있어요?':'news','정치 뉴스 알려줘':'news','다들 식사하셨나요?':'','지금 몇 시예요?':'','노래 좋네요':''};
  for(const [q,k] of Object.entries(Q))ok(NEWS.kindOf(q)===k,'kindOf "'+q+'" = '+(k||'none')+' (got '+NEWS.kindOf(q)+')');
  rss={'https://www.yna.co.kr/rss/entertainment.xml':feed(['배우 김모씨 열애설 인정 소식','가수 A 컴백 확정 발표']),'https://www.yna.co.kr/rss/society.xml':feed(['폭염 뒤 갑자기 한파 찾아온다']),'https://www.yna.co.kr/rss/sports.xml':feed(['이강인 시즌 3호 골 터뜨렸다'])};
  const nw=NEWS.create({});let items=await nw.get('chat');
- ok(items.length===4&&items.some(x=>x.cat==='스포츠'&&/이강인/.test(x.title))&&items.some(x=>x.cat==='연예'),'chat news pulls entertainment+society+sports: '+items.map(x=>x.cat).join());
+ ok(items.length===3&&items.some(x=>x.cat==='스포츠'&&/이강인/.test(x.title))&&items.some(x=>x.cat==='연예')&&!items.some(x=>x.cat==='사회'),'chat news pulls entertainment+sports only, no society: '+items.map(x=>x.cat).join());
  const c0=rssCalls.length;await nw.get('chat');ok(rssCalls.length===c0,'cached: no refetch within TTL');
  rss={'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko':'<rss><channel><item><title>구글 폴백 헤드라인 입니다 - 연합뉴스</title></item></channel></rss>'};
  items=await NEWS.create({}).get('news');ok(items.length===1&&items[0].title==='구글 폴백 헤드라인 입니다','Yonhap fails → Google News fallback, source suffix removed: '+JSON.stringify(items));
