@@ -7,6 +7,14 @@ for(const t of ['됬어 ㅋㅋ','안녕하세여','할께요','몇일 됐어요'
  assert.equal(npc.brokenKorean(t),false,t);
 for(const t of ['저는 어제 갔어','나는 어제 갔어요','노래을를 좋아해요','좋ㅏ요','즐거운 시간 되세요','I like this song','저는 닭발을','맛있어 맛있어'])
  assert.equal(npc.brokenKorean(t),true,t);
+// 기본 인사말·흔한 표현 띄어쓰기는 교정, 사람다운 오타는 유지
+for(const [a,b] of [['ㅎㅇ 어서오세요','ㅎㅇ 어서 오세요'],['안녕히가세요','안녕히 가세요'],['잘가요','잘 가요'],
+ ['그시절 생각나네','그 시절 생각나네'],['비오는 날엔','비 오는 날엔'],['적응하는중 ㅋㅋ','적응하는 중 ㅋㅋ'],
+ ['몸부터 푸는거죠','몸부터 푸는 거죠'],['그런거예요','그런 거예요'],['있는게 최고죠','있는 게 최고죠'],
+ ['첫번째요','첫 번째요'],['안녕하세여','안녕하세여'],['됬어 ㅋㅋ','됬어 ㅋㅋ'],['할께요','할께요'],
+ ['몇일 됐어요','몇일 됐어요'],['먹을게요','먹을게요'],['감사합니다','감사합니다'],['한잔 하실래요','한잔 하실래요']])
+ assert.equal(npc.human(a),b,a);
+assert.deepEqual(npc.tidySmart('어서오세요 잘가요',''),['어서 오세요 잘 가요']);
 // 내장 대사는 전부 필터를 통과해야 함 (사람다운 오타 포함)
 const all=[...Object.values(npc.LINES.L).flat(),...Object.values(npc.LINES.PL).flatMap(o=>Object.values(o).flat()),
  ...npc.LINES.INIT,...npc.LINES.BANTER_A,...npc.LINES.BANTER_B];

@@ -195,43 +195,43 @@ const INTENTS=[
  ['question',/(\?|뭐|왜|어떻게|추천|어때|어떰|있어요|인가요|나요)/]];
 const TOPIC_NAME={song:'노래',dance:'춤',drink:'포차',love:'연애',tired:'요즘 피곤한',time:'시간',about:'사는',compliment:'패션',happy:'즐거운'};
 const L={
- greet:['ㅎㅇ','안녕하세요','오 ㅎㅇㅎㅇ','반가워요 ㅎㅎ','ㅎㅇ 어서오세요','오 안녕하세요 ㅋㅋ','{nick}님 ㅎㅇ','왔다 ㅋㅋ 안녕하세요'],
- bye:['ㅂㅂ','가시게요? 잘가요','넵 들어가세요 ㅎㅎ','ㅂㅂ 담에 또 봐요','굿밤요','벌써 가심? ㅋㅋ','{nick}님 잘가요'],
+ greet:['ㅎㅇ','안녕하세요','오 ㅎㅇㅎㅇ','반가워요 ㅎㅎ','ㅎㅇ 어서 오세요','오 안녕하세요 ㅋㅋ','{nick}님 ㅎㅇ','왔다 ㅋㅋ 안녕하세요'],
+ bye:['ㅂㅂ','가시게요? 잘 가요','넵 들어가세요 ㅎㅎ','ㅂㅂ 담에 또 봐요','굿밤요','벌써 가심? ㅋㅋ','{nick}님 잘 가요'],
  thanks:['ㅇㅇ 뭘요','ㅎㅎ 별거 아님','에이 아니에요 ㅋㅋ','넵 ㅎㅎ'],
  song:['오 {song} 나온다','어 {song} 나오네 ㅋㅋ','헐 {song} 나왔다','와 {song} 오랜만이다','{song} 나오니까 옛날 생각나네','오 이 노래 {song} 맞지','드디어 {song} 나오네 ㅎㅎ','방금 {song} 나온 거 개좋다','{song} 나올 줄 알았음 ㅋㅋ','아 {song} 이거 좋지'],
  songNone:['지금 노래 쉬는듯 ㅋㅋ','어 노래 끊겼나','잠깐 조용하네 ㅎㅎ'],
- dance:['춤은 못추는데 ㅋㅋ 구경만','플로어 사람 없어서 민망함 ㅋㅋ','ㅋㅋ 한곡만 추고 올까','춤 버튼 누르면 웃긴 포즈 나옴 ㅋㅋ','저는 막춤 ㅋㅋ','트위스트 한번 가야죠 ㅎㅎ','다리 아파서 좀 쉬는중 ㅋㅋ'],
+ dance:['춤은 못 추는데 ㅋㅋ 구경만','플로어 사람 없어서 민망함 ㅋㅋ','ㅋㅋ 한 곡만 추고 올까','춤 버튼 누르면 웃긴 포즈 나옴 ㅋㅋ','저는 막춤 ㅋㅋ','트위스트 한번 가야죠 ㅎㅎ','다리 아파서 좀 쉬는 중 ㅋㅋ'],
  meal:['저는 아까 먹었어요','아직 안 먹었어요 ㅋㅋ','라면 먹었어요','대충 먹었어요','아직이요 배고파요','조금 전에 먹었어요','밥은 먹었는데 또 배고파요 ㅋㅋ','저는 김밥 먹었어요'],
  drink:['소주 땡기네 ㅋㅋ','저는 맥주파 ㅎㅎ','포차 닭발 은근 맛있음','안주 뭐 시킴','아 배고프다','한잔 해야하는데 ㅋㅋ','건배 ㅋㅋ','{tod}엔 국물에 소주지'],
  love:['연애요? 저는 솔로예요 ㅋㅋ','썸이요? 썰 좀 풀어봐요 ㅋㅋ','솔로 ㅠㅠ 님은요','ㅋㅋ 여기 오면 다 솔로임'],
  tired:['고생했네요 ㅠㅠ','아 저도 피곤함 ㅋㅋ','{tod}까지 일하셨어요 ㅠ','쉬다 가요 ㅎㅎ 노래나 듣고','힘내요 ㅠㅠ 한잔 하고 털어요','ㅇㅈ 요즘 다 피곤하죠'],
- compliment:['ㅋㅋ 감사해요 님도 괜찮은데요','아 옷 신경쓰고 왔는데 ㅎㅎ','오 알아봐주시네 ㅋㅋ','님 옷 괜찮다','ㅎㅎ 고마워요'],
+ compliment:['ㅋㅋ 감사해요 님도 괜찮은데요','아 옷 신경 쓰고 왔는데 ㅎㅎ','오 알아봐주시네 ㅋㅋ','님 옷 괜찮다','ㅎㅎ 고마워요'],
  happy:['무슨 일인데요 ㅎㅎ','ㅋㅋ 개좋네','ㄹㅇ 오늘 노래 좋다','ㅎㅎ 저도 기분 좋음'],
- time:['벌써 {tod}이네 ㅋㅋ','{hour}시네요 시간 빠르다','{tod}인데 안 자네요 ㅋㅋ','아직 안자요 ㅋㅋ'],
+ time:['벌써 {tod}이네 ㅋㅋ','{hour}시네요 시간 빠르다','{tod}인데 안 자네요 ㅋㅋ','아직 안 자요 ㅋㅋ'],
  about:['그냥 동네 사람임 ㅋㅋ','저는 낮에 일하고 밤에 놀러옴 ㅎㅎ','비밀 ㅋㅋ','님은 어디서 오셨어요','나이는 비밀로 할래요 ㅋㅋ'],
  laugh:['ㅋㅋㅋㅋㅋ','ㅋㅋㅋ 뭐임','ㅎㅎ 웃기네','ㅋㅋㅋ ㅇㅈ','아 ㅋㅋㅋ'],
  agree:['ㅇㅇ','ㄹㅇ','ㅇㅈ ㅋㅋ','그니까요 ㅎㅎ','맞아요'],
  question:['음 저도 잘 모르겠음 ㅋㅋ','글쎄요 ㅎㅎ 님은요','헐 저도 궁금한데','저라면 일단 한잔 ㅋㅋ','모르겠다 아시는분'],
  bot:['여기 단골 NPC예요 ㅎㅎ','저는 이 동네 NPC예요'],
- fallback:['오','헐','ㅋㅋ 그렇구나','아 진짜요','ㅇㅇ','그러게요 ㅎㅎ','근데 은근 그럼','오 ㅋㅋ','ㅎㅎ 그래서요','저도 그생각함','ㄹㅇ','뭔가 알것같음 ㅋㅋ'],
+ fallback:['오','헐','ㅋㅋ 그렇구나','아 진짜요','ㅇㅇ','그러게요 ㅎㅎ','근데 은근 그럼','오 ㅋㅋ','ㅎㅎ 그래서요','저도 그 생각함','ㄹㅇ','뭔가 알 것 같음 ㅋㅋ'],
  where_club:['저 클럽 안임 ㅋㅋ {act}','클럽 쪽이요 ㅎㅎ','플로어 근처에 있어요 ㅋㅋ'],
- where_pocha:['포차에서 한잔중 ㅋㅋ','포차요 {food} 먹는중','포차 테이블에 앉아있음 ㅎㅎ'],
- where_roller:['롤라장이요 ㅋㅋ 타는중','롤라장 돌고있음 ㅎㅎ','롤라장 은근 재밌네 지금 거기임'],
+ where_pocha:['포차에서 한잔 중 ㅋㅋ','포차요 {food} 먹는 중','포차 테이블에 앉아 있음 ㅎㅎ'],
+ where_roller:['롤라장이요 ㅋㅋ 타는 중','롤라장 돌고 있음 ㅎㅎ','롤라장 은근 재밌네 지금 거기임'],
  loc_club:['여기 조명 은근 이쁘다','클럽 음악 빵빵하네 ㅋㅋ','플로어 한번 가볼까'],
- loc_pocha:['{food} 은근 맛있네','포차오면 맘이 편함 ㅎㅎ','아 소주 땡긴다'],
- loc_roller:['롤라장 한바퀴 돌았더니 숨참 ㅋㅋ','스케이트 오랜만이라 다리 후들거림','롤라장 은근 재밌네'],
+ loc_pocha:['{food} 은근 맛있네','포차 오면 맘이 편함 ㅎㅎ','아 소주 땡긴다'],
+ loc_roller:['롤라장 한 바퀴 돌았더니 숨참 ㅋㅋ','스케이트 오랜만이라 다리 후들거림','롤라장 은근 재밌네'],
  topic:['아까 {topic} 얘기 있잖아요 ㅋㅋ','{topic} 얘기 더 해봐요 ㅎㅎ','근데 {topic} 얘기 더 해요']};
 const PL={ // 성격별 말투(일부 대사를 덮어씀)
- music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['오 {song} 나온다, 편곡 괜찮네','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑이 제일 좋죠 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그시절 생각나네']},
- chic:{greet:['ㅎㅇ','왔네'],song:['{song} 나쁘지 않음','{song} 괜찮네'],drink:['소주면 충분함','안주는 닭발'],question:['글쎄 난 별로 상관없음','나는 그냥 그런듯','굳이 고르자면 첫번째'],fallback:['ㅇㅇ','그렇구나','음','나쁘진 않네'],laugh:['ㅋ','ㅋㅋ']},
- social:{greet:['어 안녕하세요 ㅋㅋ 처음 보는 분이네요','ㅎㅇㅎㅇ 반가워요 오늘 뭐하다 왔어요'],song:['오 {song} 좋죠 ㅋㅋ 님은요','{song} 나오네요 ㅋㅋ 좋아하세요'],question:['저도 궁금했는데 님은 어떻게 생각해요','음 저는 이렇게 생각하는데 님은요'],fallback:['오 진짜요 ㅋㅋ 그래서 어떻게 됐어요','헐 대박 ㅋㅋ 더 얘기해줘요','ㅋㅋㅋ 아 그래서요']},
- pocha:{greet:['ㅎㅇ 한잔 하실래요 ㅋㅋ','안녕하세요 포차 분위기 좋음 ㅎㅎ'],drink:['소주는 닭발이지 ㅋㅋ','포차 불빛 밑에서 한잔이 최고임','야식이면 어묵탕이나 닭발 추천','비오는 날엔 파전에 막걸리죠'],question:['안주 추천이면 닭발 아니면 어묵탕이요 ㅎㅎ','야식은 국물 있는게 최고죠 라면도 좋고'],fallback:['그쵸 이런 얘기는 한잔하면서 해야 제맛','ㅎㅎ 밤공기 좋다','천천히 얘기해요 ㅎㅎ']},
- newbie:{greet:['안녕하세요 저 오늘 처음 와봤어요 ㅎㅎ','ㅎㅇ 여기 자주 오세요'],question:['저도 처음이라 잘 몰라요 ㅠㅠ','음 저는 잘 모르겠어요','헐 저도 그거 궁금했는데'],fallback:['오 그렇군요','님 덕분에 적응하는중 ㅋㅋ','여기 원래 이래요']},
- joker:{greet:['ㅎㅇ 입장료는 웃음임 ㅋㅋ','왔다 ㅋㅋ 오늘도 출근 도장 찍으셨네'],drink:['한잔은 기본이고 안주는 닭발임','술은 마시되 말은 취하지 말자 ㅋㅋ'],question:['진지하게 말하면 잘 모르겠음 ㅋㅋ','농담 빼고 말하면 저는 첫번째요'],fallback:['ㅋㅋㅋ 아 웃기네','그건 반칙이지 ㅋㅋ','인정 ㅋㅋㅋ']},
+ music:{greet:['ㅎㅇ 타이밍 좋네요 ㅎㅎ','안녕하세요 선곡 괜찮죠 ㅋㅋ','어 왔네요 ㅎㅎ 안녕하세요'],song:['오 {song} 나온다, 편곡 괜찮네','{song} 저 LP로도 있음 ㅋㅋ','{song} 이거 옛날에 많이 들었죠','미러볼 밑이 제일 좋죠 ㅋㅋ'],question:['노래라면 좀 아는데 뭐가 궁금해요','저는 7080 가요가 취향이에요 ㅎㅎ'],fallback:['음악 들으면서 얘기하니 좋네요','근데 지금 노래 좋다','그 시절 생각나네']},
+ chic:{greet:['ㅎㅇ','왔네'],song:['{song} 나쁘지 않음','{song} 괜찮네'],drink:['소주면 충분함','안주는 닭발'],question:['글쎄 난 별로 상관없음','나는 그냥 그런듯','굳이 고르자면 첫 번째'],fallback:['ㅇㅇ','그렇구나','음','나쁘진 않네'],laugh:['ㅋ','ㅋㅋ']},
+ social:{greet:['어 안녕하세요 ㅋㅋ 처음 보는 분이네요','ㅎㅇㅎㅇ 반가워요 오늘 뭐 하다 왔어요'],song:['오 {song} 좋죠 ㅋㅋ 님은요','{song} 나오네요 ㅋㅋ 좋아하세요'],question:['저도 궁금했는데 님은 어떻게 생각해요','음 저는 이렇게 생각하는데 님은요'],fallback:['오 진짜요 ㅋㅋ 그래서 어떻게 됐어요','헐 대박 ㅋㅋ 더 얘기해줘요','ㅋㅋㅋ 아 그래서요']},
+ pocha:{greet:['ㅎㅇ 한잔 하실래요 ㅋㅋ','안녕하세요 포차 분위기 좋음 ㅎㅎ'],drink:['소주는 닭발이지 ㅋㅋ','포차 불빛 밑에서 한잔이 최고임','야식이면 어묵탕이나 닭발 추천','비 오는 날엔 파전에 막걸리죠'],question:['안주 추천이면 닭발 아니면 어묵탕이요 ㅎㅎ','야식은 국물 있는 게 최고죠 라면도 좋고'],fallback:['그쵸 이런 얘기는 한잔하면서 해야 제맛','ㅎㅎ 밤공기 좋다','천천히 얘기해요 ㅎㅎ']},
+ newbie:{greet:['안녕하세요 저 오늘 처음 와봤어요 ㅎㅎ','ㅎㅇ 여기 자주 오세요'],question:['저도 처음이라 잘 몰라요 ㅠㅠ','음 저는 잘 모르겠어요','헐 저도 그거 궁금했는데'],fallback:['오 그렇군요','님 덕분에 적응하는 중 ㅋㅋ','여기 원래 이래요']},
+ joker:{greet:['ㅎㅇ 입장료는 웃음임 ㅋㅋ','왔다 ㅋㅋ 오늘도 출근 도장 찍으셨네'],drink:['한잔은 기본이고 안주는 닭발임','술은 마시되 말은 취하지 말자 ㅋㅋ'],question:['진지하게 말하면 잘 모르겠음 ㅋㅋ','농담 빼고 말하면 저는 첫 번째요'],fallback:['ㅋㅋㅋ 아 웃기네','그건 반칙이지 ㅋㅋ','인정 ㅋㅋㅋ']},
  night:{greet:['안녕하세요 잘 오셨어요','어서 와요 조용히 쉬다 가요'],tired:['고생 많았어요 오늘 하루','쉬엄쉬엄 해요 진짜','이럴 땐 노래 들으면서 좀 쉬어요'],time:['새벽 감성 오네요','이 시간이 제일 조용하고 좋아요'],fallback:['그렇구나 천천히 얘기해요','마음이 좀 편해지네요','공감돼요']},
- dancer:{greet:['ㅎㅇ 춤추러 왔죠 ㅋㅋ','왔다 ㅋㅋㅋ 안녕하세요'],dance:['춤 얘기 나오면 못참지 ㅋㅋ','저 지금도 추는중 ㅋㅋㅋ','일단 플로어 가서 몸부터 푸는거죠'],where_roller:['롤라장이요 ㅋㅋ 신나게 타는중'],fallback:['ㅋㅋㅋ 일단 춤부터','신난다 ㅋㅋ','텐션 좋네 ㅋㅋ']},
+ dancer:{greet:['ㅎㅇ 춤추러 왔죠 ㅋㅋ','왔다 ㅋㅋㅋ 안녕하세요'],dance:['춤 얘기 나오면 못 참지 ㅋㅋ','저 지금도 추는 중 ㅋㅋㅋ','일단 플로어 가서 몸부터 푸는 거죠'],where_roller:['롤라장이요 ㅋㅋ 신나게 타는 중'],fallback:['ㅋㅋㅋ 일단 춤부터','신난다 ㅋㅋ','텐션 좋네 ㅋㅋ']},
  worker:{greet:['ㅎㅇ 퇴근하셨어요 ㅋㅋ','안녕하세요 저도 방금 퇴근함'],tired:['아 진짜 공감 야근 지겹다','저도 오늘 너무 피곤했음 ㅋㅋ','고생했어요 ㅠ 맥주 한잔 하고 털어요'],time:['내일 출근이라 ㅋㅋ 벌써 걱정임','주말이 빨리 왔으면 좋겠다'],fallback:['ㄹㅇ 현실이 그렇죠','월급날만 기다림 ㅋㅋ','아 맞아요 그거 있음']},
- curious:{greet:['안녕하세요 여기 자주 오세요','ㅎㅇ 혹시 어떤 노래 좋아하세요'],song:['{song} 이거 누구 노래예요 ㅋㅋ','{song} 좋네요 님은 뭐 좋아해요'],question:['음 잘 모르겠는데 님은 어때요','오 저도 궁금한데 님은요'],fallback:['오 진짜요 어쩌다가요','그건 왜 그런거예요 ㅋㅋ','궁금하다 더 말해줘요']}};
+ curious:{greet:['안녕하세요 여기 자주 오세요','ㅎㅇ 혹시 어떤 노래 좋아하세요'],song:['{song} 이거 누구 노래예요 ㅋㅋ','{song} 좋네요 님은 뭐 좋아해요'],question:['음 잘 모르겠는데 님은 어때요','오 저도 궁금한데 님은요'],fallback:['오 진짜요 어쩌다가요','그건 왜 그런 거예요 ㅋㅋ','궁금하다 더 말해줘요']}};
 const INIT=['안녕하세요 ㅎㅎ','어서 오세요','반가워요','하이요','어서 와요 ㅎ','안녕하세여','반갑습니다','오셨군요 ㅎㅎ'];
 const QUIET={club:['요즘 자주 듣는 곡 있어요?','옛날 노래 뭐가 좋으세요?','이 곡 아시는 분?'],
  pocha:['오늘 저녁 뭐 드셨어요?','야식 추천 좀 해주세요','요즘 뭐가 맛있나요?'],
@@ -372,8 +372,28 @@ function matchNick(text,nick){const t=String(text||'').toLowerCase(),full=String
    const edge=i===0||/^[\\s~.,?!ㅋㅎㅠㅜ]*$/.test(rest); // 문장 시작이나 끝에서 이름만 부르듯 나옴
    upd(c.length,common&&!(edge&&isQuestion(t)));}}
  return best;}
+// 기본 인사말·흔한 표현의 띄어쓰기만 교정한다. 사람다운 오타(안녕하세여·됬어 등)는 그대로 둔다.
+const BASIC_SPACING=[
+ [/어서오세요/g,'어서 오세요'],[/어서오십시오/g,'어서 오십시오'],[/어서와요/g,'어서 와요'],
+ [/안녕히가세요/g,'안녕히 가세요'],[/안녕히계세요/g,'안녕히 계세요'],
+ [/잘가세요/g,'잘 가세요'],[/잘가요/g,'잘 가요'],[/잘자요/g,'잘 자요'],
+ [/좋은아침/g,'좋은 아침'],[/좋은저녁/g,'좋은 저녁'],
+ [/다음에봐요/g,'다음에 봐요'],[/또봐요/g,'또 봐요'],[/처음뵙겠습니다/g,'처음 뵙겠습니다'],
+ [/그시절/g,'그 시절'],[/그생각/g,'그 생각'],[/비오는/g,'비 오는'],[/눈오는/g,'눈 오는'],
+ [/한곡/g,'한 곡'],[/한바퀴/g,'한 바퀴'],[/한잔중/g,'한잔 중'],
+ [/앉아있/g,'앉아 있'],[/돌고있/g,'돌고 있'],[/여기있어/g,'여기 있어'],
+ [/뭐하다/g,'뭐 하다'],[/뭐하는/g,'뭐 하는'],
+ [/못추/g,'못 추'],[/못참/g,'못 참'],[/못먹/g,'못 먹'],
+ [/안자요/g,'안 자요'],[/안먹어요/g,'안 먹어요'],[/안가요/g,'안 가요'],
+ [/신경쓰/g,'신경 쓰'],[/알것같/g,'알 것 같'],
+ [/(첫|두|세|네|다섯)번째/g,'$1 번째'],
+ [/(는|던)중(?=$|[\sㅋㅎㅠㅜ~?])/g,'$1 중'], /* 적응하는중·추는중·쉬는중 */
+ [/(는|은|을|던|런)거(?=죠|예요|에요|야|임|같|든)/g,'$1 거'], /* 푸는거죠·그런거예요 */
+ [/(는|은)게(?=$|[\sㅋㅎㅠㅜ~?])/g,'$1 게'] /* 있는게·좋은게 (먹을게요 같은 어미는 건드리지 않음) */
+];
+function basicSpacing(s){let x=String(s||'');for(const [re,to] of BASIC_SPACING)x=x.replace(re,to);return x;}
 // 이모지·느낌표 없는 커뮤니티 말투로 다듬기
-function human(s){s=String(s||'').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/!+/g,'').replace(/\s+/g,' ').trim();return s.replace(/\.{2,}$/,'\u0001').replace(/[.]+$/,'').replace(/\u0001$/,'..').trim();} /* 끝의 ".." (말줄임)은 살리고 마침표 하나만 지움 */
+function human(s){s=basicSpacing(String(s||'')).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/!+/g,'').replace(/\s+/g,' ').trim();return s.replace(/\.{2,}$/,'\u0001').replace(/[.]+$/,'').replace(/\u0001$/,'..').trim();} /* 끝의 ".." (말줄임)은 살리고 마침표 하나만 지움 */
 
 function detect(text){const t=String(text||'').trim();for(const [k,re] of INTENTS)if(re.test(t))return k;return 'fallback';}
 function fill(s,ctx){return s.replace(/\{(\w+)\}/g,(m,k)=>ctx[k]!=null?ctx[k]:'');}
@@ -552,7 +572,7 @@ const CHAT_STYLE=[
  '상담원식 인사나 감상평은 빼. 성격과 지정한 존댓말 또는 반말에 맞춰 말해. 정말 웃긴 이야기는 ㅋㅋㅋㅋ 또는 ㅎㅎㅎㅎ 한마디로도 충분해. 억지로 웃지 마. 직전 반응을 반복하지 마.',
  '닉네임은 단지 호칭이야. 닉네임 뜻과 직업이나 취미나 대사를 연결하지 마. 호떡이면 호떡을 굽는다거나 카세트면 테이프를 돌린다는 식의 역할극은 금지. 말장난을 만들지 말고 평범한 성인 채팅처럼 말해.',
  '음식이나 음악 등은 지금 대화에서 나온 주제일 때만 이야기해. 게임에서 하지 않은 행동, 실제 생활 체험이나 소지품을 꾸며내지 마.',
- '맞춤법이 완벽할 필요는 없어. 사람처럼 줄여 말하고 ㅋㅋ ㅎㅎ 붙여도 돼. 대신 뜻이 안 통하는 깨진 문장, 번역투, 한 문장 안에서 존댓말과 반말을 섞는 건 금지.',
+ '맞춤법이 완벽할 필요는 없어. 사람처럼 줄여 말하고 ㅋㅋ ㅎㅎ 붙여도 돼. 대신 뜻이 안 통하는 깨진 문장, 번역투, 한 문장 안에서 존댓말과 반말을 섞는 건 금지. 기본 인사말과 흔한 표현 띄어쓰기는 지켜 (어서 오세요, 안녕히 가세요, 잘 가요, 그 시절, 비 오는 날).',
  '예: 오늘 야근 세 시간 했어요 → 헐 세 시간은 너무한데요 / 저녁은 먹었어요? (구체적인 부분에 반응, 되묻기는 한 번만)',
  '예: 나 몸치라 오른발만 춤춰 ㅋㅋ → 왼발은 쉬는 날임? ㅋㅋ (상대가 꺼낸 소재를 살짝 비틀기)',
  '예: 아니 시간 말고 장소 → 아 장소 말한 거구나 (정정한 내용을 먼저 받기)',
@@ -570,7 +590,7 @@ function nicknameGag(nick,raw,topic=''){
   [/삐삐|공중전화/,/(?:삐삐|호출기|공중전화).{0,9}(울리|울린|울려|울렸|왔|쳐|치고|걸고|걸었|호출|띠리|삐삐삐)/,/(?:삐삐|호출기|공중전화).{0,12}(뭐|어떻게|사용|기억|써|있|울리)/],
   [/통기타|달빛소나타/,/(?:통기타|기타|피아노).{0,9}(치는중|치고있|치고왔|쳐드|연주중|연주하고|연주해드|쳐줄|칠게)/,/(?:기타|피아노).{0,12}(어떻게|배우|코드|연주법|칠줄|치실|좋아)/],
   [/붕어빵|군고구마|삼겹살|떡볶이|도시락|골뱅이|닭발|노가리|치맥|막걸리|소주/,/(?:붕어빵|(?:군)?고구마|삼겹살|떡볶이|도시락|골뱅이|닭발|노가리|치맥|막걸리|소주).{0,8}(굽|구워|구웠|팔고|파는중|장사|만드는중|끓이는중|배달중)/,/(?:붕어빵|군고구마|삼겹살|떡볶이|도시락|골뱅이|닭발|노가리|치맥|막걸리|소주).{0,10}(어떻게|먹|요리|레시피|만들|굽|구워|팔)/],
-  [/은빛안경/,/안경.{0,8}(닦고|맞추는중|고치는중|팔고)/,/안경.{0,9}(어떻게|추천|맞추|사고|닦|가격)/],
+  [/은빛안경/,/안경.{0,8}(닦고|맞추는 중|고치는중|팔고)/,/안경.{0,9}(어떻게|추천|맞추|사고|닦|가격)/],
   [/종이학/,/종이(?:학|접기).{0,8}(접|만들)/,/종이.{0,9}(접는법|어떻게|방법|만들)/],
   [/빨간구두|종로멋쟁이/,/구두.{0,8}(닦|광내|수선하는중)/,/구두.{0,9}(추천|어떻게|닦|수선|사고)/],
   [/은하철도|야간열차/,/(?:기차|열차).{0,8}(운전중|운행중|몰고|출발시키)/,/기차놀이|롤라장|기차.{0,8}(어떻게|운전|운행)/]
@@ -1160,9 +1180,9 @@ const CMD_LINES={
  train:{casual:['ㅇㅋ 롤라장에서 기다릴게','좋아 롤라장 가서 준비할게','ㅇㅇ 롤라장 가 있을게 뒤에 붙어'],formal:['넵 롤라장에서 기다릴게요','좋아요 롤라장 가서 준비할게요','네 롤라장 가 있을게요 뒤에 붙으세요']},
  noplace:{casual:['거긴 나 안 가 ㅋㅋ 다른 데 가자','거기는 좀 그래 딴 데 가자'],formal:['거기는 제가 안 가요 ㅋㅋ 다른 데 가요','거긴 좀 그래요 다른 데 가요']},
  playful:{casual:['에이 싫어 ㅋㅋ 나중에','지금은 좀 귀찮은데 ㅋㅋ','난 패스 ㅋㅋ'],formal:['에이 싫어요 ㅋㅋ 나중에 해요','지금은 좀 쉬고 싶어요 ㅋㅋ','저는 패스할게요 ㅋㅋ']},
- deliver:{casual:['자 {item} 여기','여기요 {item} 가져왔어','{item} 여기있어'],formal:['여기요 {item} 가져왔어요','{item} 여기 있어요','자 {item} 여기요']}};
+ deliver:{casual:['자 {item} 여기','여기요 {item} 가져왔어','{item} 여기 있어'],formal:['여기요 {item} 가져왔어요','{item} 여기 있어요','자 {item} 여기요']}};
 const Q_RE=/(\?|？|뭐|뭘|어디|추천|어때|어떰|어떤|어느|왜|어떻게|누구|알아|아세요|아시나|몇|언제|할까|될까|인가요|나요|있어요|있나요|하나요|ㅇㅇ\?)/;
-function isGreeting(t){const c=String(t||'').replace(/[\s~.!?,ㅋㅠㅜ^]/g,'').replace(/ㅎ+$/,'').replace(/^(여러분|다들|모두|님들|다른분들)/,'');return /^(안녕|안녕하세요|안녕하십니까|하이|하이요|하잉|헬로|ㅎㅇ|ㅎㅇㅎㅇ|반가워|반가워요|반갑습니다|안뇽|안뇽하세요|어서오세요|어서와|좋은아침|좋은아침이에요|잘가|잘가요|잘있어|잘있어요|ㅂㅂ|바이|빠이|안녕히계세요|안녕히가세요|또봐요|수고|수고하세요|수고했어요)$/.test(c);}
+function isGreeting(t){const c=String(t||'').replace(/[\s~.!?,ㅋㅠㅜ^]/g,'').replace(/ㅎ+$/,'').replace(/^(여러분|다들|모두|님들|다른분들)/,'');return /^(안녕|안녕하세요|안녕하십니까|하이|하이요|하잉|헬로|ㅎㅇ|ㅎㅇㅎㅇ|반가워|반가워요|반갑습니다|안뇽|안뇽하세요|어서오세요|어서와|좋은아침|좋은아침이에요|잘가|잘 가요|잘있어|잘있어요|ㅂㅂ|바이|빠이|안녕히계세요|안녕히가세요|또봐요|수고|수고하세요|수고했어요)$/.test(c);}
 // 부르는 말과 본문을 분리한다. "안경 샀어요" 같은 서술은 그대로 둔다.
 function nicknameCall(text,nick){
  const names=[nick,...nickChunks(nick)].filter(Boolean).sort((a,b)=>b.length-a.length);
@@ -1183,7 +1203,7 @@ function nicknameCall(text,nick){
 }
 function isSmallTalk(t){t=String(t||'').trim();const c=t.replace(/[\s~.!?,ㅋㅎㅠㅜ^]/g,'');
  if(!c)return true; /* ㅋㅋ 같은 반응 */
- if(/^(안녕|안녕하세요|하이|ㅎㅇ|반가워|반갑습니다|안뇽|잘가|잘가요|ㅂㅂ|바이|수고|수고하세요|고마워|고맙습니다|감사|감사해요|넵|네|넹|응|ㅇㅇ|ㅇㅋ|오케이|좋아|좋아요|굿)$/.test(c))return true;
+ if(/^(안녕|안녕하세요|하이|ㅎㅇ|반가워|반갑습니다|안뇽|잘가|잘 가요|ㅂㅂ|바이|수고|수고하세요|고마워|고맙습니다|감사|감사해요|넵|네|넹|응|ㅇㅇ|ㅇㅋ|오케이|좋아|좋아요|굿)$/.test(c))return true;
  if(/[?？]/.test(t)||isQuestion(t))return false;
  if(c.length<=16&&/(좋네요|좋네|괜찮네요|괜찮네|덥네요|춥네요|배고파|배고프|심심|졸려|재밌|재미있|분위기|신나|피곤|맛있|배불러|오랜만)/.test(c))return true;
  return false;}
@@ -2876,4 +2896,4 @@ function updateTone(key,recognized,utterance){
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
-module.exports={brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
