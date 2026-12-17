@@ -4,11 +4,16 @@ const N=require('../npc'),R=require('../npc-robot');
 const requests=[],chats=[];
 const meme='소주과일 석류과일.. 그립읍니다';
 const science='양자역학은 원자와 전자처럼 아주 작은 세계를 설명하는 물리학 이론이에요. 입자의 위치와 운동량을 동시에 완벽하게 알 수 없고, 관측 결과를 확률로 예측하는 것이 핵심입니다.';
-let unavailable=false,rejectGroq=false;
+let unavailable=false,rejectGroq=false,weatherUnavailable=false;
 global.fetch=async(url,opts={})=>{
  url=String(url);
  if(url.includes('/models')&&!url.includes('generateContent'))return {status:200,json:async()=>({data:[{id:'openai/gpt-oss-120b'},{id:'openai/gpt-oss-20b'}]})};
- if(url.includes('open-meteo'))return {status:200,json:async()=>({current:{temperature_2m:7.2,apparent_temperature:3.5,weather_code:0},daily:{temperature_2m_min:[1,2,3],temperature_2m_max:[9,10,11],precipitation_probability_max:[10,20,30],weather_code:[0,2,61]}})};
+ if(url.includes('open-meteo')){
+  if(weatherUnavailable)return {status:503,json:async()=>({error:true})};
+  const row={current:{temperature_2m:7.2,apparent_temperature:3.5,weather_code:0},daily:{temperature_2m_min:[1,2,3],temperature_2m_max:[9,10,11],precipitation_probability_max:[10,20,30],weather_code:[0,2,61]}};
+  const count=new URL(url).searchParams.get('latitude').split(',').length;
+  return {status:200,json:async()=>count===1?row:Array.from({length:count},()=>row)};
+ }
  if(url.includes('er-api'))return {status:200,json:async()=>({rates:{KRW:1400,JPY:150,EUR:.9},time_last_update_unix:Date.now()/1000})};
  if(/yna|news\.google/.test(url))return {status:200,text:async()=>'<?xml?><rss><channel><item><title>테스트 최신 뉴스 헤드라인</title></item></channel></rss>'};
  const b=JSON.parse(opts.body||'{}'),system=b.messages?.[0]?.content||b.systemInstruction?.parts?.[0]?.text||'',user=b.messages?.[1]?.content||b.contents?.[0]?.parts?.[0]?.text||'';
@@ -84,6 +89,10 @@ async function ask(q,uid='a'){
  const before=requests.length;
  assert.match(await ask('얼봇 서울 지금 날씨'),/서울.*7.2℃.*Open-Meteo/);
  assert.match(await ask('내일은?'),/서울.*내일.*최고 10℃/);
+ const nationwide=await ask('얼봇 지금 날씨');assert.match(nationwide,/전국 주요 도시.*서울.*인천.*대전.*광주.*대구.*울산.*부산.*제주/);assert(nationwide.length<=240);
+ assert.match(await ask('내일 전국 날씨?'),/내일 전국 주요 도시.*서울.*제주/);
+ weatherUnavailable=true;assert.equal(await ask('얼봇 런던 날씨'),'지금은 날씨를 잘 모르겠어요');weatherUnavailable=false;
+
  assert.match(await ask('얼봇 환율'),/1달러 1,400원/);
  assert.match(await ask('얼봇 삼성전자 최신 뉴스 알려줘'),/Google 뉴스 RSS 검색.*테스트 최신 뉴스 헤드라인/);
  assert.match(await ask('얼봇 현재 삼성전자 주가'),/실시간으로 확인할 수 없/);

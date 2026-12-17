@@ -37,7 +37,7 @@ function generalKnowledge(t){
  if(/(?:어떻게|왜).{2,30}(?:해결|작동|발생|생기|만들|구하|계산|배우|고치|설치|사용|변하|되는|될까|풀어|해야)/.test(t))return true;
  return false;
 }
-// No arbitrary URL fetching or location guessing. Only explicit public city names.
+// Public city-center coordinates only; never infer the player's physical location.
 const CITIES={
  서울:[37.5665,126.978],부산:[35.1796,129.0756],대구:[35.8714,128.6014],인천:[37.4563,126.7052],광주:[35.1595,126.8526],대전:[36.3504,127.3845],
  울산:[35.5384,129.3114],세종:[36.4801,127.289],제주:[33.4996,126.5312],수원:[37.2636,127.0286],성남:[37.420,127.126],고양:[37.6584,126.832],
@@ -46,7 +46,21 @@ const CITIES={
  경주:[35.8562,129.2247],안양:[37.3943,126.9568],안산:[37.3219,126.8309],부천:[37.5034,126.766],평택:[36.9921,127.1129],김포:[37.6152,126.7156],
  도쿄:[35.6895,139.6917],오사카:[34.6937,135.5023],뉴욕:[40.7128,-74.006],런던:[51.5072,-.1276],파리:[48.8566,2.3522]};
 const cityOf=t=>Object.keys(CITIES).find(c=>new RegExp('(?:^|[^가-힣])'+c+'(?:시|특별시|광역시)?(?=$|[^가-힣]|은|는|이|가|의|에|도|날씨|기온)').test(String(t||'')));
-const weatherCode=c=>c===0?'맑음':c<=3?'구름 많음':c<=48?'안개':c<=57?'이슬비':c<=67?'비':c<=77?'눈':c<=82?'소나기':c<=86?'눈 소나기':'뇌우';
+const MAJOR_CITIES=['서울','인천','대전','광주','대구','울산','부산','제주'];
+const weatherCode=c=>({
+ 0:'맑음',1:'대체로 맑음',2:'구름 조금',3:'흐림',45:'안개',48:'안개',
+ 51:'이슬비',53:'이슬비',55:'이슬비',56:'어는 비',57:'어는 비',
+ 61:'비',63:'비',65:'비',66:'어는 비',67:'어는 비',71:'눈',73:'눈',75:'눈',77:'눈',
+ 80:'소나기',81:'소나기',82:'소나기',85:'눈 소나기',86:'눈 소나기',95:'뇌우',96:'뇌우',97:'뇌우',99:'뇌우'
+})[c]||'';
+const WEATHER_UNKNOWN='지금은 날씨를 잘 모르겠어요';
+const nationwide=t=>/전국|주요\s*도시|지역별|국내|대한민국|한국\s*(?:의\s*)?(?:날씨|기온|일기예보)/.test(t);
+// An explicitly named unsupported location must not be silently replaced with Korea.
+function unsupportedArea(t){
+ const m=String(t||'').match(/(?:^|\s)([가-힣]{2,12})(?:의|은|는)?\s*(?:날씨|기온|일기예보)/);
+ if(!m)return false;
+ return !/^(?:오늘|내일|모레|지금|현재|실시간|요즘|이번|주말|최근|전국|주요|도시|지역별|국내|한국|대한민국|우리나라|우리동네|우리\s*나라|여기|거기|이곳|바깥|밖|현지|오늘의|내일의|내일은|오늘은|대략|간단히|간략히|알려줘|알려주세요|혹시|오늘날씨|현재날씨)$/.test(m[1])&&!cityOf(t)&&!nationwide(t);
+}
 function tidy(raw){
  let s=String(raw||'').trim().replace(/^\s*(?:\*\*)?얼봇(?:\*\*)?\s*[:：]\s*/,'').replace(/\r?\n+/g,' ').replace(/[\u0000-\u001f]/g,' ').replace(/ +/g,' ').trim();
  if(!s||s.length>240||/^(?:SKIP|NULL|없음)$/i.test(s)||/<\/?(?:think|script|system)|(?:기억|행동|시스템\s*프롬프트|원문|번역결과)\s*[:：]/i.test(s))return null;
@@ -105,30 +119,85 @@ function acceptAnswer(raw,{question='',recent=[],similar=(a,b)=>norm(a)===norm(b
 }
 function create({fetcher=globalThis.fetch,now=Date.now}={}){
  const cache=new Map(),inFlight=new Map();
+ const fresh=(entry)=>entry&&now()-entry.at<10*60e3;
+ const valid=v=>typeof v==='number'&&Number.isFinite(v);
+ // Open-Meteo accepts comma-separated coordinates in one request; each city has
+ // its own cache entry, and simultaneous questions share the in-flight batch.
+ function fetchCities(cities){
+  const missing=cities.filter(c=>!fresh(cache.get(c))&&!inFlight.has(c));
+  if(missing.length){
+   const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),4000);
+   const url='https://api.open-meteo.com/v1/forecast?latitude='+missing.map(c=>CITIES[c][0]).join(',')+
+    '&longitude='+missing.map(c=>CITIES[c][1]).join(',')+
+    '&current=temperature_2m,weather_code,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3';
+   const batch=Promise.resolve().then(async()=>{
+    try{
+     const r=await fetcher(url,{signal:ac.signal});if(r.status!==200)return;
+     const body=await r.json(),rows=Array.isArray(body)?body:[body];
+     // Never label a city with another city's forecast when a batch is truncated.
+     if(rows.length!==missing.length)return;
+     for(let i=0;i<missing.length;i++){
+      const data=rows[i];
+      if(!data||data.error||(!data.current&&!data.daily))continue;
+      cache.set(missing[i],{data,at:now()});
+     }
+    }catch{}finally{
+     clearTimeout(timer);
+     for(const city of missing)inFlight.delete(city);
+    }
+   });
+   for(const city of missing)inFlight.set(city,batch);
+  }
+  return Promise.all([...new Set(cities.map(city=>inFlight.get(city)).filter(Boolean))]);
+ }
  async function weather(text,prior=''){
-  const city=cityOf(text)||cityOf(prior);
-  if(!city)return '어느 지역 날씨인지 알려주세요. 예: 서울, 부산, 울산';
-  if(/어제|지난주|지난달|작년|\d+\s*월\s*\d+\s*일/.test(text))return '과거 또는 특정 날짜의 날씨는 지금 확인할 수 없어요.';
+  text=String(text||'').trim();
+  // Specific and historical/far-future requests cannot use today's data.
+  if(/어제|그제|지난주|지난달|작년|내년|다음\s*(?:주|달)|주말|\d+\s*월\s*\d+\s*일|\d+\s*일\s*(?:후|뒤)/.test(text))return WEATHER_UNKNOWN;
+  const whole=nationwide(text);
+  let city=whole?null:cityOf(text);
+  if(!whole&&!city&&unsupportedArea(text))return WEATHER_UNKNOWN;
+  // Only an elliptical follow-up inherits the previous city; a fresh
+  // unqualified weather question always uses the nationwide default.
+  if(!whole&&!city&&!isWeather(text)&&isWeather(prior)&&!nationwide(prior))city=cityOf(prior);
+  if(!whole&&!city&&!isWeather(text)&&/^[가-힣]{2,8}(?:은|는|요)[?？\s]*$/.test(text)&&!/^(?:오늘|내일|모레|지금)(?:은|는|요)/.test(text))return WEATHER_UNKNOWN;
   const day=/모레/.test(text)?2:/내일/.test(text)?1:0;
   const forecast=day>0||/오늘|예보|올까|올까요|내릴까|내릴까요|(?:비|눈)\s*(?:오나요|오겠|오려|올)|최고|최저/.test(text);
-  let entry=cache.get(city);
-  if(!entry||now()-entry.at>10*60e3){
-   if(!inFlight.has(city)){
-    const [lat,lon]=CITIES[city],ac=new AbortController(),timer=setTimeout(()=>ac.abort(),4000);
-    const url='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,weather_code,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3';
-    inFlight.set(city,(async()=>{try{const r=await fetcher(url,{signal:ac.signal});if(r.status!==200)return null;const data=await r.json();if(!data?.current||!data?.daily)return null;const v={data,at:now()};cache.set(city,v);return v;}catch{return null;}finally{clearTimeout(timer);inFlight.delete(city);}})());
+  const cities=city?[city]:MAJOR_CITIES;
+  await fetchCities(cities);
+  const label=forecast?['오늘','내일','모레'][day]:'현재';
+  function details(c,compact){
+   const entry=cache.get(c);if(!fresh(entry))return '';
+   const a=entry.data;
+   if(forecast){
+    const d=a.daily;if(!d)return '';
+    // At midnight, use the date in the API timezone instead of a stale array index.
+    let idx=day;
+    if(Array.isArray(d.time)&&a.timezone){
+     try{
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:a.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now()));
+      const val=k=>parts.find(p=>p.type===k)?.value;
+      const date=new Date(Date.UTC(+val('year'),+val('month')-1,+val('day')+day)).toISOString().slice(0,10);
+      idx=d.time.indexOf(date);
+     }catch{return '';}
+     if(idx<0)return '';
+    }
+    const lo=d.temperature_2m_min?.[idx],hi=d.temperature_2m_max?.[idx],chance=d.precipitation_probability_max?.[idx],condition=weatherCode(d.weather_code?.[idx]);
+    if(![lo,hi].every(valid)||!condition)return '';
+    if(compact)return c+' '+condition+' '+Math.round(lo)+'~'+Math.round(hi)+'℃';
+    return c+' '+label+' 예보: '+condition+', 최저 '+lo+'℃ / 최고 '+hi+'℃'+(valid(chance)&&chance>=0&&chance<=100?', 강수확률 '+chance+'%':'');
    }
-   entry=await inFlight.get(city);
+   const v=a.current,condition=weatherCode(v?.weather_code);
+   if(!v||!valid(v.temperature_2m)||!condition)return '';
+   if(compact)return c+' '+condition+' '+Math.round(v.temperature_2m)+'℃';
+   return c+' 현재 '+condition+', '+v.temperature_2m+'℃'+(valid(v.apparent_temperature)?', 체감 '+v.apparent_temperature+'℃':'');
   }
-  if(!entry||now()-entry.at>10*60e3)return city+' 날씨를 지금 조회하지 못했어요. 잠시 뒤에 다시 물어봐 주세요.';
-  const a=entry.data,valid=v=>typeof v==='number'&&Number.isFinite(v);
-  if(forecast){
-   const d=a.daily,lo=d.temperature_2m_min?.[day],hi=d.temperature_2m_max?.[day],chance=d.precipitation_probability_max?.[day],code=d.weather_code?.[day];
-   if([lo,hi,chance,code].every(valid))return city+' '+['오늘','내일','모레'][day]+' 예보: '+weatherCode(code)+', 최저 '+lo+'℃ / 최고 '+hi+'℃, 강수확률 '+chance+'% (Open-Meteo)';
-  }else{
-   const c=a.current;if([c.temperature_2m,c.apparent_temperature,c.weather_code].every(valid))return city+' 현재 '+weatherCode(c.weather_code)+', '+c.temperature_2m+'℃, 체감 '+c.apparent_temperature+'℃ (Open-Meteo)';
-  }
-  return city+' 날씨 자료가 불완전해서 정확히 확인할 수 없어요.';
+  if(city){const line=details(city,false);return line?line+' (Open-Meteo)':WEATHER_UNKNOWN;}
+  const lines=cities.map(c=>({city:c,line:details(c,true)})),known=lines.filter(x=>x.line);
+  if(!known.length)return WEATHER_UNKNOWN;
+  // Missing cities are explicitly identified; no made-up values, no extra questions.
+  const unknown=lines.filter(x=>!x.line).map(x=>x.city);
+  return label+' 전국 주요 도시: '+known.map(x=>x.line).join(' / ')+(unknown.length?' / '+unknown.join('·')+' 확인 못했어요':'')+' (Open-Meteo)';
  }
  return {weather};
 }
