@@ -121,13 +121,22 @@ function kstHour(now){return new Date((now||Date.now())+9*3600e3).getUTCHours();
 function timeOfDay(h){return h<6?'새벽':h<11?'아침':h<17?'오후':h<21?'저녁':'밤';}
 // 시간대와 안 맞는 대사 거르기: 아침에 "저녁 뭐 드셨어요?" 같은 말 방지
 function mealName(h){return h<5?'야식':h<10?'아침':h<14?'점심':h<17?'점심':h<21?'저녁':'야식';}
-function timeLineOk(line,h){
+function timeLineOk(line,h,dow){
  const t=String(line||'');
- if(h>=5&&h<11){if(/저녁\s*(뭐|은|는)?\s*(드셨|먹었|드셨어)|야식|굿밤|잘\s*자요|안\s*자네요|안\s*자요|새벽\s*감성|퇴근하셨어|퇴근함|오늘\s*하루\s*어떠|밤공기|이\s*시간까지|늦게까지\s*계시/.test(t))return false;}
- else if(h>=11&&h<17){if(/좋은\s*아침|아침부터|아침\s*인사|새벽\s*감성|굿밤|잘\s*자요|안\s*자네요|저녁\s*(뭐|은|는)?\s*(드셨|먹었|드셨어)|퇴근하셨어|밤공기/.test(t))return false;}
+ if(dow==null)dow=kstInfo().dow;
+ // 요일과 안 맞는 말: 금·토요일 밤에 내일 출근, 주말에 주말 기다리기
+ if((dow===5||dow===6)&&/내일\s*(도\s*)?출근/.test(t))return false;
+ if((dow===0||dow===6)&&/주말이?\s*(빨리\s*)?(왔으면|오면\s*좋|기다)/.test(t))return false;
+ if(h>=5&&h<11){if(/저녁\s*(뭐|은|는)?\s*(드셨|먹었|드셨어)|야식|굿밤|잘\s*자요|안\s*자네요|안\s*자요|새벽\s*감성|퇴근하셨어|퇴근함|오늘\s*하루\s*어떠|밤공기|밤새|늦은\s*밤|이\s*시간까지|늦게까지\s*계시/.test(t))return false;}
+ else if(h>=11&&h<17){if(/좋은\s*아침|아침부터|아침\s*인사|새벽\s*감성|굿밤|잘\s*자요|안\s*자네요|안\s*자요|야식|밤새|저녁\s*(뭐|은|는)?\s*(드셨|먹었|드셨어)|퇴근하셨어|밤공기/.test(t))return false;}
  else if(h>=17&&h<21){if(/좋은\s*아침|아침부터|새벽\s*감성|굿밤|잘\s*자요/.test(t))return false;}
- else{if(/좋은\s*아침|아침부터|점심\s*(뭐|은|는)?\s*(드실|먹을)|저녁\s*(뭐|은|는)?\s*(드실|먹을)/.test(t))return false;}
+ else{if(/좋은\s*아침|아침부터|점심\s*(뭐|은|는)?\s*(드실|먹을)|저녁\s*(뭐|은|는)?\s*(드실|먹을)|(?<!내일\s)아침\s*(뭐|은|는)?\s*(드실|먹을)/.test(t))return false;}
  return true;}
+// AI 대사 검사용: 상대가 먼저 그 시간대 얘기를 꺼냈으면 답에서 언급해도 된다
+function timeLineOkFor(line,h,userText){
+ const u=String(userText||'');
+ if(['저녁','야식','굿밤','퇴근','새벽','밤공기','주말','출근','아침'].some(w=>u.includes(w)&&String(line||'').includes(w)))return true;
+ return timeLineOk(line,h);}
 const timeOkList=(list,h)=>{const f=(list||[]).filter(x=>timeLineOk(x,h));return f.length?f:(list||[]);}
 const DOW=['일','월','화','수','목','금','토'];
 // 한국 시간(Asia/Seoul, UTC+9)을 서버 시간대와 상관없이 계산
@@ -1099,7 +1108,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
     const last=(o.direct||[]).filter(v=>v.role==='npc').slice(-3);
     if(!/다시|뭐라고|한번 더|한 번 더/.test(o.text)&&lines.some(line=>key(line).length>=5&&last.some(v=>key(v.text)===key(line))))return false;
     if(!lines.length||lines.every(line=>isFiller(line,o.text)&&!(laughOnly(line)&&funnyCue(o.text,o.history))))return false;
-    if(lines.some(line=>stockLine(line)||brokenKorean(line)||/환율.*\d|\d\s+\d+번/.test(line)))return false;
+    if(lines.some(line=>stockLine(line)||brokenKorean(line)||!timeLineOkFor(line,kstHour(),o.text)||/환율.*\d|\d\s+\d+번/.test(line)))return false;
     if(!/다시|뭐라고|한번 더|한 번 더/.test(o.text)&&lines.some(line=>o.isRepeat?.(line)))return false;
     accepted={lines,parsed,tags};return true;
    };
@@ -1142,7 +1151,7 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
     if(/^SKIP$/i.test(m[2].trim())){skipped++;lines[slot]=null;continue;}
     const line=shortChat(chatText(m[2])),laugh=laughOnly(line);
     if(laugh&&(!funnyCue(currentText,history)||lines.some(x=>laughOnly(x))||recent.some(x=>laughOnly(x))))continue;
-    if(!line||line.length>20||stockLine(line)||brokenKorean(line)||isRepeat(line)||!laugh&&(echoLike(line,text)||isFiller(line,text))||
+    if(!line||line.length>20||stockLine(line)||brokenKorean(line)||!timeLineOkFor(line,kstHour(),currentText)||isRepeat(line)||!laugh&&(echoLike(line,text)||isFiller(line,text))||
        nicknameGag(members[slot].nick,line,currentText)||toneMismatch(listeningCue(currentText),line)||
        /[|:：]|(?:기억|행동|번역결과|원문)\s*[:：]|환율|\d\s+\d+번|(?:진짜|실제|그냥)\s*사람(?:이|임)|(?:봇|npc|ai)\s*(?:이?아니|아닙)/i.test(line)||lines.some(x=>x&&similarChat(x,line)))continue;
     if(/몰라|모르겠/.test(line)){if(slot===0)lines[0]=line;break;}
@@ -2945,4 +2954,4 @@ function updateTone(key,recognized,utterance){
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
-module.exports={knowledgeQuestion,timeLineOk,mealName,shortChat,basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={knowledgeQuestion,timeLineOk,timeLineOkFor,mealName,shortChat,basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};

@@ -12,6 +12,10 @@ ok(N.mealName(9)==='아침'&&N.mealName(12)==='점심'&&N.mealName(19)==='저녁
 ok(!N.timeLineOk('오늘 저녁 뭐 드셨어요?',9),'아침에 저녁 식사 묻는 대사 차단');
 ok(N.timeLineOk('아침 뭐 드셨어요?',9)&&N.timeLineOk('오늘 저녁 뭐 드셨어요?',19),'시간대에 맞는 식사 질문은 허용');
 ok(!N.timeLineOk('굿밤요',10)&&!N.timeLineOk('좋은 아침이에요',20),'아침 굿밤·저녁 아침인사 차단');
+ok(!N.timeLineOk('야식은 국물 있는 게 최고죠',13)&&!N.timeLineOk('밤새 놀았네요',9),'낮 야식·아침 밤새 차단');
+ok(!N.timeLineOk('내일 출근이라 걱정임',21,5)&&N.timeLineOk('내일 출근이라 걱정임',21,0),'금요일 내일 출근 차단, 일요일은 허용');
+ok(!N.timeLineOk('주말이 빨리 왔으면 좋겠다',14,6),'토요일에 주말 기다리기 차단');
+ok(!N.timeLineOkFor('오늘 저녁 뭐 드셨어요?',9,'안녕하세요')&&N.timeLineOkFor('저녁은 김밥이요',9,'저녁 뭐 드셨어요?'),'AI 대사 시간 필터: 상대가 먼저 꺼낸 주제는 허용');
 {
  const b=N.createBuiltin();let bad=0;
  for(let i=0;i<30;i++){const line=b.proactive({kind:'quiet',zone:'pocha',now:Date.UTC(2026,11,17,0,30)+i*61e3}); // KST 09:30~
