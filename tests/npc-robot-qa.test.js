@@ -21,6 +21,7 @@ global.fetch=async(url,opts={})=>{
   else if(q.includes('광합성'))answer=url.includes('groq.com')?science:'광합성은 식물이 빛을 이용해 이산화탄소와 물로 유기물을 만들고 산소를 내놓는 과정이에요.';
   else if(q.includes('지구 자전'))answer=meme;
   else if(q.includes('왜요'))answer=user.includes('양자역학')?'관측 전에는 여러 상태가 함께 존재할 수 있기 때문이에요.':'어느 얘기인지 알려주세요.';
+  else if(q.includes('레시피')||q.includes('어떻게 만들어'))answer=user.includes('닭발')?'닭발은 초벌 삶고 고추장, 고춧가루, 간장, 다진 마늘을 섞어 볶으면 돼요. 속까지 충분히 익혀주세요.':'어떤 음식인지 알려주세요.';
   else if(q.includes('일본어'))answer='こんにちは (곤니치와)';
   else if(q.includes('계산'))answer='12 × 13 = 156';
   else if(q.includes('외로워'))answer='외로운 기분이 드시나 봐요. 편하게 말씀해도 괜찮아요.';
@@ -33,10 +34,11 @@ global.fetch=async(url,opts={})=>{
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const players={a:{nick:'질문자',cid:'a',pos:[0,0,3]},b:{nick:'다른손님',cid:'b',pos:[0,0,3]}};
 const io={emit(evt,d){if(evt==='chat'&&!d.sys)chats.push({...d});},to(){return this;}};
-const npc=N.create({io,players,dirty:new Set(),chatHist:[],getSong:()=>'Red Velvet - 빨간 맛',getLive:()=>false,
+const chatHist=[];
+const npc=N.create({io,players,dirty:new Set(),chatHist,getSong:()=>'Red Velvet - 빨간 맛',getLive:()=>false,
  env:{GROQ_API_KEY:'test',GEMINI_API_KEY:'test',NPC_TARGET:'7',NPC_REPLY_MS:'1',NPC_INIT_MS:'99999999',NPC_QUIET_MS:'99999999',NPC_BANTER_MS:'99999999',NPC_CHURN_MS:'99999999',NPC_ROBOT_STAY_MS:'99999999',AMBIENT_AI_OFF:1}});
 async function ask(q,uid='a'){
- const n=chats.length;npc.onChat(uid,q);
+ const n=chats.length;chatHist.push({nick:players[uid].nick,text:q,t:Date.now()});npc.onChat(uid,q);
  for(let i=0;i<60;i++){const ans=chats.slice(n).find(x=>x.nick==='얼봇');if(ans)return ans.text;await sleep(40);}
  throw Error('robot did not respond: '+q+' / '+JSON.stringify(chats.slice(n)));
 }
@@ -65,9 +67,20 @@ async function ask(q,uid='a'){
  assert.match(await ask('왜요?'),/관측 전/);
  assert.equal(await ask('얼봇 일본어로 안녕하세요 번역해 줘'),'こんにちは (곤니치와)');
  assert.equal(await ask('얼봇 12 곱하기 13 계산해줘'),'12 × 13 = 156');
- assert.match(await ask('얼봇 좀 외로워'),/외로운/);
+ assert.match(await ask('얼봇 좀 외로워 위로해줘'),/외로운/);
+ // Open information question without naming the robot, with/without question mark.
+ assert.match(await ask('닭발 레시피가 뭐지?','b'),/닭발.*고추장/);
+ assert.match(await ask('닭발 레시피가 뭐지','a'),/닭발.*고추장/);
+ chatHist.push({nick:players.a.nick,text:'닭발은 집에서도 만들 수 있겠다',t:Date.now()});
+ assert.match(await ask('그 레시피가 뭐지?','b'),/닭발.*고추장/);
+ assert(requests.some(x=>x.system.includes('공식 AI 안내 로봇 얼봇')&&x.user.includes('실제 공개 채팅')&&x.user.includes('닭발')));
+ const noChat=chats.length;
+ for(const t of ['오늘 날씨 좋네요','오늘 뉴스 봤어','닭발 맛있겠다','요즘 재밌는 일 있어요?','ㅋㅋㅋㅋ','얼봇 안녕','얼봇 좀 외로워']){
+  chatHist.push({nick:players.a.nick,text:t,t:Date.now()});npc.onChat('a',t);await sleep(160);
+ }
+ assert(!chats.slice(noChat).some(x=>x.nick==='얼봇'),JSON.stringify(chats.slice(noChat)));
  // Repeated direct questions are not suppressed.
- assert.match(await ask('얼봇 좀 외로워'),/외로운/);
+ assert.match(await ask('얼봇 좀 외로워 위로해줘'),/외로운/);
  const before=requests.length;
  assert.match(await ask('얼봇 서울 지금 날씨'),/서울.*7.2℃.*Open-Meteo/);
  assert.match(await ask('내일은?'),/서울.*내일.*최고 10℃/);

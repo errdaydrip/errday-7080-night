@@ -34,7 +34,7 @@ async function run(){
   say('a','다들 야식 추천해 주세요');await advance(1200);
   assert.equal(requests.length,1);
   assert.equal(new Set(said.map(x=>x.nick)).size,6,JSON.stringify(said));
-  assert.match(requests[0].messages.at(-1).content,/10 /);
+  assert.match(requests[0].messages.at(-1).content,/9 /); assert(!requests[0].messages.at(-1).content.includes('얼봇'));
   // An observer follows two real users' conversation, with a genuine short laugh.
   await advance(35000);
   players.b={nick:'손님나',cid:'b',pos:near.slice()};
@@ -55,24 +55,24 @@ async function run(){
   assert.equal(said.length,before);
  }finally{sim.stop();}
  // Real timing: a composing NPC does not walk, and immediately resumes its plan afterward.
- const m=make(1,false);
+ const m=make(2,false);
  try{
   m.sim.sync();await advance(7000);
-  const n=m.sim.debug()[0];assert(n);
+  const n=m.sim.debug().find(x=>x.nick!=='얼봇');assert(n);
   m.players.a={nick:'질문자',cid:'a',pos:n.pos.slice()};
   const snap=m.players[n.id].pos.slice();
   reply='잠깐 쉬고 있어요';
   m.say('a',n.nick+'님 지금 뭐해요?');
-  assert(m.sim.debug()[0].typing);
+  assert(m.sim.debug().find(x=>x.id===n.id).typing);
   await advance(6000);assert.equal(m.said.length,0);assert.deepEqual(m.players[n.id].pos,snap);
   await advance(6500);assert.equal(m.said.length,1,JSON.stringify(m.said));
-  assert(!m.sim.debug()[0].typing);
+  assert(!m.sim.debug().find(x=>x.id===n.id).typing);
   const at=m.players[n.id].pos.slice();let moved=false;
   for(let i=0;i<30;i++){await advance(1000);if(JSON.stringify(m.players[n.id].pos)!==JSON.stringify(at)){moved=true;break;}}
   assert(moved,'NPC must resume movement after sending');
   m.say('a',n.nick+'님 무슨 노래 좋아해요?');
-  assert(m.sim.debug()[0].typing);
-  m.say('a','혼자 있고 싶어요');assert(!m.sim.debug()[0].typing);
+  assert(m.sim.debug().find(x=>x.id===n.id).typing);
+  m.say('a','혼자 있고 싶어요');assert(!m.sim.debug().find(x=>x.id===n.id).typing);
  }finally{m.sim.stop();}
  console.log('uncapped participants, contextual laughter, nickname guard, typing pause and resumption passed');
 }

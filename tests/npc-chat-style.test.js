@@ -43,7 +43,7 @@ async function scenes(){
  const now=Date.now();
  const w=npc.createSceneWriter({GROQ_API_KEY:'test'},{llm:async(sys,user,signal,tier,pair,limit)=>{
   count++;assert.equal(limit,1);assert.equal(tier,'light');assert.match(user,/춤추는 중/);assert.match(user,/앉아/);
-  return count===1?'발 안 아파요?|전 앉아서 쉬는 중이에요':'여기 분위기 좋네요|그러게요';
+  return count===1?'춤추니까 좀 덥네요|전 앉아서 쉬는 중이에요':'여기 분위기 좋네요|그러게요';
  }});
  const run=at=>w.write(a,b,{count:0},'거짓말',at);
  assert.equal((await run(now)).lines.length,2);
