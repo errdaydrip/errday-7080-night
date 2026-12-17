@@ -665,11 +665,24 @@ function makeFood(kind){const g=new THREE.Group(),T=c=>new THREE.MeshToonMateria
  else if(kind==='fruit'){g.add(mesh(G.cyl(.18,.15,.025,24),S('#f4f4f0',.3),[0,.012,0]));
   const wm=(x,z,ry)=>{const w=new THREE.Group();w.position.set(x,.03,z);w.rotation.y=ry;w.add(mesh(new THREE.CylinderGeometry(.07,.07,.025,12,1,false,0,Math.PI),T('#e8322a'),[0,.035,0],null,[Math.PI/2,0,0]));w.add(mesh(new THREE.CylinderGeometry(.075,.075,.02,12,1,false,0,Math.PI),T('#3a8a2a'),[0,.03,-.004],null,[Math.PI/2,0,0]));g.add(w);};wm(-.06,.05,.3);wm(.07,.06,-.4);
   [['#ff8a1a',.06,-.07],['#ffe04a',-.08,-.05],['#9a2a7a',.0,-.1],['#9a2a7a',.03,-.12],['#ff3a4a',-.02,.0]].forEach(([c,x,z])=>g.add(mesh(new THREE.SphereGeometry(.035,10,8),T(c),[x,.06,z])));}
- else if(kind==='dakbal'){g.add(mesh(G.cyl(.14,.12,.02,20),S('#f4f4f0',.35),[0,.01,0]));
-  for(let i=0;i<9;i++){const f=new THREE.Group(),m=T(['#c4200e','#d8301a','#b01a0a'][i%3]);f.add(mesh(G.cyl(.011,.013,.07,6),m,[0,0,0],null,[Math.PI/2,0,0]));
-   for(const t of [-.5,0,.5]){const toe=new THREE.Group();toe.position.set(0,0,.035);toe.rotation.y=t;toe.add(mesh(G.cyl(.006,.008,.045,5),m,[0,0,.022],null,[Math.PI/2,0,0]));toe.add(mesh(new THREE.ConeGeometry(.004,.012,4),T('#2a1a10'),[0,0,.05],null,[Math.PI/2,0,0]));f.add(toe);}
-   const a=i/9*6.28+r(0,.5),d=i<6?.07:.02;f.position.set(Math.cos(a)*d,.03+(i<6?0:.025),Math.sin(a)*d);f.rotation.set(r(-.4,.4),a+r(-1,1),r(-.4,.4));g.add(f);}
-  sesame(25,.1,.06);scal(6,.08,.065);}
+ else if(kind==='dakbal'){/* 매콤닭발볶음: 넓은 접시에 윤기 나는 빨간 양념, 발가락 달린 닭발이 수북이 */
+  g.add(mesh(G.cyl(.185,.14,.028,28),S('#f6f2ea',.3),[0,.014,0]));
+  g.add(mesh(new THREE.TorusGeometry(.178,.008,6,28),S('#e8e0d0',.35),[0,.028,0],null,[Math.PI/2,0,0]));
+  g.add(mesh(G.cyl(.165,.165,.012,28),S('#9e1408',.12),[0,.032,0])); /* 양념 국물 */
+  g.add(mesh(new THREE.SphereGeometry(.13,14,8),S('#b01a0a',.15),[0,.03,0],[1,.28,1])); /* 양념 언덕 */
+  const foot=(x,y,z,ry,tilt,sc)=>{const f=new THREE.Group(),m=S(['#c22410','#d03418','#a81c0c'][Math.floor(r(0,3))],.18);
+   f.add(mesh(G.cyl(.016,.02,.055,7),m,[0,.012,-.045],null,[Math.PI/2-.5,0,0])); /* 발목 */
+   f.add(mesh(new THREE.SphereGeometry(.032,9,7),m,[0,0,0],[1,.62,1.25])); /* 발바닥 덩어리 */
+   for(const t of [-.62,-.21,.21,.62]){const toe=new THREE.Group();toe.position.set(Math.sin(t)*.02,-.002,.03);toe.rotation.y=t;
+    toe.add(mesh(G.cyl(.0085,.012,.042,6),m,[0,0,.02],null,[Math.PI/2,0,0]));
+    toe.add(mesh(G.cyl(.0055,.008,.03,6),m,[0,-.004,.058],null,[Math.PI/2+.45,0,0]));
+    toe.add(mesh(new THREE.ConeGeometry(.0045,.013,5),S('#f0dcc0',.4),[0,-.011,.075],null,[Math.PI/2+.7,0,0]));f.add(toe);}
+   f.position.set(x,y,z);f.rotation.set(tilt,ry,r(-.25,.25));f.scale.setScalar(sc);g.add(f);};
+  for(let i=0;i<5;i++){const a=i/5*6.28+r(-.3,.3);foot(Math.cos(a)*.085,.052,Math.sin(a)*.085,-a+Math.PI/2+r(-.7,.7),r(-.35,.1),r(.95,1.1));}
+  foot(-.035,.082,.025,r(0,6.28),r(-.5,-.15),1.05);foot(.04,.085,-.03,r(0,6.28),r(-.55,-.2),1);
+  for(let i=0;i<5;i++){const a=r(0,6.28),d=r(.03,.13);g.add(mesh(new THREE.TorusGeometry(.011,.0035,5,10),T(i%2?'#d01818':'#2e9a2e'),[Math.cos(a)*d,.075+r(0,.03),Math.sin(a)*d],null,[Math.PI/2+r(-.4,.4),0,r(0,3)]));} /* 고추 링 */
+  sesame(22,.14,.095);scal(7,.12,.1);
+  for(let i=0;i<3;i++)g.add(mesh(new THREE.SphereGeometry(.022,6,4),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.22}),[r(-.07,.07),.15+i*.045,r(-.07,.07)]));}
  else if(kind==='chicken'){const bk=S('#8a5a2a',.9);g.add(mesh(new THREE.CylinderGeometry(.15,.12,.07,16,1,true),new THREE.MeshStandardMaterial({color:'#8a5a2a',roughness:.9,side:THREE.DoubleSide}),[0,.035,0]));g.add(mesh(G.cyl(.12,.12,.01,16),bk,[0,.005,0]));
   for(let i=0;i<6;i++){const a=i/6*6.28;g.add(mesh(G.box(.14,.002,.12),T('#f6d84a'),[Math.cos(a)*.07,.055,Math.sin(a)*.07],null,[r(-.3,.3),a,.5]));}
   for(let i=0;i<9;i++){const a=r(0,6.28),d=i<6?r(.04,.08):r(0,.03);const pc=new THREE.Group();pc.add(mesh(new THREE.SphereGeometry(.035,8,6),T(['#c8801e','#b06a16','#d8942a'][i%3]),[0,0,0],[1.3,.8,1]));
