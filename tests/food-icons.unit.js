@@ -15,6 +15,6 @@ const emojis=[...nameLine.matchAll(/:'(\S+) /g)].map(m=>m[1]);
 ok(new Set(emojis).size===emojis.length,'ITEM_NAME 이모지 겹침 없음: '+emojis.join(' '));
 ok(/itemBtnHtml\(ic,t\)/.test(app)&&/itemBtnHtml\(k,ITEM_SHORT\[k\]\)/.test(app),'행동바·주문 메뉴 버튼에 아이콘 렌더링');
 ok(/\.itemIcon\{width:1\.25em/.test(css),'아이콘 크기 CSS');
-ok(/app\.js\?v=20261217icons/.test(index)&&/style\.css\?v=20261217icons/.test(index),'캐시 무효화 버전 갱신');
+ok(/app\.js\?v=20261217icons/.test(index)&&/style\.css\?v=20261217seatbar/.test(index),'캐시 무효화 버전 갱신');
 console.log(fails.length?'FAILED '+fails.length:'ALL PASS');
 process.exit(fails.length?1:0);

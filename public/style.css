@@ -317,6 +317,8 @@ body.chatStage #hud #jumpBtn,body.chatStage #hud #subsMob{display:block;width:50
 body.chatStage #hud #runBtn{display:block!important;pointer-events:auto!important;width:50px!important;height:50px!important;font-size:17px!important;padding-top:6px!important;right:calc(64px + env(safe-area-inset-right))!important;top:calc(var(--chat-stage-h) + var(--chat-shift,0px) - 58px)!important;bottom:auto!important}
 body.chatStage #hud #actBar{bottom:auto!important;top:calc(var(--chat-stage-h) + var(--chat-shift,0px) - 100px)!important;right:calc(8px + env(safe-area-inset-right))!important;max-width:60vw!important;flex-direction:row!important;flex-wrap:wrap-reverse!important;gap:4px!important}
 body.chatStage #hud #actBar button,body.chatStage #hud #actBar .lbl{font-size:12px!important;padding:4px 8px!important}
+/* 앉음+채팅: 주문·음식 버튼 첫 줄을 한 칸(30px) 아래로, 추가 줄은 위로 쌓임(아래쪽 기준 고정) */
+body.chatStage.seated #hud #actBar{top:auto!important;bottom:calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 44px)!important;flex-wrap:wrap-reverse!important;align-content:flex-end!important}
 body.chatStage.seated #hud #jumpBtn,body.chatStage.thseat #hud #jumpBtn,body.chatStage:has(#poolUI) #jumpBtn,body.chatStage:has(#poolUI) #runBtn,body.chatStage:has(#poolUI) #mob{display:none!important}
 body.chatStage #hud.showChat #chatToggle{display:none!important}
 body.chatStage.typing #hud #mob{display:block!important}
