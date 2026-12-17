@@ -2,6 +2,8 @@
 const assert=require('node:assert/strict');
 const N=require('../npc'),R=require('../npc-robot');
 const requests=[],chats=[];
+const meme='소주과일 석류과일.. 그립읍니다';
+const science='양자역학은 원자와 전자처럼 아주 작은 세계를 설명하는 물리학 이론이에요. 입자의 위치와 운동량을 동시에 완벽하게 알 수 없고, 관측 결과를 확률로 예측하는 것이 핵심입니다.';
 let unavailable=false,rejectGroq=false;
 global.fetch=async(url,opts={})=>{
  url=String(url);
@@ -15,7 +17,9 @@ global.fetch=async(url,opts={})=>{
  let answer='SKIP';
  if(system.includes('공식 AI 안내 로봇 얼봇')){
   const q=user.split('최신 질문: ').at(-1);
-  if(q.includes('양자역학'))answer='양자역학은 원자와 전자처럼 아주 작은 세계를 설명하는 물리학 이론이에요. 입자의 위치와 운동량을 동시에 완벽하게 알 수 없고, 관측 결과를 확률로 예측하는 것이 핵심입니다.';
+  if(q.includes('양자역학'))answer=url.includes('groq.com')&&q.includes('검증')?meme:science;
+  else if(q.includes('광합성'))answer=url.includes('groq.com')?science:'광합성은 식물이 빛을 이용해 이산화탄소와 물로 유기물을 만들고 산소를 내놓는 과정이에요.';
+  else if(q.includes('지구 자전'))answer=meme;
   else if(q.includes('왜요'))answer=user.includes('양자역학')?'관측 전에는 여러 상태가 함께 존재할 수 있기 때문이에요.':'어느 얘기인지 알려주세요.';
   else if(q.includes('일본어'))answer='こんにちは (곤니치와)';
   else if(q.includes('계산'))answer='12 × 13 = 156';
@@ -42,6 +46,18 @@ async function ask(q,uid='a'){
  assert(!R.isExplicit('얼봇이랑 다른 사람이'));
  assert(R.requiresCurrent('삼성전자 현재 주가'));
  assert(!R.requiresCurrent('주가의 의미는 뭐야?'));
+ const lore=require('../npc-lore/errdaydrip.json');
+ assert(lore.promptBlock.includes(meme),'fixtures must contain the actual problematic reference');
+ const prompt=(question,history=[],data=lore)=>R.prompt({question,history,clock:'test',room:'test',lore:data}).user;
+ assert(!prompt('양자역학이 뭐야?').includes(meme));
+ assert(!prompt('양자역학이 뭐야?',[],lore.promptBlock).includes(meme));
+ assert(!prompt('안일릭은 어떤 가수야?').includes(meme));
+ assert(prompt('안일릭은 어떤 가수야?').includes('아일릿'));
+ const h=[{role:'user',text:'예전 질문'},{role:'npc',text:meme}];
+ assert(!prompt('왜요?',h).includes(meme));
+ assert(!R.acceptAnswer(meme,{question:'양자역학이 뭐야?'}));
+ assert(!R.acceptAnswer(science,{question:'광합성이 뭐야?',recent:[{question:'양자역학이 뭐야?',line:science}]}));
+ assert(R.acceptAnswer(science,{question:'양자역학이 뭐야?',recent:[{question:'양자역학이 뭐야?',line:science}]}));
  npc.sync();
  assert(Object.values(players).some(p=>p.nick==='얼봇'));
  let a=await ask('얼봇 양자역학이 뭐야?');assert(a.length>70&&a.includes('확률')&&a.includes('.'),a);
@@ -64,9 +80,16 @@ async function ask(q,uid='a'){
  // Addressed human conversation cannot be claimed by the robot.
  const count=chats.length;npc.onChat('a','다른손님님 오늘 환율 얼마예요?');await sleep(700);
  assert(!chats.slice(count).some(x=>x.nick==='얼봇'));
+ // The primary provider returning a reference meme or an unrelated prior
+ // answer must not emit it, and another provider is tried instead.
+ assert.match(await ask('얼봇 양자역학이 뭐야? 검증'),/확률/);
+ assert.match(await ask('얼봇 광합성이 뭐야?','b'),/식물이 빛/);
+ assert(!requests.filter(x=>x.system.includes('공식 AI 안내 로봇 얼봇')).some(x=>x.user.includes(meme)));
  // A working secondary provider is selected after primary quota failure.
  rejectGroq=true;assert.match(await ask('얼봇 예시 들어줘'),/예를 들면/);
  assert(requests.some(x=>x.url.includes('generateContent')&&x.system.includes('공식 AI 안내 로봇 얼봇')));
+ rejectGroq=false;assert.match(await ask('얼봇 지구 자전 설명해줘'),/정확한 답을 확인하지 못했/);
+ assert(!chats.some(c=>c.nick==='얼봇'&&c.text.includes(meme)));
  unavailable=true;assert.match(await ask('얼봇 왜 달이 보이나요?'),/정확한 답을 확인하지 못했/);
  console.log('PASS dedicated smart QA, long answer, conversation, translation, math, weather, exchange, no fabricated live info, repeat, provider fallback');
 }finally{npc.stop();}})().catch(e=>{console.error(e);process.exitCode=1;});

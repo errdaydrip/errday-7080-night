@@ -727,7 +727,8 @@ const NL=String.fromCharCode(10);
 function extraBlock(o){let s=o.relation?.hint||'';if(o.recentSaid&&o.recentSaid.length)s+='[최근 NPC들이 한 말 - 같은 말이나 같은 틀(예: OO 좋죠 이거)을 반복하지 마]'+NL+o.recentSaid.slice(-12).map(x=>'- '+x).join(NL)+NL;if(o.crowd)s+=o.crowd;if(o.memory)s+='[이 사람('+(o.userNick||'')+')에 대해 기억하는 것]\n'+o.memory+'\n(어울릴 때만 가끔 자연스럽게 슬쩍 언급해. 예: "어제 닭발 얘기하던 분이네ㅋㅋ". 매번 말하지 말고 억지로 넣지 마. 기억한다고 설명하지 마.)\n';
  if(o.memes)s+='[요즘 이 방에서 도는 말(가끔 슬쩍 써도 됨)] '+o.memes+'\n';
  if(o.news&&o.newsKind)s+=NEWSM.block(o.newsKind,o.news);return s;}
-const LORE=(()=>{try{return String(require('./npc-lore/errdaydrip.json').promptBlock||'').trim();}catch(e){return '';}})();
+const LORE_DATA=(()=>{try{return require('./npc-lore/errdaydrip.json');}catch(e){return null;}})();
+const LORE=String(LORE_DATA?.promptBlock||'').trim();
 function validKorean(s){
  return typeof s==='string'&&(/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(s)||/^\s*(?:SKIP|(?:\d+\s*[|:：.)]\s*SKIP\s*)+)\s*$/i.test(s))&&!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|<think/iu.test(s);
 }
@@ -1169,8 +1170,8 @@ function buildPrompt(o){let {npc,persona,text,userNick,song,hour,history,where,a
  }
  async function robotReply(o){
   const {sys,user}=ROBOT_QA.prompt(o);
-  const accept=raw=>!!ROBOT_QA.tidy(raw);accept.robotQA=true;
-  try{const raw=await llm(sys,user,o.signal,'smart',null,3,accept);return ROBOT_QA.tidy(raw);}catch{return null;}
+  const accept=raw=>ROBOT_QA.acceptAnswer(raw,{question:o.question,recent:o.recent||[],similar:similarChat});accept.robotQA=true;
+  try{const raw=await llm(sys,user,o.signal,'smart',null,3,accept);return accept(raw)?ROBOT_QA.tidy(raw):null;}catch{return null;}
  }
  return {llm,reply,robotReply,groupReply,buildPrompt,checkProvider,checkContext,checkCloudflareContext,usagePct,usage:meter.snapshot,status:()=>({cloudflareConfigured:hasCF(env),cfStatus,geminiKey:!!env.GEMINI_API_KEY,lastTier,mode:aiMode(env),model:lastModel,lastOk,lastErr,geminiOffMin:geminiOff>Date.now()?Math.round((geminiOff-Date.now())/60000):0})};
 }
@@ -2664,7 +2665,7 @@ function updateTone(key,recognized,utterance){
  }
  // 얼봇 전용 답변: 멀리서 이름을 부르거나 정보 질문을 해도 다른 NPC의
  // 짧은 대사 필터·생동감 필터·행동 명령·공개 대화 참여 제한에 걸리지 않는다.
- const robotHistory=new Map();
+ const robotHistory=new Map(),robotRecent=[];
  function robotAsk(uid,n,question,previous,explicit,currentTurn){
   const u=players[uid];if(!u||!n||!players[n.id])return;
   question=String(question||'').trim();
@@ -2680,10 +2681,13 @@ function updateTone(key,recognized,utterance){
   const deliver=(line,src='builtin',dateKind=null)=>{
    if(!valid())return;
    job.releaseTyping?.();pending.delete(uid);
-   line=ROBOT_QA.tidy(line)||'지금은 정확한 답을 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요.';
+   line=ROBOT_QA.tidy(line);
+   if(src==='ai'&&!ROBOT_QA.acceptAnswer(line,{question,recent:robotRecent,similar:similarChat})){line=null;src='builtin';}
+   line=line||'지금은 정확한 답을 확인하지 못했어요. 잠시 뒤 다시 물어봐 주세요.';
    if(!emitSay(n,line,uid,true,job.t0,question))return;
    stats.replies++;stats[src]++;
    const stamp=Date.now();
+   if(src==='ai'){robotRecent.push({question,line,t:stamp});while(robotRecent.length>40||robotRecent[0]?.t<stamp-10*60000)robotRecent.shift();}
    memo.set(uid,{npc:n.id,named:explicit,direct:true,turn:currentTurn,q:question,ans:line,t:stamp,dateKind,ownerLive:job.ownerLive});
    if(memo.size>200)memo.delete(memo.keys().next().value);
    robotHistory.delete(uid);robotHistory.set(uid,[...history,{role:'user',text:question,t:stamp},{role:'npc',text:line,t:stamp}].slice(-12));
@@ -2744,7 +2748,7 @@ function updateTone(key,recognized,utterance){
     // No live lookup means no invented stock quote, result, or current headline.
     if(live&&!facts)return deliver('그 정보는 지금 실시간으로 확인할 수 없어요. 정확한 자료 없이 추측하진 않을게요.');
     const song=String(getSong()||'').slice(0,160),room=JSON.stringify({song,live:!!getLive(),clubOpen:!!getClubOpen(),rollerOpen:!!getRollerOpen(),realCount:liveIds().length,npcCount:npcs.size});
-    const answer=await ai.robotReply({question:q,history,facts,clock:kstText(kstInfo(Date.now())),room,lore:LORE,signal:job.abort.signal});
+    const answer=await ai.robotReply({question:q,history,facts,clock:kstText(kstInfo(Date.now())),room,lore:LORE_DATA,recent:robotRecent.filter(x=>Date.now()-x.t<10*60000),signal:job.abort.signal});
     if(!valid())return;
     deliver(answer||fail,answer?'ai':'builtin');
    }catch(e){if(valid())deliver(fail);}
