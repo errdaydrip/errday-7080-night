@@ -1,0 +1,20 @@
+// 음식·주류 버튼 아이콘: 전부 SVG로 구분되는지, 이모지 겹침이 없는지 확인
+const fs=require('fs'),path=require('path');
+const app=fs.readFileSync(path.join(__dirname,'..','public/app.js'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'..','public/style.css'),'utf8');
+const index=fs.readFileSync(path.join(__dirname,'..','public/index.html'),'utf8');
+const fails=[];const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails.push(m);};
+const KINDS=['soju','beer','dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki','cola','cider','whiskey','cocktail'];
+const iconBlock=app.slice(app.indexOf('const ITEM_ICON={'),app.indexOf('const itemBtnHtml'));
+for(const k of KINDS)ok(new RegExp('(^|[,{])\\s*'+k+':_ic\\(').test(iconBlock),k+' SVG 아이콘 있음');
+const svgs=[...iconBlock.matchAll(/_ic\('([^']*)'\)/g)].map(m=>m[1]);
+ok(svgs.length===KINDS.length,'아이콘 개수 '+svgs.length+'/'+KINDS.length);
+ok(new Set(svgs).size===svgs.length,'아이콘 그림이 서로 다름(겹침 없음)');
+const nameLine=app.match(/const ITEM_NAME=\{([^}]*)\}/)[1];
+const emojis=[...nameLine.matchAll(/:'(\S+) /g)].map(m=>m[1]);
+ok(new Set(emojis).size===emojis.length,'ITEM_NAME 이모지 겹침 없음: '+emojis.join(' '));
+ok(/itemBtnHtml\(ic,t\)/.test(app)&&/itemBtnHtml\(k,ITEM_SHORT\[k\]\)/.test(app),'행동바·주문 메뉴 버튼에 아이콘 렌더링');
+ok(/\.itemIcon\{width:1\.25em/.test(css),'아이콘 크기 CSS');
+ok(/app\.js\?v=20261217icons/.test(index)&&/style\.css\?v=20261217icons/.test(index),'캐시 무효화 버전 갱신');
+console.log(fails.length?'FAILED '+fails.length:'ALL PASS');
+process.exit(fails.length?1:0);
