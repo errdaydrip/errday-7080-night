@@ -1214,6 +1214,21 @@ function thinDots(s){return String(s||'').trim();}
 const CMD_ITEMS=[['soju',/소주/,'소주'],['beer',/맥주|생맥|비어|호프|술/,'맥주'],['dakbal',/닭발/,'닭발'],['kkom',/꼼장어/,'꼼장어'],['fish',/생선/,'생선구이'],['squid',/어묵|오징어/,'어묵탕'],['chicken',/치킨|통닭/,'치킨'],['hoe',/모듬회|활어회|사시미|(^|\s)회(를|랑|도)?(\s|$)/,'회']];
 const CMD_PICK={soju:[-0.7,21.5],beer:[-0.7,21.5],dakbal:[0.8,16.0],kkom:[0.8,16.0],fish:[0.8,16.0],squid:[0.8,16.0],chicken:[-11.6,20.5],hoe:[-11.6,15]};
 const CMD_DESC={come:'이리 오라고',follow:'따라오라고',fetch:'뭔가 가져다 달라고',sit:'앉으라고',dance:'춤추라고',stop:'그만하고 가라고'};
+// Recognize actual movement requests, not greetings, reactions, quotations or questions about arrivals.
+function summonRequest(text,called=false){
+ const t=String(text||'').trim().replace(/[\s,.!！~ㅋㅎ]+/g,'');
+ if(!t||/[?？]|오지마|오지말|와도돼|왜|왔|온다|온대|와서|갖고|가져|사와|따라와|들고와|어서와|하지마/.test(t))return null;
+ const groups='(?:자|다들|모두|다같이|전부|여러분|얘들아|친구들|사람들|님들|엔피씨들?|NPC들?|npcs?|얼른|빨리|좀|한번|같이|전원|다)*';
+ const places='((?:(?:나이트클럽|얼데이나이트|나이트|클럽|포장마차|포차|롤라장|롤러장|스케이트장|롤라|롤러)(?:입구|앞)?|댄스플로어|댄스장|춤추는곳|플로어|입구|여기|이쪽|이리|일로|내쪽|나한테|나에게|저한테|저에게|내옆|내앞|옆))';
+ const verbs='(모여(?:라|봐|봐라|봐요|주세요|요|줘|줘요|보세요)?|모이(?:세요|자|자고|실래요)|집합|와(?:라|봐|봐라|봐요|보세요|줘|줘요|요|주세요|주라|주세용)?|오(?:세요|시죠|너라|라고|라|시라|십시오|실래요))';
+ const m=new RegExp('^'+groups+'(?:'+places+'(?:으로|로|에)?'+groups+')?'+verbs+'$','i').exec(t);
+ if(!m)return null;
+ const place=m[1]||'',verb=m[2];
+ if(!called&&!place&&verb==='와'&&t==='와')return null; // "와!" alone is usually a reaction.
+ const kind=/댄스|춤추는곳|플로어/.test(place)?'floor':/입구|앞$/.test(place)&&place!=='내앞'?'entrance':null;
+ const zone=/롤라|롤러|스케이트/.test(place)?'roller':/포차|포장마차/.test(place)?'pocha':/나이트|클럽|댄스|춤추는곳|플로어/.test(place)?'club':null;
+ return {zone,kind};
+}
 function parseCommand(text){
  const t=String(text||'').trim();if(!t)return null;const q=/[?？]/.test(t);
  if(!/(싫|말자|그만|하지|않|안\s*추)/.test(t)){
@@ -1228,6 +1243,7 @@ function parseCommand(text){
   if(!item)item={kind:'beer',label:'맥주',found:false};return {cmd:'fetch',item};}
  if(/(따라\s*와|따라\s*오|따라\s*다녀|따라\s*다니|같이\s*가자|같이\s*가요|같이\s*가줘|따라\s*가?\s*줘)/.test(t)&&!/따라\s*오지\s*마/.test(t))return {cmd:'follow'};
  if(/(그만|이제\s*됐|됐어|가\s*봐|가봐|저리\s*가|저리가|가도\s*돼|가도\s*되|돌아가|멈춰|따라오지\s*마|오지\s*마)/.test(t)&&!q)return {cmd:'stop'};
+ if(summonRequest(t))return {cmd:'come'};
  if(/(이리\s*(와|오|좀)|와\s*봐|와봐|이쪽으로|여기로?\s*(와|오|좀)|(?<!어서\s?)오세요|와줘|와\s*주세요|좀\s*와|이리로|옆으로\s*와|옆에\s*와)/.test(t))return {cmd:'come'};
  if(/(앉아|앉으세요|앉자|앉아봐)/.test(t)&&!q)return {cmd:'sit'};
  if(/(춤\s*춰|춤\s*추[자세러]|춤\s*한\s*번|춤춰|춤\s*좀)/.test(t)&&!q)return {cmd:'dance'};
@@ -1258,7 +1274,7 @@ function nicknameCall(text,nick){
   if(!found)continue;
   const rest=(front?text.slice(front[0].length):text.slice(0,back.index)).trim();
   if(!found[1]&&!/^@/.test(text)&&rest&&!isGreeting(rest)&&
-    !/^(?:뭐|머해|몇|어디|왜|어때|언제|잘\s*지|요즘|있어|있니|계세|고향|직업|나이|너|혹시|오늘\s*몇|지금\s*몇|같이|여기\s*와|이리|춤\s*춰|반가|밥\s*먹)/.test(rest)&&!parseCommand(rest))continue;
+    !/^(?:뭐|머해|몇|어디|왜|어때|언제|잘\s*지|요즘|있어|있니|계세|고향|직업|나이|너|혹시|오늘\s*몇|지금\s*몇|같이|여기\s*와|이리|춤\s*춰|반가|밥\s*먹)/.test(rest)&&!parseCommand(rest)&&!summonRequest(rest,true))continue;
   if(!rest&&!found[1]&&isCommon(part)&&part!==nick&&!text.startsWith('@'))continue;
   return {part,rest};
  }
@@ -1496,7 +1512,7 @@ function updateTone(key,recognized,utterance){
  function attract(uid,k){const u=players[uid];if(!u||!u.pos)return 0;const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz)return 0;
   const all=[...npcs.values()],cap=liveIds().length>=3?2:1;k=Math.min(k,cap-all.filter(n=>n.with===uid).length,Math.ceil(all.length/2)-all.filter(n=>n.with).length);if(k<=0)return 0;
   const hop=z=>z===uz?0:(z==='pocha'||uz==='pocha')?1:2;
-  const cand=all.filter(n=>n.zone===uz&&!n.cur?.playing&&!typing(n)&&!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
+  const cand=all.filter(n=>!n.robot&&n.zone===uz&&!n.cur?.playing&&!typing(n)&&!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
   for(const {n} of cand){n.with=uid;n.plan=[{t:'wait',ms:rnd(8000,20000)},{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 바로 달려오지 않고 하던 걸 하다가 슬쩍 이동
   return cand.length;}
  function face(n,u){const p=players[n.id];if(!p||!u||!u.pos||n.seat)return;p.rot=Math.atan2(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]);dirty.add(n.id);}
@@ -1508,11 +1524,11 @@ function updateTone(key,recognized,utterance){
   if(uz!==n.zone){if(!a.close&&!n.cmd){n.with=null;return;}if(a.tries>3){n.with=null;return;}const hop=n.zone!=='pocha'?'pocha':uz;if(!open(hop)||!leaveZone(n,hop)){n.with=null;return;}n.plan.push({...a,tries:a.tries+1});return;}
   if(fixGear(n)){n.plan.push({...a});return;}
   if(a.close){ // 명령(이리와·갖고와): 개인공간 1.8m 정도 옆까지 자연스럽게
-   const L2=SP(n.zone),cand=L2.map((sp,i)=>({i,d:Math.hypot(sp[0]-u.pos[0],sp[1]-u.pos[2])})).filter(o=>!['door','rdoor','gear'].includes(L2[o.i][2])).sort((x,y)=>x.d-y.d);
-   if(!cand.length){n.with=null;n.cmd=null;return;}const s0=a.slot!=null?cand[a.slot%cand.length]:cand.find(o=>o.d>=1.7)||cand[cand.length-1];n.target=s0.i; // 사람 발밑 자리는 피해서 1.7m 이상 떨어진 가장 가까운 자리
+   const L2=SP(n.zone),cand=L2.map((sp,i)=>({i,d:Math.hypot(sp[0]-u.pos[0],sp[1]-u.pos[2])})).filter(o=>!['door','rdoor','gear'].includes(L2[o.i][2])&&(!n.robot||n.zone!=='club'||L2[o.i][2]!=='d')&&route(n.zone,n.spot,o.i,n.robot&&n.zone==='club')).sort((x,y)=>x.d-y.d);
+   if(!cand.length){n.with=null;n.cmd=null;return;}const spaced=cand.filter(o=>o.d>=1.65),pool=spaced.length?spaced:cand;const s0=a.slot!=null?pool[a.slot%pool.length]:pool[0];n.target=s0.i; // 사람 발밑 자리는 피해서 1.7m 이상 떨어진 가장 가까운 자리
    if(!walkTo(n,n.zone,s0.i,{speed:p.rollerSkates?SKATE:WALK})){n.with=null;n.cmd=null;n.target=null;return;}
-   n.plan.push({t:'near',uid:a.uid,dist:a.slot!=null?1.65+.22*(a.slot%3):1.8,spot:s0.i});if(a.deliver)n.plan.push({t:'deliver',uid:a.uid,kind:a.deliver.kind,label:a.deliver.label,rd:a.rd||0});
-   n.plan.push({t:'hang',uid:a.uid,ms:rnd(30000,60000)*TS,re:a.re||0,close:true});return;}
+   if(!n.robot)n.plan.push({t:'near',uid:a.uid,dist:a.slot!=null?1.65+.22*(a.slot%3):1.8,spot:s0.i});if(a.deliver)n.plan.push({t:'deliver',uid:a.uid,kind:a.deliver.kind,label:a.deliver.label,rd:a.rd||0});
+   n.plan.push({t:'hang',uid:a.uid,ms:rnd(30000,60000)*TS,re:a.re||0,close:true,fixedZone:a.fixedZone});return;}
   // 얼굴 앞까지 가지 않고, 사람에게서 3.5~7m 떨어진 자연스러운 자리로 (정 없으면 3.3m 이상)
   const L=SP(n.zone),taken=new Set([...npcs.values()].filter(m=>m!==n&&m.target!=null).map(m=>m.target));
   const ok=L.map((sp,i)=>({i,d:Math.hypot(sp[0]-u.pos[0],sp[1]-u.pos[2])})).filter(o=>!['door','rdoor','gear'].includes(L[o.i][2])&&!taken.has(o.i));
@@ -1525,10 +1541,11 @@ function updateTone(key,recognized,utterance){
   if(now>=a.end){n.with=null;n.cmd=null;n.target=null;p.dance=0;a.done=true;dirty.add(n.id);return;}
   if(now<a.next)return;a.next=now+rnd(3000,7000);
   const d=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]),uz=zoneAt(u.pos[0],u.pos[2]);
+  if(uz!==n.zone&&a.fixedZone){n.with=null;return;}
   if(uz!==n.zone||d>11){p.dance=0;a.done=true;n.target=null;if(uz&&a.close&&a.re<2)n.plan.unshift({t:'approach',uid:a.uid,tries:0,re:a.re+1,close:a.close});else n.with=null;return;}
   const r=Math.random(); // 계속 쳐다보지 않고 두리번거림
   if(r<.18&&!n.seat)face(n,u);else if(r<.5&&!n.seat){p.rot=rnd(-Math.PI,Math.PI);dirty.add(n.id);}
-  if(n.zone==='club'&&getMusicPlaying()&&L_DANCE(n)){if(!p.dance){p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}}else if(p.dance&&Math.random()<.2){p.dance=0;dirty.add(n.id);}}
+  if(!n.robot&&n.zone==='club'&&getMusicPlaying()&&L_DANCE(n)){if(!p.dance){p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}}else if(p.dance&&Math.random()<.2){p.dance=0;dirty.add(n.id);}}
  const L_DANCE=n=>{const sp=SP('club')[n.target!=null?n.target:n.spot];return sp&&sp[2]==='d'?Math.random()<.8:Math.random()<.25;};
  // Rotate a cohort gradually. Reserve each empty slot until its replacement arrives.
  const recentLeft=[],rotationTimers=new Set();let gapPending=0;
@@ -1702,7 +1719,10 @@ function updateTone(key,recognized,utterance){
  }
  function choose(n,now){
   const p=players[n.id],z=n.zone,L=SP(z),P=n.P,musicOn=getMusicPlaying(),inZone=now-n.zoneT;
-  if(n.robot){p.dance=0;n.act='idle';
+  if(n.robot){p.dance=0;n.act='idle';n.cmd=n.with=n.target=null;
+   // A train can bring the guide robot into the rink. It must exit via pocha,
+   // rather than repeatedly attempting the nonexistent roller -> club edge.
+   if(z==='roller'){if(!leaveZone(n,'pocha'))n.plan.push({t:'wait',ms:1000});return;}
    const stay=+env.NPC_ROBOT_STAY_MS||0;
    /* 계속 돌아다님: 대부분 구역 안 먼 지점으로 이동, 가끔 클럽↔포차 이동.
       클럽에서는 무대·댄스 플로어('d')를 제외하고 입구·바·테이블 주변('l','door')으로만 다닌다 */
@@ -1852,6 +1872,7 @@ function updateTone(key,recognized,utterance){
     // Each rider chooses its own next activity at a slightly different time.
     n.plan=[{t:'wait',ms:rnd(350,2000)}];
    }
+   if(n.robot)n.plan.push({t:'robotexit'});
   }
   train=null;trainDismissedUntil=Date.now()+90000;trainNext=Date.now()+180000;
  }
@@ -2013,6 +2034,7 @@ function updateTone(key,recognized,utterance){
    const next=idxOf(n.zone,type).sort((a,b)=>Math.hypot(path[a][0]-x,path[a][1]-z)-Math.hypot(path[b][0]-x,path[b][1]-z))[0];
    if(next!=null)walkTo(n,n.zone,next);
   }
+  if(n.robot&&!userGroup&&inside)n.plan.push({t:'robotexit'});
   if(userGroup&&train===userGroup){
    const i=train.ids.indexOf(n.id);
    n.train={front:i?train.ids[i-1]:train.user};
@@ -2064,6 +2086,8 @@ function updateTone(key,recognized,utterance){
    if(!n.cur){choose(n,now);continue;}
    const a=n.cur;
    if(a.t==='joinuser'){joinUser(n,p,a);continue;}
+   if(a.t==='summon'){n.cur=null;moveSummon(n,a);continue;}
+   if(a.t==='robotexit'){n.cur=null;if(n.zone==='roller'){if(leaveZone(n,'pocha'))n.plan.push({t:'wait',ms:2200});else n.plan.push({t:'wait',ms:1000},{t:'robotexit'});}continue;}
    if(a.t==='wander'){
     n.cur=null;
     if(n.zone!==a.zone||n.cmd||n.seat||n.with||n.train||transit(n))continue;
@@ -2643,25 +2667,79 @@ function updateTone(key,recognized,utterance){
   if(liveIds().length>1&&!listeningCue(text)&&!DIALOG.tender.test(text)&&!isQuestion(text)&&!isGreeting(text)&&!parseCommand(text)&&!recognizesNpc(text,''))return null;
   return {};
  }
- function gatherCall(text){
-  const q=text.replace(/[\s,.~!?？ㅋㅎ]/g,'');
-  return /^(?:자|다들|모두|다같이|전부|여러분|다|얘들아|친구들|사람들|엔피씨들?|npcs?|좀|한번|빨리|얼른)*(?:여기(?:로)?|이쪽(?:으로)?|이리(?:로)?|내쪽으로|나한테|저한테|내옆으로)?(?:다들|다|빨리|좀|전부|모두|한번)*(?:모여(?:라|봐|봐요|주세요|요|줘|줘요|봅시다|보세요|봐라|주세요)?|모이(?:세요|자|자고|실래요)|집합|와(?:라|봐|줘|요|주세요|봐요|보세요|줘요)?|오(?:세요|라고|너라|시죠|라|실래요))$/i.test(q)&&/모여|모이|집합|이쪽|이리|여기|한테|옆으로|쪽으로|다들|모두|전부/.test(q);
+ // Calls have deterministic movement handling; no AI guess, no random refusal.
+ function interruptForSummon(n){
+  const p=players[n.id];if(!p)return;
+  n.replay?.();n.ready=null;n.with=n.target=n.cmd=null;n.act='idle';
+  p.dance=0;dirty.add(n.id);dropCarry(n);n.dropAt=0;
+  // Never cancel a doorway crossing in the middle. Preserve only its safe prefix.
+  if(transit(n)){
+   const last=n.plan.findLastIndex(a=>a.throughRink||a.t==='zone'||a.t==='skates');
+   n.plan=last>=0?n.plan.slice(0,last+1):[];
+  }else{
+   n.plan=[];
+   if(n.cur?.t!=='walk')n.cur=null;
+   if(n.seat){n.cur=null;standUp(n);}
+   else if(!n.cur){p.pos[1]=0;const near=nearestSpot(n.zone,p.pos[0],p.pos[2]);if(near)n.spot=near.i;}
+  }
+  if(p.rollerSkates)setMotion(n,'idle');
  }
- function gather(uid){
-  const user=players[uid],where=user?.pos&&zoneAt(user.pos[0],user.pos[2]);
+ function moveSummon(n,a){
+  const p=players[n.id],u=players[a.uid];
+  const clear=()=>{n.cmd=n.with=n.target=null;};
+  if(!p||!u||u.gone||n.cmd?.uid!==a.uid||n.cmd?.key!==a.key)return clear();
+  const uz=u.pos&&zoneAt(u.pos[0],u.pos[2]),dest=a.zone||uz;
+  if(!dest||!open(dest)||a.tries>4)return clear();
+  if(n.zone!==dest){
+   const hop=n.zone==='pocha'?dest:'pocha';
+   if(!open(hop)||!leaveZone(n,hop))return clear();
+   n.plan.push({...a,tries:a.tries+1});return;
+  }
+  if(fixGear(n)){n.plan.push({...a});return;}
+  // "Come here" or calling an entire venue while standing there: approach the caller.
+  if(uz===dest&&!a.kind){approach(n,{t:'approach',uid:a.uid,tries:0,close:true,slot:a.slot,fixedZone:a.zone});return;}
+  // An explicit location works even if the caller is in a different room.
+  const L=SP(dest),anchor=a.kind==='floor'?[0,-3.4]:a.kind==='entrance'?L[idxOf(dest,'door')[0]].slice(0,2):dest==='roller'?[10,41]:dest==='club'?[0,5]:[0,18];
+  const taken=new Set([...npcs.values()].filter(v=>v!==n&&v.zone===dest&&v.target!=null).map(v=>v.target));
+  const pool=L.map(([x,z,k],i)=>({i,k,d:Math.hypot(x-anchor[0],z-anchor[1])})).filter(v=>
+   !['door','rdoor','gear'].includes(v.k)&&(!n.robot||dest!=='club'||v.k!=='d')&&
+   (a.kind!=='floor'||n.robot||v.k==='d'||danceSpots().includes(v.i))&&route(dest,n.spot,v.i,n.robot&&dest==='club'))
+   .sort((x,y)=>x.d-y.d);
+  const spot=pool.find(v=>!taken.has(v.i))||pool[a.slot%pool.length];if(!spot)return clear();
+  n.target=spot.i;n.with=null;
+  if(!walkTo(n,dest,spot.i))return clear();
+  n.plan.push({t:'wait',ms:rnd(35000,60000)});
+ }
+ function gather(uid,request,named=null){
+  const user=players[uid],where=request.zone||user?.pos&&zoneAt(user.pos[0],user.pos[2]);
   if(!where||!open(where))return;
-  const list=[...npcs.values()].filter(n=>!n.robot&&players[n.id]&&!n.cmd&&!n.ready&&!n.train&&!players[n.id].carry&&!transit(n)&&!n.plan.some(a=>a.t==='gozone'));
-  const rank=n=>(n.zone===where?0:100)+Math.hypot(players[n.id].pos[0]-user.pos[0],players[n.id].pos[2]-user.pos[2]);
-  const active=[...npcs.values()].filter(n=>n.cmd?.group&&n.cmd.uid===uid).length;
-  const take=Math.max(0,Math.round(npcs.size*.7)-active);
-  const picked=list.sort((a,b)=>rank(a)-rank(b)).slice(0,take);
- if(picked[0])actionSay(picked[0],'넵 갈게요',uid);
- picked.forEach((n,i)=>{
-   n.cur=null;n.plan=[];n.with=uid;n.cmd={t:'come',group:true,uid};n.target=null;
-   players[n.id].dance=0;dirty.add(n.id);
-   if(n.seat)standUp(n);
-   n.plan.push({t:'wait',ms:rnd(850,1550)+i*rnd(500,1000)},{t:'approach',uid,tries:0,close:true,slot:active+i});
+  const key=where+'|'+(request.kind||'')+'|'+(request.zone?'place':'caller');
+  const all=[...npcs.values()].filter(n=>players[n.id]);
+  // An unrelated visitor cannot tear apart someone else's active human-led train.
+  const eligible=n=>!n.train&&(!n.cmd||!n.cmd.uid||n.cmd.uid===uid||!players[n.cmd.uid]||players[n.cmd.uid].gone);
+  const active=all.filter(n=>n.cmd?.group&&n.cmd.uid===uid&&n.cmd.key===key);
+  const rank=n=>(n.zone===where?0:100)+(n.robot?8:0)+(transit(n)?6:0)+Math.hypot(players[n.id].pos[0]-user.pos[0],players[n.id].pos[2]-user.pos[2]);
+  const list=named?[named].filter(eligible):all.filter(n=>eligible(n)&&!active.includes(n)).sort((a,b)=>rank(a)-rank(b));
+  const take=named?1:Math.max(0,Math.ceil(all.length*.7)-active.length);
+  const picked=list.slice(0,take);
+  if(!picked.length)return;
+  picked.forEach((n,i)=>{
+   interruptForSummon(n);
+   n.cmd={t:'come',group:!named,uid,key};n.with=uid;
+   n.plan.push({t:'wait',ms:rnd(250,650)+i*rnd(250,600)},{t:'summon',uid,zone:request.zone,kind:request.kind,key,tries:0,slot:active.length+i});
   });
+  actionSay(picked[0],'넵 갈게요',uid);
+ }
+ function dismissGather(uid){
+  let changed=false;
+  for(const n of npcs.values()){
+   const isOwn=n.cmd?.t==='come'&&n.cmd.uid===uid;
+   if(!isOwn&&!(n.robot&&n.zone==='roller'&&!n.train))continue;
+   interruptForSummon(n);changed=true;
+   if(n.robot)n.plan.push({t:'robotexit'});
+   else n.plan.push({t:'wait',ms:rnd(350,2000)});
+  }
+  return changed;
  }
  // 얼봇 전용 답변: 멀리서 이름을 부르거나 정보 질문을 해도 다른 NPC의
  // 짧은 대사 필터·생동감 필터·행동 명령·공개 대화 참여 제한에 걸리지 않는다.
@@ -2772,7 +2850,14 @@ function updateTone(key,recognized,utterance){
   for(const [id,j] of pending)if(id!==uid&&!j.direct&&!harmless)cancelJob(id,j);
   const latestMessage=text;
   let prev=pending.get(uid);
-  if(continuation&&!ROBOT_QA.isExplicit(text)&&!infoQuestion(text)&&!(train?.user===uid&&isTrainDismissal(text)))return;
+  let called=directCall(text);const humanCalled=calledPerson(text,uid);
+  if(!called&&!humanCalled&&!summonRequest(text)){
+   const matches=[...npcs.values()].filter(n=>{const hit=nicknameCall(text,players[n.id]?.nick);return hit&&summonRequest(hit.rest,true);});
+   if(matches.length===1)called=matches[0];
+  }
+  const callRest=called?nicknameCall(text,players[called.id].nick)?.rest:null;
+  const request=!humanCalled?(called?callRest!=null?summonRequest(callRest,true):null:summonRequest(text)):null;
+  if(continuation&&!request&&!ROBOT_QA.isExplicit(text)&&!infoQuestion(text)&&!isTrainDismissal(text))return;
   if(ROLLER.isTrainJoinCall(text)){
    if(prev)cancelJob(uid,prev);
    if(!getRollerOpen()||!u.rollerSkates||!u.pos||!ROLLER.inside(u.pos[0],u.pos[2])){
@@ -2780,8 +2865,11 @@ function updateTone(key,recognized,utterance){
    }
    userTrain(uid);return;
   }
-  if(train?.user===uid&&isTrainDismissal(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);endTrain();return;}
-  if(gatherCall(text)){if(prev)cancelJob(uid,prev);memo.delete(uid);gather(uid);return;}
+  if(isTrainDismissal(text)){
+   if(train?.user===uid||train?.summon===uid){if(prev)cancelJob(uid,prev);memo.delete(uid);endTrain();return;}
+   if(/해산|각자|흩어져/.test(text)&&dismissGather(uid)){if(prev)cancelJob(uid,prev);memo.delete(uid);return;}
+  }
+  if(request){if(prev)cancelJob(uid,prev);memo.delete(uid);gather(uid,request,called);return;}
   {const robot=robotNpc(),named=directCall(text),explicit=ROBOT_QA.isExplicit(text)||!!named?.robot;
    const last=memo.get(uid),robotFollow=robot&&(prev?.robot||last?.npc===robot.id&&Date.now()-last.t<90000)&&
     (ROBOT_QA.followup(text)||last?.ownerLive&&ownerQuestion(text,true)||ROBOT_QA.isWeather(last?.q||prev?.question||'')&&/^(?:오늘|내일|모레|지금|[가-힣]{2,5}(?:은|는|요))[?？\s]*$/.test(text));
@@ -2843,7 +2931,7 @@ function updateTone(key,recognized,utterance){
   const style=ch.n.robot?'formal':updateTone(uid+'|'+ch.n.identity.id,recognized,utterance);
   const cue=listeningCue(utterance)||listeningCue(text);
   const describingDance=/(?:^|\s)(?:나|난|나는|내가|저|전|저는|제가|혼자|몸치|\S+만)\s.*춤\s*춰(?:요)?[ㅋㅎ~!.\s]*$/.test(utterance)&&!/같이|줘|주세요/.test(utterance);
-  const pc=ch.named&&gatherCall(utterance)?{cmd:'come'}:!!utterance&&!describingDance&&!cue&&(ch.named||ch.cont||parseCommand(text))&&!/아까|어제|말고|하지\s*마|말라는|아니라|았어|했어|했는데|했잖|왜\s|무슨\s*뜻/.test(text)?parseCommand(text):null,cinfo=pc?judgeCommand(ch.n,uid,pc):null;
+  const pc=ch.named&&summonRequest(utterance,true)?{cmd:'come'}:!!utterance&&!describingDance&&!cue&&(ch.named||ch.cont||parseCommand(text))&&!/아까|어제|말고|하지\s*마|말라는|아니라|았어|했어|했는데|했잖|왜\s|무슨\s*뜻/.test(text)?parseCommand(text):null,cinfo=pc?judgeCommand(ch.n,uid,pc):null;
   const mode={cue,roomActive:crowd,called:!!ch.named,cont:!!ch.cont,question:isQuestion(text),crowd:!!crowd&&!ch.named&&!ch.cont,style,command:cinfo?{cmd:cinfo.cmd,accept:cinfo.accept,label:cinfo.item?cinfo.item.label+' ':''}:null};
   const recentRoom=(chatHist||[]).filter(x=>!x.t||x.t>=Date.now()-120000).slice(-13);
   const repair=/내 말은|내말은|잘못 이해|그게 아니라|그게아니라|동문서답|말귀|무슨 소리|뭔 소리|말을 못 알아/.test(utterance);
@@ -3061,4 +3149,4 @@ function updateTone(key,recognized,utterance){
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
-module.exports={knowledgeQuestion,timeLineOk,timeLineOkFor,mealName,shortChat,basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
+module.exports={summonRequest,knowledgeQuestion,timeLineOk,timeLineOkFor,mealName,shortChat,basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
