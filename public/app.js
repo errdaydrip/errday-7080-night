@@ -95,10 +95,10 @@ AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.
  remove(){this.div.remove();},
  tick(){const m=this.el.getObject3D('mesh');if(m)m.visible=false;const sc=this.el.sceneEl,cam=sc.camera,cv=sc.canvas;
   if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cvRect(cv);
-   if(_lp.z<1&&_lp.z>-1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
+   if(_lp.z<1&&_lp.z>-1&&Math.abs(_lp.x)<1.1&&Math.abs(_lp.y)<1.1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
   else if(this._d!=='none'){this._d='none';this.div.style.display='none';}
   const root=this.el.parentNode,h=root&&root._h;if(!h||!h.root)return;
- if(root.object3D.visible===false)return; /* 안 그리는 사람은 키 계산도 쉼 */
+ if(root.object3D.visible===false||this._d==='none')return; /* 숨겨지거나 화면 밖인 이름표는 모델 높이 계산 생략 */
  if(this.n++%30===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
   const s=root.object3D.getWorldScale(new THREE.Vector3()).y||1;this.y=(_bx.max.y-ry)/s+.22;}}
  const p=this.el.object3D.position;p.y+=(this.y-p.y)*.3;const b=root.querySelector('.bubble');if(b)b.object3D.position.y=p.y+.36;}});
@@ -108,19 +108,43 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const tag=document.createElement('a-entity');tag.classList.add('tag');tag.setAttribute('position','0 1.78 0');tag.setAttribute('billboard','');
  tag.dataset.nick=p.nick||'';tag.setAttribute('tag-follow','');root.appendChild(tag);
  const bub=document.createElement('a-entity');bub.classList.add('bubble');bub.setAttribute('position','0 2.12 0');bub.setAttribute('billboard','');bub.setAttribute('visible',false);root.appendChild(bub);
- const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);};}
+ const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
 function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
-/* 휴대폰 그래픽 부담 줄이기: 가까운 사람 최대 6명, 20m 안쪽만 그림 (데이터·채팅은 모두 그대로, 서버는 차별 없음) */
-const CULL=IS_MOBILE?{max:6,dist:20,at:0}:{max:14,dist:30,at:0}; /* PC: 30m 안 가까운 14명 */window.CULL=CULL;
-function cullOthers(){const rp=rig.object3D.position,L=[];for(const id in others){const o=others[id],p=o.el.object3D.position;L.push([Math.hypot(p.x-rp.x,p.z-rp.z),o]);}L.sort((a,b)=>a[0]-b[0]);
- L.forEach(([d,o],i)=>{const vis=i<CULL.max&&d<=CULL.dist;if(o.el.object3D.visible!==vis)o.el.object3D.visible=vis;if(o.el._h)o.el._h.culled=!vis;});}
+/* Character visibility: everyone in the same venue stays visible, regardless of
+   distance or crowd size. Budget only adjacent-room avatars near entrances. */
+const CULL=IS_MOBILE?{max:4,dist:10,farAnim:12,animMs:50,at:0}:{max:8,dist:16,farAnim:20,animMs:40,at:0};window.CULL=CULL;
+function avatarSection(p){
+ if(ROLLER.inside(p.x,p.z))return 'roller';
+ if(ARCADE.inside(p.x,p.z))return 'arcade';
+ if(THEATER.inside(p.x,p.z))return 'theater';
+ return isOut(p.z)?'outdoor':'club';
+}
+function setAvatarVisible(o,vis,d){
+ const root=o.el.object3D;
+ if(root.visible!==vis)root.visible=vis;
+ // Keep translation/interpolation smooth; reduce only distant pose updates.
+ const interval=vis&&d>CULL.farAnim?CULL.animMs:0;
+ o.el._avatarAnimMs=interval;
+ if(o.el._h){o.el._h.culled=!vis;o.el._h.animInterval=interval;}
+}
+function cullOthers(){
+ const rp=rig.object3D.position,section=avatarSection(rp),adjacent=[];
+ for(const id in others){
+  const o=others[id],p=o.el.object3D.position,d=Math.hypot(p.x-rp.x,p.z-rp.z);
+  if(avatarSection(p)===section)setAvatarVisible(o,true,d);
+  else if(d<=CULL.dist)adjacent.push([d,o]);
+  else setAvatarVisible(o,false,d);
+ }
+ adjacent.sort((a,b)=>a[0]-b[0]);
+ adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
+}
 window.cullOthers=cullOthers;
 AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);p.lerp(o.target,.15);
  let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
- const h=o.el._h;if(!h)continue;
+ const h=o.el._h;if(!h||h.culled)continue;
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
  else h.play(o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');

@@ -729,7 +729,16 @@ function makeFood(kind){const g=new THREE.Group(),T=c=>new THREE.MeshToonMateria
  return g;}
 window.makeFood=makeFood;window.makeItem=makeItem;window.cocktailGlass=cocktailGlass;
 window.rockGlass=rockGlass;window.makeCup=makeCup;window.makeChibi=makeChibi;window.animateChibi=animateChibi;
-AFRAME.registerComponent('mixers',{tick(t,dt){for(const h of window.HUMANS||[])if(!h.culled)h.mixer.update(Math.min(dt,50)/1000);}});
+// Distant visible avatars still render and move, but update their pose less often.
+AFRAME.registerComponent('mixers',{tick(t,dt){
+ const delta=Math.max(0,Math.min(Number.isFinite(dt)?dt:0,50));
+ for(const h of window.HUMANS||[]){
+  if(h.culled){h._animElapsed=0;continue;}
+  h._animElapsed=(h._animElapsed||0)+delta;
+  if(h.animInterval&&h._animElapsed<h.animInterval)continue;
+  h.mixer.update(h._animElapsed/1000);h._animElapsed=0;
+ }
+}});
 window.HUMANS=new Set();
 (async function dj(){const holder=E('a-entity',{position:`${DJ_SPOT.x} ${DJ_SPOT.y+.25} ${DJ_SPOT.z}`,scale:'1.15 1.15 1.15'});
  const h=await makeHuman(holder,{outfit:'#8a5bd6',skin:'#e0a77a',gender:'m',dj:true,style:'disco'});HUMANS.add(h);
