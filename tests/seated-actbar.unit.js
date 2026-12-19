@@ -12,5 +12,5 @@ assert(m[1].includes('bottom:calc(100dvh - var(--chat-stage-h) - var(--chat-shif
 assert(m[1].includes('flex-wrap:wrap-reverse!important'));
 // 달리기·점프 앉음 숨김 유지
 assert(css.includes('body.chatStage.seated.typing #hud #runBtn,body.chatStage.seated.typing #hud #jumpBtn{display:none!important}'));
-assert(html.includes('style.css?v=20261217seatbar'));
+assert(html.includes('style.css?v=20261219safearea'));
 console.log('seated-actbar ALL PASS');
