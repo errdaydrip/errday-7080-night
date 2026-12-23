@@ -208,25 +208,25 @@
   s.sflash=s.sflash.map(v=>Math.max(0,v-dt*4));
   if(s.comboT>0){s.comboT-=dt;if(s.comboT<=0){s.comboHits=0;s.mult=1;}}
   const held=s.balls.find(b=>!b.live);
-  if(held){if(input.down||input.fire){s.charging=true;s.charge=Math.min(1,s.charge+dt*.9);}else if(s.charging){held.live=true;held.vy=-(1.725+s.charge*1.425);held.vx=0;s.charging=false;s.launchT=s.t;s.charge=0;s.cue='launch';s.event++;}}
+  if(held){if(input.down||input.fire){s.charging=true;s.charge=Math.min(1,s.charge+dt*.9);}else if(s.charging){held.live=true;held.vy=-(1.38+s.charge*1.14);held.vx=0;s.charging=false;s.launchT=s.t;s.charge=0;s.cue='launch';s.event++;}}
   const steps=Math.max(1,Math.ceil(dt*480)),h=dt/steps;
   for(let k=0;k<steps;k++){
    const fl=(f.lprev+(f.l-f.lprev)*(k+1)/steps),fr=(f.rprev+(f.r-f.rprev)*(k+1)/steps);
    for(const b of s.balls){
     if(!b.live)continue;
-    b.vy+=(1.294+Math.min(0.563,s.t/240))*h;b.vx*=1-h*.05;b.vy*=1-h*.05;
-    const sp=Math.hypot(b.vx,b.vy*PA);if(sp>3.75){b.vx*=3.75/sp;b.vy*=3.75/sp;}
-    b.x+=b.vx*h;b.y+=b.vy*h;if(b.live&&b.inLane===false&&f.l===0&&f.r===0&&Math.hypot(b.vx,b.vy*PA)<.06){b.still=(b.still||0)+h;if(b.still>1.2){b.vx=b.x<.485?0.262:-0.262;b.vy=-0.112;b.still=0;}}else b.still=0;
+    b.vy+=(0.828+Math.min(0.36,s.t/240))*h;b.vx*=1-h*.05;b.vy*=1-h*.05;
+    const sp=Math.hypot(b.vx,b.vy*PA);if(sp>3){b.vx*=3/sp;b.vy*=3/sp;}
+    b.x+=b.vx*h;b.y+=b.vy*h;if(b.live&&b.inLane===false&&f.l===0&&f.r===0&&Math.hypot(b.vx,b.vy*PA)<.06){b.still=(b.still||0)+h;if(b.still>1.2){b.vx=b.x<.485?0.21:-0.21;b.vy=-0.09;b.still=0;}}else b.still=0;
     // 발사 통로: 공이 위로 빠져나가면 통로 입구를 막아 다시 못 들어오게(일방통행)
     if(b.inLane!==false&&b.x<PLANE-PR*.5)b.inLane=false;
     if(b.x<.3&&b.y>vy_(.6))b.tubeOut=true;
     if(b.tubeOut&&b.inLane===false&&b.x>PLANE-PR&&b.y<vy_(.62)){b.x=PLANE-PR;if(b.vx>0)b.vx=-Math.abs(b.vx)*.6;}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
-    PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.675:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
-    PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.188)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
-    for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.262)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
+    PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
+    PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
+    for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.21)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
     PPOST.forEach((q,j)=>{const side=j===0?'l':'r',S=postSeg(side,side==='l'?fl:fr);segHit(b,S[0],S[1],S[2],S[3],PR+.009,.7,0);});
-    PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,0.413)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
+    PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,0.33)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
      if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.3,y:vy_(.62),vx:(s.random()-.5)*.6,vy:.3,live:true,inLane:false,tubeOut:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
     for(const side of ['l','r']){
      const F=FL[side],T=flipTip(side,side==='l'?fl:fr);
