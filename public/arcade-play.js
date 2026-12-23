@@ -160,7 +160,7 @@
   container.append(pad);
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
-  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('pin-spread',state.kind==='pinball');
+  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('pin-spread',state.kind==='pinball');el.classList.toggle('shooter-pad',state.kind==='shooter');
   padSideUI(el);if(state.kind==='fruit'){return;}if(C.NEW.isNew(state.kind)){bs=state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·뱀 게임·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
   const cross=['pacman','snake','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
@@ -453,6 +453,13 @@
    ctx.lineTo(11,-2);ctx.lineTo(22,-5);ctx.lineTo(15,10);ctx.lineTo(-15,10);ctx.closePath();ctx.fill();
    box(-7,-7,14,11,'#1a2448',4);box(-5,-4,10,4,'#e7fbff',2);
    line(-17,9,17,9,'#ffffff88',2);
+   ctx.restore();
+  }
+  for(const q of state.walls||[]){
+   const x=(q.drawX??q.x)*W,y=q.y*H,w=q.w*W,h=Math.max(9,q.h*H),col=q.hit>0?'#ffffff':q.hp<=1?'#ff7aa8':q.hp<q.max?'#ffc857':'#5df2ff';
+   ctx.save();ctx.shadowColor=col;ctx.shadowBlur=q.hit>0?26:14;
+   box(x,y-h/2,w,h,col,5);
+   ctx.shadowBlur=0;box(x+4,y-h/2+2,Math.max(0,(w-8)*q.hp/q.max),Math.max(2,h-4),'#0b1a33aa',3);
    ctx.restore();
   }
   for(const b of state.bullets){

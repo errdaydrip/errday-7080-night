@@ -25,7 +25,7 @@
   const s={kind,t:0,score:0,lives:3,over:false,won:false,event:0,random,cool:0,hit:0};
   if(hasStages(kind))s.level=level;
   if(kind==='blocks'){s.grid=Array.from({length:20},()=>Array(10).fill(0));s.lines=0;s.bag=[];s.next=null;spawn(s);}
-  else if(kind==='shooter'){s.x=.5;s.bullets=[];s.shots=[];s.wave=0;wave(s);}
+  else if(kind==='shooter'){s.x=.5;s.bullets=[];s.shots=[];s.wave=0;s.walls=[];wave(s);}
   else if(kind==='breaker'){
    s.x=.5;s.ball={x:.5,y:.72,vx:.26,vy:-.48};s.bricks=[];
    s.items=[];s.swipe=0;s.broken=0;s.wideUntil=0;s.slowUntil=0;s.halfWidth=.11;
@@ -84,7 +84,19 @@
   }
   else if(s.kind==='pingpong'&&key==='fire'&&s.serve){s.serve=false;s.ball={x:.5,y:.5,vx:(s.random()-.5)*.5,vy:.42};}
  }
- function wave(s){s.wave++;s.aliens=Array.from({length:32},(_,i)=>({x:.12+i%8*.105,y:.12+Math.floor(i/8)*.08,alive:true}));s.enemyTime=0;s.shift=0;}
+ function wave(s){s.wave++;s.aliens=Array.from({length:32},(_,i)=>({x:.12+i%8*.105,y:.12+Math.floor(i/8)*.08,alive:true}));s.enemyTime=0;s.shift=0;if(s.kind==="shooter")shooterWalls(s);}
+
+ // 갤럭시 슈터: 웨이브 2부터 가운데 네온 장벽(미사일·적 총알을 막음, 내 미사일에 맞으면 조금씩 부서짐). 기체는 아래쪽이라 장벽과 부딪히지 않음
+ function shooterWalls(s){const w=s.wave;s.walls=[];if(w<2)return;
+  const hp=w>=7?6:w>=5?5:w>=3?4:3,mv=w>=4,mk=(x,y,ww,dir=1,amp=0)=>({x,y,w:ww,h:.026,hp,max:hp,vx:mv&&amp?dir:0,amp:mv?amp:0,cx:x,hit:0});
+  if(w===2)s.walls.push(mk(.36,.53,.28));
+  else if(w===3)s.walls.push(mk(.07,.5,.27),mk(.66,.58,.27));
+  else if(w===4)s.walls.push(mk(.33,.47,.34,1,.12),mk(.08,.63,.2),mk(.72,.63,.2));
+  else{s.walls.push(mk(.05,.47,.24,1,.06),mk(.38,.56,.24,-1,.06),mk(.71,.47,.24,1,.06));if(w>=6)s.walls.push(mk(.3,.67,.4,-1,.1));}
+ }
+ function wallHit(s,b,up){for(const q of s.walls){if(q.hp<=0)continue;const x=q.drawX??q.x,top=q.y-q.h/2,bot=q.y+q.h/2;
+   if(b.x>x-.012&&b.x<x+q.w+.012&&b.y>top-.012&&b.y<bot+.012){if(up){q.hp--;q.hit=.15;if(q.hp<=0){s.score+=50;s.event++;}}return true;}}
+  return false;}
  function lost(s){s.lives--;s.hit=.65;if(s.lives<=0)s.over=true;}
  function breaker(s,dt,input,dir){
   s.halfWidth=s.t<s.wideUntil?.16:.11;
@@ -138,8 +150,10 @@
    s.x=clamp(input.pointerX??s.x+dir*dt*.75,.05,.95);if(s.cool<=0){s.bullets.push({x:s.x,y:.85});s.cool=.2;} /* 미사일 자동 발사 */
    s.shift=Math.sin(s.t*(.9+s.wave*.1))*.075;s.enemyTime+=dt;
    if(s.enemyTime>Math.max(.2,.68-s.wave*.07)){s.enemyTime=0;const a=s.aliens.filter(a=>a.alive);if(a.length){const q=a[Math.floor(s.random()*a.length)];s.shots.push({x:q.x+s.shift,y:q.y,vy:.36+s.wave*.035});if(s.wave>=2&&a.length>1&&s.random()<.5){const q2=a[Math.floor(s.random()*a.length)];if(q2!==q)s.shots.push({x:q2.x+s.shift,y:q2.y,vy:.36+s.wave*.035});}}}
-   for(const b of s.bullets){b.y-=dt*.9;for(const a of s.aliens)if(a.alive&&Math.abs(b.x-a.x-s.shift)<.04&&Math.abs(b.y-a.y)<.035){a.alive=false;b.y=-1;s.score+=100;s.event++;break;}}
-   for(const b of s.shots){b.y+=dt*b.vy;if(s.hit<=0&&Math.abs(b.x-s.x)<.045&&Math.abs(b.y-.88)<.04){lost(s);b.y=2;}}
+   for(const q of s.walls){q.hit=Math.max(0,q.hit-dt);if(q.vx){q.cx+=q.vx*dt*(.05+s.wave*.008);if(q.cx<q.x-q.amp){q.cx=q.x-q.amp;q.vx=1;}if(q.cx>q.x+q.amp){q.cx=q.x+q.amp;q.vx=-1;}}q.drawX=q.amp?q.cx:q.x;}
+   for(const b of s.bullets){b.y-=dt*.9;if(wallHit(s,b,true)){b.y=-1;continue;}for(const a of s.aliens)if(a.alive&&Math.abs(b.x-a.x-s.shift)<.04&&Math.abs(b.y-a.y)<.035){a.alive=false;b.y=-1;s.score+=100;s.event++;break;}}
+   for(const b of s.shots){b.y+=dt*b.vy;if(wallHit(s,b,false)){b.y=2;continue;}if(s.hit<=0&&Math.abs(b.x-s.x)<.045&&Math.abs(b.y-.88)<.04){lost(s);b.y=2;}}
+   s.walls=s.walls.filter(q=>q.hp>0);
    s.bullets=s.bullets.filter(b=>b.y>0);s.shots=s.shots.filter(b=>b.y<1);if(s.aliens.every(a=>!a.alive))wave(s);return;
   }
   if(s.kind==='breaker'){breaker(s,dt,input,dir);return;}

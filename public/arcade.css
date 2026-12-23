@@ -82,3 +82,5 @@
 .arcade-controls.pin-spread{justify-content:space-between;width:100%;flex-wrap:nowrap;gap:8px}
 .arcade-controls.pin-spread button[data-input=left],.arcade-controls.pin-spread button[data-input=right]{flex:1 1 0;max-width:40%;min-height:58px;font-size:18px}
 .arcade-controls.pin-spread button[data-input=down]{flex:0 0 auto}
+/* 갤럭시 슈터: 모바일 ← → 버튼을 크고 넓게, 가운데 배치 */
+.arcade-controls.shooter-pad{justify-content:center;gap:28px}.arcade-controls.shooter-pad button[data-input=left],.arcade-controls.shooter-pad button[data-input=right]{min-width:96px;min-height:56px;font-size:24px}
