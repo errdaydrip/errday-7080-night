@@ -232,6 +232,8 @@
     if(b.tubeOut){const gx=b.x-PGATE[0],gv=b.y*PA-PGATE[1]*PA,gd=gx*PGN[0]+gv*PGN[1];
      if(gd<PR&&gd>-.1){const t=gx*PGD[0]+gv*PGD[1];
       if(t>-PR&&t<PGL+PR){const push=PR-gd;b.x+=PGN[0]*push;b.y+=PGN[1]*push/PA;let vx=b.vx,vy=b.vy*PA;const vn=vx*PGN[0]+vy*PGN[1];if(vn>0){vx-=1.5*vn*PGN[0];vy-=1.5*vn*PGN[1];}b.vx=vx;b.vy=vy/PA;}}}
+    // 왼쪽 경사 벽 위 끼임: 왼쪽 아래 범퍼가 경사 벽 끝을 막고 있어 공이 경사 벽과 범퍼 사이를 계속 오감 → 2초 넘게 머물면 범퍼 오른쪽 바깥으로 옮겨 다시 내려오게 함
+    if(b.live&&b.x<.29&&b.y>.36&&b.y<.57){b.pocket=(b.pocket||0)+h;if(b.pocket>2){b.x=.335;b.y=vy_(1.0);b.vx=.25;b.vy=.2;b.pocket=0;}}else b.pocket=0;
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
     PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
     PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
