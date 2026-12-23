@@ -145,7 +145,7 @@
  const PBUMP=[{x:.3,y:.25,r:.058},{x:.62,y:.22,r:.058},{x:.46,y:.4,r:.062}];
  const PSEG=[[.05,.3,.05,.8],[.05,.3,.16,.1],[.16,.1,.74,.1],[.74,.1,.86,.2],[.86,.2,.86,.93],[.05,.8,.25,.9],[.8,.8,.72,.9],[.8,.3,.8,.86]];
  const PPOST=[{x:.17,y:.7,r:.022},{x:.75,y:.7,r:.022}];
- function pinLoad(s){s.balls=[{x:.83,y:.84,vx:0,vy:0,live:false}];s.charge=0;s.charging=false;}
+ function pinLoad(s){s.balls=[{x:.83,y:.84,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
  function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=[0,0,0];s.multiDone=0;pinLoad(s);}
  const FL={l:{px:.25,py:.9,len:.16},r:{px:.72,py:.9,len:.16}};
  function flipAngle(side,a){return side==='l'?.5-a*.98:Math.PI-.5+a*.98;}
@@ -173,10 +173,13 @@
     b.vy+=(1.25+Math.min(.5,s.t/240))*h;b.vx*=1-h*.05;b.vy*=1-h*.05;
     const sp=Math.hypot(b.vx,b.vy);if(sp>2.6){b.vx*=2.6/sp;b.vy*=2.6/sp;}
     b.x+=b.vx*h;b.y+=b.vy*h;
+    // 발사 통로: 공이 위로 빠져나가면 통로 입구를 막아 다시 못 들어오게(일방통행)
+    if(b.inLane!==false&&b.x<.8-PR*.5)b.inLane=false;
+    if(b.inLane===false&&b.x>.8-PR&&b.y<.36){b.x=.8-PR;if(b.vx>0)b.vx=-Math.abs(b.vx)*.6;}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
     for(const q of PPOST)if(circHit(b,q,q.r+PR,.6,0)){}
     PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,.55)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
-     if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.46,y:.15,vx:(s.random()-.5)*.6,vy:.4,live:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
+     if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.46,y:.15,vx:(s.random()-.5)*.6,vy:.4,live:true,inLane:false});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
     for(const side of ['l','r']){
      const F=FL[side],a=flipAngle(side,side==='l'?fl:fr),tx=F.px+Math.cos(a)*F.len,ty=F.py+Math.sin(a)*F.len;
      const dx=tx-F.px,dy=ty-F.py,L=dx*dx+dy*dy;let t=clamp(((b.x-F.px)*dx+(b.y-F.py)*dy)/L,0,1);const cx=F.px+dx*t,cy=F.py+dy*t;let nx=b.x-cx,ny=b.y-cy,d=Math.hypot(nx,ny);const rad=PR+.014;
@@ -226,12 +229,15 @@
 
  // ---------- FRUIT SLICE ----------
  const FRUITS=[['#ff4f5e','#3fbf5a'],['#ffae33','#ffd98a'],['#8be04f','#e8ffd0'],['#b56bff','#f0d8ff'],['#ffe14d','#fff6bf']];
- function fruitSpawn(s){
-  const bomb=s.t>8&&s.random()<Math.min(.3,.06+s.t/300);
-  const x=.12+s.random()*.76,vy=-(1.0+s.random()*.22+Math.min(.25,s.t/280));
-  s.items.push({x,y:1.08,vx:(.5-x)*(.35+s.random()*.3)+(s.random()-.5)*.15,vy,bomb,kind:Math.floor(s.random()*FRUITS.length),rot:s.random()*6,vr:(s.random()-.5)*6,r:bomb?.052:.058,cut:false});
+ const FRUIT_LV=[ // 레벨별: 묶음 간격, 묶음당 과일 수, 폭탄 확률, 속도 배율
+  {gap:1.7,n:[1,2],bomb:.05,spd:1},{gap:1.45,n:[1,3],bomb:.1,spd:1.08},{gap:1.2,n:[2,3],bomb:.16,spd:1.16},{gap:1.0,n:[2,4],bomb:.23,spd:1.25},{gap:.78,n:[3,5],bomb:.32,spd:1.36}];
+ function fruitSpawn(s,bomb){
+  const L=FRUIT_LV[s.level-1]||FRUIT_LV[0];
+  if(bomb===undefined)bomb=s.random()<L.bomb;
+  const x=.12+s.random()*.76,vy=-(1.0+s.random()*.22)*L.spd;
+  s.items.push({x,y:1.08,vx:((.5-x)*(.35+s.random()*.3)+(s.random()-.5)*.15)*L.spd,vy,bomb,kind:Math.floor(s.random()*FRUITS.length),rot:s.random()*6,vr:(s.random()-.5)*6,r:bomb?.052:.058,cut:false});
  }
- function initFruit(s){s.items=[];s.halves=[];s.trail=[];s.spawn=1;s.comboN=0;s.comboT=0;s.blade=null;s.level=1;}
+ function initFruit(s){s.items=[];s.halves=[];s.trail=[];s.spawn=1;s.comboN=0;s.comboT=0;s.blade=null;s.level=1;s.bombWait=0;}
  function fruitSwipe(s,x,y){
   const last=s.trail[s.trail.length-1];
   s.trail.push({x,y,life:.22});if(s.trail.length>18)s.trail.shift();
@@ -251,7 +257,14 @@
   for(const p of s.trail)p.life-=dt;s.trail=s.trail.filter(p=>p.life>0);
   if(s.comboT>0){s.comboT-=dt;if(s.comboT<=0){if(s.comboN>=3){const bonus=s.comboN*10;s.score+=bonus;const p=s.trail[s.trail.length-1]||{x:.5,y:.5};pop(s,clamp(p.x,.15,.85),p.y,s.comboN+' COMBO  +'+bonus,'#ffe14d');s.cue='combo';s.event++;}s.comboN=0;}}
   s.spawn-=dt;
-  if(s.spawn<=0){const n=1+Math.floor(s.random()*(s.t>60?4:s.t>25?3:2));for(let i=0;i<n;i++)fruitSpawn(s);s.spawn=Math.max(.5,1.7-s.t*.014)*(0.8+s.random()*.4);s.level=1+Math.floor(s.t/20);}
+  s.level=Math.min(5,1+Math.floor(s.t/15));
+  if(s.spawn<=0){const L=FRUIT_LV[s.level-1],n=L.n[0]+Math.floor(s.random()*(L.n[1]-L.n[0]+1));
+   // 폭탄: 레벨이 오를수록 자주. 레벨마다 최소 1개는 나오게(첫 묶음은 과일만)
+   s.bombWait=(s.bombWait||0)+1;let bombs=0;
+   for(let i=0;i<n;i++){const b=s.t>3&&s.random()<L.bomb;if(b)bombs++;fruitSpawn(s,b);}
+   if(!bombs&&s.t>3&&s.bombWait>=Math.max(2,7-s.level)){fruitSpawn(s,true);bombs=1;}
+   if(bombs)s.bombWait=0;
+   s.spawn=L.gap*(0.8+s.random()*.4);}
   for(const it of s.items){it.vy+=1.15*dt;it.x+=it.vx*dt;it.y+=it.vy*dt;it.rot+=it.vr*dt;
    if(it.y>1.12&&it.vy>0){it.gone=true;if(!it.bomb){s.lives--;s.hit=.4;s.cue='miss';s.event++;pop(s,clamp(it.x,.1,.9),.95,'MISS','#ff7a9a');if(s.lives<=0)s.over=true;}}}
   s.items=s.items.filter(it=>!it.gone);
@@ -265,7 +278,7 @@
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
  }
- function update(s,dt,input={}){if(s.over){fx(s,dt);return;}s.cue='';
+ function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);
   fx(s,dt);}
  const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,FL,flipAngle,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn};

@@ -9,7 +9,7 @@ const assert=require('assert'),C=require('../public/arcade-core');
  for(let i=0;i<400&&!s.over;i++){C.update(s,.05,{});const up=s.holes.filter(Boolean).length;maxUp=Math.max(maxUp,up);}
  // count spawned via simulation of pop events: exposure of first mole
  const m=C.create('mole',5,1);for(let i=0;i<10&&!m.holes.some(Boolean);i++)C.update(m,.05,{});const h=m.holes.find(Boolean);assert(h.until-h.from<.95,'mole exposure shorter: '+(h.until-h.from));
- assert(maxUp>=2,'two moles can be up at once');}
+ assert(maxUp===1,'level 1 moles come one at a time');}
 assert.strictEqual(C.create('mole',1,1).goal,13);
 assert(C.create('racer',1,1).roadSpeed>.36,'racer faster');
 for(const k of ['mole','racer','shooter']){const s=C.create(k,9,1);for(let i=0;i<3000&&!s.over;i++)C.update(s,.016,{left:i%80<40,right:i%80>=40});assert(Number.isFinite(s.score));}

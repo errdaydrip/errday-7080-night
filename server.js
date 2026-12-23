@@ -58,6 +58,7 @@ const boardsPub=()=>({...boards,idle:tickerIdle});
 function startRank(){if(rankWs)rankWs.stop();rankWs=process.env.TICKER_OFF||!boards.rank?null:DON.startRank({url:rankUrl,clean:t=>cleanText(t),onRank:r=>{rankData=r;save();io.emit('ranking',rankData);},log:m=>console.log(m)});}
 function startTicker(){if(donTicker)donTicker.stop();donTicker=process.env.TICKER_OFF||!boards.ticker?null:DON.start({url:tickerUrl,clean:t=>cleanText(t),onDonation:(l,ds)=>{donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});}
 const STATE=process.env.STATE_FILE||path.join(__dirname,'data','state.json');
+const DG=require('./dartgame');const dartGames=[0,1,2].map(()=>DG.newGame(3)),dartWins={},dartRecs=[[],[],[]];
 const REMOTE=require('./remote-state').create(process.env,m=>console.log(m)); // 곡 목록·게임 점수 등을 Upstash 에도 복사(채팅 제외)
 async function restoreRemote(){try{if(!REMOTE.enabled)return;const s=await REMOTE.restore();if(STATE_HAD||!s)return;fs.mkdirSync(path.dirname(STATE),{recursive:true});fs.writeFileSync(STATE,s);load();console.log('state restored from Upstash');}catch(e){}}
 const durations={}; // videoId 또는 mp3 id -> 초 (클라이언트가 알려줌)
@@ -91,9 +92,10 @@ app.post('/upload',(req,res,next)=>isAdmin(req.get('x-admin-token'))?next():res.
  music.playlist.push(t); if(music.index<0){music.index=music.playlist.length-1;music.playing=true;music.startedAt=Date.now();}
  broadcastMusic(); res.json(t);
 }));
-function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,arcadeScores:arcadeScores.export(),npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
+function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
 function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
  arcadeScores.restore(j.arcadeScores);
+ try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,10);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
 const STATE_HAD=fs.existsSync(STATE);load();startRank(); /* 후원 티커 연결은 끔: 일반 LED 전광판으로 바뀜 */
 const DEFAULT_LIST='PL1cIIyrjZ9L3YEUl8DAz_R6uTf2-80wWY';let defLoading=false;
@@ -183,7 +185,6 @@ setInterval(()=>{if(!dirty.size)return;const a=[];for(const id of dirty){const p
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 /* 🎯 다트: 판마다 하이스코어(3R/8R), 조준 좌표 + 손떨림, 서버가 판정 */
-const DG=require('./dartgame');const dartGames=[0,1,2].map(()=>DG.newGame(3)),dartWins={},dartRecs=[[],[],[]]; /* 판마다 끝난 게임 기록만 */
 const dartTopR=R=>dartRecs.flat().filter(r=>r.rounds===R).sort((p,q)=>q.score-p.score||p.t-q.t).slice(0,6).map(r=>({nick:r.nick,total:r.score,rounds:r.rounds}));const dartTop=()=>({r3:dartTopR(3),r8:dartTopR(8)}); /* 하이스코어판: 오른쪽 3R, 왼쪽 8R — 끝난 게임 기록 하나하나(합산 아님) 상위 6 */
 const dartEmit=(b,extra)=>io.emit('dartState',{b,g:DG.pub(dartGames[b]),recs:dartRecs[b],top:dartTop(),...(extra||{})});
 /* 🎱 당구: 서버가 물리 계산(결정적) → 모두에게 샷(각도·세기·결과) 보내 같은 장면 재생 */
@@ -325,7 +326,7 @@ io.on('connection',s=>{
   const b=bOf(d.b);const g=dartGames[b];
   let x=+d.x,y=+d.y;if(!Number.isFinite(x)||!Number.isFinite(y))return ack({ok:false});x=Math.max(-1.3,Math.min(1.3,x));y=Math.max(-1.3,Math.min(1.3,y));
   const j=()=>(Math.random()+Math.random()+Math.random()-1.5)*.17; /* 손떨림 크게 */x+=j();y+=j();const r=DG.throwDart(g,s.id,x,y,pl.nick);
-  if(r.done){dartRecs[b].push({nick:r.done.nick,score:r.done.score,rounds:g.rounds,t:Date.now()});dartRecs[b].sort((p,q)=>q.score-p.score||p.t-q.t);dartRecs[b].length=Math.min(dartRecs[b].length,10);const k=`${r.done.nick} (${g.rounds}R)`;dartWins[k]=Math.max(dartWins[k]||0,r.done.score);} /* 랭킹 = 하이스코어(8라운드 합계) 최고점 */dartEmit(b,{hit:{x,y,...r.hit,id:s.id,nick:pl.nick,bust:!!r.bust,win:!!r.win}});ack({ok:true,hit:r.hit,me:r.me,done:r.done});});
+  if(r.done){dartRecs[b].push({nick:r.done.nick,score:r.done.score,rounds:g.rounds,t:Date.now()});dartRecs[b].sort((p,q)=>q.score-p.score||p.t-q.t);dartRecs[b].length=Math.min(dartRecs[b].length,10);save();const k=`${r.done.nick} (${g.rounds}R)`;dartWins[k]=Math.max(dartWins[k]||0,r.done.score);} /* 랭킹 = 하이스코어(8라운드 합계) 최고점 */dartEmit(b,{hit:{x,y,...r.hit,id:s.id,nick:pl.nick,bust:!!r.bust,win:!!r.win}});ack({ok:true,hit:r.hit,me:r.me,done:r.done});});
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
   const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();broadcastNpcIds();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
   bans.push({cid:pl.cid,ip:so?ipOf(so):pl.ip,nick:pl.nick,until:Date.now()+BAN_MS});clearTimeout(pl.timer);delete players[id];dirty.delete(id);

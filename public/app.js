@@ -226,7 +226,7 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
   const throughDoor=(window.ROLLER_OPEN||adminAccess)&&Math.abs(ox+dr.x*doorDistance-ROLLER.DOOR.x)<ROLLER.DOOR.half-.1;
   lim.push([dr.x,ox,ROLLER.T.x0+.35,ROLLER.T.x1-.35],[dr.z,oz,throughDoor?ROLLER.T.z0-6:ROLLER.T.z0+.35,ROLLER.T.z1-.35]);
  }
- if(window.IN_ARCADE){const d=dr.z<0?(ARCADE.DOOR.z-oz)/dr.z:Infinity,through=dr.z<0&&Math.abs(ox+dr.x*d-ARCADE.DOOR.x)<ARCADE.DOOR.half;lim.push([dr.x,ox,ARCADE.T.x0+.3,ARCADE.T.x1-.3],[dr.z,oz,through?ARCADE.T.z0-5:ARCADE.T.z0+.3,ARCADE.T.z1-.3]);}
+ if(window.IN_ARCADE){const d=dr.z<0?(ARCADE.DOOR.z-oz)/dr.z:Infinity,through=dr.z<0&&Math.abs(ox+dr.x*d-ARCADE.DOOR.x)<ARCADE.DOOR.half;lim.push([dr.x,ox,ARCADE.T.x0+1.42,ARCADE.T.x1-1.42],[dr.z,oz,through?ARCADE.T.z0-5:ARCADE.T.z0+.3,ARCADE.T.z1-.3]);}
  for(const [v,o,a,b] of lim){if(v>1e-6)t=Math.min(t,(b-o)/v);else if(v<-1e-6)t=Math.min(t,(a-o)/v);}
  const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
   if(Math.abs(D[i])<1e-6){if(O[i]<lo||O[i]>hi)ok=false;}else{let a=(lo-O[i])/D[i],b=(hi-O[i])/D[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)ok=false;}}

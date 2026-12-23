@@ -59,3 +59,22 @@
 @media(max-width:900px),(pointer:coarse){.arcade-pad-side:not(.hidden){display:flex}}
 @media(min-width:901px) and (pointer:fine){.arcade-controls.pad-side-left,.arcade-controls.pad-side-right{justify-content:center;padding-left:0;padding-right:0}}
 @media(orientation:landscape) and (max-height:550px){.arcade-pad-side{grid-column:1;margin-top:4px}}
+
+/* 일시정지·나가기 버튼 정리 + 오른쪽 위 방향키 위치 버튼 */
+.arcade-head{align-items:flex-start}
+.arcade-head-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;flex:0 0 auto;max-width:62%}
+.arcade-head-actions .arcade-close{flex:0 0 auto;height:40px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1;font-size:14px;font-weight:700;border-radius:999px;box-sizing:border-box}
+#arcadeClose{border-color:#8a5a7a;background:#3a2540}
+.arcade-pad-btn{flex-basis:100%!important;margin-left:auto;height:34px!important;min-height:34px!important;font-size:13px!important;background:#1d3350!important;border-color:#6fb8e8!important;color:#dff3ff!important}
+.arcade-pad-btn.hidden{display:none!important}
+@media(max-width:600px){.arcade-head-actions .arcade-close{height:38px;min-height:38px;padding:0 12px;font-size:13px}.arcade-head h2{font-size:19px}}
+/* ㅗ 모양 방향키 (팩맨 미로·뱀 게임·블록 퍼즐) */
+.arcade-controls.pad-cross{align-items:center;gap:14px}
+.arcade-cross{display:grid;grid-template-areas:". up ." "left down right";grid-template-columns:repeat(3,60px);grid-template-rows:repeat(2,52px);gap:6px}
+.arcade-cross button{min-width:0!important;width:100%;height:100%;font-size:22px!important;padding:0}
+.arcade-controls.pad-cross>button[data-input=fire]{min-height:52px;align-self:flex-end}
+@media(max-width:600px){.arcade-cross{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,48px);gap:5px}}
+@media(max-width:900px),(pointer:coarse){.arcade-controls.pad-cross.pad-side-left{justify-content:flex-start}.arcade-controls.pad-cross.pad-side-right{justify-content:flex-end}}
+/* 화면을 터치해 조준하는 동안 아래 조작 버튼으로 넘어가지 않게 */
+#arcadeOverlay.canvas-touching .arcade-controls,#arcadeOverlay.canvas-touching .arcade-controls *{pointer-events:none!important}
+@media(min-width:901px) and (pointer:fine){.arcade-pad-btn{display:none!important}}

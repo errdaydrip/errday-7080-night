@@ -157,6 +157,13 @@
   panel.setObject3D('mesh',new THREE.Mesh(screenGeo,new THREE.MeshBasicMaterial({map:screenTexture(m.game)})));
   text(g.name,m.x+facing*.67,2.36,m.z,1.25,'#b99560',m.yaw*180/Math.PI);
  }
+ // 오락기 줄 뒤쪽(벽 쪽)을 벽처럼 막아 화면 전환 때 오락기 뒷면이 보이지 않게
+ for(const side of [-1,1]){
+  const x=side<0?T.x0+.36:T.x1-.36;
+  box(x,2.05,39.8,.42,4.1,15.2,'#19171d');
+  box(side<0?x+.22:x-.22,1.0,39.8,.03,.045,15.2,'#b99560');
+  box(side<0?x+.22:x-.22,3.95,39.8,.03,.06,15.2,'#b99560');
+ }
  // One draw call per cabinet colour, rather than one per decorative part.
  const cube=new THREE.BoxGeometry(1,1,1),dummy=new THREE.Object3D();
  for(const {c,glow,list} of batches.values()){

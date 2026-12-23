@@ -39,7 +39,7 @@
   else if(kind==='racer'){s.x=.5;s.cars=[];s.spawn=.7;s.distance=0;s.duration=25;s.roadSpeed=.46+(level-1)*.115;}
   else if(kind==='mole'){
    s.time=20;s.nextPop=.25;s.holes=Array(9).fill(null);
-   s.combo=0;s.caught=0;s.goal=[13,18,24,30,36][level-1];
+   s.combo=0;s.caught=0;s.goal=[13,18,24,30,36][level-1];s.pending=[];
   }
   else if(isRhythm(kind)){
    s.health=100;s.combo=0;s.maxCombo=0;s.judgement='READY';s.lanes=kind==='pump'?5:4;
@@ -171,15 +171,17 @@
      s.holes[i]=null;
     }
    }
+   s.pending=s.pending||[];
+   const up=1.0-s.level*.11;
+   for(let k=s.pending.length-1;k>=0;k--){const q=s.pending[k];if(s.t>=q.at){s.pending.splice(k,1);if(!s.holes[q.i])s.holes[q.i]={from:s.t,until:s.t+up,hitAt:null};}}
    if(s.t>=s.nextPop&&s.time>.35){
-    const free=s.holes.flatMap((mole,i)=>mole?[]:[i]);
-    if(free.length){
-     const i=free[Math.floor(s.random()*free.length)];
-     s.holes[i]={from:s.t,until:s.t+1.0-s.level*.11,hitAt:null};
-     const free2=free.filter(j=>j!==i);
-     if(free2.length&&s.random()<.3+s.level*.1){const j=free2[Math.floor(s.random()*free2.length)];s.holes[j]={from:s.t,until:s.t+1.0-s.level*.11,hitAt:null};}
+    // 레벨1: 1마리, 레벨2: 2마리, 레벨3부터: 3마리 — 동시에가 아니라 약간의 시간차(0.28초)로
+    const want=Math.min(3,s.level),free=s.holes.flatMap((mole,i)=>mole||s.pending.some(q=>q.i===i)?[]:[i]);
+    for(let k=0;k<want&&free.length;k++){
+     const i=free.splice(Math.floor(s.random()*free.length),1)[0];
+     if(k===0)s.holes[i]={from:s.t,until:s.t+up,hitAt:null};else s.pending.push({i,at:s.t+k*.28});
     }
-    s.nextPop=s.t+.74-s.level*.085;
+    s.nextPop=s.t+Math.max(.95,1.35-s.level*.07)+(want-1)*.28;
    }
    if(s.time<=0){s.over=true;s.won=s.caught>=s.goal;}
    return;

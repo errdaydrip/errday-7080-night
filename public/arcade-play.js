@@ -43,7 +43,7 @@
    if(cue==='dot')tone('sine',520,700,.04,.05);
    else if(cue==='power'){tone('triangle',300,900,.2,.12);}
    else if(cue==='ghost'){tone('square',700,1400,.16,.07);}
-   else if(cue==='die'||cue==='bomb'){tone('sawtooth',400,60,.45,.12);}
+   else if(cue==='die'){tone('sawtooth',400,60,.45,.12);}else if(cue==='bomb'){tone('sawtooth',400,60,.45,.3);tone('square',160,40,.4,.22);}
    else if(cue==='shoot')tone('triangle',500,1100,.08,.08);
    else if(cue==='stick')tone('sine',300,220,.05,.06);
    else if(cue==='pop'){tone('sine',800,1500,.1,.1);tone('sine',1200,1800,.12,.07,.05);}
@@ -54,9 +54,15 @@
    else if(cue==='drain')tone('sawtooth',300,80,.35,.08);
    else if(cue==='eat')tone('square',600,900,.07,.06);
    else if(cue==='bonus'){tone('triangle',900,1400,.1,.09);tone('triangle',1400,1800,.12,.08,.08);}
-   else if(cue==='slice')tone('sawtooth',1800,400,.07,.05);
-   else if(cue==='combo'){tone('triangle',700,1000,.1,.1);tone('triangle',1000,1400,.14,.1,.08);}
-   else if(cue==='miss')tone('sine',300,180,.15,.07);
+   else if(cue==='slice'){tone('sawtooth',1800,400,.09,.2);tone('triangle',2400,900,.06,.12);}
+   else if(cue==='combo'){tone('triangle',700,1000,.12,.26);tone('triangle',1000,1400,.16,.22,.08);}
+   else if(cue==='miss')tone('sine',300,180,.15,.18);
+  }catch(e){}
+ }
+ function moleSound(){
+  if(typeof muted!=='undefined'&&muted)return;
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume().catch(()=>{});
+   const t=audio.currentTime;[[0,'square',900,300,.32],[.05,'triangle',1400,700,.24]].forEach(([d,type,a,b,g])=>{const o=audio.createOscillator(),e=audio.createGain(),at=t+d;o.type=type;o.frequency.setValueAtTime(a,at);o.frequency.exponentialRampToValueAtTime(b,at+.09);e.gain.setValueAtTime(g,at);e.gain.exponentialRampToValueAtTime(.001,at+.11);o.connect(e);e.connect(audio.destination);o.start(at);o.stop(at+.13);});
   }catch(e){}
  }
  function unlockAudio(){
@@ -155,22 +161,32 @@
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
   const el=$('arcadeControls');el.innerHTML='';
-  padSideUI(el);if(state.kind==='fruit'){return;}if(C.NEW.isNew(state.kind)){bs=state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}for(const [key,label] of bs){const b=document.createElement('button');b.type='button';b.dataset.input=key;b.textContent=label;b.setAttribute('aria-label',label==='←'?'왼쪽':label==='→'?'오른쪽':label==='↓'?'아래':label==='↑'?'위':label);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);delete input.pointerX;delete input.pointerY;press(key)};const release=()=>{input[key]=false;};b.onpointerup=release;b.onpointercancel=release;el.appendChild(b);}
+  padSideUI(el);if(state.kind==='fruit'){return;}if(C.NEW.isNew(state.kind)){bs=state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
+  // 팩맨 미로·뱀 게임·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
+  const cross=['pacman','snake','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
+  const mk=(key,label)=>{const b=document.createElement('button');b.type='button';b.dataset.input=key;b.textContent=label;b.setAttribute('aria-label',label==='←'?'왼쪽':label==='→'?'오른쪽':label==='↓'?'아래':label==='↑'?'위':label);b.onpointerdown=e=>{e.preventDefault();if(pointerId!==null)return;b.setPointerCapture(e.pointerId);delete input.pointerX;delete input.pointerY;press(key)};const release=()=>{input[key]=false;};b.onpointerup=release;b.onpointercancel=release;b.onlostpointercapture=release;return b;};
+  if(cross){const grid=document.createElement('div');grid.className='arcade-cross';
+   const cell=(key,label,area)=>{if(!key){const d=document.createElement('span');d.style.gridArea=area;grid.appendChild(d);return;}const b=mk(key,label);b.style.gridArea=area;grid.appendChild(b);};
+   if(state.kind==='blocks'){cell('rotate','↻','up');cell('left','←','left');cell('down','↓','down');cell('right','→','right');el.appendChild(grid);el.appendChild(mk('fire','내리기'));}
+   else{cell('up','↑','up');cell('left','←','left');cell('down','↓','down');cell('right','→','right');el.appendChild(grid);}
+   return;}
+  for(const [key,label] of bs)el.appendChild(mk(key,label));
 
  }
- const PAD_SIDE_GAMES=['racer','breaker','blocks'];
+ const PAD_SIDE_GAMES=['racer','breaker','blocks','pacman','snake','bubble','pinball'];
  function padSide(){try{return localStorage.getItem('errdayArcadePadSide')==='left'?'left':'right';}catch(e){return 'right';}}
  function padSideUI(el){
   const on=PAD_SIDE_GAMES.includes(state.kind),side=padSide();
   el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');
-  let bar=document.getElementById('arcadePadSide');
-  if(!bar){bar=document.createElement('div');bar.id='arcadePadSide';bar.className='arcade-pad-side';
-   bar.innerHTML='<span>방향키 위치</span><button type="button" data-side="left" aria-label="방향키 왼쪽">◀ 왼쪽</button><button type="button" data-side="right" aria-label="방향키 오른쪽">오른쪽 ▶</button>';
-   bar.addEventListener('pointerdown',e=>e.stopPropagation());
-   bar.addEventListener('click',e=>{const b=e.target.closest('button[data-side]');if(!b)return;try{localStorage.setItem('errdayArcadePadSide',b.dataset.side);}catch(_){}controls();});
-   el.after(bar);}
-  bar.classList.toggle('hidden',!on);
-  for(const b of bar.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.side===side));
+  document.getElementById('arcadePadSide')?.remove();
+  let btn=document.getElementById('arcadePadSideBtn');
+  if(!btn){btn=document.createElement('button');btn.type='button';btn.id='arcadePadSideBtn';btn.className='arcade-close arcade-pad-btn';
+   btn.addEventListener('pointerdown',e=>e.stopPropagation());
+   btn.addEventListener('click',()=>{try{localStorage.setItem('errdayArcadePadSide',padSide()==='left'?'right':'left');}catch(_){}controls();});
+   document.querySelector('.arcade-head-actions').appendChild(btn);}
+  btn.classList.toggle('hidden',!on);
+  btn.textContent='방향키 '+(side==='left'?'◀ 왼쪽':'오른쪽 ▶');
+  btn.setAttribute('aria-label','방향키 위치: 지금 '+(side==='left'?'왼쪽':'오른쪽')+', 누르면 반대쪽으로 바뀜');
  }
  function press(key){if(!running||paused||!state||state.over)return;if(C.isRhythm(state.kind)&&audio?.state!=='running')unlockAudio();input[key]=true;if(hockeyMatch){if(key==='fire')netServe=true;}else C.action(state,key);repeat=.13;}
  function togglePause(){if(hockeyMatch){input={};sys('실시간 대전은 일시정지할 수 없어요');return;}if(!running||state?.over)return;paused=!paused;input={};if(!paused)unlockAudio();setRhythmMusic(!paused);if(paused)cover('PAUSED','잠시 쉬어가세요','계속하기');else{$('arcadeCover').classList.add('hidden');last=performance.now();canvas.focus();}}
@@ -233,17 +249,17 @@
   const pad=e.target.closest('.arcade-touch-pad');
   pointerPad=Boolean(pad);
   pointerBounds=(pad||(tableGame()&&e.target!==canvas?overlay:canvas)).getBoundingClientRect();
-  pointerId=e.pointerId;overlay.setPointerCapture(e.pointerId);pointer(e);
+  pointerId=e.pointerId;overlay.setPointerCapture(e.pointerId);overlay.classList.add('canvas-touching');pointer(e);
  }
  overlay.addEventListener('pointerdown',pointerStart);
  overlay.addEventListener('pointermove',e=>{if(e.pointerId===pointerId&&running&&!paused)pointer(e)});
- for(const name of ['pointerup','pointercancel','lostpointercapture'])overlay.addEventListener(name,e=>{if(e.pointerId!==pointerId)return;pointerId=null;pointerBounds=null;pointerPad=false;input.fire=false;if(state&&state.kind==='bubble'&&e.type==='pointerup'&&running&&!paused&&!state.over)C.action(state,'fire');if(state&&state.kind==='pinball'){input.left=false;input.right=false;input.down=false;}if(state&&state.kind==='fruit')swipeStart=null;swipeStart=null;});
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])overlay.addEventListener(name,e=>{if(e.pointerId!==pointerId)return;pointerId=null;pointerBounds=null;pointerPad=false;input.fire=false;overlay.classList.remove('canvas-touching');if(state&&state.kind==='bubble'&&e.type==='pointerup'&&running&&!paused&&!state.over)C.action(state,'fire');if(state&&state.kind==='pinball'){input.left=false;input.right=false;input.down=false;}if(state&&state.kind==='fruit')swipeStart=null;swipeStart=null;});
  function loop(now){if(!window.ARCADE_PLAYING)return;const dt=Math.min(.04,(now-last)/1000);last=now;
 
   if(running&&!paused&&!state.over&&!hockeyMatch){repeat-=dt;if(state.kind==='blocks'&&repeat<=0){for(const k of ['left','right','down'])if(input[k])C.action(state,k);repeat=input.down?.06:.13;}if(state.kind==='fruit'){const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx||dy){fruitCursor.x=Math.max(.03,Math.min(.97,fruitCursor.x+dx*dt*.9));fruitCursor.y=Math.max(.03,Math.min(.97,fruitCursor.y+dy*dt*.9));(input.swipes=input.swipes||[]).push([fruitCursor.x,fruitCursor.y]);}state.cursor=fruitCursor;}
-   C.update(state,dt,input);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else sound();}if(state.over)finishRound();}
+   C.update(state,dt,input);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else if(state.kind==='mole')moleSound();else sound();}if(state.over)finishRound();}
 
-  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='pinball'?'BALL '+Math.min(3,4-state.ballsLeft)+' / 3'+(state.mult>1?' · x'+state.mult:''):state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'길이 '+state.body.length+' · Lv. '+state.level:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
+  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='pinball'?'BALL '+Math.min(3,4-state.ballsLeft)+' / 3'+(state.mult>1?' · x'+state.mult:''):state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'길이 '+state.body.length+' · Lv. '+state.level:state.kind==='fruit'?'Lv. '+state.level+' / 5 · LIFE '+state.lives:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
   frame=requestAnimationFrame(loop);
  }
  function pumpArrow(lane,x,y,active){
@@ -607,7 +623,6 @@
    }
    const tr=state.trail;
    for(let i=1;i<tr.length;i++){const a=tr[i-1],b=tr[i];ctx.save();ctx.lineCap='round';ctx.shadowColor='#bff6ff';ctx.shadowBlur=16;ctx.strokeStyle=`rgba(230,252,255,${Math.max(0,b.life/.22)})`;ctx.lineWidth=2+8*(i/tr.length);ctx.beginPath();ctx.moveTo(a.x*W,a.y*H);ctx.lineTo(b.x*W,b.y*H);ctx.stroke();ctx.restore();}
-   if(state.cursor&&!tr.length){ctx.strokeStyle='#bff6ff88';ctx.lineWidth=2;ctx.beginPath();ctx.arc(state.cursor.x*W,state.cursor.y*H,12,0,7);ctx.stroke();}
    glowText('FRUIT SLICE',12,24,15,'#ffd9b8','#ff7a2a','left');
    for(let i=0;i<3;i++)text(i<state.lives?'❤':'♡',W-20-i*24,26,20,i<state.lives?'#ff5f7a':'#664455','right');
   }
