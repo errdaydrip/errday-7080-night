@@ -22,7 +22,7 @@ for(const [lv,want] of [[1,1],[2,2],[3,3],[5,3]]){
 {const s=C.create('fruit',3);for(let i=0;i<80/.02;i++){C.update(s,.02,{});s.lives=3;s.over=false;}assert.strictEqual(s.level,5,'fruit caps at level 5');}
 // pinball: launched ball never returns into launch lane
 {let back=0,trials=0;for(let seed=1;seed<=30;seed++){const s=C.create('pinball',seed);for(let i=0;i<Math.floor((.2+seed%10*.1)/.016);i++)C.update(s,.016,{down:true});C.update(s,.016,{});
-  let out=false;for(let i=0;i<900;i++){C.update(s,.016,{left:i%50<8,right:i%50>25&&i%50<33});const b=s.balls[0];if(!b||!b.live)break;if(b.x<.78)out=true;else if(out&&b.x>.8&&b.y>.3){back++;break;}}
+  let out=false;for(let i=0;i<900;i++){C.update(s,.016,{left:i%50<8,right:i%50>25&&i%50<33});const b=s.balls[0];if(!b||!b.live)break;if(b.x<.86)out=true;else if(out&&b.x>.895&&b.y>.3){back++;break;}}
   if(out)trials++;}
  console.log('pinball exited lane',trials,'returned',back);assert(trials>10);assert.strictEqual(back,0,'ball re-entered launch lane');}
 console.log('arcade-err29 OK');

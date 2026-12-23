@@ -3,7 +3,7 @@
  const C=ARCADE_CORE,A=ARCADE,overlay=document.createElement('section');overlay.id='arcadeOverlay';overlay.className='hidden';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','arcadeTitle');
  overlay.innerHTML='<div class="arcade-shell"><header class="arcade-head"><div><div class="arcade-kicker">ERRDAY ARCADE / PLAYER ONE</div><h2 id="arcadeTitle"></h2></div><div class="arcade-head-actions"><button type="button" class="arcade-close" id="arcadePause">일시정지</button><button type="button" class="arcade-close" id="arcadeClose" aria-label="게임 종료">나가기 ✕</button></div></header><div class="arcade-info"><span>점수 <strong id="arcadeScore">0</strong></span><span>내 최고 <strong id="arcadeBest">0</strong></span><span id="arcadeStatus"></span></div><p class="arcade-instructions" id="arcadeHelp"></p><div class="arcade-stage"><canvas id="arcadeCanvas" width="480" height="600" tabindex="0" aria-label="오락실 게임 화면"></canvas><div class="arcade-cover" id="arcadeCover"><h3 id="arcadeCoverTitle">READY?</h3><p id="arcadeCoverText">준비되면 시작하세요</p><button type="button" class="arcade-start" id="arcadeStart">게임 시작</button></div></div><div class="arcade-controls" id="arcadeControls"></div><p class="arcade-footer">무료 플레이 · 게임별 개인 최고 기록으로 순위 집계</p></div>';
  document.body.appendChild(overlay);
- const $=id=>document.getElementById(id),canvas=$('arcadeCanvas'),ctx=canvas.getContext('2d'),W=480,H=600;
+ const $=id=>document.getElementById(id),canvas=$('arcadeCanvas'),ctx=canvas.getContext('2d');let W=480,H=600;
  let lastCue='',state=null,machine=null,gameMeta=null,input={},running=false,paused=false,frame=0,last=0,best=0,saved=false,focusBefore=null,repeat=0,audio=null,rhythmBus=null,lastEvent=0,lastBeat=null,sessionToken=null,startPending=false,openVersion=0;
  let hockeyMode='practice',hockeyMatch=null,hockeyJoining=false,netSeq=0,netSend=0,netServe=false,netTarget={x:.5,y:.82},netFrom=null,netTo=null,netAt=0;
  const pumpArrows=['↙','↖','●','↗','↘'];
@@ -181,7 +181,7 @@
  const PAD_MODES=['left','right','center'],PAD_NAMES={left:'왼쪽',right:'오른쪽',center:'중앙'};
  function padSide(){try{const v=localStorage.getItem('errdayArcadePadSide');return PAD_MODES.includes(v)?v:'right';}catch(e){return 'right';}}
  function padSideUI(el){
-  const on=PAD_SIDE_GAMES.includes(state.kind),side=padSide();
+  const pin=state.kind==='pinball',on=PAD_SIDE_GAMES.includes(state.kind)&&!pin,side=pin?'center':padSide(); // 핀볼은 방향키 위치 선택 없이 항상 중앙
   el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');el.classList.toggle('pad-side-center',on&&side==='center');
   el.classList.toggle('pad-pin',state.kind==='pinball');el.classList.toggle('pin-spread',state.kind==='pinball'&&(!on||side==='center'));
   document.getElementById('arcadePadSide')?.remove();
@@ -220,7 +220,7 @@
  function close(){if(!window.ARCADE_PLAYING)return;if(machine?.game==='hockey')socket.emit('hockeyCancelInvite');if(hockeyMatch)socket.emit('hockeyLeave',{id:hockeyMatch.id});save();hockeyMatch=null;hockeyJoining=false;window.ARCADE_HOCKEY_MATCH=null;openVersion++;startPending=false;cancelAnimationFrame(frame);frame=0;running=false;paused=false;input={};state=null;window.ARCADE_ACTIVE_STATE=null;window.ARCADE_PLAYING=false;overlay.classList.add('hidden');document.body.classList.remove('arcade-playing');scene.play();scene.renderer.setAnimationLoop(scene.render);window.ARCADE_DUCK=1;applyVolume();resetRollerMovement();if(focusBefore?.isConnected)focusBefore.focus();refreshAct(true);}
  function openGame(m,invited=false){
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
-  if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
+  if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';overlay.classList.toggle('pinball-game',pin);W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동하세요',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'화면을 쓸거나 방향 버튼으로 이동 · 황금 먹이는 보너스',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
@@ -600,66 +600,58 @@
    text('천장까지 '+state.shotsLeft,W-12,22,14,'#ffd6ef','right');
   }
   function drawPinball(){
-   const N=C.NEW,t=state.t||0;
+   const N=C.NEW,t=state.t||0,PA=N.PA||2;
    bgGrad('#12061f','#06030f');
-   // 플레이필드 안쪽 경로(벽 곡선 포함)
-   const outline=()=>{ctx.beginPath();ctx.moveTo(.05*W,.8*H);ctx.lineTo(.05*W,.3*H);
-    for(const q of N.PARC_PTS[0])ctx.lineTo(q[0]*W,q[1]*H); /* 위쪽 전체 둥근 아치 */
-    ctx.lineTo(.86*W,.93*H);ctx.lineTo(.715*W,.965*H);ctx.lineTo(.255*W,.965*H);ctx.closePath();};
+   const OUT=N.PARC_PTS[0],IN=N.PARC_PTS[1],LW=N.PLW,RW=N.PRW,LANE=N.PLANE;
+   const outline=()=>{ctx.beginPath();ctx.moveTo(LW*W,.81*H);ctx.lineTo(LW*W,OUT[0][1]*H);
+    for(const q of OUT)ctx.lineTo(q[0]*W,q[1]*H);
+    ctx.lineTo(RW*W,.985*H);ctx.lineTo(.69*W,.985*H);ctx.lineTo(.28*W,.985*H);ctx.closePath();};
    ctx.save();outline();ctx.clip();
-   // 우주 배경: 성운 빛 번짐 + 별
-   const neb=ctx.createRadialGradient(.42*W,.36*H,10,.42*W,.36*H,.5*W);neb.addColorStop(0,'#3a1466cc');neb.addColorStop(.55,'#1a0a3a99');neb.addColorStop(1,'#07030f00');ctx.fillStyle=neb;ctx.fillRect(0,0,W,H);
-   const neb2=ctx.createRadialGradient(.2*W,.62*H,5,.2*W,.62*H,.3*W);neb2.addColorStop(0,'#0e4a6a66');neb2.addColorStop(1,'#0e4a6a00');ctx.fillStyle=neb2;ctx.fillRect(0,0,W,H);
-   for(let i=0;i<70;i++){const x=(i*137.5)%W,y=(i*89.3)%H,tw=.45+.55*Math.abs(Math.sin(t*1.3+i));ctx.globalAlpha=tw*.8;ball(x,y,i%7===0?1.8:1,i%3===0?'#9fe8ff':i%3===1?'#ffd6f4':'#fff6c9');}
+   const neb=ctx.createRadialGradient(.45*W,.3*H,10,.45*W,.3*H,.55*W);neb.addColorStop(0,'#3a1466cc');neb.addColorStop(.55,'#1a0a3a99');neb.addColorStop(1,'#07030f00');ctx.fillStyle=neb;ctx.fillRect(0,0,W,H);
+   const neb2=ctx.createRadialGradient(.2*W,.6*H,5,.2*W,.6*H,.3*W);neb2.addColorStop(0,'#0e4a6a66');neb2.addColorStop(1,'#0e4a6a00');ctx.fillStyle=neb2;ctx.fillRect(0,0,W,H);
+   for(let i=0;i<110;i++){const x=(i*137.5)%W,y=(i*89.3)%H,tw=.45+.55*Math.abs(Math.sin(t*1.3+i));ctx.globalAlpha=tw*.8;ball(x,y,i%7===0?1.8:1,i%3===0?'#9fe8ff':i%3===1?'#ffd6f4':'#fff6c9');}
    ctx.globalAlpha=1;
-   // 배경 행성(고리 달린 행성)과 궤도 타원
-   {const px=.2*W,py=.56*H;ctx.save();ctx.globalAlpha=.55;ctx.translate(px,py);ctx.rotate(-.45);
+   // 배경 행성
+   {const px=.2*W,py=.62*H;ctx.save();ctx.globalAlpha=.5;ctx.translate(px,py);ctx.rotate(-.45);
     ctx.strokeStyle='#7fe6ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,40,12,0,0,7);ctx.stroke();
     const pg=ctx.createRadialGradient(-6,-6,2,0,0,20);pg.addColorStop(0,'#8fd8ff');pg.addColorStop(.6,'#3b5fc4');pg.addColorStop(1,'#151a55');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(0,0,20,0,7);ctx.fill();
     ctx.strokeStyle='#bff4ff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,40,12,0,.05,Math.PI-.05);ctx.stroke();ctx.restore();}
-   ctx.save();ctx.globalAlpha=.28;ctx.strokeStyle='#c9a6ff';ctx.lineWidth=1.5;ctx.setLineDash([6,8]);
-   ctx.beginPath();ctx.ellipse(.45*W,.31*H,.3*W,.2*H,-.2,0,7);ctx.stroke();
-   ctx.beginPath();ctx.ellipse(.45*W,.31*H,.38*W,.27*H,-.2,0,7);ctx.stroke();ctx.restore();
-   // 가운데 아래: 플리퍼 쪽을 향한 네온 화살 무늬
-   ctx.save();ctx.globalAlpha=.5;ctx.lineWidth=2;
-   for(let i=0;i<3;i++){const y=(.6+i*.05)*H;ctx.strokeStyle=['#ff7ad9','#ffe14d','#4be3ff'][i];ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;ctx.beginPath();ctx.moveTo(.38*W,y);ctx.lineTo(.46*W,y+.035*H);ctx.lineTo(.54*W,y);ctx.stroke();}
-   ctx.restore();
-   // 벽을 따라 늘어선 조명 점(반짝임)
-   const lights=[];
-   for(let i=0;i<6;i++)lights.push([.075,.36+i*.07]);
-   // 아치 안쪽을 따라 조명 점(아치 중심 쪽으로 살짝 안쪽)
-   {const A=N.PARC[0];N.PARC_PTS[0].forEach((q,i)=>{if(i%4!==2)return;const dx=A.cx-q[0],dy=A.cy+.18-q[1],d=Math.hypot(dx,dy)||1;lights.push([q[0]+dx/d*.04,q[1]+dy/d*.04]);});}
+   // 조명 점
+   const lights=[];for(let i=0;i<7;i++)lights.push([LW+.025,.3+i*.065]);
+   {const A=N.PARC[0];OUT.forEach((q,i)=>{if(i%4!==2)return;const dx=A.cx-q[0],dy=(A.cy-q[1])*PA,d=Math.hypot(dx,dy)||1;lights.push([q[0]+dx/d*.035,q[1]+dy/d*.035/PA]);});}
    const lc=['#ffe14d','#4be3ff','#ff7ad9','#7dffb0'];
-   lights.forEach((q,i)=>{const on=.45+.55*Math.abs(Math.sin(t*2.2+i*.7)),c=lc[i%4];ctx.save();ctx.globalAlpha=on;ctx.shadowColor=c;ctx.shadowBlur=8*on;ball(q[0]*W,q[1]*H,3.2,c);ctx.restore();ball(q[0]*W,q[1]*H,1.2,'#ffffffcc');});
-   // 옆 레인(발사 통로) 장식: 줄무늬와 위로 흐르는 화살표
+   lights.forEach((q,i)=>{const on=.45+.55*Math.abs(Math.sin(t*2.2+i*.7)),c=lc[i%4];ctx.save();ctx.globalAlpha=on;ctx.shadowColor=c;ctx.shadowBlur=8*on;ball(q[0]*W,q[1]*H,3.2,c);ctx.restore();});
+   // 발사 통로 화살표
    ctx.save();ctx.globalAlpha=.35;ctx.strokeStyle='#4be3ff';ctx.lineWidth=1.5;
-   for(let i=0;i<9;i++){const y=.3+i*.06;ctx.beginPath();ctx.moveTo(.805*W,y*H);ctx.lineTo(.855*W,(y-.025)*H);ctx.stroke();}
+   for(let i=0;i<12;i++){const y=.28+i*.05;ctx.beginPath();ctx.moveTo((LANE+.005)*W,y*H);ctx.lineTo((RW-.005)*W,(y-.015)*H);ctx.stroke();}
    ctx.restore();
-   for(let i=0;i<4;i++){const y=.72-((t*.25+i*.12)%.48);ctx.save();ctx.globalAlpha=.8;ctx.shadowColor='#ffe14d';ctx.shadowBlur=8;text('▲',.83*W,y*H,13,'#ffe9a0');ctx.restore();}
-   // 아래 경사면(슬링) 장식
-   ctx.save();ctx.lineCap='round';ctx.shadowBlur=8;
-   for(const [x1,y1,x2,y2,c] of [[.075,.815,.235,.888,'#4be3ff'],[.775,.815,.735,.888,'#4be3ff']]){ctx.strokeStyle=c;ctx.shadowColor=c;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x1*W,y1*H);ctx.lineTo(x2*W,y2*H);ctx.stroke();}
+   for(let i=0;i<5;i++){const y=.8-((t*.25+i*.12)%.55);ctx.save();ctx.globalAlpha=.8;ctx.shadowColor='#ffe14d';ctx.shadowBlur=8;text('▲',(LANE+RW)/2*W,y*H,13,'#ffe9a0');ctx.restore();}
+   // 가운데 아래 화살 무늬
+   ctx.save();ctx.globalAlpha=.5;ctx.lineWidth=2;
+   for(let i=0;i<3;i++){const y=(.77+i*.025)*H;ctx.strokeStyle=['#ff7ad9','#ffe14d','#4be3ff'][i];ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=6;ctx.beginPath();ctx.moveTo(.40*W,y);ctx.lineTo(.475*W,y+.018*H);ctx.lineTo(.55*W,y);ctx.stroke();}
    ctx.restore();
-   // 플리퍼 주변: 작은 별 장식
-   for(const [x,y] of [[.12,.86],[.15,.9],[.8,.76]]){ctx.save();ctx.globalAlpha=.7;ctx.shadowColor='#ffe14d';ctx.shadowBlur=6;text('✦',x*W,y*H,12,'#fff1b0');ctx.restore();}
-   // 진공관: 바깥 아치와 안쪽 관 벽 사이를 유리관처럼 칠하고, 왼쪽 출구를 표시
-   if(N.PARC_PTS[1]){const IN=N.PARC_PTS[1],OUT=N.PARC_PTS[0];
-    ctx.save();ctx.beginPath();OUT.forEach((q,i)=>i?ctx.lineTo(q[0]*W,q[1]*H):ctx.moveTo(q[0]*W,q[1]*H));
-    ctx.lineTo(.8*W,.3*H);for(let i=IN.length-1;i>=0;i--)ctx.lineTo(IN[i][0]*W,IN[i][1]*H);ctx.closePath();
-    const tg=ctx.createLinearGradient(0,.08*H,0,.32*H);tg.addColorStop(0,'#7ef0ff55');tg.addColorStop(.55,'#4be3ff22');tg.addColorStop(1,'#b48cff33');
+   // 진공관
+   {ctx.save();ctx.beginPath();OUT.forEach((q,i)=>i?ctx.lineTo(q[0]*W,q[1]*H):ctx.moveTo(q[0]*W,q[1]*H));
+    ctx.lineTo(LANE*W,IN[IN.length-1][1]*H);for(let i=IN.length-1;i>=0;i--)ctx.lineTo(IN[i][0]*W,IN[i][1]*H);ctx.closePath();
+    const tg=ctx.createLinearGradient(0,.0*H,0,.25*H);tg.addColorStop(0,'#7ef0ff55');tg.addColorStop(.55,'#4be3ff22');tg.addColorStop(1,'#b48cff33');
     ctx.fillStyle=tg;ctx.fill();
-    ctx.strokeStyle='#d8fbffaa';ctx.lineWidth=1.5;ctx.beginPath();
-    OUT.forEach((q,i)=>{if(i%2)return;});ctx.stroke();
     const ex=IN[0];ctx.shadowColor='#ffe14d';ctx.shadowBlur=10;ctx.strokeStyle='#ffe14d';ctx.lineWidth=2.5;
-    ctx.beginPath();ctx.moveTo(ex[0]*W,ex[1]*H);ctx.lineTo((ex[0]-.02)*W,(ex[1]+.045)*H);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(ex[0]*W,ex[1]*H);ctx.lineTo((ex[0]-.02)*W,(ex[1]+.025)*H);ctx.stroke();
     ctx.restore();}
    ctx.restore();
-   // 벽: 바깥 테두리 + 네온 선
+   // 벽
    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
    const walls=()=>{ctx.beginPath();for(const q of N.PSEG){ctx.moveTo(q[0]*W,q[1]*H);ctx.lineTo(q[2]*W,q[3]*H);}};
    for(const [w,col,blur] of [[13,'#2a1240',0],[9,'#5a1d6e',18],[4,'#ff7ad9',14],[1.6,'#ffe3f7',0]]){walls();ctx.strokeStyle=col;ctx.lineWidth=w;ctx.shadowColor='#ff7ad9';ctx.shadowBlur=blur;ctx.stroke();}
    ctx.restore();
-   // 범퍼: 받침 테두리, 빛, 고리, 가운데 캡
+   // 슬링샷
+   N.PSLING.forEach((T,j)=>{const f=(state.sflash||[])[j]||0;ctx.save();ctx.beginPath();T.forEach((p,i)=>i?ctx.lineTo(p[0]*W,p[1]*H):ctx.moveTo(p[0]*W,p[1]*H));ctx.closePath();
+    ctx.fillStyle=f>0?'#d8ffe8':'#123a3a';ctx.fill();ctx.shadowColor='#7dffb0';ctx.shadowBlur=10+f*18;ctx.strokeStyle=f>0?'#ffffff':'#7dffb0';ctx.lineWidth=3;ctx.stroke();ctx.restore();});
+   // 드롭 타깃
+   N.PTARGET.forEach((T,i)=>{const q=T.s,f=(state.tflash||[])[i]||0;ctx.save();ctx.lineCap='round';ctx.shadowColor='#4be3ff';ctx.shadowBlur=10+f*16;ctx.strokeStyle=f>0?'#ffffff':'#4be3ff';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(q[0]*W,q[1]*H);ctx.lineTo(q[2]*W,q[3]*H);ctx.stroke();ctx.strokeStyle='#0b2a44';ctx.lineWidth=3;ctx.stroke();ctx.restore();});
+   // 작은 원형 포스트
+   for(const q of N.PPOSTS){const x=q.x*W,y=q.y*H,r=q.r*W;ctx.save();ctx.shadowColor='#ffe14d';ctx.shadowBlur=10;ctx.fillStyle='#5a3a00';ctx.beginPath();ctx.arc(x,y,r+3,0,7);ctx.fill();ctx.fillStyle='#ffd24d';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();ball(x-r*.3,y-r*.3,r*.35,'#fff8d0');}
+   // 범퍼
    N.PBUMP.forEach((q,i)=>{const f=state.bumpFlash[i],x=q.x*W,y=q.y*H,r=q.r*W;
     ctx.save();ctx.globalAlpha=.9;ctx.strokeStyle='#ffffff55';ctx.lineWidth=2;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(x,y,r+7,0,7);ctx.stroke();ctx.restore();
     ctx.save();ctx.shadowColor=f>0?'#fff27a':'#ff7ad9';ctx.shadowBlur=14+f*22;
@@ -667,20 +659,18 @@
     const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);g.addColorStop(0,f>0?'#ffffff':'#ffd1f1');g.addColorStop(.5,f>0?'#ffe66b':'#ff5fcf');g.addColorStop(1,'#6d1a78');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();
     ctx.strokeStyle=f>0?'#ffffff':'#4be3ffcc';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,r*.72,0,7);ctx.stroke();
-    ctx.strokeStyle='#ffffffaa';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,r*.45,0,7);ctx.stroke();
-    ball(x,y,r*.2,f>0?'#ffffff':'#fff6c9');
-    for(let k=0;k<6;k++){const a=k*Math.PI/3+t*.4;ball(x+Math.cos(a)*(r+7),y+Math.sin(a)*(r+7),1.6,'#ffe9a0cc');}});
-   // 작은 막대(옛 하늘색 동그라미): 같은 쪽 플리퍼와 같이 움직임
-   for(const side of ['l','r']){const S=N.postSeg(side,state.flip[side]);ctx.save();ctx.lineCap='round';ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ctx.strokeStyle='#1d6f8a';ctx.lineWidth=12;ctx.beginPath();ctx.moveTo(S[0]*W,S[1]*H);ctx.lineTo(S[2]*W,S[3]*H);ctx.stroke();ctx.strokeStyle='#8ff2ff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#e8fdff';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
-   for(const side of ['l','r']){const F=N.FL[side],a=N.flipAngle(side,state.flip[side]);
-    ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#7a4a00';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo((F.px+Math.cos(a)*F.len)*W,(F.py+Math.sin(a)*F.len)*H);ctx.stroke();ctx.strokeStyle='#ffcf3d';ctx.lineWidth=14;ctx.stroke();
+    ball(x,y,r*.2,f>0?'#ffffff':'#fff6c9');});
+   // 긴 하늘색 막대: 같은 쪽 플리퍼와 같이 움직임
+   for(const side of ['l','r']){const S=N.postSeg(side,state.flip[side]);ctx.save();ctx.lineCap='round';ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ctx.strokeStyle='#1d6f8a';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(S[0]*W,S[1]*H);ctx.lineTo(S[2]*W,S[3]*H);ctx.stroke();ctx.strokeStyle='#8ff2ff';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='#e8fdff';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
+   for(const side of ['l','r']){const F=N.FL[side],T=N.flipTip(side,state.flip[side]);
+    ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#7a4a00';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo(T[0]*W,T[1]*H);ctx.stroke();ctx.strokeStyle='#ffcf3d';ctx.lineWidth=14;ctx.stroke();
     ctx.strokeStyle='#fff6cf';ctx.lineWidth=4;ctx.stroke();ctx.restore();ball(F.px*W,F.py*H,8,'#ff9a1f');ball(F.px*W,F.py*H,3.5,'#fff6cf');}
    for(const b of state.balls){const x=b.x*W,y=b.y*H;if(b.live)for(let i=3;i>=1;i--)ball((b.x-b.vx*i*.012)*W,(b.y-b.vy*i*.012)*H,8-i*1.5,'#ffffff33');
     const g=ctx.createRadialGradient(x-3,y-4,1,x,y,10);g.addColorStop(0,'#ffffff');g.addColorStop(.6,'#c9d6ff');g.addColorStop(1,'#5d6aa8');ctx.save();ctx.shadowColor='#bcd0ff';ctx.shadowBlur=12;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,9.5,0,7);ctx.fill();ctx.restore();}
-   if(state.balls.some(b=>!b.live)){box(.875*W,.86*H,.045*W,.1*H,'#2a1240',4);box(.88*W,(.955-state.charge*.09)*H,.035*W,(.012+state.charge*.09)*H,'#ff7ad9',3);text('꾹',.9*W,.985*H,12,'#ffd6f4');}
-   glowText('NEON PINBALL',.1*W,.2*H,16,'#ffd6f4','#ff7ad9','left');
-   for(let i=0;i<state.ballsLeft;i++)ball(.12*W+i*20,.24*H,6,'#dfe6ff');
-   if(state.mult>1)glowText('x'+state.mult,.46*W,.56*H,28,'#ffe14d','#ff9a1f');
+   if(state.balls.some(b=>!b.live)){box((LANE+.012)*W,.86*H,.045*W,.07*H,'#2a1240',4);box((LANE+.017)*W,(.928-state.charge*.062)*H,.035*W,(.008+state.charge*.062)*H,'#ff7ad9',3);}
+   glowText('NEON PINBALL',(LW+.03)*W,.30*H,16,'#ffd6f4','#ff7ad9','left');
+   for(let i=0;i<state.ballsLeft;i++)ball((LW+.045)*W+i*20,.325*H,6,'#dfe6ff');
+   if(state.mult>1)glowText('x'+state.mult,.47*W,.66*H,28,'#ffe14d','#ff9a1f');
   }
   function drawSnake(){
    const N=C.NEW,n=N.SN,cell=W/n,oy=(H-W)/2+20;

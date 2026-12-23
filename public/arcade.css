@@ -110,3 +110,15 @@
 .arcade-controls.pad-cross.pad-side-left,.arcade-controls.pad-cross.pad-side-right{min-height:104px}
 }
 @media(max-width:365px) and (orientation:portrait){.arcade-controls.pad-pin.pad-side-left,.arcade-controls.pad-pin.pad-side-right{min-height:88px}}
+
+/* 네온 핀볼: 세로로 긴 화면(1:2). 설명·바닥글·머리 문구를 빼고 게임판을 세로로 최대한 길게 */
+#arcadeOverlay.pinball-game{grid-template-rows:minmax(0,1fr)}
+#arcadeOverlay.pinball-game .arcade-shell{height:100%;max-height:100%}
+#arcadeOverlay.pinball-game .arcade-kicker,#arcadeOverlay.pinball-game .arcade-instructions,#arcadeOverlay.pinball-game .arcade-footer{display:none}
+#arcadeOverlay.pinball-game .arcade-head h2{margin:0;font-size:18px}
+#arcadeOverlay.pinball-game .arcade-info{margin:4px 0 6px}
+#arcadeOverlay.pinball-game .arcade-stage{flex:1 1 auto;min-height:0;align-items:center}
+#arcadeOverlay.pinball-game .arcade-stage{overflow:hidden}
+#arcadeOverlay.pinball-game #arcadeCanvas{height:100%;width:auto;align-self:center;flex:0 1 auto;max-width:100%;max-height:100%;aspect-ratio:1/2;object-fit:contain}
+#arcadeOverlay.pinball-game .arcade-controls{margin-top:8px}
+@media(orientation:landscape) and (max-height:550px){#arcadeOverlay.pinball-game .arcade-shell{display:flex}#arcadeOverlay.pinball-game #arcadeCanvas{height:100%}}
