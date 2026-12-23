@@ -12,10 +12,16 @@
   rhythm:{name:'비트 스테이션',subtitle:'4 KEY RHYTHM',colour:'#ed8bff',controls:'D F J K 또는 방향키 · 노트가 판정선에 닿을 때 누르세요'},
   ddr:{name:'댄스 스테이지',subtitle:'DDR 스타일',colour:'#73f4ed',controls:'← ↓ ↑ → 또는 터치 발판 · 박자에 맞춰 누르세요'},
   pump:{name:'펌프',subtitle:'PUMP · 5 STEP',colour:'#ffca70',controls:'↙ ↖ ● ↗ ↘ · 하단 판정선을 터치하거나 Z Q S E C 키로 플레이'},
+  pacman:{name:'팩맨 미로',subtitle:'PAC MAZE',colour:'#ffe14d',controls:'방향키로 이동 · 점을 먹고 유령을 피하세요 · 파워 알약을 먹으면 유령을 잡을 수 있어요'},
+  bubble:{name:'버블 슈터',subtitle:'BUBBLE POP',colour:'#7dffb0',controls:'← → 조준 · Space 발사 · 화면을 터치하면 그쪽으로 발사 · 같은 색 3개 이상 맞추면 터져요'},
+  pinball:{name:'네온 핀볼',subtitle:'NEON PINBALL',colour:'#ff7ad9',controls:'← → 플리퍼 · ↓ 꾹 눌렀다 떼면 발사 · 화면 왼쪽/오른쪽 터치로 플리퍼 · 공 3개'},
+  snake:{name:'뱀 게임',subtitle:'NEON SNAKE',colour:'#9bff5a',controls:'방향키로 이동 · 화면을 쓸면 그 방향으로 회전 · 먹이를 먹으면 길어지고 빨라져요 · 황금 먹이는 보너스'},
+  fruit:{name:'과일 베기',subtitle:'FRUIT SLICE',colour:'#ff9a4d',controls:'마우스를 끌거나 손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요'},
   pingpong:{name:'탁구',subtitle:'VS COMPUTER · 7점 승부',colour:'#7bafff',controls:'마우스·터치로 라켓을 움직여 바운드한 공을 치세요'},
   hockey:{name:'에어하키',subtitle:'VS COMPUTER · 7점 승부',colour:'#ff75c9',controls:'마우스·터치로 패들을 드래그하세요'}
  };
- const machines=[];for(const [side,x,yaw] of [[-1,T.x0+.75,Math.PI/2],[1,T.x1-.75,-Math.PI/2]])Object.keys(GAMES).slice(0,8).forEach((game,i)=>machines.push({id:`AC-${side<0?'L':'R'}${i}`,game,x,z:33+i*1.65,yaw,spot:{x:x-side*1.65,z:33+i*1.65},box:{x0:x-.65,x1:x+.65,z0:32.25+i*1.65,z1:33.75+i*1.65}}));
+ const SIDE_GAMES={'-1':['blocks','shooter','breaker','racer','mole','rhythm','ddr','pump'],'1':['pacman','snake','bubble','fruit','pinball','rhythm','ddr','pump'] /* 오른쪽 줄 8대. 뒤 3대(rhythm,ddr,pump)는 새 게임 3개가 정해지면 여기만 바꾸면 됨 */};
+ const machines=[];for(const [side,x,yaw] of [[-1,T.x0+.75,Math.PI/2],[1,T.x1-.75,-Math.PI/2]])SIDE_GAMES[side].forEach((game,i)=>machines.push({id:`AC-${side<0?'L':'R'}${i}`,game,x,z:33+i*1.65,yaw,spot:{x:x-side*1.65,z:33+i*1.65},box:{x0:x-.65,x1:x+.65,z0:32.25+i*1.65,z1:33.75+i*1.65}}));
  machines.push({id:'AC-PING',game:'pingpong',x:-10,z:51.4,yaw:0,spot:{x:-10,z:48.7},box:{x0:-11.5,x1:-8.5,z0:49.6,z1:53.2}},
  {id:'AC-HOCKEY',game:'hockey',x:-5.2,z:51.4,yaw:0,spot:{x:-5.2,z:48.7},box:{x0:-6.7,x1:-3.7,z0:49.6,z1:53.2}});
  const inside=(x,z)=>x>T.x0&&x<T.x1&&z>T.z0&&z<T.z1;

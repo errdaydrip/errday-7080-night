@@ -2,6 +2,7 @@
 (function(root){
  const H=typeof module!=='undefined'?require('./air-hockey'):root.AIR_HOCKEY;
  const TT=typeof module!=='undefined'?require('./table-tennis'):root.TABLE_TENNIS;
+ const NEW=typeof module!=='undefined'?require('./arcade-new'):root.ARCADE_NEW;
  const FIRST_BEAT=2, MAX_LEVEL=5;
  const TRACKS=[
   {name:'네온 시티', melody:[60,64,67,72,69,67,64,62], wave:'triangle'},
@@ -58,6 +59,7 @@
    s.duration=FIRST_BEAT+count*s.beat;
   }
   else if(kind==='pingpong'){s.x=.5;s.y=.86;s.ai=.5;s.aiY=.14;s.opponent=0;s.ball={x:.5,y:.5,vx:0,vy:0};s.serve=true;}
+  else if(NEW.isNew(kind))NEW.init(s);
   else throw Error('Unknown arcade game');
   return s;
  }
@@ -65,7 +67,7 @@
  function spawn(s){const k=s.next===null?piece(s):s.next;s.next=piece(s);s.shape=SHAPES[k].map(r=>r.slice());s.colour=k+1;s.px=Math.floor((10-s.shape[0].length)/2);s.py=0;s.fall=0;if(collide(s,s.shape,s.px,s.py))s.over=true;}
  function collide(s,p,x,y){return p.some((r,j)=>r.some((v,i)=>v&&(x+i<0||x+i>=10||y+j>=20||(y+j>=0&&s.grid[y+j][x+i]))));}
  function lock(s){s.shape.forEach((r,j)=>r.forEach((v,i)=>{if(v&&s.py+j>=0)s.grid[s.py+j][s.px+i]=s.colour;}));let lines=0;for(let y=19;y>=0;y--)if(s.grid[y].every(Boolean)){s.grid.splice(y,1);s.grid.unshift(Array(10).fill(0));lines++;y++;}s.lines+=lines;s.score+=[0,100,300,500,800][lines]||0;if(lines)s.event++;spawn(s);}
- function action(s,key){if(s.over||s.kind==='pingpong')return;if(s.kind==='hockey'){if(key==='fire')H.serve(s,0);return;}
+ function action(s,key){if(s.over||s.kind==='pingpong')return;if(NEW.isNew(s.kind)){NEW.action(s,key);return;}if(s.kind==='hockey'){if(key==='fire')H.serve(s,0);return;}
   if(isRhythm(s.kind)&&/^lane[0-4]$/.test(key)&&+key.slice(4)<s.lanes){const lane=+key.slice(4),note=s.notes.find(n=>!n.judged&&n.lane===lane&&Math.abs(n.at-s.t)<s.window);if(note){const perfect=Math.abs(note.at-s.t)<s.window*.44;note.judged=true;note.hit=true;s.flashLane=lane;s.flashUntil=s.t+.16;s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);s.score+=perfect?300:150;s.health=Math.min(100,s.health+2);s.judgement=perfect?'PERFECT':'GOOD';s.event++;}else{s.combo=0;s.health=Math.max(0,s.health-3);s.judgement='EARLY / LATE';s.event++;}return;}
   if(s.kind==='blocks'){
    if(key==='left'||key==='right'){const x=s.px+(key==='left'?-1:1);if(!collide(s,s.shape,x,s.py))s.px=x;}
@@ -130,7 +132,7 @@
   if(s.bricks.every(q=>!q.alive)){s.won=true;s.over=true;}
  }
  function point(s,player){if(player){s.score++;s.event++;}else{s.opponent++;s.hit=.5;}s.serve=true;s.ball={x:.5,y:.5,vx:0,vy:0};if(s.score>=7||s.opponent>=7){s.over=true;s.won=s.score>=7;}}
- function update(s,dt,input={}){if(s.over)return;if(s.kind==='pingpong'){TT.update(s,dt,input);return;}if(s.kind==='hockey'){const p=s.paddles[0],speed=input.fire?2.4:1.2,target={x:input.pointerX??p.x+(input.axisX??((input.right?1:0)-(input.left?1:0)))*dt*speed,y:input.pointerY??p.y+(input.axisY??((input.down?1:0)-(input.up?1:0)))*dt*speed/H.K.aspect};if(s.serve&&s.serveSide===1&&s.serveTime>.7)H.serve(s,1);H.update(s,dt,[target,H.ai(s,dt)]);return;}s.t+=dt;s.cool=Math.max(0,s.cool-dt);s.hit=Math.max(0,s.hit-dt);const dir=(input.right?1:0)-(input.left?1:0);
+ function update(s,dt,input={}){if(s.over)return;if(s.kind==='pingpong'){TT.update(s,dt,input);return;}if(NEW.isNew(s.kind)){NEW.update(s,dt,input);return;}if(s.kind==='hockey'){const p=s.paddles[0],speed=input.fire?2.4:1.2,target={x:input.pointerX??p.x+(input.axisX??((input.right?1:0)-(input.left?1:0)))*dt*speed,y:input.pointerY??p.y+(input.axisY??((input.down?1:0)-(input.up?1:0)))*dt*speed/H.K.aspect};if(s.serve&&s.serveSide===1&&s.serveTime>.7)H.serve(s,1);H.update(s,dt,[target,H.ai(s,dt)]);return;}s.t+=dt;s.cool=Math.max(0,s.cool-dt);s.hit=Math.max(0,s.hit-dt);const dir=(input.right?1:0)-(input.left?1:0);
   if(s.kind==='blocks'){s.fall+=dt;if(s.fall>=Math.max(.1,.72-s.lines*.015)){action(s,'down');s.fall=0;}return;}
   if(s.kind==='shooter'){
    s.x=clamp(input.pointerX??s.x+dir*dt*.75,.05,.95);if(input.fire&&s.cool<=0){s.bullets.push({x:s.x,y:.85});s.cool=.18;}
@@ -191,5 +193,5 @@
    if(b.y<0||b.y>1)point(s,b.y<0);
   }
  }
- const api={create,action,update,collide,SHAPES,isRhythm,hasStages,TRACKS,MAX_LEVEL,FIRST_BEAT};if(typeof module!=='undefined')module.exports=api;else root.ARCADE_CORE=api;
+ const api={NEW,create,action,update,collide,SHAPES,isRhythm,hasStages,TRACKS,MAX_LEVEL,FIRST_BEAT};if(typeof module!=='undefined')module.exports=api;else root.ARCADE_CORE=api;
 })(typeof window!=='undefined'?window:this);
