@@ -142,11 +142,11 @@
 
  // ---------- PINBALL ----------
  const PR=.017;
- const PBUMP=[{x:.3,y:.25,r:.058},{x:.62,y:.22,r:.058},{x:.46,y:.4,r:.062}];
+ const PBUMP=[{x:.3,y:.25,r:.058},{x:.62,y:.22,r:.058},{x:.46,y:.4,r:.062},{x:.52,y:.82,r:.036}]; /* 4번째: 플리퍼 사이 중앙 위 작은 범퍼(세게 발사한 공이 가운데로 바로 빠지는 것 방지) */
  const PSEG=[[.05,.3,.05,.8],[.05,.3,.16,.1],[.16,.1,.74,.1],[.74,.1,.86,.2],[.86,.2,.86,.93],[.05,.8,.25,.9],[.8,.8,.72,.9],[.8,.3,.8,.86]];
  const PPOST=[{x:.17,y:.7,r:.022},{x:.75,y:.7,r:.022}];
  function pinLoad(s){s.balls=[{x:.83,y:.84,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
- function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=[0,0,0];s.multiDone=0;pinLoad(s);}
+ function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;pinLoad(s);}
  const FL={l:{px:.25,py:.9,len:.16},r:{px:.72,py:.9,len:.16}};
  function flipAngle(side,a){return side==='l'?.5-a*.98:Math.PI-.5+a*.98;}
  function segHit(b,x1,y1,x2,y2,rad,rest,kick){
@@ -161,7 +161,7 @@
  function updatePin(s,dt,input){
   const f=s.flip;f.lprev=f.l;f.rprev=f.r;
   f.l=clamp(f.l+(input.left?dt*14:-dt*12),0,1);f.r=clamp(f.r+(input.right?dt*14:-dt*12),0,1);
-  for(let i=0;i<3;i++)s.bumpFlash[i]=Math.max(0,s.bumpFlash[i]-dt*4);
+  for(let i=0;i<PBUMP.length;i++)s.bumpFlash[i]=Math.max(0,s.bumpFlash[i]-dt*4);
   if(s.comboT>0){s.comboT-=dt;if(s.comboT<=0){s.comboHits=0;s.mult=1;}}
   const held=s.balls.find(b=>!b.live);
   if(held){if(input.down||input.fire){s.charging=true;s.charge=Math.min(1,s.charge+dt*.9);}else if(s.charging){held.live=true;held.vy=-(1.25+s.charge*1.25);held.vx=0;s.charging=false;s.charge=0;s.cue='launch';s.event++;}}
