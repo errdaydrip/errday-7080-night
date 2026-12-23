@@ -665,9 +665,10 @@
    for(const side of ['l','r']){const F=N.FL[side],T=N.flipTip(side,state.flip[side]);
     ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#7a4a00';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo(T[0]*W,T[1]*H);ctx.stroke();ctx.strokeStyle='#ffcf3d';ctx.lineWidth=14;ctx.stroke();
     ctx.strokeStyle='#fff6cf';ctx.lineWidth=4;ctx.stroke();ctx.restore();ball(F.px*W,F.py*H,8,'#ff9a1f');ball(F.px*W,F.py*H,3.5,'#fff6cf');}
-   for(const b of state.balls){const x=b.x*W,y=b.y*H;if(b.live)for(let i=3;i>=1;i--)ball((b.x-b.vx*i*.012)*W,(b.y-b.vy*i*.012)*H,8-i*1.5,'#ffffff33');
-    const g=ctx.createRadialGradient(x-3,y-4,1,x,y,10);g.addColorStop(0,'#ffffff');g.addColorStop(.6,'#c9d6ff');g.addColorStop(1,'#5d6aa8');ctx.save();ctx.shadowColor='#bcd0ff';ctx.shadowBlur=12;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,9.5,0,7);ctx.fill();ctx.restore();}
    if(state.balls.some(b=>!b.live)){box((LANE+.012)*W,.86*H,.045*W,.07*H,'#2a1240',4);box((LANE+.017)*W,(.928-state.charge*.062)*H,.035*W,(.008+state.charge*.062)*H,'#ff7ad9',3);}
+   const BR=9.5*(N.PR||.017)/.017; // 그림 반지름을 충돌 반지름에 맞춤
+   for(const b of state.balls){const x=b.x*W,y=b.y*H,br=BR/9.5;if(b.live)for(let i=3;i>=1;i--)ball((b.x-b.vx*i*.012)*W,(b.y-b.vy*i*.012)*H,(8-i*1.5)*br,'#ffffff33');
+    const g=ctx.createRadialGradient(x-3*br,y-4*br,br,x,y,10*br);g.addColorStop(0,'#ffffff');g.addColorStop(.6,'#c9d6ff');g.addColorStop(1,'#5d6aa8');ctx.save();ctx.shadowColor='#bcd0ff';ctx.shadowBlur=12;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,BR,0,7);ctx.fill();ctx.restore();}
    glowText('NEON PINBALL',(LW+.03)*W,.30*H,16,'#ffd6f4','#ff7ad9','left');
    for(let i=0;i<state.ballsLeft;i++)ball((LW+.045)*W+i*20,.325*H,6,'#dfe6ff');
    if(state.mult>1)glowText('x'+state.mult,.47*W,.66*H,28,'#ffe14d','#ff9a1f');
