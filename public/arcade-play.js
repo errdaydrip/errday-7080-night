@@ -604,9 +604,7 @@
    bgGrad('#12061f','#06030f');
    // 플레이필드 안쪽 경로(벽 곡선 포함)
    const outline=()=>{ctx.beginPath();ctx.moveTo(.05*W,.8*H);ctx.lineTo(.05*W,.3*H);
-    for(const q of N.PARC_PTS[0])ctx.lineTo(q[0]*W,q[1]*H);
-    ctx.lineTo(.74*W,.1*H);
-    for(const q of N.PARC_PTS[1])ctx.lineTo(q[0]*W,q[1]*H);
+    for(const q of N.PARC_PTS[0])ctx.lineTo(q[0]*W,q[1]*H); /* 위쪽 전체 둥근 아치 */
     ctx.lineTo(.86*W,.93*H);ctx.lineTo(.715*W,.965*H);ctx.lineTo(.255*W,.965*H);ctx.closePath();};
    ctx.save();outline();ctx.clip();
    // 우주 배경: 성운 빛 번짐 + 별
@@ -629,9 +627,8 @@
    // 벽을 따라 늘어선 조명 점(반짝임)
    const lights=[];
    for(let i=0;i<6;i++)lights.push([.075,.36+i*.07]);
-   for(const q of N.PARC_PTS[0].filter((_,i)=>i%4===2))lights.push([q[0]+.028,q[1]+.03]);
-   for(let i=0;i<6;i++)lights.push([.22+i*.1,.128]);
-   for(const q of N.PARC_PTS[1].filter((_,i)=>i%4===2))lights.push([q[0]-.026,q[1]+.03]);
+   // 아치 안쪽을 따라 조명 점(아치 중심 쪽으로 살짝 안쪽)
+   {const A=N.PARC[0];N.PARC_PTS[0].forEach((q,i)=>{if(i%4!==2)return;const dx=A.cx-q[0],dy=A.cy+.18-q[1],d=Math.hypot(dx,dy)||1;lights.push([q[0]+dx/d*.04,q[1]+dy/d*.04]);});}
    const lc=['#ffe14d','#4be3ff','#ff7ad9','#7dffb0'];
    lights.forEach((q,i)=>{const on=.45+.55*Math.abs(Math.sin(t*2.2+i*.7)),c=lc[i%4];ctx.save();ctx.globalAlpha=on;ctx.shadowColor=c;ctx.shadowBlur=8*on;ball(q[0]*W,q[1]*H,3.2,c);ctx.restore();ball(q[0]*W,q[1]*H,1.2,'#ffffffcc');});
    // 옆 레인(발사 통로) 장식: 줄무늬와 위로 흐르는 화살표
@@ -645,6 +642,17 @@
    ctx.restore();
    // 플리퍼 주변: 작은 별 장식
    for(const [x,y] of [[.12,.86],[.15,.9],[.8,.76]]){ctx.save();ctx.globalAlpha=.7;ctx.shadowColor='#ffe14d';ctx.shadowBlur=6;text('✦',x*W,y*H,12,'#fff1b0');ctx.restore();}
+   // 진공관: 바깥 아치와 안쪽 관 벽 사이를 유리관처럼 칠하고, 왼쪽 출구를 표시
+   if(N.PARC_PTS[1]){const IN=N.PARC_PTS[1],OUT=N.PARC_PTS[0];
+    ctx.save();ctx.beginPath();OUT.forEach((q,i)=>i?ctx.lineTo(q[0]*W,q[1]*H):ctx.moveTo(q[0]*W,q[1]*H));
+    ctx.lineTo(.8*W,.3*H);for(let i=IN.length-1;i>=0;i--)ctx.lineTo(IN[i][0]*W,IN[i][1]*H);ctx.closePath();
+    const tg=ctx.createLinearGradient(0,.08*H,0,.32*H);tg.addColorStop(0,'#7ef0ff55');tg.addColorStop(.55,'#4be3ff22');tg.addColorStop(1,'#b48cff33');
+    ctx.fillStyle=tg;ctx.fill();
+    ctx.strokeStyle='#d8fbffaa';ctx.lineWidth=1.5;ctx.beginPath();
+    OUT.forEach((q,i)=>{if(i%2)return;});ctx.stroke();
+    const ex=IN[0];ctx.shadowColor='#ffe14d';ctx.shadowBlur=10;ctx.strokeStyle='#ffe14d';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(ex[0]*W,ex[1]*H);ctx.lineTo((ex[0]-.02)*W,(ex[1]+.045)*H);ctx.stroke();
+    ctx.restore();}
    ctx.restore();
    // 벽: 바깥 테두리 + 네온 선
    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
