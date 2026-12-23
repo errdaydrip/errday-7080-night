@@ -159,7 +159,7 @@
  const PGN=PGD[1]>0?[PGD[1],-PGD[0]]:[-PGD[1],PGD[0]]; // 바깥(아래쪽) 방향
  const vy_=v=>v/PA; // 세로 단위(가로 폭 기준) → y
  // 범퍼: 위쪽 3개 무리 + 가운데 2개
- const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.84),r:.056},{x:.25,y:vy_(1.04),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
+ const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.84),r:.056},{x:.17,y:vy_(1.10),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
  // 작은 원형 포스트(튕김)
  const PPOSTS=[{x:.17,y:vy_(.86),r:.018},{x:.79,y:vy_(.84),r:.018},{x:.47,y:vy_(1.12),r:.02}];
  // 고정 벽
@@ -189,7 +189,8 @@
  const FL={l:{px:.27,py:vy_(1.80),len:.16},r:{px:.70,py:vy_(1.80),len:.16}};
  // 하늘색 작은 막대(옛 동그라미) → 길게: 같은 쪽 플리퍼 버튼을 누르면 같이 회전
  const POST_LEN=.15;
- function postSeg(side,a){const q=PPOST[side==='l'?0:1],ang=flipAngle(side,a),dx=Math.cos(ang)*POST_LEN/2,dv=Math.sin(ang)*POST_LEN/2;return [q.x-dx,q.y-dv/PA,q.x+dx,q.y+dv/PA];}
+ // 바깥쪽(벽 쪽) 끝을 축으로 회전: 쉴 때는 플리퍼처럼 아래로 기울고, 누르면 플리퍼처럼 끝까지 올라감(가운데 축이면 끝이 절반만 움직임)
+ function postSeg(side,a){const q=PPOST[side==='l'?0:1],ang=flipAngle(side,a),px=q.x-Math.cos(flipAngle(side,0))*POST_LEN/2,pv=q.y*PA-Math.sin(flipAngle(side,0))*POST_LEN/2;return [px,pv/PA,px+Math.cos(ang)*POST_LEN,pv/PA+Math.sin(ang)*POST_LEN/PA];}
  function flipTip(side,a){const F=FL[side],ang=flipAngle(side,a);return [F.px+Math.cos(ang)*F.len,F.py+Math.sin(ang)*F.len/PA];}
  function flipAngle(side,a){return side==='l'?.5-a*.98:Math.PI-.5+a*.98;}
  // 선분 충돌(화면 비율 반영). 반환: 충돌 여부
@@ -232,8 +233,6 @@
     if(b.tubeOut){const gx=b.x-PGATE[0],gv=b.y*PA-PGATE[1]*PA,gd=gx*PGN[0]+gv*PGN[1];
      if(gd<PR&&gd>-.1){const t=gx*PGD[0]+gv*PGD[1];
       if(t>-PR&&t<PGL+PR){const push=PR-gd;b.x+=PGN[0]*push;b.y+=PGN[1]*push/PA;let vx=b.vx,vy=b.vy*PA;const vn=vx*PGN[0]+vy*PGN[1];if(vn>0){vx-=1.5*vn*PGN[0];vy-=1.5*vn*PGN[1];}b.vx=vx;b.vy=vy/PA;}}}
-    // 왼쪽 경사 벽 위 끼임: 왼쪽 아래 범퍼가 경사 벽 끝을 막고 있어 공이 경사 벽과 범퍼 사이를 계속 오감 → 2초 넘게 머물면 범퍼 오른쪽 바깥으로 옮겨 다시 내려오게 함
-    if(b.live&&b.x<.29&&b.y>.36&&b.y<.57){b.pocket=(b.pocket||0)+h;if(b.pocket>2){b.x=.335;b.y=vy_(1.0);b.vx=.25;b.vy=.2;b.pocket=0;}}else b.pocket=0;
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
     PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
     PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
