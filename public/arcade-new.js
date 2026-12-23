@@ -142,12 +142,16 @@
 
  // ---------- PINBALL ----------
  const PR=.017;
- const PBUMP=[{x:.3,y:.25,r:.058},{x:.62,y:.22,r:.058},{x:.46,y:.4,r:.062},{x:.52,y:.82,r:.036}]; /* 4번째: 플리퍼 사이 중앙 위 작은 범퍼(세게 발사한 공이 가운데로 바로 빠지는 것 방지) */
- const PSEG=[[.05,.3,.05,.8],[.05,.3,.16,.1],[.16,.1,.74,.1],[.74,.1,.86,.2],[.86,.2,.86,.93],[.05,.8,.25,.9],[.8,.8,.72,.9],[.8,.3,.8,.86]];
+ const PBUMP=[{x:.3,y:.25,r:.058},{x:.62,y:.22,r:.058},{x:.46,y:.4,r:.062}];
+ // 위쪽 양쪽 모서리: 각진 대각선 대신 타원 곡선(보이는 모양과 공 충돌 모두 이 곡선을 따름)
+ const PARC=[{cx:.16,cy:.3,rx:.11,ry:.2,a0:Math.PI,a1:Math.PI*1.5},{cx:.74,cy:.2,rx:.12,ry:.1,a0:-Math.PI/2,a1:0}];
+ function arcPts(a,n=16){const o=[];for(let i=0;i<=n;i++){const t=a.a0+(a.a1-a.a0)*i/n;o.push([a.cx+a.rx*Math.cos(t),a.cy+a.ry*Math.sin(t)]);}return o;}
+ const PARC_PTS=PARC.map(a=>arcPts(a));
+ function chain(pts){const o=[];for(let i=0;i<pts.length-1;i++)o.push([pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]]);return o;}
+ const PSEG=[[.05,.3,.05,.8],...chain(PARC_PTS[0]),[.16,.1,.74,.1],...chain(PARC_PTS[1]),[.86,.2,.86,.93],[.05,.8,.25,.9],[.8,.8,.72,.9],[.8,.3,.8,.86]];
  const PPOST=[{x:.17,y:.7,r:.022},{x:.75,y:.7,r:.022}];
  function pinLoad(s){s.balls=[{x:.83,y:.84,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
- const CENTER_HITS=3; /* 가운데 범퍼: 맞을 때마다 1씩 깎이고 0이면 사라짐, 새 게임이면 다시 3 */
- function initPin(s){s.ballsLeft=3;s.centerLeft=CENTER_HITS;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;pinLoad(s);}
+ function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;pinLoad(s);}
  const FL={l:{px:.25,py:.9,len:.16},r:{px:.72,py:.9,len:.16}};
  // 하늘색 동그라미(포스트) → 작은 막대: 같은 쪽 플리퍼 버튼을 누르면 같이 회전
  const POST_LEN=.055;
@@ -182,7 +186,7 @@
     if(b.inLane===false&&b.x>.8-PR&&b.y<.36){b.x=.8-PR;if(b.vx>0)b.vx=-Math.abs(b.vx)*.6;}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
     PPOST.forEach((q,j)=>{const side=j===0?'l':'r',S=postSeg(side,side==='l'?fl:fr);segHit(b,S[0],S[1],S[2],S[3],PR+.009,.7,0);});
-    PBUMP.forEach((q,i)=>{if(i===3&&s.centerLeft<=0){b.centerTouch=false;return;}if(i===3&&Math.hypot(b.x-q.x,b.y-q.y)>=q.r+PR+.012)b.centerTouch=false;if(circHit(b,q,q.r+PR,.5,.55)){if(i===3){if(!b.centerTouch)s.centerLeft=Math.max(0,(s.centerLeft??CENTER_HITS)-1);b.centerTouch=true;}s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
+    PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,.55)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
      if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.46,y:.15,vx:(s.random()-.5)*.6,vy:.4,live:true,inLane:false});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
     for(const side of ['l','r']){
      const F=FL[side],a=flipAngle(side,side==='l'?fl:fr),tx=F.px+Math.cos(a)*F.len,ty=F.py+Math.sin(a)*F.len;
@@ -285,6 +289,6 @@
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);
   fx(s,dt);}
- const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PPOST,postSeg,FL,flipAngle,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn};
+ const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);
