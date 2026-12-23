@@ -84,3 +84,22 @@
 .arcade-controls.pin-spread button[data-input=down]{flex:0 0 auto}
 /* 갤럭시 슈터: 모바일 ← → 버튼을 크고 넓게, 가운데 배치 */
 .arcade-controls.shooter-pad{justify-content:center;gap:28px}.arcade-controls.shooter-pad button[data-input=left],.arcade-controls.shooter-pad button[data-input=right]{min-width:96px;min-height:56px;font-size:24px}
+
+/* 방향키 위치 3모드: 중앙(양손) 모드에서는 좌우 버튼을 화면 양 끝으로 넓고 길게 */
+@media(max-width:900px),(pointer:coarse){
+.arcade-controls.pad-side-center{justify-content:space-between;width:100%;flex-wrap:nowrap;gap:8px;box-sizing:border-box}
+.arcade-controls.pad-side-center>button[data-input=left],.arcade-controls.pad-side-center>button[data-input=right]{flex:1 1 0;max-width:36%;min-width:84px;min-height:64px;font-size:24px}
+.arcade-controls.pad-side-center.pad-center-split>button[data-input=left],.arcade-controls.pad-side-center.pad-center-split>button[data-input=right]{align-self:stretch;min-height:100px}
+.arcade-controls.pad-side-center.shooter-pad{gap:8px}
+.arcade-controls.pad-side-center.pin-spread button[data-input=left],.arcade-controls.pad-side-center.pin-spread button[data-input=right]{max-width:40%}
+}
+@media(max-width:900px),(pointer:coarse){
+.arcade-controls.shooter-pad.pad-side-left{justify-content:flex-start}
+.arcade-controls.shooter-pad.pad-side-right{justify-content:flex-end}
+.arcade-controls.pad-side-center{max-width:100%}
+.arcade-controls.pad-side-center.pad-center-split>button[data-input=fire]{flex:0 1 auto;min-width:64px}
+}
+@media(max-width:900px),(pointer:coarse){
+.arcade-controls.pad-center-split .arcade-cross{grid-template-areas:"up" "down";grid-template-columns:60px;grid-template-rows:repeat(2,52px)}
+}
+@media(max-width:600px){.arcade-controls.pad-center-split .arcade-cross{grid-template-columns:56px;grid-template-rows:repeat(2,48px)}}

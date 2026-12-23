@@ -160,7 +160,7 @@
   container.append(pad);
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
-  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('pin-spread',state.kind==='pinball');el.classList.toggle('shooter-pad',state.kind==='shooter');
+  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split');
   padSideUI(el);if(state.kind==='fruit'){return;}if(C.NEW.isNew(state.kind)){bs=state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·뱀 게임·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
   const cross=['pacman','snake','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
@@ -169,24 +169,30 @@
    const cell=(key,label,area)=>{if(!key){const d=document.createElement('span');d.style.gridArea=area;grid.appendChild(d);return;}const b=mk(key,label);b.style.gridArea=area;grid.appendChild(b);};
    if(state.kind==='blocks'){cell('rotate','↻','up');cell('left','←','left');cell('down','↓','down');cell('right','→','right');el.appendChild(grid);el.appendChild(mk('fire','내리기'));}
    else{cell('up','↑','up');cell('left','←','left');cell('down','↓','down');cell('right','→','right');el.appendChild(grid);}
+   // 중앙(양손) 모드: ㅗ 모양에서 좌우 버튼을 빼서 화면 양 끝으로, 위·아래(회전)는 가운데
+   if(padSide()==='center'){const L=grid.querySelector('[data-input=left]'),R=grid.querySelector('[data-input=right]');
+    for(const b of [L,R]){b.style.gridArea='';}
+    el.classList.add('pad-center-split');el.insertBefore(L,grid);el.appendChild(R);}
    return;}
   for(const [key,label] of bs)el.appendChild(mk(key,label));
 
  }
- const PAD_SIDE_GAMES=['racer','breaker','blocks','snake','bubble']; // 팩맨 미로·네온 핀볼은 방향키 중앙 고정
- function padSide(){try{return localStorage.getItem('errdayArcadePadSide')==='left'?'left':'right';}catch(e){return 'right';}}
+ const PAD_SIDE_GAMES=['racer','breaker','blocks','snake','bubble','pacman','pinball','shooter']; // 방향키·플리퍼 버튼이 있는 게임 전부: 왼쪽 → 오른쪽 → 중앙(양손)
+ const PAD_MODES=['left','right','center'],PAD_NAMES={left:'왼쪽',right:'오른쪽',center:'중앙'};
+ function padSide(){try{const v=localStorage.getItem('errdayArcadePadSide');return PAD_MODES.includes(v)?v:'right';}catch(e){return 'right';}}
  function padSideUI(el){
   const on=PAD_SIDE_GAMES.includes(state.kind),side=padSide();
-  el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');
+  el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');el.classList.toggle('pad-side-center',on&&side==='center');
+  el.classList.toggle('pin-spread',state.kind==='pinball'&&(!on||side==='center'));
   document.getElementById('arcadePadSide')?.remove();
   let btn=document.getElementById('arcadePadSideBtn');
   if(!btn){btn=document.createElement('button');btn.type='button';btn.id='arcadePadSideBtn';btn.className='arcade-close arcade-pad-btn';
    btn.addEventListener('pointerdown',e=>e.stopPropagation());
-   btn.addEventListener('click',()=>{try{localStorage.setItem('errdayArcadePadSide',padSide()==='left'?'right':'left');}catch(_){}controls();});
+   btn.addEventListener('click',()=>{try{localStorage.setItem('errdayArcadePadSide',PAD_MODES[(PAD_MODES.indexOf(padSide())+1)%3]);}catch(_){}controls();});
    document.querySelector('.arcade-head-actions').appendChild(btn);}
   btn.classList.toggle('hidden',!on);
-  btn.textContent='방향키 '+(side==='left'?'◀ 왼쪽':'오른쪽 ▶');
-  btn.setAttribute('aria-label','방향키 위치: 지금 '+(side==='left'?'왼쪽':'오른쪽')+', 누르면 반대쪽으로 바뀜');
+  btn.textContent='방향키 '+(side==='left'?'◀ 왼쪽':side==='right'?'오른쪽 ▶':'◆ 중앙');
+  btn.setAttribute('aria-label','방향키 위치: 지금 '+PAD_NAMES[side]+', 누르면 '+PAD_NAMES[PAD_MODES[(PAD_MODES.indexOf(side)+1)%3]]+'(으)로 바뀜');
  }
  function press(key){if(!running||paused||!state||state.over)return;if(C.isRhythm(state.kind)&&audio?.state!=='running')unlockAudio();input[key]=true;if(hockeyMatch){if(key==='fire')netServe=true;}else C.action(state,key);repeat=.13;}
  function togglePause(){if(hockeyMatch){input={};sys('실시간 대전은 일시정지할 수 없어요');return;}if(!running||state?.over)return;paused=!paused;input={};if(!paused)unlockAudio();setRhythmMusic(!paused);if(paused)cover('PAUSED','잠시 쉬어가세요','계속하기');else{$('arcadeCover').classList.add('hidden');last=performance.now();canvas.focus();}}
@@ -573,6 +579,10 @@
     const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);g.addColorStop(0,f>0?'#ffffff':'#ffd1f1');g.addColorStop(.5,f>0?'#ffe66b':'#ff5fcf');g.addColorStop(1,'#6d1a78');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();
     ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r*.55,0,7);ctx.stroke();ball(x,y,r*.2,'#fff');});
+   // 발사 뒤 4.5초 동안 플리퍼 사이 중앙을 막는 보호막(아래로 떨어지는 공만 튕겨 냄)
+   if(state.launchT!=null&&state.t-state.launchT<4.5&&state.balls.some(b=>b.live)){const a=Math.min(1,(4.5-(state.t-state.launchT))/.8);
+    ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.shadowColor='#7dffb0';ctx.shadowBlur=14;ctx.strokeStyle='#9dffc4';ctx.lineWidth=5;ctx.setLineDash([10,6]);
+    ctx.beginPath();ctx.moveTo(.33*W,.95*H);ctx.lineTo(.64*W,.95*H);ctx.stroke();ctx.restore();}
    for(const q of [{x:.17,y:.7},{x:.75,y:.7}]){ctx.save();ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ball(q.x*W,q.y*H,.022*W,'#8ff2ff');ctx.restore();}
    for(const side of ['l','r']){const F=N.FL[side],a=N.flipAngle(side,state.flip[side]);
     ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#ffcf3d';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo((F.px+Math.cos(a)*F.len)*W,(F.py+Math.sin(a)*F.len)*H);ctx.stroke();

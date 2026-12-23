@@ -164,7 +164,7 @@
   for(let i=0;i<PBUMP.length;i++)s.bumpFlash[i]=Math.max(0,s.bumpFlash[i]-dt*4);
   if(s.comboT>0){s.comboT-=dt;if(s.comboT<=0){s.comboHits=0;s.mult=1;}}
   const held=s.balls.find(b=>!b.live);
-  if(held){if(input.down||input.fire){s.charging=true;s.charge=Math.min(1,s.charge+dt*.9);}else if(s.charging){held.live=true;held.vy=-(1.25+s.charge*1.25);held.vx=0;s.charging=false;s.charge=0;s.cue='launch';s.event++;}}
+  if(held){if(input.down||input.fire){s.charging=true;s.charge=Math.min(1,s.charge+dt*.9);}else if(s.charging){held.live=true;held.vy=-(1.25+s.charge*1.25);held.vx=0;s.charging=false;s.launchT=s.t;s.charge=0;s.cue='launch';s.event++;}}
   const steps=Math.max(1,Math.ceil(dt*480)),h=dt/steps;
   for(let k=0;k<steps;k++){
    const fl=(f.lprev+(f.l-f.lprev)*(k+1)/steps),fr=(f.rprev+(f.r-f.rprev)*(k+1)/steps);
@@ -172,11 +172,12 @@
     if(!b.live)continue;
     b.vy+=(1.25+Math.min(.5,s.t/240))*h;b.vx*=1-h*.05;b.vy*=1-h*.05;
     const sp=Math.hypot(b.vx,b.vy);if(sp>2.6){b.vx*=2.6/sp;b.vy*=2.6/sp;}
-    b.x+=b.vx*h;b.y+=b.vy*h;
+    b.x+=b.vx*h;b.y+=b.vy*h;if(b.live&&b.inLane===false&&f.l===0&&f.r===0&&Math.hypot(b.vx,b.vy)<.04){b.still=(b.still||0)+h;if(b.still>1.2){b.vx=b.x<.485?.35:-.35;b.vy=-.25;b.still=0;}}else b.still=0;
     // 발사 통로: 공이 위로 빠져나가면 통로 입구를 막아 다시 못 들어오게(일방통행)
     if(b.inLane!==false&&b.x<.8-PR*.5)b.inLane=false;
     if(b.inLane===false&&b.x>.8-PR&&b.y<.36){b.x=.8-PR;if(b.vx>0)b.vx=-Math.abs(b.vx)*.6;}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
+    if(b.vy>0&&s.launchT!=null&&s.t-s.launchT<4.5)segHit(b,0.33,0.95,0.64,0.95,PR,.6,0);
     for(const q of PPOST)if(circHit(b,q,q.r+PR,.6,0)){}
     PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,.55)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
      if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.46,y:.15,vx:(s.random()-.5)*.6,vy:.4,live:true,inLane:false});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
