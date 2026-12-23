@@ -189,11 +189,11 @@
    const up=[.89,.78,.67,.6,.62][s.level-1]; // 5단계는 너무 빨라 못 누르던 문제: 나와 있는 시간 늘림
    for(let k=s.pending.length-1;k>=0;k--){const q=s.pending[k];if(s.t>=q.at){s.pending.splice(k,1);if(!s.holes[q.i])s.holes[q.i]={from:s.t,until:s.t+up,hitAt:null};}}
    if(s.t>=s.nextPop&&s.time>.35){
-    // 레벨1: 1마리, 레벨2: 2마리, 레벨3: 3마리(약간의 시간차 0.28초), 레벨4부터: 3마리 동시에
-    const want=Math.min(3,s.level),free=s.holes.flatMap((mole,i)=>mole||s.pending.some(q=>q.i===i)?[]:[i]);
+    // 레벨1: 1마리, 레벨2: 2마리, 레벨3: 3마리(약간의 시간차 0.28초), 레벨4: 3마리 동시에, 레벨5: 동시 묶음과 시간차 묶음을 번갈아
+    const want=Math.min(3,s.level),together=s.level===4||(s.level>=5&&((s.moleWave=(s.moleWave||0)+1)%2===1)),free=s.holes.flatMap((mole,i)=>mole||s.pending.some(q=>q.i===i)?[]:[i]);
     for(let k=0;k<want&&free.length;k++){
      const i=free.splice(Math.floor(s.random()*free.length),1)[0];
-     if(k===0||s.level>=4)s.holes[i]={from:s.t,until:s.t+up,hitAt:null};else s.pending.push({i,at:s.t+k*.28});
+     if(k===0||together)s.holes[i]={from:s.t,until:s.t+up,hitAt:null};else s.pending.push({i,at:s.t+k*.28});
     }
     s.nextPop=s.t+Math.max(.95,1.35-s.level*.07)+(s.level>=4?0:(want-1)*.28);
    }

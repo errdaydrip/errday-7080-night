@@ -103,3 +103,10 @@
 .arcade-controls.pad-center-split .arcade-cross{grid-template-areas:"up" "down";grid-template-columns:60px;grid-template-rows:repeat(2,52px)}
 }
 @media(max-width:600px){.arcade-controls.pad-center-split .arcade-cross{grid-template-columns:56px;grid-template-rows:repeat(2,48px)}}
+
+/* 방향키 위치 3모드: 왼쪽·오른쪽 모드에서도 게임 창(화면) 크기를 중앙 모드와 같게 — 조작 칸 높이를 중앙 모드만큼 확보 */
+@media(max-width:900px),(pointer:coarse){
+.arcade-controls.pad-side-left,.arcade-controls.pad-side-right{min-height:68px;align-items:center;box-sizing:border-box}
+.arcade-controls.pad-cross.pad-side-left,.arcade-controls.pad-cross.pad-side-right{min-height:104px}
+}
+@media(max-width:365px) and (orientation:portrait){.arcade-controls.pad-pin.pad-side-left,.arcade-controls.pad-pin.pad-side-right{min-height:88px}}

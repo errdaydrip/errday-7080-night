@@ -183,7 +183,7 @@
  function padSideUI(el){
   const on=PAD_SIDE_GAMES.includes(state.kind),side=padSide();
   el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');el.classList.toggle('pad-side-center',on&&side==='center');
-  el.classList.toggle('pin-spread',state.kind==='pinball'&&(!on||side==='center'));
+  el.classList.toggle('pad-pin',state.kind==='pinball');el.classList.toggle('pin-spread',state.kind==='pinball'&&(!on||side==='center'));
   document.getElementById('arcadePadSide')?.remove();
   let btn=document.getElementById('arcadePadSideBtn');
   if(!btn){btn=document.createElement('button');btn.type='button';btn.id='arcadePadSideBtn';btn.className='arcade-close arcade-pad-btn';
@@ -260,7 +260,22 @@
  overlay.addEventListener('pointerdown',pointerStart);
  overlay.addEventListener('pointermove',e=>{if(e.pointerId===pointerId&&running&&!paused)pointer(e)});
  for(const name of ['pointerup','pointercancel','lostpointercapture'])overlay.addEventListener(name,e=>{if(e.pointerId!==pointerId)return;pointerId=null;pointerBounds=null;pointerPad=false;input.fire=false;overlay.classList.remove('canvas-touching');if(state&&state.kind==='bubble'&&e.type==='pointerup'&&running&&!paused&&!state.over)C.action(state,'fire');if(state&&state.kind==='pinball'){input.left=false;input.right=false;input.down=false;}if(state&&state.kind==='fruit')swipeStart=null;swipeStart=null;delete input.aimX;delete input.aimY;});
- function loop(now){if(!window.ARCADE_PLAYING)return;const dt=Math.min(.04,(now-last)/1000);last=now;
+ // 터보 레이서: 엔진(자동차) 소리 + 좌우로 움직일 때 소리 — 소리가 작다는 요청으로 크게
+ let racerEng=null,racerPrevX=null,racerMoveSnd=0,racerPrevHit=0;
+ function racerAudioTick(){
+  const on=running&&!paused&&state&&state.kind==='racer'&&!state.over&&!(typeof muted!=='undefined'&&muted);
+  try{
+   if(!on){if(racerEng){racerEng.g.gain.setTargetAtTime(0,audio.currentTime,.05);}racerPrevX=null;return;}
+   audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state!=='running')audio.resume().catch(()=>{});
+   if(!racerEng||racerEng.ctx!==audio){const o=audio.createOscillator(),o2=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter();o.type='sawtooth';o2.type='square';o2.frequency.value=55;f.type='lowpass';f.frequency.value=900;g.gain.value=0;o.connect(f);o2.connect(f);f.connect(g);g.connect(audio.destination);o.start();o2.start();racerEng={ctx:audio,o,o2,g};}
+   const t=audio.currentTime;racerEng.o.frequency.setTargetAtTime(95+state.roadSpeed*90,t,.1);racerEng.g.gain.setTargetAtTime(.22,t,.08);
+   const x=state.x;if(racerPrevX!==null&&Math.abs(x-racerPrevX)>.0015&&t-racerMoveSnd>.16){racerMoveSnd=t;const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.setValueAtTime(320,t);o.frequency.exponentialRampToValueAtTime(760,t+.12);g.gain.setValueAtTime(.28,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.16);}
+   if(state.hit>.6&&racerPrevHit<=.6){const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(40,t+.4);g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.001,t+.42);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.45);}
+   racerPrevHit=state.hit;
+   racerPrevX=x;
+  }catch(e){}
+ }
+ function loop(now){if(!window.ARCADE_PLAYING)return;const dt=Math.min(.04,(now-last)/1000);last=now;racerAudioTick();
 
   if(running&&!paused&&!state.over&&!hockeyMatch){repeat-=dt;if(state.kind==='blocks'&&repeat<=0){for(const k of ['left','right','down'])if(input[k])C.action(state,k);repeat=input.down?.06:.13;}if(state.kind==='fruit'){const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx||dy){fruitCursor.x=Math.max(.03,Math.min(.97,fruitCursor.x+dx*dt*.9));fruitCursor.y=Math.max(.03,Math.min(.97,fruitCursor.y+dy*dt*.9));(input.swipes=input.swipes||[]).push([fruitCursor.x,fruitCursor.y]);}state.cursor=fruitCursor;}
    C.update(state,dt,input);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else if(state.kind==='mole')moleSound();else sound();}if(state.over)finishRound();}
@@ -358,6 +373,25 @@
   for(const x of [180,300])for(let y=-94;y<H;y+=94){
    box(x-2,y+(offset%94),4,40,'#8faecb92',2);
   }
+  // 사용자 차량: 사람이 타고 있는 오토바이
+  const bike=(x,y,color)=>{
+   ctx.save();
+   oval(x,y+4,20,50,'#010812aa');
+   for(const wy of [y-36,y+26]){box(x-6,wy,12,24,'#080b14',5);box(x-2,wy+3,4,18,'#3a4a66',2);}
+   box(x-9,y-26,18,58,color,8);
+   box(x-13,y-30,26,9,'#d9fbff',4);
+   box(x-11,y-31,6,5,'#fffbe0',2);box(x+5,y-31,6,5,'#fffbe0',2);
+   line(x-22,y-22,x+22,y-22,'#e8f6ff',5);
+   oval(x-22,y-22,4,4,'#ff5f8f');oval(x+22,y-22,4,4,'#ff5f8f');
+   box(x-8,y+2,16,20,'#1a2440',5);
+   box(x-7,y+40,14,5,'#ff3d75',2);
+   // 라이더: 팔은 핸들로, 등은 재킷, 헬멧
+   line(x-9,y-2,x-19,y-20,'#f0b58a',5);line(x+9,y-2,x+19,y-20,'#f0b58a',5);
+   box(x-12,y-12,24,26,'#ff7a3d',9);
+   box(x-3,y-10,6,20,'#ffd9b8',3);
+   oval(x,y-17,11,11,'#f4f7ff');oval(x,y-19,8,5,'#2b4a7a');
+   ctx.restore();
+  };
   const car=(x,y,color,player)=>{
    box(x-28,y-30,56,78,'#010812aa',10);
    for(const dx of [-28,21]){
@@ -375,7 +409,7 @@
    if(player){line(x,y-28,x,y-17,'#f5ffff',3);line(x,y+21,x,y+32,'#f5ffff',3);}
   };
   for(const c of state.cars)car(c.x*W,c.y*H,['#fa678d','#b285fb','#ffd26f'][c.style],false);
-  car(state.x*W,.83*H,state.hit>0?'#ffd86a':'#51edc9',true);
+  bike(state.x*W,.83*H,state.hit>0?'#ffd86a':'#51edc9');
   box(140,12,200,52,'#081427e6',12);
   text('TURBO RUN   /   STAGE '+state.level,240,32,14,'#aaf3ff');
   box(156,44,168,7,'#304761',3);
@@ -575,15 +609,13 @@
    // lane arrow
    text('▲',.83*W,.8*H,16,'#ffd6f4');
    N.PBUMP.forEach((q,i)=>{const f=state.bumpFlash[i],x=q.x*W,y=q.y*H,r=q.r*W;
+    if(i===3&&state.centerLeft<=0)return;
     ctx.save();ctx.shadowColor=f>0?'#fff27a':'#ff7ad9';ctx.shadowBlur=14+f*20;
     const g=ctx.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);g.addColorStop(0,f>0?'#ffffff':'#ffd1f1');g.addColorStop(.5,f>0?'#ffe66b':'#ff5fcf');g.addColorStop(1,'#6d1a78');
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();
-    ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r*.55,0,7);ctx.stroke();ball(x,y,r*.2,'#fff');});
-   // 발사 뒤 4.5초 동안 플리퍼 사이 중앙을 막는 보호막(아래로 떨어지는 공만 튕겨 냄)
-   if(state.launchT!=null&&state.t-state.launchT<4.5&&state.balls.some(b=>b.live)){const a=Math.min(1,(4.5-(state.t-state.launchT))/.8);
-    ctx.save();ctx.globalAlpha=a;ctx.lineCap='round';ctx.shadowColor='#7dffb0';ctx.shadowBlur=14;ctx.strokeStyle='#9dffc4';ctx.lineWidth=5;ctx.setLineDash([10,6]);
-    ctx.beginPath();ctx.moveTo(.33*W,.95*H);ctx.lineTo(.64*W,.95*H);ctx.stroke();ctx.restore();}
-   for(const q of [{x:.17,y:.7},{x:.75,y:.7}]){ctx.save();ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ball(q.x*W,q.y*H,.022*W,'#8ff2ff');ctx.restore();}
+    ctx.strokeStyle='#ffffffaa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r*.55,0,7);ctx.stroke();if(i===3)text(String(state.centerLeft??3),x,y+5,14,'#fff');else ball(x,y,r*.2,'#fff');});
+   // 작은 막대(옛 하늘색 동그라미): 같은 쪽 플리퍼와 같이 움직임
+   for(const side of ['l','r']){const S=N.postSeg(side,state.flip[side]);ctx.save();ctx.lineCap='round';ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ctx.strokeStyle='#8ff2ff';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(S[0]*W,S[1]*H);ctx.lineTo(S[2]*W,S[3]*H);ctx.stroke();ctx.strokeStyle='#e8fdff';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
    for(const side of ['l','r']){const F=N.FL[side],a=N.flipAngle(side,state.flip[side]);
     ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#ffcf3d';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo((F.px+Math.cos(a)*F.len)*W,(F.py+Math.sin(a)*F.len)*H);ctx.stroke();
     ctx.strokeStyle='#fff6cf';ctx.lineWidth=4;ctx.stroke();ctx.restore();ball(F.px*W,F.py*H,7,'#ff9a1f');}
