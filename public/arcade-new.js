@@ -151,6 +151,12 @@
  const PARC_PTS=[parcPts(OC,Math.PI,2*Math.PI,48),parcPts(IC,205*Math.PI/180,2*Math.PI,44)];
  const PTUBE={rEnd:PARC_PTS[1][PARC_PTS[1].length-1],lEnd:PARC_PTS[1][0]};
  function chain(pts){const o=[];for(let i=0;i<pts.length-1;i++)o.push([pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]]);return o;}
+ // 관 왼쪽 출구 일방통행 막: 안쪽 벽 끝(PTUBE.lEnd)에서 왼쪽 바깥 벽 위 끝까지
+ const PGATE=PTUBE.lEnd;
+ const PGOUT=[PLW,.47/PA]; // 왼쪽 바깥 벽 위 끝
+ const PGL=Math.hypot(PGOUT[0]-PGATE[0],(PGOUT[1]-PGATE[1])*PA);
+ const PGD=[(PGOUT[0]-PGATE[0])/PGL,(PGOUT[1]-PGATE[1])*PA/PGL];
+ const PGN=PGD[1]>0?[PGD[1],-PGD[0]]:[-PGD[1],PGD[0]]; // 바깥(아래쪽) 방향
  const vy_=v=>v/PA; // 세로 단위(가로 폭 기준) → y
  // 범퍼: 위쪽 3개 무리 + 가운데 2개
  const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.84),r:.056},{x:.25,y:vy_(1.04),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
@@ -220,7 +226,12 @@
     // 발사 통로: 공이 위로 빠져나가면 통로 입구를 막아 다시 못 들어오게(일방통행)
     if(b.inLane!==false&&b.x<PLANE-PR*.5)b.inLane=false;
     if(b.x<.3&&b.y>vy_(.6))b.tubeOut=true;
-    if(b.tubeOut&&b.inLane===false&&b.x>PLANE-PR&&b.y<vy_(.62)){b.x=PLANE-PR;if(b.vx>0)b.vx=-Math.abs(b.vx)*.6;}
+    // 발사 통로 위쪽 입구: 통로 안(오른쪽)에서 위로 못 올라가게만 막음. 관 안(왼쪽)에서 내려오는 공은 막지 않음
+    if(b.tubeOut&&b.inLane===false&&b.x>PLANE&&b.y<PTUBE.rEnd[1]+PR){b.y=PTUBE.rEnd[1]+PR;if(b.vy<0)b.vy=Math.abs(b.vy)*.5;}
+    // 관 왼쪽 출구: 일방통행 막. 처음 발사된 공(tubeOut 전)은 통과, 나온 뒤의 공은 다시 못 들어감
+    if(b.tubeOut){const gx=b.x-PGATE[0],gv=b.y*PA-PGATE[1]*PA,gd=gx*PGN[0]+gv*PGN[1];
+     if(gd<PR&&gd>-.1){const t=gx*PGD[0]+gv*PGD[1];
+      if(t>-PR&&t<PGL+PR){const push=PR-gd;b.x+=PGN[0]*push;b.y+=PGN[1]*push/PA;let vx=b.vx,vy=b.vy*PA;const vn=vx*PGN[0]+vy*PGN[1];if(vn>0){vx-=1.5*vn*PGN[0];vy-=1.5*vn*PGN[1];}b.vx=vx;b.vy=vy/PA;}}}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
     PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
     PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
