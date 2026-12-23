@@ -5,7 +5,7 @@
  const ENTRY={x:DOOR.x,z:28.7},ARRIVE={x:DOOR.x,z:31.3};
  const GAMES={
   blocks:{name:'블록 퍼즐',subtitle:'테트리스 방식',colour:'#b58aff',controls:'← → 이동 · ↑ 회전 · ↓ 빠르게 · Space 즉시 내리기'},
-  shooter:{name:'갤럭시 슈터',subtitle:'갤러그 스타일',colour:'#4eeaff',controls:'← → 이동 · Space / 발사 버튼'},
+  shooter:{name:'갤럭시 슈터',subtitle:'갤러그 스타일',colour:'#4eeaff',controls:'← → 이동 · 미사일은 자동으로 발사돼요'},
   breaker:{name:'네온 벽돌깨기',subtitle:'NEON BREAKER',colour:'#ff65ba',controls:'← → 패들 이동 · 공을 놓치지 마세요'},
   racer:{name:'터보 레이서',subtitle:'TURBO RUN',colour:'#ffd465',controls:'자동차를 터치해서 좌우로 끌거나 ← →로 이동하세요'},
   mole:{name:'두더지 잡기',subtitle:'MOLE GARDEN',colour:'#9cf586',controls:'올라온 두더지를 터치하거나 숫자 키 1~9를 누르세요'},

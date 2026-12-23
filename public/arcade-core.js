@@ -36,10 +36,10 @@
     }
    }
   }
-  else if(kind==='racer'){s.x=.5;s.cars=[];s.spawn=.7;s.distance=0;s.duration=25;s.roadSpeed=.36+(level-1)*.095;}
+  else if(kind==='racer'){s.x=.5;s.cars=[];s.spawn=.7;s.distance=0;s.duration=25;s.roadSpeed=.46+(level-1)*.115;}
   else if(kind==='mole'){
    s.time=20;s.nextPop=.25;s.holes=Array(9).fill(null);
-   s.combo=0;s.caught=0;s.goal=[10,15,20,25,30][level-1];
+   s.combo=0;s.caught=0;s.goal=[13,18,24,30,36][level-1];
   }
   else if(isRhythm(kind)){
    s.health=100;s.combo=0;s.maxCombo=0;s.judgement='READY';s.lanes=kind==='pump'?5:4;
@@ -84,7 +84,7 @@
   }
   else if(s.kind==='pingpong'&&key==='fire'&&s.serve){s.serve=false;s.ball={x:.5,y:.5,vx:(s.random()-.5)*.5,vy:.42};}
  }
- function wave(s){s.wave++;s.aliens=Array.from({length:24},(_,i)=>({x:.12+i%8*.105,y:.13+Math.floor(i/8)*.085,alive:true}));s.enemyTime=0;s.shift=0;}
+ function wave(s){s.wave++;s.aliens=Array.from({length:32},(_,i)=>({x:.12+i%8*.105,y:.12+Math.floor(i/8)*.08,alive:true}));s.enemyTime=0;s.shift=0;}
  function lost(s){s.lives--;s.hit=.65;if(s.lives<=0)s.over=true;}
  function breaker(s,dt,input,dir){
   s.halfWidth=s.t<s.wideUntil?.16:.11;
@@ -135,9 +135,9 @@
  function update(s,dt,input={}){if(s.over)return;if(s.kind==='pingpong'){TT.update(s,dt,input);return;}if(NEW.isNew(s.kind)){NEW.update(s,dt,input);return;}if(s.kind==='hockey'){const p=s.paddles[0],speed=input.fire?2.4:1.2,target={x:input.pointerX??p.x+(input.axisX??((input.right?1:0)-(input.left?1:0)))*dt*speed,y:input.pointerY??p.y+(input.axisY??((input.down?1:0)-(input.up?1:0)))*dt*speed/H.K.aspect};if(s.serve&&s.serveSide===1&&s.serveTime>.7)H.serve(s,1);H.update(s,dt,[target,H.ai(s,dt)]);return;}s.t+=dt;s.cool=Math.max(0,s.cool-dt);s.hit=Math.max(0,s.hit-dt);const dir=(input.right?1:0)-(input.left?1:0);
   if(s.kind==='blocks'){s.fall+=dt;if(s.fall>=Math.max(.1,.72-s.lines*.015)){action(s,'down');s.fall=0;}return;}
   if(s.kind==='shooter'){
-   s.x=clamp(input.pointerX??s.x+dir*dt*.75,.05,.95);if(input.fire&&s.cool<=0){s.bullets.push({x:s.x,y:.85});s.cool=.18;}
-   s.shift=Math.sin(s.t*.7)*.065;s.enemyTime+=dt;
-   if(s.enemyTime>Math.max(.32,1-s.wave*.08)){s.enemyTime=0;const a=s.aliens.filter(a=>a.alive);if(a.length){const q=a[Math.floor(s.random()*a.length)];s.shots.push({x:q.x+s.shift,y:q.y,vy:.28+s.wave*.025});}}
+   s.x=clamp(input.pointerX??s.x+dir*dt*.75,.05,.95);if(s.cool<=0){s.bullets.push({x:s.x,y:.85});s.cool=.2;} /* 미사일 자동 발사 */
+   s.shift=Math.sin(s.t*(.9+s.wave*.1))*.075;s.enemyTime+=dt;
+   if(s.enemyTime>Math.max(.2,.68-s.wave*.07)){s.enemyTime=0;const a=s.aliens.filter(a=>a.alive);if(a.length){const q=a[Math.floor(s.random()*a.length)];s.shots.push({x:q.x+s.shift,y:q.y,vy:.36+s.wave*.035});if(s.wave>=2&&a.length>1&&s.random()<.5){const q2=a[Math.floor(s.random()*a.length)];if(q2!==q)s.shots.push({x:q2.x+s.shift,y:q2.y,vy:.36+s.wave*.035});}}}
    for(const b of s.bullets){b.y-=dt*.9;for(const a of s.aliens)if(a.alive&&Math.abs(b.x-a.x-s.shift)<.04&&Math.abs(b.y-a.y)<.035){a.alive=false;b.y=-1;s.score+=100;s.event++;break;}}
    for(const b of s.shots){b.y+=dt*b.vy;if(s.hit<=0&&Math.abs(b.x-s.x)<.045&&Math.abs(b.y-.88)<.04){lost(s);b.y=2;}}
    s.bullets=s.bullets.filter(b=>b.y>0);s.shots=s.shots.filter(b=>b.y<1);if(s.aliens.every(a=>!a.alive))wave(s);return;
@@ -150,8 +150,8 @@
    if(s.spawn<=0){
     const lane=Math.floor(s.random()*3);
     s.cars.push({x:.25+lane*.25,y:-.12,style:Math.floor(s.random()*3)});
-    if(s.level>=3&&s.random()<s.level*.12)s.cars.push({x:.25+((lane+1)%3)*.25,y:-.12,style:Math.floor(s.random()*3)});
-    s.spawn=1.42-s.level*.145;
+    if(s.random()<.3+s.level*.08)s.cars.push({x:.25+((lane+1)%3)*.25,y:-.12,style:Math.floor(s.random()*3)});
+    s.spawn=Math.max(.38,.98-s.level*.12-s.distance*.008);
    }
    for(const c of s.cars){
     c.y+=dt*s.roadSpeed;
@@ -175,9 +175,11 @@
     const free=s.holes.flatMap((mole,i)=>mole?[]:[i]);
     if(free.length){
      const i=free[Math.floor(s.random()*free.length)];
-     s.holes[i]={from:s.t,until:s.t+1.33-s.level*.13,hitAt:null};
+     s.holes[i]={from:s.t,until:s.t+1.0-s.level*.11,hitAt:null};
+     const free2=free.filter(j=>j!==i);
+     if(free2.length&&s.random()<.3+s.level*.1){const j=free2[Math.floor(s.random()*free2.length)];s.holes[j]={from:s.t,until:s.t+1.0-s.level*.11,hitAt:null};}
     }
-    s.nextPop=s.t+.99-s.level*.10;
+    s.nextPop=s.t+.74-s.level*.085;
    }
    if(s.time<=0){s.over=true;s.won=s.caught>=s.goal;}
    return;

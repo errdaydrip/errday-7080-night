@@ -48,3 +48,14 @@
  #arcadeOverlay.pump-game #arcadeCanvas{height:min(74dvh,510px)}
  #arcadeOverlay.pump-game .arcade-controls{grid-column:2;grid-row:6}
 }
+
+/* 터보 레이서·네온 벽돌깨기·블록 퍼즐: 모바일 방향키를 왼쪽/오른쪽 끝에 붙이기 */
+.arcade-controls.pad-side-left{justify-content:flex-start;padding-left:max(4px,env(safe-area-inset-left))}
+.arcade-controls.pad-side-right{justify-content:flex-end;padding-right:max(4px,env(safe-area-inset-right))}
+.arcade-pad-side{display:none;justify-content:center;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:#b9c7df}
+.arcade-pad-side.hidden{display:none}
+.arcade-pad-side button{min-height:36px;border:1px solid #516888;border-radius:10px;background:#22344e;color:#ecf7ff;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;touch-action:manipulation}
+.arcade-pad-side button[aria-pressed=true]{background:#3d5a86;border-color:#8fd7ff;color:#fff}
+@media(max-width:900px),(pointer:coarse){.arcade-pad-side:not(.hidden){display:flex}}
+@media(min-width:901px) and (pointer:fine){.arcade-controls.pad-side-left,.arcade-controls.pad-side-right{justify-content:center;padding-left:0;padding-right:0}}
+@media(orientation:landscape) and (max-height:550px){.arcade-pad-side{grid-column:1;margin-top:4px}}
