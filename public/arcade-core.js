@@ -167,9 +167,13 @@
     if(s.random()<.3+s.level*.08)s.cars.push({x:.25+((lane+1)%3)*.25,y:-.12,style:Math.floor(s.random()*3)});
     s.spawn=Math.max(.38,.98-s.level*.12-s.distance*.008);
    }
+   // 터치로 차선 사이 틈(차선 경계선 부근)에 가만히 서 있으면 부딪히지 않던 버그:
+   // 틈에 잠깐(0.15초) 넘게 머무르면 양쪽 차선 차까지 닿도록 판정을 넓힘. 빠르게 지나가는 차선 변경은 원래 판정(.09) 그대로.
+   s.gapTime=(Math.abs(s.x-.375)<.045||Math.abs(s.x-.625)<.045)?(s.gapTime||0)+dt:0;
+   const hitW=s.gapTime>.15?.128:.09;
    for(const c of s.cars){
     c.y+=dt*s.roadSpeed;
-    if(s.hit<=0&&Math.abs(c.x-s.x)<.09&&Math.abs(c.y-.83)<.103){lost(s);c.y=2;}
+    if(s.hit<=0&&Math.abs(c.x-s.x)<hitW&&Math.abs(c.y-.83)<.103){lost(s);c.y=2;}
    }
    s.cars=s.cars.filter(c=>c.y<1.2);
    if(!s.over&&s.distance>=s.duration){s.over=true;s.won=true;}
