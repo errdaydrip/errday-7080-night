@@ -660,8 +660,6 @@
     ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();
     ctx.strokeStyle=f>0?'#ffffff':'#4be3ffcc';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(x,y,r*.72,0,7);ctx.stroke();
     ball(x,y,r*.2,f>0?'#ffffff':'#fff6c9');});
-   // 긴 하늘색 막대: 같은 쪽 플리퍼와 같이 움직임
-   for(const side of ['l','r']){const S=N.postSeg(side,state.flip[side]);ctx.save();ctx.lineCap='round';ctx.shadowColor='#4be3ff';ctx.shadowBlur=12;ctx.strokeStyle='#1d6f8a';ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(S[0]*W,S[1]*H);ctx.lineTo(S[2]*W,S[3]*H);ctx.stroke();ctx.strokeStyle='#8ff2ff';ctx.lineWidth=9;ctx.stroke();ctx.strokeStyle='#e8fdff';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
    for(const side of ['l','r']){const F=N.FL[side],T=N.flipTip(side,state.flip[side]);
     ctx.save();ctx.lineCap='round';ctx.shadowColor='#ffe14d';ctx.shadowBlur=14;ctx.strokeStyle='#7a4a00';ctx.lineWidth=18;ctx.beginPath();ctx.moveTo(F.px*W,F.py*H);ctx.lineTo(T[0]*W,T[1]*H);ctx.stroke();ctx.strokeStyle='#ffcf3d';ctx.lineWidth=14;ctx.stroke();
     ctx.strokeStyle='#fff6cf';ctx.lineWidth=4;ctx.stroke();ctx.restore();ball(F.px*W,F.py*H,8,'#ff9a1f');ball(F.px*W,F.py*H,3.5,'#fff6cf');}

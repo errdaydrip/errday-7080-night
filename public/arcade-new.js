@@ -161,7 +161,7 @@
  // 범퍼: 위쪽 3개 무리 + 가운데 2개
  const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.84),r:.056},{x:.17,y:vy_(1.10),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
  // 작은 원형 포스트(튕김)
- const PPOSTS=[{x:.17,y:vy_(.86),r:.018},{x:.79,y:vy_(.84),r:.018},{x:.47,y:vy_(1.12),r:.02}];
+ const PPOSTS=[{x:.17,y:vy_(.86),r:.018},{x:.79,y:vy_(.84),r:.018}];
  // 고정 벽
  const PSEG=[
   [PLW,vy_(.47),PLW,vy_(1.62)],[PRW,vy_(.47),PRW,vy_(1.94)],           // 좌우 바깥 벽
@@ -172,6 +172,7 @@
   [PLW,vy_(.92),.27,vy_(1.06)],
   [.845,vy_(.80),.845,vy_(1.00)],[.845,vy_(1.00),.775,vy_(1.14)],
   // 슬링샷 아래 짧은 가이드
+  [.10,vy_(1.56),.225,vy_(1.68)],[.845,vy_(1.56),.725,vy_(1.68)],   // 플리퍼 쪽으로 공을 보내는 옆길 경사
  ];
  // 슬링샷(삼각형): 맞으면 튕겨냄
  const PSLING=[
@@ -237,7 +238,7 @@
     PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
     PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
     for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.21)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
-    PPOST.forEach((q,j)=>{const side=j===0?'l':'r',S=postSeg(side,side==='l'?fl:fr);segHit(b,S[0],S[1],S[2],S[3],PR+.009,.7,0);});
+    
     PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,0.33)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
      if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.3,y:vy_(.62),vx:(s.random()-.5)*.6,vy:.3,live:true,inLane:false,tubeOut:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
     for(const side of ['l','r']){
