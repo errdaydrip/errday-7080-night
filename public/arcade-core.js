@@ -77,7 +77,7 @@
   }else if(s.kind==='racer'&&(key==='left'||key==='right'))s.targetX=clamp((s.targetX??s.x)+(key==='left'?-.25:.25),.22,.78);
   else if(s.kind==='mole'&&/^tap[0-8]$/.test(key)){
    const mole=s.holes[+key.slice(3)];
-   if(mole&&mole.hitAt===null&&s.t<mole.until-.14){
+   if(mole&&mole.hitAt===null&&s.t<mole.until){
     mole.hitAt=s.t;s.caught++;
     s.score+=100+Math.min(10,s.combo++)*10;s.event++;
    }else if(!mole)s.combo=0;
@@ -172,16 +172,16 @@
     }
    }
    s.pending=s.pending||[];
-   const up=1.0-s.level*.11;
+   const up=[.89,.78,.67,.6,.62][s.level-1]; // 5단계는 너무 빨라 못 누르던 문제: 나와 있는 시간 늘림
    for(let k=s.pending.length-1;k>=0;k--){const q=s.pending[k];if(s.t>=q.at){s.pending.splice(k,1);if(!s.holes[q.i])s.holes[q.i]={from:s.t,until:s.t+up,hitAt:null};}}
    if(s.t>=s.nextPop&&s.time>.35){
-    // 레벨1: 1마리, 레벨2: 2마리, 레벨3부터: 3마리 — 동시에가 아니라 약간의 시간차(0.28초)로
+    // 레벨1: 1마리, 레벨2: 2마리, 레벨3: 3마리(약간의 시간차 0.28초), 레벨4부터: 3마리 동시에
     const want=Math.min(3,s.level),free=s.holes.flatMap((mole,i)=>mole||s.pending.some(q=>q.i===i)?[]:[i]);
     for(let k=0;k<want&&free.length;k++){
      const i=free.splice(Math.floor(s.random()*free.length),1)[0];
-     if(k===0)s.holes[i]={from:s.t,until:s.t+up,hitAt:null};else s.pending.push({i,at:s.t+k*.28});
+     if(k===0||s.level>=4)s.holes[i]={from:s.t,until:s.t+up,hitAt:null};else s.pending.push({i,at:s.t+k*.28});
     }
-    s.nextPop=s.t+Math.max(.95,1.35-s.level*.07)+(want-1)*.28;
+    s.nextPop=s.t+Math.max(.95,1.35-s.level*.07)+(s.level>=4?0:(want-1)*.28);
    }
    if(s.time<=0){s.over=true;s.won=s.caught>=s.goal;}
    return;

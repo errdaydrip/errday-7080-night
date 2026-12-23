@@ -10,7 +10,8 @@ for(const [lv,want] of [[1,1],[2,2],[3,3],[5,3]]){
  const full=groups.slice(0,-1);
  assert(full.length>=3,'mole lv'+lv+' groups');
  assert(full.every(g=>g.n===want),'mole lv'+lv+' expected '+want+' got '+full.map(g=>g.n));
- if(want>1){const ts=pops.slice(0,want);for(let i=1;i<ts.length;i++)assert(ts[i]-ts[i-1]>.15,'staggered');}
+ if(want>1&&lv<=3){const ts=pops.slice(0,want);for(let i=1;i<ts.length;i++)assert(ts[i]-ts[i-1]>.15,'staggered');}
+ if(lv>=4){const ts=pops.slice(0,3);assert(ts[2]-ts[0]<.03,'lv'+lv+' simultaneous');}
 }
 // fruit: 5 levels, bombs appear and increase with level
 {const cnt=[];for(const lv of [1,3,5]){let bombs=0,fr=0;for(let seed=1;seed<=6;seed++){const s=C.create('fruit',seed);const t0=(lv-1)*15+.1;s.t=t0;s.level=lv;let seen=new Set();

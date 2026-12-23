@@ -78,3 +78,7 @@
 /* 화면을 터치해 조준하는 동안 아래 조작 버튼으로 넘어가지 않게 */
 #arcadeOverlay.canvas-touching .arcade-controls,#arcadeOverlay.canvas-touching .arcade-controls *{pointer-events:none!important}
 @media(min-width:901px) and (pointer:fine){.arcade-pad-btn{display:none!important}}
+/* 네온 핀볼: 조작 버튼 중앙, 좌우 플리퍼는 양 끝으로 넓게 (두 손 조작) */
+.arcade-controls.pin-spread{justify-content:space-between;width:100%;flex-wrap:nowrap;gap:8px}
+.arcade-controls.pin-spread button[data-input=left],.arcade-controls.pin-spread button[data-input=right]{flex:1 1 0;max-width:40%;min-height:58px;font-size:18px}
+.arcade-controls.pin-spread button[data-input=down]{flex:0 0 auto}
