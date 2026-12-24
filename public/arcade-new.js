@@ -235,7 +235,7 @@
      if(gd<PR&&gd>-.1){const t=gx*PGD[0]+gv*PGD[1];
       if(t>-PR&&t<PGL+PR){const push=PR-gd;b.x+=PGN[0]*push;b.y+=PGN[1]*push/PA;let vx=b.vx,vy=b.vy*PA;const vn=vx*PGN[0]+vy*PGN[1];if(vn>0){vx-=1.5*vn*PGN[0];vy-=1.5*vn*PGN[1];}b.vx=vx;b.vy=vy/PA;}}}
     for(const q of PSEG)segHit(b,q[0],q[1],q[2],q[3],PR,.55,0);
-    PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.54:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
+    PSLING.forEach((T,j)=>{for(let e=0;e<3;e++){const p=T[e],q=T[(e+1)%3];if(segHit(b,p[0],p[1],q[0],q[1],PR,.5,e===2?0.30:0)){if(e===2){s.sflash[j]=1;pinCombo(s,50,(p[0]+q[0])/2,(p[1]+q[1])/2,'#7dffb0');s.cue='bump';}}}});
     PTARGET.forEach((T,i)=>{const q=T.s;if(segHit(b,q[0],q[1],q[2],q[3],PR+.006,.6,0.15)){s.tflash[i]=1;pinCombo(s,150,(q[0]+q[2])/2,(q[1]+q[3])/2,'#4be3ff');s.cue='bump';}});
     for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.21)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
     
