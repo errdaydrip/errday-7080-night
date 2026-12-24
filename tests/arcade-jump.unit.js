@@ -66,16 +66,27 @@ assert(N.jumpSpeed({t:0})>=.4&&N.jumpSpeed({t:200})===1,'speed range');
  assert(pits>10,'pits spawn');assert.strictEqual(wide,pits,'pits are wider than a single jump');assert(boost>0&&magnet>0,'both items spawn randomly');}
 console.log('arcade-jump OK');
 
-// 무적 별: 6초 동안 장애물·구멍에 닿아도 죽지 않고, 끝나면 다시 맞음. 랜덤 아이템에 포함
-{const q=fresh();q.items.push({x:N.JX,y:q.jy-0.044,type:'star',got:false});step(q,1);assert(q.star>5.9&&q.star<=6,'star 6s');
- q.obs.push({x:N.JX-.01,w:.05,h:.075,type:'spike'});step(q,1);assert.strictEqual(q.lives,3,'star ignores obstacles');
- q.obs=[];q.pits.push({x:N.JX-.05,w:.3});step(q,3);assert(q.onGround&&!q.falling&&q.lives===3,'star runs across pits');
- step(q,Math.ceil(6/.016));assert.strictEqual(q.star,0,'star ends');
- for(let i=0;i<90&&q.lives===3;i++)C.update(q,.016,{});assert(q.lives<=3,'after star ends pits hurt again');}
-{let star=0;for(let seed=1;seed<=20;seed++){const q=C.create('jump',seed);const seen=new Set();
-  for(let i=0;i<60*90;i++){q.inv=99;q.lives=3;C.update(q,.016,{});for(const it of q.items)if(!seen.has(it)){seen.add(it);if(it.type==='star')star++;}}}
- assert(star>0,'star item spawns randomly');}
-// 배경 단계: 시간이 갈수록 한강 -> 주공아파트 -> 을지로·청계천 -> 명동
+// 무적 별(무적 모드)은 없음: 아이템은 부스터·자석뿐
+{let star=0,items=0;for(let seed=1;seed<=20;seed++){const q=C.create('jump',seed);const seen=new Set();
+  for(let i=0;i<60*90;i++){q.inv=99;q.lives=3;C.update(q,.016,{});for(const it of q.items)if(!seen.has(it)){seen.add(it);items++;if(it.type!=='boost'&&it.type!=='magnet')star++;}}}
+ assert(items>0&&star===0,'no star items, only boost/magnet');assert.strictEqual(C.create('jump',1).star,undefined,'no star state');}
+// 2단 점프 높이 코인·아이템: 1단 점프로는 못 먹고 2단 점프로 먹음
+function highRun(dbl){const q=fresh();q.coins=[];q.items=[];
+ for(let i=0;i<5;i++)q.coins.push({x:.36+i*.065,y:.32,big:false,got:false});
+ q.items.push({x:.49,y:.32,type:'boost',got:false});
+ let air=0,gotC=0,gotI=false;const coins=[...q.coins],item=q.items[0];
+ for(let i=0;i<200;i++){let want=i===0;if(dbl&&!q.onGround&&q.jumps===1){air++;if(air>=18&&air<=19)want=true;}
+  C.update(q,.016,{jump:want});if(i>3&&q.onGround)break;}
+ return {coins:coins.filter(c=>c.got).length,item:item.got,lives:q.lives};}
+{const one=highRun(false),two=highRun(true);console.log('high',JSON.stringify(one),JSON.stringify(two));
+ assert.strictEqual(one.coins,0,'single jump cannot reach high coins');assert(!one.item,'single jump cannot reach high item');
+ assert(two.coins>=3,'double jump collects high coins');assert(two.item,'double jump collects high item');}
+{let highC=0,highI=0;for(let seed=1;seed<=20;seed++){const q=C.create('jump',seed);const sc=new Set(),si=new Set();
+  for(let i=0;i<60*120;i++){q.inv=99;q.lives=3;if(i%50===0)C.action(q,'jump');if(i%50===22)C.action(q,'jump');C.update(q,.016,{});
+   for(const c of q.coins)if(!sc.has(c)){sc.add(c);if(Math.abs(c.y-.32)<1e-9)highC++;}
+   for(const it of q.items)if(!si.has(it)){si.add(it);if(it.high)highI++;}}}
+ assert(highC>10,'high coins spawn');assert(highI>0,'high items spawn');}
+// 배경 단계: 시간이 갈수록 4단계, 단순한 배경의 색만 은은하게 바뀜
 assert.deepStrictEqual([0,30,60,90].map(t=>N.jumpStage({t})),[0,1,2,3],'four background stages');
 // 2단 점프는 여전히 아이템 없이 항상 가능
-{const q=fresh();assert.strictEqual(q.star,0);}
+{const q=fresh();C.action(q,'jump');step(q,20);C.action(q,'jump');step(q,2);assert.strictEqual(q.jumps,2,'double jump always available');}
