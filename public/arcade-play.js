@@ -141,7 +141,7 @@
   $('arcadeCover').classList.toggle('run-intro',intro);
   if(state?.kind==='jump'){
    if(intro)desc=IS_MOBILE?'화면을 탭해 점프 · 한 번 더 탭해 2단 점프':'Space 또는 ↑로 점프 · 한 번 더 눌러 2단 점프';
-   if(title==='GAME OVER'){title='달리기 종료';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m  ·  코인 '+state.got+'개';}
+   if(title==='GAME OVER'){title='달리기 종료';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m  ·  수집 '+state.got+'개';}
    if(title==='PAUSED'){title='일시정지';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m';}
   }
   $('arcadeCoverTitle').textContent=title;$('arcadeCoverText').textContent=desc;$('arcadeStart').textContent=button;$('arcadeCover').classList.remove('hidden');}
@@ -797,6 +797,13 @@
    // 코인 / 젤리
    for(const c of state.coins){const x=c.x*W,y=c.y*H;ctx.save();ctx.translate(x,y);
     if(c.big){ctx.rotate(Math.sin(state.t*3)*.3);ctx.shadowColor='#ff7ac8';ctx.shadowBlur=18;const jg=ctx.createRadialGradient(-5,-6,2,0,0,18);jg.addColorStop(0,'#ffd6ee');jg.addColorStop(1,'#ff5fb8');ctx.fillStyle=jg;ctx.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*2/5,b2=a+Math.PI/5;ctx.lineTo(Math.cos(a)*18,Math.sin(a)*18);ctx.lineTo(Math.cos(b2)*8.5,Math.sin(b2)*8.5);}ctx.closePath();ctx.fill();}
+    else if(c.jelly){
+     ctx.rotate(Math.sin(T*4+c.x*5)*.1);
+     ctx.beginPath();ctx.moveTo(0,13);
+     ctx.bezierCurveTo(-26,-3,-10,-20,0,-9);ctx.bezierCurveTo(10,-20,26,-3,0,13);
+     ctx.fillStyle=state.fever?'#ffb127':'#ff4289';ctx.fill();
+     ctx.strokeStyle='#fff6e6';ctx.lineWidth=2;ctx.stroke();ball(-6,-6,2.7,'#fff');
+    }
     else{const sx=Math.abs(Math.cos(state.t*4+c.x*5))*.75+.25;ctx.scale(sx,1);ctx.shadowColor='#ffd23d';ctx.shadowBlur=14;ball(1.5,2,13,'#b8740a');ball(0,0,13,'#ffc21f');ball(0,0,9,'#ffe680');ctx.fillStyle='#c98a10';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('★',0,4);}
     ctx.restore();}
    // 장애물
@@ -815,7 +822,7 @@
     ctx.restore();}
    const px=N.JX*W,fy=state.jy*H,blink=state.inv>0&&Math.floor(T*14)%2===0;
    const air=!state.onGround;
-   if(!state.falling){ctx.fillStyle='#54224544';ctx.beginPath();ctx.ellipse(px,gy+4,air?15:23,4,0,0,7);ctx.fill();}
+   if(!state.falling){ctx.fillStyle='#54224544';ctx.beginPath();ctx.ellipse(px,gy+4,air?18:28,4,0,0,7);ctx.fill();}
    if(!blink){ctx.save();ctx.translate(px,fy);
     const frame=air?(state.jumps>=2?1:0):Math.floor(state.run*.66)%4;
     if(state.falling)ctx.rotate(-.35);
@@ -823,13 +830,13 @@
     if(runner.naturalWidth){
      const width=runner.naturalWidth/4;
      const bottom=frame%2?234:227;
-     ctx.drawImage(runner,frame*width,8,width,bottom-8,-23,-70,46,70);
+     ctx.drawImage(runner,frame*width,8,width,bottom-8,-31,-94,62,94);
     }else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
     // 2단 점프 효과: 발밑 반짝 링
     if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
     ctx.restore();}
    // 발밑 먼지 구름 (뒤쪽 = 왼쪽), 사진처럼 작고 몽글몽글하게
-   if(state.onGround&&!state.over&&!blink){for(let i=0;i<3;i++){const d=((state.t*2.2+i/3)%1),cx=px-34-d*40,cy=gy-4-d*10,r=(5+d*9);
+   if(state.onGround&&!state.over&&!blink){for(let i=0;i<3;i++){const d=((state.t*2.2+i/3)%1),cx=px-39-d*40,cy=gy-4-d*10,r=(5+d*9);
     ctx.save();ctx.globalAlpha=.75*(1-d);ctx.fillStyle='#f4f6ff';ctx.strokeStyle='#c9d2ee';ctx.lineWidth=1.2;ctx.beginPath();
     ctx.arc(cx,cy,r,0,7);ctx.arc(cx-r*.8,cy+r*.25,r*.7,0,7);ctx.arc(cx+r*.85,cy+r*.3,r*.65,0,7);ctx.fill();ctx.restore();}}
    pill(12,12,456,49);
@@ -838,6 +845,15 @@
    text(String(state.got),196,43,20,'#ffe686','left');
    text('Lv. '+state.level,302,43,18,'#8ff2dc');
    text(Math.floor(sc*10)+' m',447,43,19,'#fff','right');
+   const hot=state.fever>0;
+   box(17,68,446,10,'#34274280',5);
+   const fill=hot?state.fever/5:state.chain/15;
+   if(fill>0)box(17,68,446*fill,10,hot?'#ffdf4a':'#ff4787',5);
+   if(hot||state.chain){
+    pill(302,86,161,32);
+    text(hot?'피버 ×2  '+state.fever.toFixed(1)+'초':'연속 '+state.chain+' / 15',382,108,16,hot?'#ffeb78':'#fff');
+   }
+   if(hot){ctx.save();ctx.strokeStyle='#fff282';ctx.lineWidth=9;ctx.strokeRect(0,0,W,H);ctx.restore();}
    // 아이템 효과 남은 시간
    {let bx=12;const eff=(label,left,max,col,icon)=>{if(!(left>0))return;pill(bx,88,118,26);ctx.save();ctx.fillStyle=col+'55';ctx.beginPath();ctx.roundRect(bx+3,91,112*Math.min(1,left/max),20,10);ctx.fill();ctx.restore();
      icon(bx+16,101);text(label+' '+left.toFixed(1)+'초',bx+30,106,12.5,'#fff','left');bx+=126;};

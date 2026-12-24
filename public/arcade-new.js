@@ -340,13 +340,15 @@
   // ---------- JUMP RUN (쿠키런 스타일 러닝 점프) ----------
   // 좌표: x, y 모두 0~1 (y는 아래가 +). 캐릭터는 x=JX에 고정, 세상이 왼쪽으로 흐른다.
   const JX=.2,JGROUND=.8,JHW=.032,JHH=.088,JGRAV=2.9,JVJ=-1.22,JVJ2=-1.12;
+  // Match the visible runner while keeping the forgiving obstacle hitbox.
+  const PICK_H=.155,PICK_W=.052;
   const JBOOST_T=5,JMAGNET_T=8,JBOOST_MUL=1.5;
   // 속도: 처음 .50, 시간이 갈수록 빠르게 빨라짐, 최대 1.1
   const jumpSpeed=s=>Math.min(1.1,.50+s.t*.0105);
   // 배경 단계: 시간이 갈수록 4단계, 단순한 배경의 색만 바뀜
   const JSTAGE_T=[0,24,52,84];
   const jumpStage=s=>{let k=0;for(let i=1;i<4;i++)if(s.t>=JSTAGE_T[i])k=i;return k;};
-  function jumpCoin(s,x,y,big){s.coins.push({x,y,big:!!big,got:false});}
+  function jumpCoin(s,x,y,big){s.coins.push({x,y,big:!!big,jelly:y<.70,got:false});}
   const jSingle=v=>2*Math.abs(JVJ)/JGRAV*v;           // 1단 점프로 가는 거리
   const jDouble=v=>(Math.abs(JVJ)+Math.abs(JVJ2)+Math.sqrt(JVJ2*JVJ2+2*JGRAV*JVJ*JVJ/JGRAV))/JGRAV*v; // 정점에서 2단 점프했을 때 가는 거리
   function jumpItemSpot(s,x){ // 아이템 위치: 장애물 위나 구멍 위는 피함
@@ -364,7 +366,15 @@
    // 착지 후 다음 위험을 보고 다시 점프할 수 있는 최소 여유(초 단위 거리). 처음엔 넉넉하고 점점 줄어듦
    const SAFE=vb*(t<15?1.05:Math.max(.66,1.05-hard*.42));
    const gap=(a,b,span=0,safe=SAFE)=>{const k=.9-hard*.3;s.spawnIn=Math.max((a+(b-a)*s.random())*k*v,span+safe);};
-   const putItem=(ch=.2)=>{if(t>5&&s.random()<ch){const ix=jumpItemSpot(s,x+s.random()*.2);if(ix!==null)s.items.push({x:ix,y:.71,type:jumpItemType(s),got:false});}}; // 바닥 높이: 가만히 서 있어도 먹힘
+   const putItem=(ch=.2,span=0)=>{
+    if(t<=5||s.random()>=ch)return;
+    // Aim just beyond the last hazard, where the runner is still airborne.
+    const ix=jumpItemSpot(s,span?x+span+Math.max(.09,v*.135):x+s.random()*.2);
+    if(ix===null)return;
+    const y=span?.54:.71;
+    if(span)s.coins=s.coins.filter(c=>Math.abs(c.x-ix)>.077||Math.abs(c.y-y)>.065);
+    s.items.push({x:ix,y,type:jumpItemType(s),got:false});
+   };
    if(t<3){ // 처음엔 코인만
     for(let i=0;i<4;i++)jumpCoin(s,x+i*.07,.71);
     s.spawnIn=1.3*v;return;
@@ -389,7 +399,7 @@
     const crate=s.random()<.3,w=crate?.065:.05;
     s.obs.push({x,w,h:crate?.1:.075,type:crate?'crate':'spike'});
     for(let i=-1;i<=1;i++)jumpCoin(s,x+w/2+i*.06,.56);
-    putItem(.15);gap(1.0,1.3,w);return;
+    putItem(.15,w);gap(1.0,1.3,w);return;
    }
    // 구멍 함정: 1단 점프로는 못 넘고 2단 점프를 써야 넘는 폭. 뒤에 장애물이 붙기도 함
    if(s.random()<(t>35?.36:.28)){
@@ -398,7 +408,7 @@
     for(let i=0;i<4;i++)jumpCoin(s,x+w*(i+.5)/4,.5);
     let span=w;
     if(t>30&&s.random()<.35+hard*.3){const ox=x+w+.2+vb*.42;s.obs.push({x:ox,w:.05,h:.075,type:'spike'});span=ox+.05-x;}
-    gap(1.2,1.55,span,SAFE*1.25);putItem();return;
+    gap(1.2,1.55,span,SAFE*1.25);putItem(.2,span);return;
    }
    const roll=s.random();
    let type='spike',w=.05,h=.075;
@@ -419,11 +429,11 @@
     const px=x+span+.05,pw=jSingle(vb)*1.02;
     if(px+pw-x<jDouble(vb)*.62){s.pits.push({x:px,w:pw});span=px+pw-x;}
    }
-   if(s.random()<.75){const mid=x+span/2;for(let i=-2;i<=2;i++)jumpCoin(s,mid+i*.06,mode===3?.46:.71-Math.cos(i/2*Math.PI/2)*.2,i===0&&s.random()<.2);}
-   else for(let i=0;i<3;i++)jumpCoin(s,x+span+.2+i*.065,.71);
-   gap(.62-hard*.08,.92-hard*.12,span);putItem();
+   if(s.random()<.75){const mid=x+span/2;for(let i=-2;i<=2;i++)jumpCoin(s,mid+i*.06,mode===3?.46:.56-Math.cos(i/2*Math.PI/2)*.07,i===0&&s.random()<.2);}
+   else for(let i=0;i<3;i++)jumpCoin(s,x+span+v*(.12+i*.095),.52+i*.046);
+   gap(.62-hard*.08,.92-hard*.12,span);putItem(.2,span);
   }
-  function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=1;s.boost=0;s.magnet=0;s.falling=false;s.dblFx=0;s.stage=0;}
+  function initJump(s){s.chain=0;s.chainTime=0;s.fever=0;s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=1;s.boost=0;s.magnet=0;s.falling=false;s.dblFx=0;s.stage=0;}
   function jumpDo(s){if(s.over)return;s.jumpBuf=.13;}
   const overPit=(s,x)=>s.pits.some(p=>x>p.x&&x<p.x+p.w);
   function jumpHurt(s,msg){
@@ -434,6 +444,9 @@
    return true;
   }
   function updateJump(s,dt,input){
+   s.fever=Math.max(0,s.fever-dt);
+   s.chainTime=Math.max(0,s.chainTime-dt);
+   if(!s.chainTime)s.chain=0;
    const want=!!(input.jump||input.up||input.fire);
    if(want&&!s.jumpHeld)s.jumpBuf=.13;
    s.jumpHeld=want;
@@ -471,14 +484,19 @@
    for(const c of s.coins)c.x-=v*dt;
    for(const p of s.pits)p.x-=v*dt;
    for(const it of s.items)it.x-=v*dt;
-   const pcx=JX,pcy=s.jy-JHH/2;
+   const pcx=JX,pcy=s.jy-PICK_H/2;
    // 자석: 주변 코인·젤리를 끌어당김
    // 자석: 주변 아이템(부스터·자석)도 코인처럼 끌어당김 (해로운 것은 끌어당기지 않음)
    if(s.magnet>0)for(const it of s.items){if(it.got||!['boost','magnet'].includes(it.type))continue;const dx=pcx-it.x,dy=pcy-it.y,d=Math.hypot(dx,dy);if(d<.34&&d>.001){const mv=Math.min(d,1.3*dt);it.x+=dx/d*mv;it.y+=dy/d*mv;}}
    if(s.magnet>0)for(const c of s.coins){if(c.got)continue;const dx=pcx-c.x,dy=pcy-c.y,d=Math.hypot(dx,dy);if(d<.34&&d>.001){const mv=Math.min(d,1.3*dt);c.x+=dx/d*mv;c.y+=dy/d*mv;}}
-   for(const c of s.coins){if(c.got)continue;const rr=c.big?.052:.044;if(Math.abs(c.x-pcx)<rr+JHW&&Math.abs(c.y-pcy)<rr+JHH/2){c.got=true;const pts=(c.big?50:10)*(s.boost>0?2:1);s.score+=pts;s.got++;s.cue=c.big?'jelly':'coin';s.event++;pop(s,c.x,c.y-.04,'+'+pts,c.big?'#ff8fd0':'#ffe14d');burst(s,c.x,c.y,c.big?'#ff7ac8':'#ffe14d',c.big?14:7,.7);}}
+   for(const c of s.coins){if(c.got)continue;const rr=c.big?.052:.044;if(Math.abs(c.x-pcx)<rr+PICK_W&&Math.abs(c.y-pcy)<rr+PICK_H/2){c.got=true;
+    if(!s.fever){
+     s.chainTime=2.5;
+     if(++s.chain>=15){s.fever=5;s.chain=0;s.chainTime=0;burst(s,JX,s.jy-.08,'#fff488',18,.9);}
+    }
+    const pts=(c.big?50:10)*(s.boost>0?2:1)*(s.fever>0?2:1);s.score+=pts;s.got++;s.cue=c.big?'jelly':'coin';s.event++;pop(s,c.x,c.y-.04,'+'+pts,c.big?'#ff8fd0':'#ffe14d');burst(s,c.x,c.y,c.big?'#ff7ac8':'#ffe14d',c.big?14:7,.7);}}
    s.coins=s.coins.filter(c=>!c.got&&c.x>-.08);
-   for(const it of s.items){if(it.got)continue;if(Math.abs(it.x-pcx)<.05+JHW&&Math.abs(it.y-pcy)<.05+JHH/2){it.got=true;s.event++;s.score+=30;
+   for(const it of s.items){if(it.got)continue;if(Math.abs(it.x-pcx)<.05+PICK_W&&Math.abs(it.y-pcy)<.05+PICK_H/2){it.got=true;s.event++;s.score+=30;
      if(it.type==='boost'){s.boost=JBOOST_T;s.cue='boost';pop(s,it.x,it.y-.06,'부스터! x2','#ffe36b');burst(s,it.x,it.y,'#ffb13d',16,.9);}
      else if(it.type==='magnet'){s.magnet=JMAGNET_T;s.cue='magnet';pop(s,it.x,it.y-.06,'자석!','#9fd0ff');burst(s,it.x,it.y,'#6fb6ff',16,.9);}
      }}
