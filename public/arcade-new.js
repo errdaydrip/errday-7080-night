@@ -159,7 +159,7 @@
  const PGN=PGD[1]>0?[PGD[1],-PGD[0]]:[-PGD[1],PGD[0]]; // 바깥(아래쪽) 방향
  const vy_=v=>v/PA; // 세로 단위(가로 폭 기준) → y
  // 범퍼: 위쪽 3개 무리 + 가운데 2개
- const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.84),r:.056},{x:.17,y:vy_(1.10),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
+ const PBUMP=[{x:.33,y:vy_(.66),r:.052},{x:.62,y:vy_(.64),r:.052},{x:.475,y:vy_(.56),r:.056},{x:.17,y:vy_(1.10),r:.044},{x:.15,y:vy_(.80),r:.03},{x:.68,y:vy_(1.02),r:.044}];
  // 작은 원형 포스트(튕김)
  const PPOSTS=[{x:.17,y:vy_(.86),r:.018},{x:.79,y:vy_(.84),r:.018}];
  // 고정 벽
@@ -167,7 +167,7 @@
   [PLW,vy_(.47),PLW,vy_(1.62)],[PRW,vy_(.47),PRW,vy_(1.94)],           // 좌우 바깥 벽
   ...chain(PARC_PTS[0]), ...chain(PARC_PTS[1]),
   [PLANE,PTUBE.rEnd[1],PLANE,.99],                               // 발사 통로 안쪽 벽
-  [PLW,vy_(1.62),.27,vy_(1.80)],[PLANE,vy_(1.60),.70,vy_(1.80)],       // 아래 경사면
+  [PLW,vy_(1.62),.246,vy_(1.80)],[PLANE,vy_(1.60),.724,vy_(1.80)],       // 아래 경사면
   // 경사 벽(가이드): 좌우 위쪽
   [PLW,vy_(.92),.27,vy_(1.06)],
   [.845,vy_(.80),.845,vy_(1.00)],[.845,vy_(1.00),.775,vy_(1.14)],
@@ -187,7 +187,7 @@
  const PPOST=[{x:.19,y:vy_(1.40)},{x:.75,y:vy_(1.38)}];
  function pinLoad(s){s.balls=[{x:.932,y:.86,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
  function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;s.tflash=PTARGET.map(()=>0);s.sflash=[0,0];pinLoad(s);}
- const FL={l:{px:.27,py:vy_(1.80),len:.16},r:{px:.70,py:vy_(1.80),len:.16}};
+ const FL={l:{px:.246,py:vy_(1.80),len:.20},r:{px:.724,py:vy_(1.80),len:.20}};
  // 하늘색 작은 막대(옛 동그라미) → 길게: 같은 쪽 플리퍼 버튼을 누르면 같이 회전
  const POST_LEN=.15;
  // 바깥쪽(벽 쪽) 끝을 축으로 회전: 쉴 때는 플리퍼처럼 아래로 기울고, 누르면 플리퍼처럼 끝까지 올라감(가운데 축이면 끝이 절반만 움직임)
@@ -250,7 +250,7 @@
       const svx=-w*(cy-py),svy=w*(cx-px);
       let vx=b.vx,vy=b.vy*PA;const rvx=vx-svx,rvy=vy-svy,vn=rvx*nx+rvy*ny;
       if(vn<0){vx-=1.35*vn*nx;vy-=1.35*vn*ny;}
-      if(w!==0){vx+=svx*.55*Math.abs(nx*.3+ny);vy+=svy*.75;}
+      if(w!==0){vx+=svx*.55*Math.abs(nx*.3+ny);vy+=svy*.75; if(svy<0&&vy<0){vx*=0.15;vy*=1.2;}}
       b.vx=vx;b.vy=vy/PA;
       if(Math.abs(w)>1){s.cue='flip';}
      }
