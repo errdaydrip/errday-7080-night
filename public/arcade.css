@@ -122,3 +122,13 @@
 #arcadeOverlay.pinball-game #arcadeCanvas{height:100%;width:auto;align-self:center;flex:0 1 auto;max-width:100%;max-height:100%;aspect-ratio:1/2;object-fit:contain}
 #arcadeOverlay.pinball-game .arcade-controls{margin-top:8px}
 @media(orientation:landscape) and (max-height:550px){#arcadeOverlay.pinball-game .arcade-shell{display:flex}#arcadeOverlay.pinball-game #arcadeCanvas{height:100%}}
+
+/* 얼데이 런(jump): 쿠키런 느낌의 시작·게임오버 화면과 점프 버튼 */
+#arcadeOverlay.jump-game .arcade-cover{background:radial-gradient(ellipse at 50% 70%,#6a1d7acc,#12062ee6 70%);gap:16px}
+#arcadeOverlay.jump-game .arcade-cover h3{font-size:44px;font-weight:900;letter-spacing:2px;background:linear-gradient(180deg,#fff6b0,#ffc23d 45%,#ff6fb5);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 0 #6a1a5a) drop-shadow(0 0 14px #ff5fd0aa)}
+#arcadeOverlay.jump-game .arcade-cover p{color:#f3dcff;font-size:16px;font-weight:700;background:#0d0626b0;border:2px solid #ff7ad988;border-radius:999px;padding:6px 18px}
+#arcadeOverlay.jump-game .arcade-start{background:linear-gradient(180deg,#ffe36b,#ff9a3d);color:#4a1a00;border-radius:999px;padding:14px 44px;font-size:20px;box-shadow:0 5px 0 #b8501a,0 0 22px #ffb13d88}
+#arcadeOverlay.jump-game .arcade-start:active{transform:translateY(3px);box-shadow:0 2px 0 #b8501a}
+#arcadeOverlay.jump-game .arcade-controls .jump-btn{background:linear-gradient(180deg,#5ff0ff,#2f8fe8)!important;color:#04142e!important;border:0!important;box-shadow:0 5px 0 #1b4f9a,0 0 18px #5fe3ff66;border-radius:999px!important}
+#arcadeOverlay.jump-game .arcade-info strong{color:#ffe36b}
+@media(max-width:600px){#arcadeOverlay.jump-game .arcade-cover h3{font-size:36px}}
