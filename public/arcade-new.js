@@ -1,6 +1,6 @@
 // Five new arcade games (pac maze, bubble shooter, pinball, snake, fruit slice). Pure simulation, shared by browser and tests.
 (function(root){
- const KINDS=['pacman','bubble','pinball','snake','fruit'];
+ const KINDS=['pacman','bubble','pinball','snake','fruit','jump'];
  const isNew=kind=>KINDS.includes(kind);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
@@ -333,16 +333,76 @@
   for(const h of s.halves){h.vy+=1.4*dt;h.x+=h.vx*dt;h.y+=h.vy*dt;h.rot+=h.vr*dt;}s.halves=s.halves.filter(h=>h.y<1.2);
  }
 
+ // ---------- JUMP RUN (쿠키런 스타일 러닝 점프) ----------
+ // 좌표: x, y 모두 0~1 (y는 아래가 +). 캐릭터는 x=JX에 고정, 세상이 왼쪽으로 흐른다.
+ const JX=.2,JGROUND=.8,JHW=.032,JHH=.088,JGRAV=2.9,JVJ=-1.22;
+ const jumpSpeed=s=>Math.min(.8,.36+s.t*.0055);
+ function jumpCoin(s,x,y,big){s.coins.push({x,y,big:!!big,got:false});}
+ function jumpSpawn(s){
+  const v=s.speed,r=s.random(),x=1.12;
+  if(s.t<2.2){ // 처음엔 코인만
+   for(let i=0;i<4;i++)jumpCoin(s,x+i*.07,.71);
+   s.spawnIn=1.6*v;return;
+  }
+  const hard=Math.min(1,s.t/70); // 시간이 갈수록 큰 장애물·연속 장애물이 늘어남
+  if(r<.2){ // 코인 묶음(점프 궤적 모양)
+   const arc=s.random()<.5;
+   for(let i=0;i<5;i++)jumpCoin(s,x+i*.065,arc?.71-Math.sin(i/4*Math.PI)*.2:.71);
+   s.spawnIn=(1.3+s.random()*.3)*v;return;
+  }
+  const roll=s.random();
+  let type='spike',w=.05,h=.075;
+  if(roll<.3+hard*.1){type='crate';w=.065;h=.1;}
+  else if(roll<.42+hard*.18){type='cone';w=.055;h=.125;}
+  const dbl=s.t>18&&s.random()<.12+hard*.22;
+  s.obs.push({x,w,h,type});
+  if(dbl)s.obs.push({x:x+w+.07,w:.05,h:.075,type:'spike'});
+  const span=dbl?w+.12:w;
+  if(s.random()<.75){const mid=x+span/2;for(let i=-2;i<=2;i++)jumpCoin(s,mid+i*.06,.71-Math.cos(i/2*Math.PI/2)*.2,i===0&&s.random()<.2);}
+  else for(let i=0;i<3;i++)jumpCoin(s,x+span+.2+i*.065,.71);
+  s.spawnIn=(1.15+s.random()*.55)*v;
+ }
+ function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.obs=[];s.coins=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.36;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=3;}
+ function jumpDo(s){if(s.over)return;s.jumpBuf=.13;}
+ function updateJump(s,dt,input){
+  const want=!!(input.jump||input.up||input.fire);
+  if(want&&!s.jumpHeld)s.jumpBuf=.13;
+  s.jumpHeld=want;
+  s.jumpBuf=Math.max(0,s.jumpBuf-dt);
+  if(s.jumpBuf>0&&s.onGround){s.jvy=JVJ;s.onGround=false;s.jumpBuf=0;s.cue='jump';s.event++;}
+  if(!s.onGround){s.jvy+=JGRAV*dt;s.jy+=s.jvy*dt;if(s.jy>=JGROUND){s.jy=JGROUND;s.jvy=0;s.onGround=true;}}
+  if(s.onGround)s.run+=dt*s.speed*30;
+  const v=s.speed=jumpSpeed(s);s.level=Math.min(5,1+Math.floor(s.t/18));
+  s.dist+=v*dt;const ds=Math.floor(s.dist*12);if(ds>s.distScore){s.score+=ds-s.distScore;s.distScore=ds;}
+  s.inv=Math.max(0,s.inv-dt);
+  s.spawnIn-=v*dt;if(s.spawnIn<=0)jumpSpawn(s);
+  for(const o of s.obs)o.x-=v*dt;
+  for(const c of s.coins)c.x-=v*dt;
+  const pcx=JX,pcy=s.jy-JHH/2;
+  for(const c of s.coins){if(c.got)continue;const rr=c.big?.052:.044;if(Math.abs(c.x-pcx)<rr+JHW&&Math.abs(c.y-pcy)<rr+JHH/2){c.got=true;const pts=c.big?50:10;s.score+=pts;s.got++;s.cue=c.big?'jelly':'coin';s.event++;pop(s,c.x,c.y-.04,'+'+pts,c.big?'#ff8fd0':'#ffe14d');burst(s,c.x,c.y,c.big?'#ff7ac8':'#ffe14d',c.big?14:7,.7);}}
+  s.coins=s.coins.filter(c=>!c.got&&c.x>-.08);
+  const L=JX-JHW+.008,R=JX+JHW-.008,T=s.jy-JHH+.012,B=s.jy-.006;
+  for(const o of s.obs){if(o.hit)continue;const ol=o.x,or=o.x+o.w,ot=JGROUND-o.h+(o.type==='spike'?.012:0);
+   if(R>ol&&L<or&&B>ot&&T<JGROUND){
+    o.hit=true;
+    if(s.inv<=0){s.lives--;s.hit=.6;s.inv=1.4;s.event++;burst(s,JX,pcy,'#ff5a7a',24,1.4);
+     if(s.lives<=0){s.over=true;s.cue='die';pop(s,JX,T-.06,'GAME OVER','#ff7a9a');}
+     else{s.cue='hurt';pop(s,JX,T-.06,'아야! -1','#ff7a9a');}}
+   }}
+  s.obs=s.obs.filter(o=>o.x+o.w>-.08);
+ }
+
  function init(s){s.parts=[];s.pops=[];s.cue='';
-  if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);}
+  if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
  function action(s,key){if(s.over)return;
   if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
+  else if(s.kind==='jump'&&(key==='jump'||key==='up'||key==='fire'))jumpDo(s);
  }
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
-  if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);
+  if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn};
+ const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

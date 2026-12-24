@@ -502,7 +502,7 @@ io.on('connection',s=>{
   const score = request.score;
   const limits = {blocks:10000000, shooter:2000000, breaker:14000, racer:2500,
    pump:90000, mole:50000, rhythm:90000, ddr:90000, pingpong:7, hockey:7,
-   pacman:5000000, bubble:2000000, pinball:20000000, snake:1000000, fruit:1000000};
+   pacman:5000000, bubble:2000000, pinball:20000000, snake:1000000, fruit:1000000, jump:1000000};
   if (elapsed < 100 || elapsed > 3600000 || !Number.isSafeInteger(score) || score < 0 || score > limits[session.game]) {
    return ack({ok:false, error:'유효한 점수가 아니에요'});
   }
