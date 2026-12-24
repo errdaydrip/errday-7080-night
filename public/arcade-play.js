@@ -231,7 +231,7 @@
  function openGame(m,invited=false){
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
   if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
-  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'화면을 쓸거나 방향 버튼으로 이동 · 황금 먹이는 보너스',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석·무적 아이템을 먹고 구멍은 피하세요 · 목숨 3개'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
+  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'화면을 쓸거나 방향 버튼으로 이동 · 황금 먹이는 보너스',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
  window.closeArcadeGame=close;$('arcadePause').onclick=togglePause;$('arcadeClose').onclick=close;$('arcadeStart').onclick=start;
@@ -291,7 +291,7 @@
   if(running&&!paused&&!state.over&&!hockeyMatch){repeat-=dt;if(state.kind==='blocks'&&repeat<=0){for(const k of ['left','right','down'])if(input[k])C.action(state,k);repeat=input.down?.06:.13;}if(state.kind==='fruit'){const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx||dy){fruitCursor.x=Math.max(.03,Math.min(.97,fruitCursor.x+dx*dt*.9));fruitCursor.y=Math.max(.03,Math.min(.97,fruitCursor.y+dy*dt*.9));(input.swipes=input.swipes||[]).push([fruitCursor.x,fruitCursor.y]);}state.cursor=fruitCursor;}
    C.update(state,dt,input);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else if(state.kind==='mole')moleSound();else sound();}if(state.over)finishRound();}
 
-  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='pinball'?'BALL '+Math.min(3,4-state.ballsLeft)+' / 3'+(state.mult>1?' · x'+state.mult:''):state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'길이 '+state.body.length+' · Lv. '+state.level:state.kind==='fruit'?'Lv. '+state.level+' / 5 · LIFE '+state.lives:state.kind==='jump'?'Lv. '+state.level+' · ❤ '+state.lives+' · '+Math.floor(state.dist*10)+'m · 코인 '+state.got:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
+  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='pinball'?'BALL '+Math.min(3,4-state.ballsLeft)+' / 3'+(state.mult>1?' · x'+state.mult:''):state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'길이 '+state.body.length+' · Lv. '+state.level:state.kind==='fruit'?'Lv. '+state.level+' / 5 · LIFE '+state.lives:state.kind==='jump'?'Lv. '+state.level+' · '+Math.floor(state.dist*10)+'m · 코인 '+state.got:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
   frame=requestAnimationFrame(loop);
  }
  function pumpArrow(lane,x,y,active){
@@ -808,8 +808,8 @@
     else if(state.over)ctx.rotate(-.1);
     else if(air)ctx.rotate(state.jumps>=2?.16:(state.jvy<0?.1:.18));
     else if(hurt)ctx.rotate(-.2);
-    else ctx.rotate(.2);
-    const bob=running?-Math.abs(Math.sin(ph))*3.2:0;ctx.translate(0,bob);
+    else ctx.rotate(.1);
+    const bob=running?-Math.abs(Math.sin(ph))*2:0;ctx.translate(0,bob);
     ctx.scale(1.3,1.3); // 작은 화면에서도 특징이 보이게 크게
     if(state.boost>0){ctx.save();ctx.globalAlpha=.55;for(let k=0;k<3;k++){const ly=-16-k*20+Math.sin(state.t*30+k)*3;ctx.strokeStyle=k%2?'#ffe36b':'#ff9a3d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-34-k*4,ly);ctx.lineTo(-60-k*8-((state.t*300)%14),ly);ctx.stroke();}ctx.restore();}
     if(state.magnet>0){ctx.save();ctx.globalAlpha=.45+.25*Math.sin(state.t*8);ctx.strokeStyle='#6fb6ff';ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(2,-50,58,0,7);ctx.stroke();ctx.restore();}
@@ -843,28 +843,38 @@
     const arm=(sh,el,hd,front)=>{limb([sh,el,hd],8,front?SKIN:SKD);
      band(el[0]+(hd[0]-el[0])*.68,el[1]+(hd[1]-el[1])*.68,hd[0]-el[0],hd[1]-el[1],6.5,10.5,front?GREEN:GREEND,front?PINK:PINKD);
      fist(hd[0],hd[1],front);};
-    // ---------- 달리기 사이클 (사진 6프레임처럼): u=0 앞발이 오른쪽에 닿음 -> 딛고 뒤로 밀림 -> 뒤로 차올림 -> 무릎을 앞으로 들어 다시 앞으로 ----------
-    const LEG=[[0,0,[15,-15],[27,-3],.12],[.25,0,[3,-15],[5,-1],0],[.45,0,[-9,-16],[-18,-5],-.55],[.6,0,[-8,-20],[-20,-12],-.7],[.75,0,[9,-21],[1,-13],-.3],[.9,0,[16,-19],[25,-8],.25],[1,0,[15,-15],[27,-3],.12]];
-    const lp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-    const runLeg=(u,hx)=>{u=((u%1)+1)%1;let i=0;while(i<LEG.length-2&&u>LEG[i+1][0])i++;const A=LEG[i],B=LEG[i+1];let t=(u-A[0])/(B[0]-A[0]);t=t*t*(3-2*t);
-     return [[hx,-31],lp(A[2],B[2],t).map((v,k)=>k?v:v+hx),lp(A[3],B[3],t).map((v,k)=>k?v:v+hx),A[4]+(B[4]-A[4])*t];};
-    // 팔: 팔꿈치를 굽혀 앞뒤로 흔듦. 같은 쪽 다리와 반대로 (앞다리가 오른쪽이면 오른팔은 뒤로)
-    const runArm=(u,sx)=>{const s=Math.cos(u*Math.PI*2),f=(s+1)/2; // f=1 앞으로 뻗음
-     const sh=[sx,-51];const el=[sx-9+f*22,-46+f*3],hd=[sx-15+f*37,-50-f*1];return [sh,el,hd];};
+    // ---------- 달리기 사이클: 자연스러운 옆모습 달리기 (오른쪽 = 진행 방향)
+    // 발끝(발목) 궤적을 따라 두 마디 IK로 무릎을 구함 → 다리 길이가 일정하고 관절이 꺾이거나 늘어나지 않음
+    // u=0 앞발이 몸 앞에 닿음 → 딛고 몸 밑을 지나 뒤로 → 뒤로 차며 발뒤꿈치가 올라감 → 무릎을 앞으로 들며 다시 앞으로
+    const lerpA=(K,u)=>{u=((u%1)+1)%1;let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const A=K[i],B=K[i+1];let t=(u-A[0])/(B[0]-A[0]);t=t*t*(3-2*t);
+     return A.slice(1).map((v,k)=>v+(B[k+1]-v)*t);};
+    const ANK=[[0,13,-2.2,.05],[.12,7,-2.2,0],[.25,0,-2.2,0],[.36,-7,-2.6,-.25],[.45,-12,-5,-.75],[.55,-13,-12,-.9],[.66,-6,-15,-.45],[.76,3,-12.5,-.1],[.88,11,-7,.15],[1,13,-2.2,.05]];
+    const TH=15.5,SH=15.2;
+    const kneeIK=(hip,an,l1,l2)=>{let dx=an[0]-hip[0],dy=an[1]-hip[1],d=Math.hypot(dx,dy)||1e-6;const m=Math.min(d,l1+l2-.01);dx*=m/d;dy*=m/d;d=m;
+     const a=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-a*a));const mx=hip[0]+dx*a/d,my=hip[1]+dy*a/d;
+     // 무릎은 항상 앞쪽(오른쪽)으로 굽음
+     let k1=[mx+dy/d*h,my-dx/d*h],k2=[mx-dy/d*h,my+dx/d*h];return k1[0]>=k2[0]?k1:k2;};
+    const runLeg=(u,hx)=>{const [ax,ay,fa]=lerpA(ANK,u);const hip=[hx,-31],an=[hx+ax,ay];return [hip,kneeIK(hip,an,TH,SH),an,fa];};
+    // 팔: 팔꿈치를 약 90도로 굽히고 어깨에서 앞뒤로 흔듦. 같은 쪽 다리와 반대로 (다리가 앞으로 나가면 같은 쪽 팔은 뒤로)
+    const UA=9.5,FA=9;
+    const runArm=(u,sx)=>{const w=Math.cos(u*Math.PI*2); // w=1: 같은 쪽 다리가 앞 → 팔은 뒤
+     const th=-0.1-0.75*w;            // 위팔 각도(아래 기준, +가 앞): 뒤로 가면 몸 뒤로, 앞으로 가면 앞으로
+     const fe=Math.max(th+1.25,0.8-0.3*w); // 아래팔은 항상 앞쪽 위 (팔꿈치 약 80~100도)
+     const sh=[sx,-51],el=[sx+UA*Math.sin(th),-51+UA*Math.cos(th)],hd=[el[0]+FA*Math.sin(fe),el[1]+FA*Math.cos(fe)];return [sh,el,hd];};
     const u=ph/(Math.PI*2);
     let nearLeg,farLeg,nearArm,farArm;
     if(state.over){farLeg=[[-3,-31],[-8,-16],[-11,-2],0];nearLeg=[[3,-31],[9,-16],[13,-2],0];farArm=[[-6,-51],[-13,-42],[-9,-33]];nearArm=[[7,-51],[14,-42],[10,-33]];}
     else if(state.falling){farLeg=[[-3,-31],[-12,-22],[-18,-13],-.6];nearLeg=[[3,-31],[14,-22],[20,-14],.5];farArm=[[-6,-51],[-16,-58],[-22,-66]];nearArm=[[7,-51],[17,-58],[23,-66]];}
     else if(air){
      if(state.jumps>=2){ // 2단 점프: 무릎을 앞으로 모아 웅크리고 두 팔은 위로
-      farLeg=[[-3,-31],[4,-22],[-4,-15],-.5];nearLeg=[[3,-31],[15,-23],[7,-14],-.4];
-      farArm=[[-6,-51],[-13,-60],[-8,-69]];nearArm=[[7,-51],[15,-60],[20,-68]];
+      farLeg=[[-3,-31],[6,-19],[-2,-7],-.3];nearLeg=[[3,-31],[15,-20],[9,-6],-.2];
+      farArm=[[-6,-51],[-13,-59],[-16,-67]];nearArm=[[7,-51],[14,-59],[17,-68]];
      } else if(state.jvy<0){ // 1단 점프 상승: 앞무릎을 들고 뒷다리는 뒤로 뻗음, 앞팔은 앞으로
-      farLeg=[[-3,-31],[-11,-22],[-20,-14],-.6];nearLeg=[[3,-31],[15,-23],[12,-12],-.3];
-      farArm=[[-6,-51],[-15,-46],[-21,-42]];nearArm=[[7,-51],[18,-50],[25,-56]];
+      farLeg=[[-3,-31],[-11,-18],[-19,-5],-.45];nearLeg=[[3,-31],[15,-22],[17,-8],-.15];
+      farArm=[[-6,-51],[-14,-44],[-17,-36]];nearArm=[[7,-51],[15,-55],[16,-64]];
      } else { // 하강: 착지 준비, 두 발을 앞으로 내밂
-      farLeg=[[-3,-31],[-4,-17],[-1,-3],.2];nearLeg=[[3,-31],[14,-19],[20,-5],.3];
-      farArm=[[-6,-51],[-15,-45],[-20,-48]];nearArm=[[7,-51],[18,-45],[24,-48]];
+      farLeg=[[-3,-31],[-6,-17],[-8,-3],.1];nearLeg=[[3,-31],[11,-18],[14,-4],.2];
+      farArm=[[-6,-51],[-15,-45],[-20,-40]];nearArm=[[7,-51],[16,-46],[21,-41]];
      }}
     else if(hurt){farLeg=[[-3,-31],[-9,-17],[-13,-3],-.2];nearLeg=[[3,-31],[10,-17],[15,-3],.1];farArm=[[-6,-51],[-14,-44],[-18,-38]];nearArm=[[7,-51],[15,-43],[13,-34]];}
     else {farLeg=runLeg(u+.5,-3);nearLeg=runLeg(u,3);farArm=runArm(u+.5,-6);nearArm=runArm(u,7);}
@@ -942,7 +952,7 @@
    // HUD: 점수 · 코인 · 목숨 (알약 모양 패널)
    pill(12,12,170,40);text('점수',28,38,14,'#ffb3e6','left');text(String(state.score).padStart(6,'0'),170,39,22,'#fff','right');
    pill(196,12,112,40);ctx.save();ctx.shadowColor='#ffd23d';ctx.shadowBlur=8;ball(216,32,11,'#ffc21f');ball(216,32,7.5,'#ffe680');ctx.restore();text('★',216,36,9,'#c98a10');text(String(state.got),296,39,22,'#ffe680','right');
-   pill(W-118,12,106,40);for(let i=0;i<3;i++){const hx=W-96+i*30,hy2=32;ctx.save();ctx.fillStyle=i<state.lives?'#ff4f7a':'#4a3050';ctx.shadowColor=i<state.lives?'#ff4f7a':'transparent';ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(hx,hy2+9);ctx.bezierCurveTo(hx-14,hy2-1,hx-8,hy2-12,hx,hy2-4);ctx.bezierCurveTo(hx+8,hy2-12,hx+14,hy2-1,hx,hy2+9);ctx.fill();ctx.restore();}
+   // 하트 표시 없음: 얼데이 런은 한 번 죽으면 바로 끝
    pill(12,58,96,26);text('Lv. '+state.level,60,77,14,'#9dffe0');
    pill(118,58,96,26);text(Math.floor(sc*10)+' m',166,77,14,'#cfe6ff');
    // 아이템 효과 남은 시간

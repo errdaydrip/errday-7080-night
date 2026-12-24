@@ -17,7 +17,7 @@
   pinball:{name:'네온 핀볼',subtitle:'NEON PINBALL',colour:'#ff7ad9',controls:'← → 플리퍼 · ↓ 꾹 눌렀다 떼면 발사 · 화면 왼쪽/오른쪽 터치로 플리퍼 · 공 3개'},
   snake:{name:'뱀 게임',subtitle:'NEON SNAKE',colour:'#9bff5a',controls:'방향키로 이동 · 화면을 쓸면 그 방향으로 회전 · 먹이를 먹으면 길어지고 빨라져요 · 황금 먹이는 보너스'},
   fruit:{name:'과일 베기',subtitle:'FRUIT SLICE',colour:'#ff9a4d',controls:'마우스를 끌거나 손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요'},
-  jump:{name:'얼데이 런',subtitle:'ERRDAY RUN',colour:'#5dffc8',controls:'Space · ↑ 또는 화면/점프 버튼을 눌러 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 목숨 3개'},
+  jump:{name:'얼데이 런',subtitle:'ERRDAY RUN',colour:'#5dffc8',controls:'Space · ↑ 또는 화면/점프 버튼을 눌러 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'},
   pingpong:{name:'탁구',subtitle:'VS COMPUTER · 7점 승부',colour:'#7bafff',controls:'마우스·터치로 라켓을 움직여 바운드한 공을 치세요'},
   hockey:{name:'에어하키',subtitle:'VS COMPUTER · 7점 승부',colour:'#ff75c9',controls:'마우스·터치로 패들을 드래그하세요'}
  };

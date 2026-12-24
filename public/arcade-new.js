@@ -341,8 +341,8 @@
   // 좌표: x, y 모두 0~1 (y는 아래가 +). 캐릭터는 x=JX에 고정, 세상이 왼쪽으로 흐른다.
   const JX=.2,JGROUND=.8,JHW=.032,JHH=.088,JGRAV=2.9,JVJ=-1.22,JVJ2=-1.12;
   const JBOOST_T=5,JMAGNET_T=8,JBOOST_MUL=1.5;
-  // 속도: 처음 .40(쉬움), 시간이 갈수록 조금씩 빨라짐, 최대 1.0
-  const jumpSpeed=s=>Math.min(1,.40+s.t*.0072);
+  // 속도: 처음 .50, 시간이 갈수록 빠르게 빨라짐, 최대 1.1
+  const jumpSpeed=s=>Math.min(1.1,.50+s.t*.0105);
   // 배경 단계: 시간이 갈수록 4단계, 단순한 배경의 색만 바뀜
   const JSTAGE_T=[0,24,52,84];
   const jumpStage=s=>{let k=0;for(let i=1;i<4;i++)if(s.t>=JSTAGE_T[i])k=i;return k;};
@@ -360,19 +360,19 @@
   const JHIGH_Y=.32;
   function jumpSpawn(s){
    const v=s.speed,vb=jumpSpeed(s),r=s.random(),x=1.12; // vb: 부스터를 뺀 기본 속도(위험 크기 기준)
-   const t=s.t,hard=Math.min(1,t/90); // 시간이 갈수록 간격이 좁아짐
+   const t=s.t,hard=Math.min(1,t/60); // 시간이 갈수록 간격이 좁아짐 (60초면 최고 난이도)
    // 착지 후 다음 위험을 보고 다시 점프할 수 있는 최소 여유(초 단위 거리). 처음엔 넉넉하고 점점 줄어듦
-   const SAFE=vb*(t<20?1.25:Math.max(.78,1.25-hard*.5));
-   const gap=(a,b,span=0,safe=SAFE)=>{const k=1-hard*.22;s.spawnIn=Math.max((a+(b-a)*s.random())*k*v,span+safe);};
-   const putItem=(ch=.2)=>{if(t>5&&s.random()<ch){const ix=jumpItemSpot(s,x+s.random()*.2);if(ix!==null)s.items.push({x:ix,y:.6-s.random()*.1,type:jumpItemType(s),got:false});}};
+   const SAFE=vb*(t<15?1.05:Math.max(.66,1.05-hard*.42));
+   const gap=(a,b,span=0,safe=SAFE)=>{const k=.9-hard*.3;s.spawnIn=Math.max((a+(b-a)*s.random())*k*v,span+safe);};
+   const putItem=(ch=.2)=>{if(t>5&&s.random()<ch){const ix=jumpItemSpot(s,x+s.random()*.2);if(ix!==null)s.items.push({x:ix,y:.71,type:jumpItemType(s),got:false});}}; // 바닥 높이: 가만히 서 있어도 먹힘
    if(t<3){ // 처음엔 코인만
     for(let i=0;i<4;i++)jumpCoin(s,x+i*.07,.71);
-    s.spawnIn=1.5*v;return;
+    s.spawnIn=1.3*v;return;
    }
    // 아이템 묶음: 부스터 / 자석
    if(r<(t>30?.1:.08)){
     const ix=jumpItemSpot(s,x);
-    if(ix!==null){s.items.push({x:ix,y:.62-s.random()*.08,type:jumpItemType(s),got:false});gap(1.1,1.4);return;}
+    if(ix!==null){s.items.push({x:ix,y:.71,type:jumpItemType(s),got:false});gap(1.1,1.4);return;} // 바닥 높이: 가만히 서 있어도 먹힘
    }
    if(t>8&&r<.29){ // 2단 점프 높이: 코인 줄 + 가끔 부스터/자석 (1단 점프로는 못 먹음)
     for(let i=0;i<5;i++)jumpCoin(s,x+i*.065,JHIGH_Y,i===2&&s.random()<.3);
@@ -385,19 +385,19 @@
     putItem();gap(1.05,1.3);return;
    }
    // 초반(20초 전): 낮은 장애물 하나씩, 넓은 간격
-   if(t<20){
+   if(t<10){
     const crate=s.random()<.3,w=crate?.065:.05;
     s.obs.push({x,w,h:crate?.1:.075,type:crate?'crate':'spike'});
     for(let i=-1;i<=1;i++)jumpCoin(s,x+w/2+i*.06,.56);
-    putItem(.15);gap(1.15,1.5,w);return;
+    putItem(.15);gap(1.0,1.3,w);return;
    }
    // 구멍 함정: 1단 점프로는 못 넘고 2단 점프를 써야 넘는 폭. 뒤에 장애물이 붙기도 함
-   if(s.random()<(t>45?.3:.22)){
+   if(s.random()<(t>35?.36:.28)){
     const w=jSingle(vb)*(1.08+hard*.2);
     s.pits.push({x,w});
     for(let i=0;i<4;i++)jumpCoin(s,x+w*(i+.5)/4,.5);
     let span=w;
-    if(t>40&&s.random()<.3+hard*.3){const ox=x+w+.2+vb*.42;s.obs.push({x:ox,w:.05,h:.075,type:'spike'});span=ox+.05-x;}
+    if(t>30&&s.random()<.35+hard*.3){const ox=x+w+.2+vb*.42;s.obs.push({x:ox,w:.05,h:.075,type:'spike'});span=ox+.05-x;}
     gap(1.2,1.55,span,SAFE*1.25);putItem();return;
    }
    const roll=s.random();
@@ -405,7 +405,7 @@
    if(roll<.3+hard*.12){type='crate';w=.065;h=.1;}
    else if(roll<.44+hard*.18){type='cone';w=.055;h=.125;}
    // 중반(20초~)부터 연속 장애물, 후반(45초~)부터 넓은 연속 장애물과 장애물+구멍 조합
-   const mode=t>45&&s.random()<.2+hard*.25?3:t>20&&s.random()<.3+hard*.3?2:1;
+   const mode=t>30&&s.random()<.25+hard*.3?3:t>10&&s.random()<.35+hard*.3?2:1;
    let span=w;
    s.obs.push({x,w,h,type});
    if(mode===2){const gapd=.05+s.random()*.03;s.obs.push({x:x+w+gapd,w:.05,h:.075,type:'spike'});span=w+gapd+.05;}
@@ -415,22 +415,22 @@
     for(let i=0;i<n;i++)s.obs.push({x:x+w+(rest/n)*i+(rest/n-ow)/2,w:ow,h:i%2?.1:.075,type:i%2?'crate':'spike'});
     span=w+rest;
    }
-   if(mode===1&&t>45&&s.random()<.3){ // 장애물 바로 뒤 구멍: 2단 점프로 한 번에 넘음
+   if(mode===1&&t>30&&s.random()<.35){ // 장애물 바로 뒤 구멍: 2단 점프로 한 번에 넘음
     const px=x+span+.05,pw=jSingle(vb)*1.02;
     if(px+pw-x<jDouble(vb)*.62){s.pits.push({x:px,w:pw});span=px+pw-x;}
    }
    if(s.random()<.75){const mid=x+span/2;for(let i=-2;i<=2;i++)jumpCoin(s,mid+i*.06,mode===3?.46:.71-Math.cos(i/2*Math.PI/2)*.2,i===0&&s.random()<.2);}
    else for(let i=0;i<3;i++)jumpCoin(s,x+span+.2+i*.065,.71);
-   gap(.7-hard*.1,1.05-hard*.15,span);putItem();
+   gap(.62-hard*.08,.92-hard*.12,span);putItem();
   }
-  function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=3;s.boost=0;s.magnet=0;s.falling=false;s.dblFx=0;s.stage=0;}
+  function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=1;s.boost=0;s.magnet=0;s.falling=false;s.dblFx=0;s.stage=0;}
   function jumpDo(s){if(s.over)return;s.jumpBuf=.13;}
   const overPit=(s,x)=>s.pits.some(p=>x>p.x&&x<p.x+p.w);
   function jumpHurt(s,msg){
    if(s.inv>0)return false;
-   s.lives--;s.hit=.6;s.inv=1.6;s.event++;burst(s,JX,s.jy-JHH/2,'#ff5a7a',24,1.4);
-   if(s.lives<=0){s.over=true;s.cue='die';pop(s,JX,s.jy-JHH-.04,'GAME OVER','#ff7a9a');}
-   else{s.cue='hurt';pop(s,JX,Math.min(s.jy,JGROUND)-JHH-.04,msg,'#ff7a9a');}
+   // 한 판: 한 번 부딪히거나 구멍에 빠지면 바로 게임 오버
+   s.lives=0;s.hit=.6;s.event++;burst(s,JX,s.jy-JHH/2,'#ff5a7a',24,1.4);
+   s.over=true;s.cue='die';pop(s,JX,s.jy-JHH-.04,'GAME OVER','#ff7a9a');
    return true;
   }
   function updateJump(s,dt,input){
