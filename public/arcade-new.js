@@ -473,6 +473,8 @@
    for(const it of s.items)it.x-=v*dt;
    const pcx=JX,pcy=s.jy-JHH/2;
    // 자석: 주변 코인·젤리를 끌어당김
+   // 자석: 주변 아이템(부스터·자석)도 코인처럼 끌어당김 (해로운 것은 끌어당기지 않음)
+   if(s.magnet>0)for(const it of s.items){if(it.got||!['boost','magnet'].includes(it.type))continue;const dx=pcx-it.x,dy=pcy-it.y,d=Math.hypot(dx,dy);if(d<.34&&d>.001){const mv=Math.min(d,1.3*dt);it.x+=dx/d*mv;it.y+=dy/d*mv;}}
    if(s.magnet>0)for(const c of s.coins){if(c.got)continue;const dx=pcx-c.x,dy=pcy-c.y,d=Math.hypot(dx,dy);if(d<.34&&d>.001){const mv=Math.min(d,1.3*dt);c.x+=dx/d*mv;c.y+=dy/d*mv;}}
    for(const c of s.coins){if(c.got)continue;const rr=c.big?.052:.044;if(Math.abs(c.x-pcx)<rr+JHW&&Math.abs(c.y-pcy)<rr+JHH/2){c.got=true;const pts=(c.big?50:10)*(s.boost>0?2:1);s.score+=pts;s.got++;s.cue=c.big?'jelly':'coin';s.event++;pop(s,c.x,c.y-.04,'+'+pts,c.big?'#ff8fd0':'#ffe14d');burst(s,c.x,c.y,c.big?'#ff7ac8':'#ffe14d',c.big?14:7,.7);}}
    s.coins=s.coins.filter(c=>!c.got&&c.x>-.08);
