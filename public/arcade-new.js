@@ -336,9 +336,12 @@
   // ---------- JUMP RUN (쿠키런 스타일 러닝 점프) ----------
   // 좌표: x, y 모두 0~1 (y는 아래가 +). 캐릭터는 x=JX에 고정, 세상이 왼쪽으로 흐른다.
   const JX=.2,JGROUND=.8,JHW=.032,JHH=.088,JGRAV=2.9,JVJ=-1.22,JVJ2=-1.12;
-  const JBOOST_T=5,JMAGNET_T=8,JBOOST_MUL=1.5;
-  // 속도: 처음 .40, 초당 +.008, 최대 1.0 (예전: .36 / +.0055 / 최대 .8)
-  const jumpSpeed=s=>Math.min(1,.40+s.t*.008);
+  const JBOOST_T=5,JMAGNET_T=8,JSTAR_T=6,JBOOST_MUL=1.5;
+  // 속도: 처음 .40(쉬움), 시간이 갈수록 조금씩 빨라짐, 최대 1.0
+  const jumpSpeed=s=>Math.min(1,.40+s.t*.0072);
+  // 배경 단계: 0 한강 둔치+아파트 단지, 1 주공아파트 놀이터, 2 을지로·청계천 포장마차 골목, 3 명동 네온 야경
+  const JSTAGE_T=[0,24,52,84];
+  const jumpStage=s=>{let k=0;for(let i=1;i<4;i++)if(s.t>=JSTAGE_T[i])k=i;return k;};
   function jumpCoin(s,x,y,big){s.coins.push({x,y,big:!!big,got:false});}
   const jSingle=v=>2*Math.abs(JVJ)/JGRAV*v;           // 1단 점프로 가는 거리
   const jDouble=v=>(Math.abs(JVJ)+Math.abs(JVJ2)+Math.sqrt(JVJ2*JVJ2+2*JGRAV*JVJ*JVJ/JGRAV))/JGRAV*v; // 정점에서 2단 점프했을 때 가는 거리
@@ -347,40 +350,51 @@
     const bad=s.obs.some(o=>xx>o.x-.05&&xx<o.x+o.w+.05)||s.pits.some(p=>xx>p.x-.05&&xx<p.x+p.w+.05);
     if(!bad)return xx;}
    return null;}
+  // 아이템 종류: 속도 부스터 / 자석 / 무적 별 중 랜덤
+  const jumpItemType=s=>{const r=s.random();return r<.36?'boost':r<.68?'magnet':'star';};
   function jumpSpawn(s){
    const v=s.speed,vb=jumpSpeed(s),r=s.random(),x=1.12; // vb: 부스터를 뺀 기본 속도(위험 크기 기준)
-   const hard=Math.min(1,s.t/60); // 시간이 갈수록 큰 장애물·연속 장애물·구멍이 늘어남
-   const SAFE=vb*1.0; // 착지 후 다음 위험을 보고 다시 점프할 수 있는 최소 거리
-   const gap=(a,b,span=0,safe=SAFE)=>{s.spawnIn=Math.max((a+(b-a)*s.random())*v,span+safe);};
-   const putItem=()=>{if(s.t>4&&s.random()<.2){const ix=jumpItemSpot(s,x+s.random()*.2);if(ix!==null){const type=s.random()<.5?'boost':'magnet';s.items.push({x:ix,y:.6-s.random()*.1,type,got:false});}}};
-   if(s.t<2){ // 처음엔 코인만
+   const t=s.t,hard=Math.min(1,t/90); // 시간이 갈수록 간격이 좁아짐
+   // 착지 후 다음 위험을 보고 다시 점프할 수 있는 최소 여유(초 단위 거리). 처음엔 넉넉하고 점점 줄어듦
+   const SAFE=vb*(t<20?1.25:Math.max(.78,1.25-hard*.5));
+   const gap=(a,b,span=0,safe=SAFE)=>{const k=1-hard*.22;s.spawnIn=Math.max((a+(b-a)*s.random())*k*v,span+safe);};
+   const putItem=(ch=.2)=>{if(t>5&&s.random()<ch){const ix=jumpItemSpot(s,x+s.random()*.2);if(ix!==null)s.items.push({x:ix,y:.6-s.random()*.1,type:jumpItemType(s),got:false});}};
+   if(t<3){ // 처음엔 코인만
     for(let i=0;i<4;i++)jumpCoin(s,x+i*.07,.71);
     s.spawnIn=1.5*v;return;
    }
-   // 아이템: 랜덤으로 속도 부스터 / 자석
-   if(r<.09){
+   // 아이템 묶음: 부스터 / 자석 / 무적
+   if(r<(t>30?.1:.08)){
     const ix=jumpItemSpot(s,x);
-    if(ix!==null){const type=s.random()<.5?'boost':'magnet';s.items.push({x:ix,y:.62-s.random()*.08,type,got:false});gap(1.0,1.3);return;}
+    if(ix!==null){s.items.push({x:ix,y:.62-s.random()*.08,type:jumpItemType(s),got:false});gap(1.1,1.4);return;}
    }
-   if(r<.15){ // 코인 묶음(점프 궤적 모양)
+   if(r<.17){ // 코인 묶음(점프 궤적 모양)
     const arc=s.random()<.5;
     for(let i=0;i<5;i++)jumpCoin(s,x+i*.065,arc?.71-Math.sin(i/4*Math.PI)*.2:.71);
-    putItem();gap(.95,1.2);return;
+    putItem();gap(1.05,1.3);return;
+   }
+   // 초반(20초 전): 낮은 장애물 하나씩, 넓은 간격
+   if(t<20){
+    const crate=s.random()<.3,w=crate?.065:.05;
+    s.obs.push({x,w,h:crate?.1:.075,type:crate?'crate':'spike'});
+    for(let i=-1;i<=1;i++)jumpCoin(s,x+w/2+i*.06,.56);
+    putItem(.15);gap(1.15,1.5,w);return;
    }
    // 구멍 함정: 1단 점프로는 못 넘고 2단 점프를 써야 넘는 폭. 뒤에 장애물이 붙기도 함
-   if(s.t>7&&s.random()<(s.t>25?.3:.2)){
-    const w=jSingle(vb)*(1.1+hard*.18);
+   if(s.random()<(t>45?.3:.22)){
+    const w=jSingle(vb)*(1.08+hard*.2);
     s.pits.push({x,w});
     for(let i=0;i<4;i++)jumpCoin(s,x+w*(i+.5)/4,.5);
     let span=w;
-    if(s.t>20&&s.random()<.35+hard*.25){const ox=x+w+.2+vb*.42;s.obs.push({x:ox,w:.05,h:.075,type:'spike'});span=ox+.05-x;}
+    if(t>40&&s.random()<.3+hard*.3){const ox=x+w+.2+vb*.42;s.obs.push({x:ox,w:.05,h:.075,type:'spike'});span=ox+.05-x;}
     gap(1.2,1.55,span,SAFE*1.25);putItem();return;
    }
    const roll=s.random();
    let type='spike',w=.05,h=.075;
    if(roll<.3+hard*.12){type='crate';w=.065;h=.1;}
    else if(roll<.44+hard*.18){type='cone';w=.055;h=.125;}
-   const mode=s.t>30&&s.random()<.18+hard*.22?3:s.t>6&&s.random()<.3+hard*.35?2:1;
+   // 중반(20초~)부터 연속 장애물, 후반(45초~)부터 넓은 연속 장애물과 장애물+구멍 조합
+   const mode=t>45&&s.random()<.2+hard*.25?3:t>20&&s.random()<.3+hard*.3?2:1;
    let span=w;
    s.obs.push({x,w,h,type});
    if(mode===2){const gapd=.05+s.random()*.03;s.obs.push({x:x+w+gapd,w:.05,h:.075,type:'spike'});span=w+gapd+.05;}
@@ -390,15 +404,19 @@
     for(let i=0;i<n;i++)s.obs.push({x:x+w+(rest/n)*i+(rest/n-ow)/2,w:ow,h:i%2?.1:.075,type:i%2?'crate':'spike'});
     span=w+rest;
    }
+   if(mode===1&&t>45&&s.random()<.3){ // 장애물 바로 뒤 구멍: 2단 점프로 한 번에 넘음
+    const px=x+span+.05,pw=jSingle(vb)*1.02;
+    if(px+pw-x<jDouble(vb)*.62){s.pits.push({x:px,w:pw});span=px+pw-x;}
+   }
    if(s.random()<.75){const mid=x+span/2;for(let i=-2;i<=2;i++)jumpCoin(s,mid+i*.06,mode===3?.46:.71-Math.cos(i/2*Math.PI/2)*.2,i===0&&s.random()<.2);}
    else for(let i=0;i<3;i++)jumpCoin(s,x+span+.2+i*.065,.71);
-   gap(.62-hard*.14,.98-hard*.2,span);putItem();
+   gap(.7-hard*.1,1.05-hard*.15,span);putItem();
   }
-  function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=3;s.boost=0;s.magnet=0;s.falling=false;s.dblFx=0;}
+  function initJump(s){s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumpBuf=0;s.jumpHeld=false;s.jumps=0;s.obs=[];s.coins=[];s.pits=[];s.items=[];s.dist=0;s.distScore=0;s.got=0;s.speed=.40;s.spawnIn=.3;s.inv=0;s.level=1;s.run=0;s.lives=3;s.boost=0;s.magnet=0;s.star=0;s.falling=false;s.dblFx=0;s.stage=0;}
   function jumpDo(s){if(s.over)return;s.jumpBuf=.13;}
   const overPit=(s,x)=>s.pits.some(p=>x>p.x&&x<p.x+p.w);
   function jumpHurt(s,msg){
-   if(s.inv>0)return false;
+   if(s.inv>0||s.star>0)return false;
    s.lives--;s.hit=.6;s.inv=1.6;s.event++;burst(s,JX,s.jy-JHH/2,'#ff5a7a',24,1.4);
    if(s.lives<=0){s.over=true;s.cue='die';pop(s,JX,s.jy-JHH-.04,'GAME OVER','#ff7a9a');}
    else{s.cue='hurt';pop(s,JX,Math.min(s.jy,JGROUND)-JHH-.04,msg,'#ff7a9a');}
@@ -413,11 +431,12 @@
     if(s.onGround){s.jvy=JVJ;s.onGround=false;s.jumps=1;s.jumpBuf=0;s.cue='jump';s.event++;}
     else if(s.jumps<2){s.jvy=JVJ2;s.jumps=2;s.jumpBuf=0;s.cue='djump';s.event++;s.dblFx=.35;burst(s,JX,s.jy,'#fff6b0',10,.8);} // 공중에서 한 번 더: 언제나 2단 점프
    }
-   if(s.onGround&&!overPit(s,JX)){} else if(s.onGround){s.onGround=false;s.falling=true;s.jumps=2;}
+   const star=s.star>0; // 무적 별: 장애물·구멍에 닿아도 죽지 않음(구멍 위를 달려서 건넘)
+   if(s.onGround&&(!overPit(s,JX)||star)){} else if(s.onGround){s.onGround=false;s.falling=true;s.jumps=2;}
    if(!s.onGround){
     s.jvy+=JGRAV*dt;s.jy+=s.jvy*dt;
     if(!s.falling&&s.jy>=JGROUND){
-     if(overPit(s,JX)){s.falling=true;}
+     if(overPit(s,JX)&&!star){s.falling=true;}
      else{s.jy=JGROUND;s.jvy=0;s.onGround=true;s.jumps=0;}
     }
    }
@@ -430,11 +449,13 @@
      s.jy=JGROUND;s.jvy=0;s.onGround=true;s.falling=false;s.jumps=0;
     }
    }
-   const base=jumpSpeed(s);s.boost=Math.max(0,s.boost-dt);s.magnet=Math.max(0,s.magnet-dt);s.dblFx=Math.max(0,s.dblFx-dt);
+   const base=jumpSpeed(s);const starWas=s.star>0;s.boost=Math.max(0,s.boost-dt);s.magnet=Math.max(0,s.magnet-dt);s.star=Math.max(0,(s.star||0)-dt);s.dblFx=Math.max(0,s.dblFx-dt);
    const v=s.speed=base*(s.boost>0?JBOOST_MUL:1);s.level=Math.min(9,1+Math.floor(s.t/12));
    if(s.onGround&&!s.falling)s.run+=dt*v*30;
    s.dist+=v*dt;const ds=Math.floor(s.dist*12);if(ds>s.distScore){s.score+=ds-s.distScore;s.distScore=ds;}
    if(s.boost>0){s.boostAcc=(s.boostAcc||0)+dt*15;if(s.boostAcc>=1){const n=Math.floor(s.boostAcc);s.score+=n;s.boostAcc-=n;}} // 부스터 동안 보너스 점수
+   if(starWas&&!(s.star>0)){s.inv=Math.max(s.inv,.8);if(s.onGround&&overPit(s,JX)){s.onGround=false;s.falling=true;s.jumps=2;}} // 무적이 끝나면 잠깐 보호
+   s.stage=jumpStage(s);
    s.inv=Math.max(0,s.inv-dt);
    if(!s.falling){s.spawnIn-=v*dt;if(s.spawnIn<=0)jumpSpawn(s);}
    for(const o of s.obs)o.x-=v*dt;
@@ -448,7 +469,8 @@
    s.coins=s.coins.filter(c=>!c.got&&c.x>-.08);
    for(const it of s.items){if(it.got)continue;if(Math.abs(it.x-pcx)<.05+JHW&&Math.abs(it.y-pcy)<.05+JHH/2){it.got=true;s.event++;s.score+=30;
      if(it.type==='boost'){s.boost=JBOOST_T;s.cue='boost';pop(s,it.x,it.y-.06,'부스터! x2','#ffe36b');burst(s,it.x,it.y,'#ffb13d',16,.9);}
-     else{s.magnet=JMAGNET_T;s.cue='magnet';pop(s,it.x,it.y-.06,'자석!','#9fd0ff');burst(s,it.x,it.y,'#6fb6ff',16,.9);}}}
+     else if(it.type==='magnet'){s.magnet=JMAGNET_T;s.cue='magnet';pop(s,it.x,it.y-.06,'자석!','#9fd0ff');burst(s,it.x,it.y,'#6fb6ff',16,.9);}
+     else{s.star=JSTAR_T;s.cue='star';pop(s,it.x,it.y-.06,'무적!','#fff27a');burst(s,it.x,it.y,'#fff27a',18,.9);}}}
    s.items=s.items.filter(it=>!it.got&&it.x>-.08);
    const L=JX-JHW+.008,R=JX+JHW-.008,T=s.jy-JHH+.012,B=s.jy-.006;
    for(const o of s.obs){if(o.hit)continue;const ol=o.x,or=o.x+o.w,ot=JGROUND-o.h+(o.type==='spike'?.012:0);
@@ -472,6 +494,6 @@
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T};
+ const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,JSTAR_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

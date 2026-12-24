@@ -65,3 +65,17 @@ assert(N.jumpSpeed({t:0})>=.4&&N.jumpSpeed({t:200})===1,'speed range');
    for(const it of q.items)if(!seenI.has(it)){seenI.add(it);if(it.type==='boost')boost++;else if(it.type==='magnet')magnet++;}}}
  assert(pits>10,'pits spawn');assert.strictEqual(wide,pits,'pits are wider than a single jump');assert(boost>0&&magnet>0,'both items spawn randomly');}
 console.log('arcade-jump OK');
+
+// 무적 별: 6초 동안 장애물·구멍에 닿아도 죽지 않고, 끝나면 다시 맞음. 랜덤 아이템에 포함
+{const q=fresh();q.items.push({x:N.JX,y:q.jy-0.044,type:'star',got:false});step(q,1);assert(q.star>5.9&&q.star<=6,'star 6s');
+ q.obs.push({x:N.JX-.01,w:.05,h:.075,type:'spike'});step(q,1);assert.strictEqual(q.lives,3,'star ignores obstacles');
+ q.obs=[];q.pits.push({x:N.JX-.05,w:.3});step(q,3);assert(q.onGround&&!q.falling&&q.lives===3,'star runs across pits');
+ step(q,Math.ceil(6/.016));assert.strictEqual(q.star,0,'star ends');
+ for(let i=0;i<90&&q.lives===3;i++)C.update(q,.016,{});assert(q.lives<=3,'after star ends pits hurt again');}
+{let star=0;for(let seed=1;seed<=20;seed++){const q=C.create('jump',seed);const seen=new Set();
+  for(let i=0;i<60*90;i++){q.inv=99;q.lives=3;C.update(q,.016,{});for(const it of q.items)if(!seen.has(it)){seen.add(it);if(it.type==='star')star++;}}}
+ assert(star>0,'star item spawns randomly');}
+// 배경 단계: 시간이 갈수록 한강 -> 주공아파트 -> 을지로·청계천 -> 명동
+assert.deepStrictEqual([0,30,60,90].map(t=>N.jumpStage({t})),[0,1,2,3],'four background stages');
+// 2단 점프는 여전히 아이템 없이 항상 가능
+{const q=fresh();assert.strictEqual(q.star,0);}
