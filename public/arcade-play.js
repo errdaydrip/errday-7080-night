@@ -666,9 +666,12 @@
    N.PSLING.forEach((T,j)=>{const f=(state.sflash||[])[j]||0;ctx.save();ctx.beginPath();T.forEach((p,i)=>i?ctx.lineTo(p[0]*W,p[1]*H):ctx.moveTo(p[0]*W,p[1]*H));ctx.closePath();
     ctx.fillStyle=f>0?'#d8ffe8':'#123a3a';ctx.fill();ctx.shadowColor='#7dffb0';ctx.shadowBlur=10+f*18;ctx.strokeStyle=f>0?'#ffffff':'#7dffb0';ctx.lineWidth=3;ctx.stroke();ctx.restore();});
    // 스탠드업 타깃: 흰색 세로/기울어진 막대
-   N.PTARGET.forEach((T,i)=>{const q=T.s,f=(state.tflash||[])[i]||0;ctx.save();ctx.lineCap='round';
-    ctx.strokeStyle='#0a2247';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(q[0]*W,q[1]*H);ctx.lineTo(q[2]*W,q[3]*H);ctx.stroke();
-    ctx.strokeStyle=f>0?'#fff27a':'#f1f1ec';ctx.lineWidth=10;ctx.stroke();ctx.strokeStyle=f>0?'#ffffff':'#b9c3cc';ctx.lineWidth=3;ctx.stroke();ctx.restore();});
+   // 위쪽 세로 타깃 4개는 참고 사진처럼 가는 것(1·3번째)·굵은 것(2·4번째)이 번갈아 보이게 그림만 다르게(충돌은 그대로)
+   N.PTARGET.forEach((T,i)=>{const q=T.s,f=(state.tflash||[])[i]||0;ctx.save();ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q[0]*W,q[1]*H);ctx.lineTo(q[2]*W,q[3]*H);
+    if(i===0||i===2){ctx.strokeStyle='#f1f1ec';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=f>0?'#fff27a':'#0a2247';ctx.lineWidth=4;ctx.stroke();}
+    else{ctx.strokeStyle='#0a2247';ctx.lineWidth=15;ctx.stroke();
+    ctx.strokeStyle=f>0?'#fff27a':'#f1f1ec';ctx.lineWidth=10;ctx.stroke();ctx.strokeStyle=f>0?'#ffffff':'#b9c3cc';ctx.lineWidth=3;ctx.stroke();}
+    ctx.restore();});
    // 작은 원형 포스트
    for(const q of N.PPOSTS){const x=q.x*W,y=q.y*H,r=q.r*W;ctx.save();ctx.fillStyle='#0a2247';ctx.beginPath();ctx.arc(x,y,r+3,0,7);ctx.fill();ctx.fillStyle='#ffd24d';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.restore();ball(x-r*.3,y-r*.3,r*.35,'#fff8d0');}
    // 범퍼: 사진 색(왼쪽 하늘색 25, 오른쪽 빨강 100, 가운데 아래 노랑 50)
