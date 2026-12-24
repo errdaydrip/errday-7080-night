@@ -135,7 +135,16 @@
    }
   });
  }
- function cover(title,desc,button){$('arcadeCoverTitle').textContent=title;$('arcadeCoverText').textContent=desc;$('arcadeStart').textContent=button;$('arcadeCover').classList.remove('hidden');}
+ const runner=new Image();
+ function cover(title,desc,button){
+  const intro=state?.kind==='jump'&&title===gameMeta.name;
+  $('arcadeCover').classList.toggle('run-intro',intro);
+  if(state?.kind==='jump'){
+   if(intro)desc=IS_MOBILE?'화면을 탭해 점프 · 한 번 더 탭해 2단 점프':'Space 또는 ↑로 점프 · 한 번 더 눌러 2단 점프';
+   if(title==='GAME OVER'){title='달리기 종료';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m  ·  코인 '+state.got+'개';}
+   if(title==='PAUSED'){title='일시정지';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m';}
+  }
+  $('arcadeCoverTitle').textContent=title;$('arcadeCoverText').textContent=desc;$('arcadeStart').textContent=button;$('arcadeCover').classList.remove('hidden');}
  let tableLevel=1,stageLevel=1,stageScore=0,trackOrder=[];
  function totalScore(){return stageScore+state.score;}
  function nextStage(){return C.hasStages(state.kind)&&state.won&&stageLevel<C.MAX_LEVEL;}
@@ -169,7 +178,7 @@
   container.append(pad);
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:state.kind==='racer'?[['left','←'],['boost','↑ 부스터'],['right','→']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
-  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split');
+  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
   padSideUI(el);if(state.kind==='fruit'){return;}if(state.kind==='jump')bs=[['jump','⬆ 점프']];else if(C.NEW.isNew(state.kind)){bs=state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·뱀 게임·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
   const cross=['pacman','snake','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
@@ -184,7 +193,7 @@
     el.classList.add('pad-center-split');el.insertBefore(L,grid);el.appendChild(R);}
    return;}
   for(const [key,label] of bs)el.appendChild(mk(key,label));
-  if(state.kind==='jump'){el.classList.add('jump-pad');const b=el.querySelector('[data-input=jump]');if(b){b.classList.add('jump-btn');b.style.cssText='min-width:min(70vw,320px);min-height:64px;font-size:24px;font-weight:bold;border-radius:18px;';}}
+  if(state.kind==='jump'){el.classList.add('jump-pad');const b=el.querySelector('[data-input=jump]');if(b){b.classList.add('jump-btn');b.textContent='↑  점프';}}
 
  }
  const PAD_SIDE_GAMES=['racer','breaker','blocks','snake','bubble','pacman','pinball','shooter']; // 방향키·플리퍼 버튼이 있는 게임 전부: 왼쪽 → 오른쪽 → 중앙(양손)
@@ -230,7 +239,7 @@
  function close(){if(!window.ARCADE_PLAYING)return;if(machine?.game==='hockey')socket.emit('hockeyCancelInvite');if(hockeyMatch)socket.emit('hockeyLeave',{id:hockeyMatch.id});save();hockeyMatch=null;hockeyJoining=false;window.ARCADE_HOCKEY_MATCH=null;openVersion++;startPending=false;cancelAnimationFrame(frame);frame=0;running=false;paused=false;input={};state=null;window.ARCADE_ACTIVE_STATE=null;window.ARCADE_PLAYING=false;overlay.classList.add('hidden');document.body.classList.remove('arcade-playing');scene.play();scene.renderer.setAnimationLoop(scene.render);window.ARCADE_DUCK=1;applyVolume();resetRollerMovement();if(focusBefore?.isConnected)focusBefore.focus();refreshAct(true);}
  function openGame(m,invited=false){
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
-  if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
+  if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'화면을 쓸거나 방향 버튼으로 이동 · 황금 먹이는 보너스',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
@@ -739,32 +748,40 @@
    for(let i=0;i<3;i++)text(i<state.lives?'❤':'♡',W-20-i*24,26,20,i<state.lives?'#ff5f7a':'#664455','right');
   }
   function drawJump(){
-   const pill=(x,y,w,h)=>{ctx.save();ctx.fillStyle='#0d0626cc';ctx.strokeStyle='#ff7ad9aa';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,h/2);ctx.fill();ctx.stroke();ctx.restore();};
    const N=C.NEW,sc=state.dist||0,gy=JGY(),T=state.t;
-   const txt=(v,x,y,size,c,align='center')=>{ctx.font='bold '+size+'px system-ui,sans-serif';ctx.fillStyle=c;ctx.textAlign=align;ctx.fillText(v,x,y);};
-   // ---------- 배경: 단순한 배경 (은은한 하늘 그라데이션 + 먼 언덕 실루엣 한 겹 + 깔끔한 바닥). 시간이 지나면 색만 은은하게 바뀜 ----------
-   const BG=[
-    {sky:['#4f86c6','#9cc4e6'],hill:'#6f93b8',ground:['#4a6b58','#3b5747'],edge:'#bfe6cc'},
-    {sky:['#5a78b8','#b3c4e2'],hill:'#7c86b0',ground:['#4c5f60','#3c4c4e'],edge:'#cfe0dc'},
-    {sky:['#4b4a86','#a38bb4'],hill:'#6c6196',ground:['#45415c','#36334a'],edge:'#d8c8ea'},
-    {sky:['#1d1a44','#4a3a78'],hill:'#302a5c',ground:['#2e2848','#221d38'],edge:'#c8b8ff'}];
-   const mix=(a,b,f)=>{const h=c=>[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];const A=h(a),B=h(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*f)).join(',')+')';};
-   {const ST=N.JSTAGE_T;let k=0,f=0;
-    for(let i=1;i<4;i++)if(T>=ST[i]){k=i;f=Math.min(1,(T-ST[i])/4);}
-    const A=BG[Math.max(0,k-1)],B=BG[k];const col=(key,j)=>mix(j===undefined?A[key]:A[key][j],j===undefined?B[key]:B[key][j],f);
-    // 하늘
-    const sky=ctx.createLinearGradient(0,0,0,gy);sky.addColorStop(0,col('sky',0));sky.addColorStop(1,col('sky',1));ctx.fillStyle=sky;ctx.fillRect(0,0,W,gy);
-    // 먼 언덕 실루엣 한 겹 (천천히 흐름)
-    {const off=(sc*W*.08),P=W*.9;ctx.fillStyle=col('hill');ctx.beginPath();ctx.moveTo(0,gy);
-     for(let x=0;x<=W+8;x+=8){const u=(x+off)/P*Math.PI*2;const y=gy-gy*.16-Math.sin(u)*gy*.045-Math.sin(u*2.3+1.2)*gy*.022;ctx.lineTo(x,y);}
-     ctx.lineTo(W,gy);ctx.closePath();ctx.fill();}
-    // 바닥
-    const grd=ctx.createLinearGradient(0,gy,0,H);grd.addColorStop(0,col('ground',0));grd.addColorStop(1,col('ground',1));ctx.fillStyle=grd;ctx.fillRect(0,gy,W,H-gy);
-    line(0,gy,W,gy,col('edge'),3);
-    // 바닥 흐름 표시: 옅은 짧은 선만
-    const go=sc*W%96;ctx.fillStyle='#ffffff';ctx.globalAlpha=.18;for(let x=-go-96;x<W+96;x+=96)ctx.fillRect(x,gy+18,40,3);ctx.globalAlpha=1;
-    // 가독성: 바닥 바로 위를 살짝 어둡게 해서 캐릭터·장애물·아이템이 잘 보이게
-    const sh=ctx.createLinearGradient(0,gy-110,0,gy);sh.addColorStop(0,'#0000');sh.addColorStop(1,'#0004');ctx.fillStyle=sh;ctx.fillRect(0,gy-110,W,110);}
+   const pill=(x,y,w,h)=>box(x,y,w,h,'#292042ef',h/2);
+   const sky=ctx.createLinearGradient(0,0,0,gy);
+   sky.addColorStop(0,['#46bdf9','#8a9afc','#f698aa','#594da6'][state.stage]||'#46bdf9');
+   sky.addColorStop(.74,'#baf2ff');sky.addColorStop(1,'#fff1dc');
+   ctx.fillStyle=sky;ctx.fillRect(0,0,W,gy);
+   // Distant clouds, candy hills and striped lollipops scroll independently.
+   for(let i=0;i<5;i++){
+    const x=(i*177+100-sc*18%885+885)%885-110,y=110+(i*73)%154;
+    ctx.save();ctx.globalAlpha=.74;
+    for(const [dx,dy,r] of [[-33,0,17],[-8,-12,29],[22,-5,22],[41,2,15]])ball(x+dx,y+dy,r,'#fff');
+    box(x-35,y,77,17,'#fff');ctx.restore();
+   }
+   ctx.save();ctx.beginPath();ctx.rect(0,0,W,gy);ctx.clip();
+   for(let i=0;i<8;i++){
+    const x=i*111-(sc*39)%111-85,k=(i+Math.floor(sc*39/111))%4;
+    const h=[102,146,81,122][k];
+    box(x,gy-h,140,h+100,['#f7bbda','#c5bdf6','#ffd2af','#96e4d4'][k],70);
+    box(x+28,gy-h+25,12,23,'#ffffff69',6);
+   }
+   for(let i=0;i<4;i++){
+    const x=i*228-sc*67%228+20,y=gy-106-((i+Math.floor(sc*67/228))%2)*44;
+    box(x-5,y,10,180,'#fff7ef');
+    ball(x,y,31,'#fff8f3');ball(x,y,27,'#ff91b8');
+    ctx.beginPath();for(let j=0;j<100;j++){const t=j*.16;ctx.lineTo(x+Math.cos(t)*j*.245,y+Math.sin(t)*j*.245);}
+    ctx.strokeStyle='#fff1db';ctx.lineWidth=5;ctx.stroke();
+   }
+   for(let i=0;i<14;i++)ball(i*45-sc*99%45,gy+10,43,'#74cdb3');
+   ctx.restore();
+   ctx.fillStyle='#955238';ctx.fillRect(0,gy,W,H-gy);
+   for(let i=-1;i<11;i++)for(let j=0;j<3;j++)
+    box(i*58-sc*W%58,gy+9+j*51,55,48,(i+j+Math.floor(sc*W/58))%2?'#d88c55':'#edaf70',7);
+   for(let i=0;i<20;i++)ball(i*30-sc*W%30,gy+7,17,'#f9759e');
+   ctx.fillStyle='#ffb7c7';ctx.fillRect(0,gy,W,12);line(0,gy,W,gy,'#fff7de',4);
    // 구멍 함정: 바닥이 뚫린 구간 + 앞쪽 경고 표지판
    for(const p of state.pits||[]){const x0=p.x*W,x1=(p.x+p.w)*W;if(x1<-40||x0>W+120)continue;ctx.save();
     const hg=ctx.createLinearGradient(0,gy,0,H);hg.addColorStop(0,'#02010a');hg.addColorStop(1,'#1a0630');ctx.fillStyle=hg;ctx.fillRect(x0,gy-1,x1-x0,H-gy+1);
@@ -796,155 +813,18 @@
     else{ctx.lineWidth=7;ctx.lineCap='butt';ctx.strokeStyle='#e83a4a';ctx.beginPath();ctx.arc(0,1,10,Math.PI,Math.PI*1.5);ctx.stroke();ctx.strokeStyle='#3a7bff';ctx.beginPath();ctx.arc(0,1,10,Math.PI*1.5,Math.PI*2);ctx.stroke();
      ctx.fillStyle='#e8e8f0';ctx.fillRect(-13.5,-3,7,6);ctx.fillRect(6.5,-3,7,6);}
     ctx.restore();}
-   // 캐릭터: 에어로빅 캐릭터 (참고 사진 느낌, 오른쪽을 보고 앞으로 달림) — 검은 곱슬 파마머리 · 무지개 머리띠 · 갈색 선글라스 · 콧수염 · 벌린 입 · 무지개 줄무늬 민소매 상의 · 분홍 반바지 · 초록·분홍 레그워머·손목 밴드 · 맨발
-   const px=N.JX*W,fy=state.jy*H,blink=state.inv>0&&Math.floor(state.t*14)%2===0;
-   const air=!state.onGround,ph=state.run*1.15; // 한 사이클 = 두 걸음
-   const airH=Math.max(0,(gy-fy)/150);ctx.save();ctx.globalAlpha=state.falling?0:.35*(1-airH*.6);ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,gy+3,30*(1-airH*.4),6,0,0,7);ctx.fill();ctx.restore();
+   const px=N.JX*W,fy=state.jy*H,blink=state.inv>0&&Math.floor(T*14)%2===0;
+   const air=!state.onGround;
+   if(!state.falling){ctx.fillStyle='#54224544';ctx.beginPath();ctx.ellipse(px,gy+4,air?15:23,4,0,0,7);ctx.fill();}
    if(!blink){ctx.save();ctx.translate(px,fy);
-    const hurt=state.inv>0;
-    const running=!(state.over||state.falling||air||hurt);
-    // 몸 기울기: 진행 방향(오른쪽)으로 앞으로 숙임. (캔버스는 +각도가 시계 방향 = 위쪽이 오른쪽으로)
-    if(state.falling)ctx.rotate(-.18);
-    else if(state.over)ctx.rotate(-.1);
-    else if(air)ctx.rotate(state.jumps>=2?.16:(state.jvy<0?.1:.18));
-    else if(hurt)ctx.rotate(-.2);
-    else ctx.rotate(.1);
-    const bob=running?-Math.abs(Math.sin(ph))*2:0;ctx.translate(0,bob);
-    ctx.scale(1.3,1.3); // 작은 화면에서도 특징이 보이게 크게
-    if(state.boost>0){ctx.save();ctx.globalAlpha=.55;for(let k=0;k<3;k++){const ly=-16-k*20+Math.sin(state.t*30+k)*3;ctx.strokeStyle=k%2?'#ffe36b':'#ff9a3d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-34-k*4,ly);ctx.lineTo(-60-k*8-((state.t*300)%14),ly);ctx.stroke();}ctx.restore();}
-    if(state.magnet>0){ctx.save();ctx.globalAlpha=.45+.25*Math.sin(state.t*8);ctx.strokeStyle='#6fb6ff';ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(2,-50,58,0,7);ctx.stroke();ctx.restore();}
-    const OUT='#2a1420',SKIN='#f8c391',SKD='#d99a66',SKL='#ffd9b0';
-    const RB=['#a6e23c','#ff5fb0','#ffe14d','#3fb6ff','#9a5cff'];
-    const PINK='#f2559f',PINKD='#cf3a80',GREEN='#9be23c',GREEND='#78bf26',BLUE='#2f86e6';
-    const HAIR='#1d1418',HAIR2='#33242c',HAIR3='#4d3a45';
-    // 이어진 굵은 팔다리: 바깥선 + 속색을 한 번에 그려 관절이 매끈하게 이어짐
-    const limb=(pts,wd,col)=>{ctx.lineCap='round';ctx.lineJoin='round';for(const [lw,c] of [[wd+3.4,OUT],[wd,col]]){ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}};
-    // 두 색 밴드 (레그워머·손목): 팔다리 방향에 맞춰 돌려서 그림
-    const band=(x,y,dx,dy,len,wd,c1,c2)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));const h=wd/2;
-     ctx.fillStyle=c1;ctx.fillRect(-len/2,-h,len,h);ctx.fillStyle=c2;ctx.fillRect(-len/2,0,len,h);ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.strokeRect(-len/2,-h,len,wd);ctx.restore();};
-    // 맨발: 발가락이 항상 오른쪽(진행 방향)을 향함
-    const foot=(fx,fy2,ang,front)=>{ang=Math.max(-.32,Math.min(.28,ang));ctx.save();ctx.translate(fx,fy2);ctx.rotate(ang);ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;
-     ctx.beginPath();ctx.moveTo(-5,-3.2);ctx.quadraticCurveTo(-7.5,1.5,-3,3.6);ctx.lineTo(6,3.6);ctx.quadraticCurveTo(11.5,3.4,11,.2);ctx.quadraticCurveTo(9.5,-2.6,4,-3.2);ctx.closePath();ctx.fill();ctx.stroke();
-     ctx.lineWidth=1;for(const tx of [7,9]){ctx.beginPath();ctx.moveTo(tx,-1.4);ctx.lineTo(tx,2.8);ctx.stroke();}ctx.restore();};
-    // 다리: 엉덩이 -> 무릎 -> 발목. 반바지 아래부터 발목까지 타이즈 (분홍 허벅지 · 형광 초록 종아리 위 · 분홍 발목 쪽), 발목 아래는 맨발
-    const seg=(A,B,t0,t1)=>[[A[0]+(B[0]-A[0])*t0,A[1]+(B[1]-A[1])*t0],[A[0]+(B[0]-A[0])*t1,A[1]+(B[1]-A[1])*t1]];
-    const leg=(hip,kn,an,fa,front)=>{
-     limb([hip,kn,an],10,front?PINK:PINKD);
-     limb(seg(kn,an,0,.62),10,front?GREEN:GREEND);
-     // 구간 경계선
-     for(const [P,Q,t] of [[kn,an,0],[kn,an,.62]]){const x=P[0]+(Q[0]-P[0])*t,y=P[1]+(Q[1]-P[1])*t,dx=Q[0]-P[0],dy=Q[1]-P[1],d=Math.hypot(dx,dy)||1;ctx.strokeStyle=OUT;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x+dy/d*5,y-dx/d*5);ctx.lineTo(x-dy/d*5,y+dx/d*5);ctx.stroke();}
-     foot(an[0]+1.5,an[1]+1,fa,front);};
-    // 팔: 어깨 -> 팔꿈치 -> 주먹. 손목에 초록·분홍 밴드
-    const fist=(hx,hy,front)=>{ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(hx,hy,5.4,0,7);ctx.fill();ctx.stroke();
-     if(front){ctx.strokeStyle=OUT;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(hx-2,hy-3.4);ctx.lineTo(hx-1,hy+1);ctx.moveTo(hx+1,hy-3.8);ctx.lineTo(hx+1.6,hy+.6);ctx.stroke();}};
-    const arm=(sh,el,hd,front)=>{limb([sh,el,hd],8,front?SKIN:SKD);
-     band(el[0]+(hd[0]-el[0])*.68,el[1]+(hd[1]-el[1])*.68,hd[0]-el[0],hd[1]-el[1],6.5,10.5,front?GREEN:GREEND,front?PINK:PINKD);
-     fist(hd[0],hd[1],front);};
-    // ---------- 달리기 사이클: 자연스러운 옆모습 달리기 (오른쪽 = 진행 방향)
-    // 발끝(발목) 궤적을 따라 두 마디 IK로 무릎을 구함 → 다리 길이가 일정하고 관절이 꺾이거나 늘어나지 않음
-    // u=0 앞발이 몸 앞에 닿음 → 딛고 몸 밑을 지나 뒤로 → 뒤로 차며 발뒤꿈치가 올라감 → 무릎을 앞으로 들며 다시 앞으로
-    const lerpA=(K,u)=>{u=((u%1)+1)%1;let i=0;while(i<K.length-2&&u>K[i+1][0])i++;const A=K[i],B=K[i+1];let t=(u-A[0])/(B[0]-A[0]);t=t*t*(3-2*t);
-     return A.slice(1).map((v,k)=>v+(B[k+1]-v)*t);};
-    const ANK=[[0,13,-2.2,.05],[.12,7,-2.2,0],[.25,0,-2.2,0],[.36,-7,-2.6,-.25],[.45,-12,-5,-.75],[.55,-13,-12,-.9],[.66,-6,-15,-.45],[.76,3,-12.5,-.1],[.88,11,-7,.15],[1,13,-2.2,.05]];
-    const TH=15.5,SH=15.2;
-    const kneeIK=(hip,an,l1,l2)=>{let dx=an[0]-hip[0],dy=an[1]-hip[1],d=Math.hypot(dx,dy)||1e-6;const m=Math.min(d,l1+l2-.01);dx*=m/d;dy*=m/d;d=m;
-     const a=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-a*a));const mx=hip[0]+dx*a/d,my=hip[1]+dy*a/d;
-     // 무릎은 항상 앞쪽(오른쪽)으로 굽음
-     let k1=[mx+dy/d*h,my-dx/d*h],k2=[mx-dy/d*h,my+dx/d*h];return k1[0]>=k2[0]?k1:k2;};
-    const runLeg=(u,hx)=>{const [ax,ay,fa]=lerpA(ANK,u);const hip=[hx,-31],an=[hx+ax,ay];return [hip,kneeIK(hip,an,TH,SH),an,fa];};
-    // 팔: 팔꿈치를 약 90도로 굽히고 어깨에서 앞뒤로 흔듦. 같은 쪽 다리와 반대로 (다리가 앞으로 나가면 같은 쪽 팔은 뒤로)
-    const UA=9.5,FA=9;
-    const runArm=(u,sx)=>{const w=Math.cos(u*Math.PI*2); // w=1: 같은 쪽 다리가 앞 → 팔은 뒤
-     const th=-0.1-0.75*w;            // 위팔 각도(아래 기준, +가 앞): 뒤로 가면 몸 뒤로, 앞으로 가면 앞으로
-     const fe=Math.max(th+1.25,0.8-0.3*w); // 아래팔은 항상 앞쪽 위 (팔꿈치 약 80~100도)
-     const sh=[sx,-51],el=[sx+UA*Math.sin(th),-51+UA*Math.cos(th)],hd=[el[0]+FA*Math.sin(fe),el[1]+FA*Math.cos(fe)];return [sh,el,hd];};
-    const u=ph/(Math.PI*2);
-    let nearLeg,farLeg,nearArm,farArm;
-    if(state.over){farLeg=[[-3,-31],[-8,-16],[-11,-2],0];nearLeg=[[3,-31],[9,-16],[13,-2],0];farArm=[[-6,-51],[-13,-42],[-9,-33]];nearArm=[[7,-51],[14,-42],[10,-33]];}
-    else if(state.falling){farLeg=[[-3,-31],[-12,-22],[-18,-13],-.6];nearLeg=[[3,-31],[14,-22],[20,-14],.5];farArm=[[-6,-51],[-16,-58],[-22,-66]];nearArm=[[7,-51],[17,-58],[23,-66]];}
-    else if(air){
-     if(state.jumps>=2){ // 2단 점프: 무릎을 앞으로 모아 웅크리고 두 팔은 위로
-      farLeg=[[-3,-31],[6,-19],[-2,-7],-.3];nearLeg=[[3,-31],[15,-20],[9,-6],-.2];
-      farArm=[[-6,-51],[-13,-59],[-16,-67]];nearArm=[[7,-51],[14,-59],[17,-68]];
-     } else if(state.jvy<0){ // 1단 점프 상승: 앞무릎을 들고 뒷다리는 뒤로 뻗음, 앞팔은 앞으로
-      farLeg=[[-3,-31],[-11,-18],[-19,-5],-.45];nearLeg=[[3,-31],[15,-22],[17,-8],-.15];
-      farArm=[[-6,-51],[-14,-44],[-17,-36]];nearArm=[[7,-51],[15,-55],[16,-64]];
-     } else { // 하강: 착지 준비, 두 발을 앞으로 내밂
-      farLeg=[[-3,-31],[-6,-17],[-8,-3],.1];nearLeg=[[3,-31],[11,-18],[14,-4],.2];
-      farArm=[[-6,-51],[-15,-45],[-20,-40]];nearArm=[[7,-51],[16,-46],[21,-41]];
-     }}
-    else if(hurt){farLeg=[[-3,-31],[-9,-17],[-13,-3],-.2];nearLeg=[[3,-31],[10,-17],[15,-3],.1];farArm=[[-6,-51],[-14,-44],[-18,-38]];nearArm=[[7,-51],[15,-43],[13,-34]];}
-    else {farLeg=runLeg(u+.5,-3);nearLeg=runLeg(u,3);farArm=runArm(u+.5,-6);nearArm=runArm(u,7);}
-    // 뒤쪽(먼) 팔·다리
-    arm(...farArm,false);leg(...farLeg,false);
-    // 몸통: 3/4 옆모습, 무지개 세로줄무늬 민소매 상의 + 파란 허리
-    const torso=()=>{ctx.beginPath();ctx.moveTo(-10,-56);ctx.quadraticCurveTo(2,-60,13,-55);ctx.quadraticCurveTo(17,-47,14,-39);ctx.lineTo(12,-33);ctx.lineTo(-10,-33);ctx.lineTo(-11,-45);ctx.closePath();};
-    ctx.save();torso();ctx.fillStyle='#fff';ctx.fill();ctx.clip();
-    for(let k=0;k<7;k++){ctx.fillStyle=RB[k%5];ctx.fillRect(-12+k*4.3,-62,4.4,32);}
-    ctx.fillStyle=BLUE;ctx.fillRect(-12,-38,30,5.5);ctx.restore();
-    ctx.strokeStyle=OUT;ctx.lineWidth=2.2;torso();ctx.stroke();
-    // 목
-    ctx.fillStyle=SKIN;ctx.fillRect(0,-62,8,7);
-    // 분홍 반바지 (통통하게)
-    const shorts=()=>{ctx.beginPath();ctx.moveTo(-11,-34);ctx.lineTo(13,-34);ctx.quadraticCurveTo(17,-27,15,-20);ctx.quadraticCurveTo(9,-17,4,-20);ctx.quadraticCurveTo(0,-22,-3,-19);ctx.quadraticCurveTo(-10,-17,-13,-22);ctx.quadraticCurveTo(-14,-28,-11,-34);ctx.closePath();};
-    ctx.fillStyle=PINK;shorts();ctx.fill();ctx.strokeStyle=OUT;ctx.lineWidth=2.2;shorts();ctx.stroke();
-    ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(8,-29,3.5,2,-.5,0,7);ctx.fill();
-    // 가까운 쪽 다리 (반바지 앞)
-    leg(...nearLeg,true);
-    // 가까운 쪽 팔
-    arm(...nearArm,true);
-    // ---------- 머리 (3/4 옆모습, 오른쪽을 봄) ----------
-    const hx0=4,hy=-78;
-    const curl=(cx,cy,r,c,ring)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(ring){ctx.strokeStyle=HAIR3;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx+.6,cy+.5,r*.5,.3,4.6);ctx.stroke();}};
-    // 파마머리 바깥 외곽선
-    ctx.fillStyle=OUT;ctx.beginPath();ctx.arc(hx0-2,hy-4,33,0,7);ctx.fill();
-    ctx.fillStyle=HAIR;ctx.beginPath();ctx.arc(hx0-2,hy-4,31,0,7);ctx.fill();
-    const puffs=[[-30,-6,7.5],[-28,-17,8],[-20,-27,8.5],[-9,-32,9],[3,-33,9],[14,-29,8],[23,-21,7.5],[28,-10,7],[30,0,6],[-28,5,7],[-24,14,6.5],[-16,19,6]];
-    puffs.forEach(([dx,dy,r],k)=>curl(hx0+dx,hy+dy,r+1.6,OUT,false));
-    puffs.forEach(([dx,dy,r],k)=>curl(hx0+dx,hy+dy,r,k%3===1?HAIR2:HAIR,true));
-    // 얼굴: 참고 GIF처럼 오른쪽을 보는 옆모습 (코가 오른쪽으로 튀어나오고, 입도 옆얼굴 방향으로)
-    const face=()=>{ctx.beginPath();
-     ctx.moveTo(hx0-19,hy-12);
-     ctx.bezierCurveTo(hx0-23,hy+6,hx0-18,hy+20,hx0-7,hy+24);
-     ctx.quadraticCurveTo(hx0+4,hy+27,hx0+12,hy+23);
-     ctx.quadraticCurveTo(hx0+18,hy+20,hx0+18,hy+14);
-     ctx.quadraticCurveTo(hx0+20,hy+11,hx0+23,hy+10);
-     ctx.quadraticCurveTo(hx0+31,hy+9,hx0+32,hy+5);
-     ctx.quadraticCurveTo(hx0+32,hy+2,hx0+26,hy+1);
-     ctx.quadraticCurveTo(hx0+22,hy-1,hx0+21,hy-5);
-     ctx.quadraticCurveTo(hx0+20,hy-13,hx0+10,hy-18);
-     ctx.bezierCurveTo(hx0-2,hy-22,hx0-15,hy-20,hx0-19,hy-12);
-     ctx.closePath();};
-    const fg=ctx.createRadialGradient(hx0+6,hy-4,3,hx0,hy,30);fg.addColorStop(0,SKL);fg.addColorStop(1,SKIN);
-    ctx.fillStyle=fg;face();ctx.fill();ctx.strokeStyle=OUT;ctx.lineWidth=2.2;face();ctx.stroke();
-    // 귀 (뒤쪽)
-    ctx.fillStyle=SKIN;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(hx0-13,hy+3,5,6.5,-.1,0,7);ctx.fill();ctx.stroke();
-    ctx.strokeStyle=SKD;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(hx0-13,hy+3,2.6,-1,2.5);ctx.stroke();
-    // 앞머리 곱슬이 이마 위로
-    for(const [dx,dy,r] of [[-22,-10,6],[-16,-18,6.5],[-6,-22,6.5],[4,-22,6],[13,-19,5.5],[19,-13,5]])curl(hx0+dx,hy+dy,r,HAIR,true);
-    // 무지개 머리띠 (초록·분홍·하늘)
-    ctx.save();ctx.beginPath();face();ctx.clip();
-    const hbc=['#a6e23c','#ff5fb0','#3fb6ff'];
-    for(let k=0;k<3;k++){ctx.fillStyle=hbc[k];ctx.beginPath();ctx.moveTo(hx0-24,hy-15+k*3.2);ctx.quadraticCurveTo(hx0+2,hy-24+k*3.2,hx0+26,hy-13+k*3.2);ctx.lineTo(hx0+26,hy-9.8+k*3.2);ctx.quadraticCurveTo(hx0+2,hy-20.8+k*3.2,hx0-24,hy-11.8+k*3.2);ctx.closePath();ctx.fill();}
-    ctx.restore();
-    ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(hx0-21,hy-15.5);ctx.quadraticCurveTo(hx0+2,hy-24.5,hx0+22,hy-14);ctx.moveTo(hx0-20.5,hy-6);ctx.quadraticCurveTo(hx0+2,hy-15,hx0+21,hy-4.5);ctx.stroke();
-    // 갈색 보잉 선글라스: 옆모습이라 가까운 쪽 렌즈 하나 + 뒤로 가는 다리
-    ctx.strokeStyle='#5a3416';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx0+4,hy-2);ctx.lineTo(hx0-12,hy-1);ctx.stroke();
-    {const ex=hx0+13,rw=9.5;
-     const lg=ctx.createLinearGradient(ex,hy-5,ex,hy+8);lg.addColorStop(0,'#c07a33');lg.addColorStop(.5,'#8a4f1e');lg.addColorStop(1,'#5e3412');
-     ctx.fillStyle=lg;ctx.strokeStyle='#4a2a10';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(ex-rw,hy-4);ctx.quadraticCurveTo(ex,hy-6.5,ex+rw,hy-3.5);ctx.quadraticCurveTo(ex+rw+1,hy+4,ex+rw*.35,hy+8.5);ctx.quadraticCurveTo(ex-rw*.4,hy+9.5,ex-rw,hy+4);ctx.closePath();ctx.fill();ctx.stroke();
-     ctx.fillStyle='#ffd9a077';ctx.beginPath();ctx.moveTo(ex-rw*.5,hy+6.5);ctx.lineTo(ex-rw*.05,hy-3.8);ctx.lineTo(ex+rw*.25,hy-3.8);ctx.lineTo(ex-rw*.2,hy+7);ctx.closePath();ctx.fill();
-     if(hurt){ctx.strokeStyle='#fff';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(ex-3,hy-1);ctx.lineTo(ex+3,hy+5);ctx.moveTo(ex+3,hy-1);ctx.lineTo(ex-3,hy+5);ctx.stroke();}}
-    // 콧수염: 코 아래, 옆모습
-    ctx.fillStyle='#241812';ctx.beginPath();ctx.moveTo(hx0+27,hy+11);ctx.quadraticCurveTo(hx0+22,hy+9.5,hx0+15,hy+12);ctx.quadraticCurveTo(hx0+20,hy+14.5,hx0+25,hy+13.5);ctx.quadraticCurveTo(hx0+28,hy+13,hx0+27,hy+11);ctx.fill();
-    // 입: 벌린 웃음, 얼굴이 보는 오른쪽 방향에 맞춰 가로로 (돌아가지 않음)
-    if(hurt||state.falling){ctx.fillStyle='#7a2040';ctx.strokeStyle='#3a1018';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(hx0+16,hy+18,3.2,3.8,0,0,7);ctx.fill();ctx.stroke();}
-    else{ctx.fillStyle='#6e1d2c';ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(hx0+9,hy+15.5);ctx.quadraticCurveTo(hx0+17,hy+15,hx0+23,hy+15.5);ctx.quadraticCurveTo(hx0+22,hy+22.5,hx0+16,hy+23);ctx.quadraticCurveTo(hx0+10,hy+22.5,hx0+9,hy+15.5);ctx.closePath();ctx.fill();ctx.stroke();
-     ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(hx0+9.6,hy+15.9);ctx.quadraticCurveTo(hx0+17,hy+15.5,hx0+22.4,hy+15.9);ctx.lineTo(hx0+22,hy+18);ctx.quadraticCurveTo(hx0+16,hy+17.6,hx0+10,hy+18);ctx.closePath();ctx.fill();
-     ctx.fillStyle='#ff7a8a';ctx.beginPath();ctx.ellipse(hx0+16,hy+21.3,4,1.8,0,Math.PI,Math.PI*2);ctx.fill();}
-    // 볼터치
-    ctx.fillStyle='#ff8a7a55';ctx.beginPath();ctx.ellipse(hx0-2,hy+12,4,2.5,0,0,7);ctx.fill();
-    ctx.fillStyle='#ff8a7a55';ctx.beginPath();ctx.ellipse(hx0-11,hy+12,4,2.5,0,0,7);ctx.fill();
+    const frame=air?(state.jumps>=2?1:0):Math.floor(state.run*.66)%4;
+    if(state.falling)ctx.rotate(-.35);
+    else if(air)ctx.rotate(Math.min(.21,Math.max(-.2,state.jvy*.2)));
+    if(runner.naturalWidth){
+     const width=runner.naturalWidth/4;
+     const bottom=frame%2?234:227;
+     ctx.drawImage(runner,frame*width,8,width,bottom-8,-23,-70,46,70);
+    }else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
     // 2단 점프 효과: 발밑 반짝 링
     if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
     ctx.restore();}
@@ -952,22 +832,21 @@
    if(state.onGround&&!state.over&&!blink){for(let i=0;i<3;i++){const d=((state.t*2.2+i/3)%1),cx=px-34-d*40,cy=gy-4-d*10,r=(5+d*9);
     ctx.save();ctx.globalAlpha=.75*(1-d);ctx.fillStyle='#f4f6ff';ctx.strokeStyle='#c9d2ee';ctx.lineWidth=1.2;ctx.beginPath();
     ctx.arc(cx,cy,r,0,7);ctx.arc(cx-r*.8,cy+r*.25,r*.7,0,7);ctx.arc(cx+r*.85,cy+r*.3,r*.65,0,7);ctx.fill();ctx.restore();}}
-   // HUD: 점수 · 코인 · 목숨 (알약 모양 패널)
-   pill(12,12,170,40);text('점수',28,38,14,'#ffb3e6','left');text(String(state.score).padStart(6,'0'),170,39,22,'#fff','right');
-   pill(196,12,112,40);ctx.save();ctx.shadowColor='#ffd23d';ctx.shadowBlur=8;ball(216,32,11,'#ffc21f');ball(216,32,7.5,'#ffe680');ctx.restore();text('★',216,36,9,'#c98a10');text(String(state.got),296,39,22,'#ffe680','right');
-   // 하트 표시 없음: 얼데이 런은 한 번 죽으면 바로 끝
-   pill(12,58,96,26);text('Lv. '+state.level,60,77,14,'#9dffe0');
-   pill(118,58,96,26);text(Math.floor(sc*10)+' m',166,77,14,'#cfe6ff');
+   pill(12,12,456,49);
+   text(String(state.score).padStart(5,'0'),34,45,25,'#fff','left');
+   ball(174,36,12,'#ffb410');ball(174,36,8,'#ffe686');
+   text(String(state.got),196,43,20,'#ffe686','left');
+   text('Lv. '+state.level,302,43,18,'#8ff2dc');
+   text(Math.floor(sc*10)+' m',447,43,19,'#fff','right');
    // 아이템 효과 남은 시간
    {let bx=12;const eff=(label,left,max,col,icon)=>{if(!(left>0))return;pill(bx,88,118,26);ctx.save();ctx.fillStyle=col+'55';ctx.beginPath();ctx.roundRect(bx+3,91,112*Math.min(1,left/max),20,10);ctx.fill();ctx.restore();
      icon(bx+16,101);text(label+' '+left.toFixed(1)+'초',bx+30,106,12.5,'#fff','left');bx+=126;};
     eff('부스터',state.boost,N.JBOOST_T,'#ffb13d',(x,y)=>{ctx.fillStyle='#ffe36b';ctx.beginPath();ctx.moveTo(x+2,y-8);ctx.lineTo(x-5,y+1);ctx.lineTo(x,y+1);ctx.lineTo(x-2,y+8);ctx.lineTo(x+5,y-2);ctx.lineTo(x+1,y-2);ctx.closePath();ctx.fill();});
     eff('자석',state.magnet,N.JMAGNET_T,'#6fb6ff',(x,y)=>{ctx.lineWidth=3.5;ctx.strokeStyle='#e83a4a';ctx.beginPath();ctx.arc(x,y,5.5,Math.PI,Math.PI*1.5);ctx.stroke();ctx.strokeStyle='#3a7bff';ctx.beginPath();ctx.arc(x,y,5.5,Math.PI*1.5,Math.PI*2);ctx.stroke();});}
-   if(state.t<3.5&&!state.over){ctx.save();ctx.globalAlpha=Math.min(1,(3.5-state.t)*1.5);pill(W/2-190,H*.25,380,44);glowText('공중에서 한 번 더 누르면 2단 점프!',W/2,H*.25+30,21,'#fff','#ff5fd0');ctx.restore();}
   }
   function JGY(){return C.NEW.JGROUND*H;}
   function drawNew(){if(state.kind==='pacman')drawPac();else if(state.kind==='bubble')drawBubble();else if(state.kind==='pinball')drawPinball();else if(state.kind==='snake')drawSnake();else if(state.kind==='jump')drawJump();else drawFruit();}
- function draw(){ctx.fillStyle='#080e20';ctx.fillRect(0,0,W,H);const g=gameMeta;
+ function draw(){if(state.kind==='jump'){drawJump();drawFx();return;}ctx.fillStyle='#080e20';ctx.fillRect(0,0,W,H);const g=gameMeta;
   ctx.strokeStyle='#1a2944';ctx.lineWidth=1;for(let x=0;x<W;x+=40)line(x,0,x,H,'#14243c',1);for(let y=0;y<H;y+=40)line(0,y,W,y,'#14243c',1);
   if(state.kind==='blocks'){
    const cell=25,ox=50,oy=45;box(ox-3,oy-3,256,506,'#17243d');for(let y=0;y<20;y++)for(let x=0;x<10;x++)box(ox+x*cell,oy+y*cell,23,23,state.grid[y][x]?colours[state.grid[y][x]-1]:'#0a1327',3);
