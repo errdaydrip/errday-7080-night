@@ -796,85 +796,149 @@
     else{ctx.lineWidth=7;ctx.lineCap='butt';ctx.strokeStyle='#e83a4a';ctx.beginPath();ctx.arc(0,1,10,Math.PI,Math.PI*1.5);ctx.stroke();ctx.strokeStyle='#3a7bff';ctx.beginPath();ctx.arc(0,1,10,Math.PI*1.5,Math.PI*2);ctx.stroke();
      ctx.fillStyle='#e8e8f0';ctx.fillRect(-13.5,-3,7,6);ctx.fillRect(6.5,-3,7,6);}
     ctx.restore();}
-   // 캐릭터: 함수 에어로빅 캐릭터 (정면) — 곱슬 파마머리 · 무지개 머리띠 · 갈색 선글라스 · 콧수염 · 무지개 세로줄무늬 레오타드 · 분홍·초록 밴드 · 맨발
+   // 캐릭터: 에어로빅 캐릭터 (참고 사진 느낌, 오른쪽을 보고 앞으로 달림) — 검은 곱슬 파마머리 · 무지개 머리띠 · 갈색 선글라스 · 콧수염 · 벌린 입 · 무지개 줄무늬 민소매 상의 · 분홍 반바지 · 초록·분홍 레그워머·손목 밴드 · 맨발
    const px=N.JX*W,fy=state.jy*H,blink=state.inv>0&&Math.floor(state.t*14)%2===0;
-   const air=!state.onGround,ph=state.run*2;
-   const airH=Math.max(0,(gy-fy)/150);ctx.save();ctx.globalAlpha=state.falling?0:.35*(1-airH*.6);ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,gy+3,28*(1-airH*.4),6,0,0,7);ctx.fill();ctx.restore();
+   const air=!state.onGround,ph=state.run*1.15; // 한 사이클 = 두 걸음
+   const airH=Math.max(0,(gy-fy)/150);ctx.save();ctx.globalAlpha=state.falling?0:.35*(1-airH*.6);ctx.fillStyle='#000';ctx.beginPath();ctx.ellipse(px,gy+3,30*(1-airH*.4),6,0,0,7);ctx.fill();ctx.restore();
    if(!blink){ctx.save();ctx.translate(px,fy);
     const hurt=state.inv>0;
-    if(state.falling)ctx.rotate(.2);
-    else if(state.over)ctx.rotate(.12);
-    // 달리기: 가볍게 통통 튐
-    const bob=air||state.over?0:-Math.abs(Math.sin(ph))*5;ctx.translate(0,bob);
-    ctx.scale(1.25,1.25); // 작은 화면에서도 잘 보이게 크게
-    if(state.boost>0){ctx.save();ctx.globalAlpha=.55;for(let k=0;k<3;k++){const ly=-14-k*18+Math.sin(state.t*30+k)*3;ctx.strokeStyle=k%2?'#ffe36b':'#ff9a3d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-30-k*4,ly);ctx.lineTo(-54-k*8-((state.t*300)%14),ly);ctx.stroke();}ctx.restore();}
-    if(state.magnet>0){ctx.save();ctx.globalAlpha=.45+.25*Math.sin(state.t*8);ctx.strokeStyle='#6fb6ff';ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(0,-44,52,0,7);ctx.stroke();ctx.restore();}
-    const OUT='#2a1440',SKIN='#f6cfa6',SKD='#e2b184',RB=['#f0455a','#ff9a2a','#ffe14d','#5fd36a','#3aa0ff','#9a5cff'];
-    const limb=(x1,y1,x2,y2,wd,col)=>{ctx.lineCap='round';ctx.strokeStyle=OUT;ctx.lineWidth=wd+3;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=wd;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
-    const band=(x,y,c1,c2)=>{ctx.save();ctx.translate(x,y);ctx.fillStyle=c1;ctx.fillRect(-6,-4,12,4);ctx.fillStyle=c2;ctx.fillRect(-6,0,12,4);ctx.strokeStyle=OUT;ctx.lineWidth=1.3;ctx.strokeRect(-6,-4,12,8);ctx.restore();};
-    // 다리: 엉덩이 -> 무릎 -> 발 (레오타드와 같은 분홍 타이즈 + 종아리 밴드)
-    const leg=(hx,kx,ky,fx2,fy2,front)=>{limb(hx,-21,kx,ky,8.5,front?'#f25fa8':'#cf4488');limb(kx,ky,fx2,fy2-1,7.5,front?SKIN:SKD);
-     band(kx+(fx2-kx)*.6,ky+(fy2-ky)*.6,'#ff6fb5','#5fd36a');
-     ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(fx2+(fx2<0?-1.5:1.5),fy2,7.5,4,0,0,7);ctx.fill();ctx.stroke();};
-    // 팔: 어깨 -> 팔꿈치 -> 손
-    const arm=(sx,ex,ey,hx2,hy2,front)=>{limb(sx,-41,ex,ey,7.5,front?SKIN:SKD);limb(ex,ey,hx2,hy2,7,front?SKIN:SKD);
-     band(ex+(hx2-ex)*.6,ey+(hy2-ey)*.6,'#5fd36a','#ff6fb5');
-     ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(hx2,hy2,4.8,0,7);ctx.fill();ctx.stroke();};
-    // 동작: 정면에서 팔·다리를 좌우로 번갈아 (단순)
-    const sw=Math.sin(ph);
-    if(state.over){leg(-5,-8,-11,-10,-2,false);leg(5,8,-11,10,-2,true);arm(-10,-17,-32,-14,-23,false);arm(10,17,-32,14,-23,true);}
-    else if(state.falling){leg(-5,-11,-13,-14,-6,false);leg(5,11,-13,14,-6,true);arm(-10,-20,-47,-26,-54,false);arm(10,20,-47,26,-54,true);}
+    const running=!(state.over||state.falling||air||hurt);
+    // 몸 기울기: 진행 방향(오른쪽)으로 앞으로 숙임. (캔버스는 +각도가 시계 방향 = 위쪽이 오른쪽으로)
+    if(state.falling)ctx.rotate(-.18);
+    else if(state.over)ctx.rotate(-.1);
+    else if(air)ctx.rotate(state.jumps>=2?.16:(state.jvy<0?.1:.18));
+    else if(hurt)ctx.rotate(-.2);
+    else ctx.rotate(.2);
+    const bob=running?-Math.abs(Math.sin(ph))*3.2:0;ctx.translate(0,bob);
+    ctx.scale(1.3,1.3); // 작은 화면에서도 특징이 보이게 크게
+    if(state.boost>0){ctx.save();ctx.globalAlpha=.55;for(let k=0;k<3;k++){const ly=-16-k*20+Math.sin(state.t*30+k)*3;ctx.strokeStyle=k%2?'#ffe36b':'#ff9a3d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-34-k*4,ly);ctx.lineTo(-60-k*8-((state.t*300)%14),ly);ctx.stroke();}ctx.restore();}
+    if(state.magnet>0){ctx.save();ctx.globalAlpha=.45+.25*Math.sin(state.t*8);ctx.strokeStyle='#6fb6ff';ctx.lineWidth=2;ctx.setLineDash([4,5]);ctx.beginPath();ctx.arc(2,-50,58,0,7);ctx.stroke();ctx.restore();}
+    const OUT='#2a1420',SKIN='#f8c391',SKD='#d99a66',SKL='#ffd9b0';
+    const RB=['#a6e23c','#ff5fb0','#ffe14d','#3fb6ff','#9a5cff'];
+    const PINK='#f2559f',PINKD='#cf3a80',GREEN='#9be23c',GREEND='#78bf26',BLUE='#2f86e6';
+    const HAIR='#1d1418',HAIR2='#33242c',HAIR3='#4d3a45';
+    // 이어진 굵은 팔다리: 바깥선 + 속색을 한 번에 그려 관절이 매끈하게 이어짐
+    const limb=(pts,wd,col)=>{ctx.lineCap='round';ctx.lineJoin='round';for(const [lw,c] of [[wd+3.4,OUT],[wd,col]]){ctx.strokeStyle=c;ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();}};
+    // 두 색 밴드 (레그워머·손목): 팔다리 방향에 맞춰 돌려서 그림
+    const band=(x,y,dx,dy,len,wd,c1,c2)=>{ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));const h=wd/2;
+     ctx.fillStyle=c1;ctx.fillRect(-len/2,-h,len,h);ctx.fillStyle=c2;ctx.fillRect(-len/2,0,len,h);ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.strokeRect(-len/2,-h,len,wd);ctx.restore();};
+    // 맨발: 발가락이 항상 오른쪽(진행 방향)을 향함
+    const foot=(fx,fy2,ang,front)=>{ctx.save();ctx.translate(fx,fy2);ctx.rotate(ang);ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;
+     ctx.beginPath();ctx.moveTo(-5,-3.2);ctx.quadraticCurveTo(-7.5,1.5,-3,3.6);ctx.lineTo(6,3.6);ctx.quadraticCurveTo(11.5,3.4,11,.2);ctx.quadraticCurveTo(9.5,-2.6,4,-3.2);ctx.closePath();ctx.fill();ctx.stroke();
+     ctx.lineWidth=1;for(const tx of [7,9]){ctx.beginPath();ctx.moveTo(tx,-1.4);ctx.lineTo(tx,2.8);ctx.stroke();}ctx.restore();};
+    // 다리: 엉덩이 -> 무릎 -> 발목. 허벅지는 반바지와 같은 분홍, 종아리는 초록·분홍 레그워머, 발목은 맨살
+    const leg=(hip,kn,an,fa,front)=>{
+     limb([hip,kn,an],9.5,front?SKIN:SKD);
+     // 레그워머: 무릎 아래 종아리 전체
+     limb([kn,an],11.5,front?GREEN:GREEND);
+     const mx=kn[0]+(an[0]-kn[0])*.76,my=kn[1]+(an[1]-kn[1])*.76;
+     ctx.save();ctx.translate(mx,my);ctx.rotate(Math.atan2(an[1]-kn[1],an[0]-kn[0]));const L=Math.hypot(an[0]-kn[0],an[1]-kn[1])*.27;
+     ctx.fillStyle=front?PINK:PINKD;ctx.fillRect(-L,-6.2,L*2,12.4);ctx.strokeStyle=OUT;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(-L,-6.2);ctx.lineTo(-L,6.2);ctx.moveTo(L,-6.2);ctx.lineTo(L,6.2);ctx.stroke();ctx.restore();
+     // 허벅지: 분홍 반바지 다리 부분
+     limb([hip,[hip[0]+(kn[0]-hip[0])*.82,hip[1]+(kn[1]-hip[1])*.82]],12,front?PINK:PINKD);
+     foot(an[0]+1.5,an[1]+1,fa,front);};
+    // 팔: 어깨 -> 팔꿈치 -> 주먹. 손목에 초록·분홍 밴드
+    const fist=(hx,hy,front)=>{ctx.fillStyle=front?SKIN:SKD;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.arc(hx,hy,5.4,0,7);ctx.fill();ctx.stroke();
+     if(front){ctx.strokeStyle=OUT;ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(hx-2,hy-3.4);ctx.lineTo(hx-1,hy+1);ctx.moveTo(hx+1,hy-3.8);ctx.lineTo(hx+1.6,hy+.6);ctx.stroke();}};
+    const arm=(sh,el,hd,front)=>{limb([sh,el,hd],8,front?SKIN:SKD);
+     band(el[0]+(hd[0]-el[0])*.68,el[1]+(hd[1]-el[1])*.68,hd[0]-el[0],hd[1]-el[1],6.5,10.5,front?GREEN:GREEND,front?PINK:PINKD);
+     fist(hd[0],hd[1],front);};
+    // ---------- 달리기 사이클 (사진 6프레임처럼): u=0 앞발이 오른쪽에 닿음 -> 딛고 뒤로 밀림 -> 뒤로 차올림 -> 무릎을 앞으로 들어 다시 앞으로 ----------
+    const LEG=[[0,0,[15,-15],[27,-3],.12],[.25,0,[3,-15],[5,-1],0],[.45,0,[-9,-16],[-18,-5],-.55],[.6,0,[-8,-20],[-20,-12],-.7],[.75,0,[9,-21],[1,-13],-.3],[.9,0,[16,-19],[25,-8],.25],[1,0,[15,-15],[27,-3],.12]];
+    const lp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    const runLeg=(u,hx)=>{u=((u%1)+1)%1;let i=0;while(i<LEG.length-2&&u>LEG[i+1][0])i++;const A=LEG[i],B=LEG[i+1];let t=(u-A[0])/(B[0]-A[0]);t=t*t*(3-2*t);
+     return [[hx,-31],lp(A[2],B[2],t).map((v,k)=>k?v:v+hx),lp(A[3],B[3],t).map((v,k)=>k?v:v+hx),A[4]+(B[4]-A[4])*t];};
+    // 팔: 팔꿈치를 굽혀 앞뒤로 흔듦. 같은 쪽 다리와 반대로 (앞다리가 오른쪽이면 오른팔은 뒤로)
+    const runArm=(u,sx)=>{const s=Math.cos(u*Math.PI*2),f=(s+1)/2; // f=1 앞으로 뻗음
+     const sh=[sx,-51];const el=[sx-9+f*22,-46+f*3],hd=[sx-15+f*37,-50-f*1];return [sh,el,hd];};
+    const u=ph/(Math.PI*2);
+    let nearLeg,farLeg,nearArm,farArm;
+    if(state.over){farLeg=[[-3,-31],[-8,-16],[-11,-2],0];nearLeg=[[3,-31],[9,-16],[13,-2],0];farArm=[[-6,-51],[-13,-42],[-9,-33]];nearArm=[[7,-51],[14,-42],[10,-33]];}
+    else if(state.falling){farLeg=[[-3,-31],[-12,-22],[-18,-13],-.6];nearLeg=[[3,-31],[14,-22],[20,-14],.5];farArm=[[-6,-51],[-16,-58],[-22,-66]];nearArm=[[7,-51],[17,-58],[23,-66]];}
     else if(air){
-     if(state.jumps>=2){ // 2단 점프: 무릎을 모으고 두 팔 위로
-      leg(-5,-12,-14,-6,-8,false);leg(5,12,-14,6,-8,true);arm(-10,-19,-50,-14,-60,false);arm(10,19,-50,14,-60,true);}
-     else{ // 점프: 다리를 살짝 벌리고 두 팔 위로 (사진 점프 포즈)
-      leg(-5,-11,-12,-15,-5,false);leg(5,11,-12,15,-5,true);arm(-10,-18,-50,-14,-60,false);arm(10,18,-50,14,-60,true);}
-    } else if(hurt){leg(-5,-8,-11,-10,-2,false);leg(5,8,-11,10,-2,true);arm(-10,-17,-33,-14,-24,false);arm(10,17,-33,14,-24,true);}
-    else { // 달리기: 다리를 좌우로 번갈아 들고, 팔은 다리와 반대로 흔듦
-     const l1=Math.max(0,sw),l2=Math.max(0,-sw);
-     leg(-5,-7-sw*3,-11-l1*3,-9-sw*6,-2-l1*7,false);
-     leg(5,7-sw*3,-11-l2*3,9-sw*6,-2-l2*7,true);
-     arm(-10,-15+sw*3,-31+l2*4,-12+sw*8,-24+l2*8+Math.abs(sw)*1,false);
-     arm(10,15+sw*3,-31+l1*4,12+sw*8,-24+l1*8+Math.abs(sw)*1,true);}
-    // 몸통: 무지개 세로줄무늬 레오타드 + 파란 허리띠
-    ctx.save();ctx.beginPath();ctx.moveTo(-11,-44);ctx.quadraticCurveTo(0,-47,11,-44);ctx.lineTo(10,-26);ctx.quadraticCurveTo(8,-19,0,-19);ctx.quadraticCurveTo(-8,-19,-10,-26);ctx.closePath();
-    ctx.shadowColor='#ff7ad9';ctx.shadowBlur=8;ctx.fillStyle='#fff';ctx.fill();ctx.shadowBlur=0;ctx.clip();
-    for(let k=0;k<6;k++){ctx.fillStyle=RB[k];ctx.fillRect(-11+k*22/6,-48,22/6+.3,30);}
-    ctx.fillStyle='#3a7bff';ctx.fillRect(-11,-32,22,3.4);ctx.restore();
-    ctx.strokeStyle=OUT;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-11,-44);ctx.quadraticCurveTo(0,-47,11,-44);ctx.lineTo(10,-26);ctx.quadraticCurveTo(8,-19,0,-19);ctx.quadraticCurveTo(-8,-19,-10,-26);ctx.closePath();ctx.stroke();
-    // 머리
-    const hy=-64,hr=22;
-    for(const ex of [-hr,hr]){ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(ex,hy+3,5,0,7);ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.fill();ctx.stroke();}
-    // 곱슬 파마머리 (뒤쪽 덩어리)
-    const curl=(cx,cy,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();};
-    const HAIR='#17101a',HAIR2='#2c2130';
-    ctx.fillStyle=HAIR;ctx.beginPath();ctx.arc(0,hy-3,hr+10,0,7);ctx.fill();
-    for(let k=0;k<15;k++){const a=Math.PI*.92+k/14*Math.PI*1.3;curl(Math.cos(a)*(hr+8),hy-3+Math.sin(a)*(hr+8),5.8,k%2?HAIR:HAIR2);}
-    const hg=ctx.createRadialGradient(-6,hy-8,3,0,hy,hr+1);hg.addColorStop(0,'#ffe3c6');hg.addColorStop(1,SKIN);
-    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(0,hy,hr,0,7);ctx.fill();ctx.strokeStyle=OUT;ctx.lineWidth=2;ctx.stroke();
-    // 앞머리 곱슬
-    for(const [cx,cy,r] of [[-16,-14,6.5],[-8,-20,7],[0,-22,7],[8,-20,7],[16,-14,6.5],[-20,-6,5.5],[20,-6,5.5]])curl(cx,hy+cy,r,HAIR);
-    for(const [cx,cy] of [[-9,-21],[1,-24],[10,-20]])curl(cx,hy+cy,2.3,HAIR2);
-    // 무지개 머리띠
-    ctx.save();ctx.beginPath();ctx.rect(-hr-4,hy-14,hr*2+8,8);ctx.clip();
-    for(let k=0;k<6;k++){ctx.fillStyle=RB[k];ctx.fillRect(-hr-4,hy-14+k*8/6,hr*2+8,8/6+.3);}ctx.restore();
-    ctx.strokeStyle=OUT;ctx.lineWidth=1.5;ctx.strokeRect(-hr-1,hy-14,hr*2+2,8);
-    // 갈색 선글라스 (크고 또렷하게)
-    ctx.fillStyle='#8a5526';ctx.strokeStyle='#3a2210';ctx.lineWidth=2;
-    for(const ex of [-8.5,8.5]){ctx.beginPath();ctx.roundRect(ex-8,hy-4,16,11.5,4.5);ctx.fill();ctx.stroke();
-     ctx.fillStyle='#d9a066bb';ctx.beginPath();ctx.moveTo(ex-4.5,hy+5.5);ctx.lineTo(ex+1,hy-2.5);ctx.lineTo(ex+4,hy-2.5);ctx.lineTo(ex-1.5,hy+5.5);ctx.fill();ctx.fillStyle='#8a5526';}
-    ctx.strokeStyle='#3a2210';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(-1,hy-1);ctx.lineTo(1,hy-1);ctx.moveTo(-16.5,hy-2);ctx.lineTo(-hr-1,hy-3);ctx.moveTo(16.5,hy-2);ctx.lineTo(hr+1,hy-3);ctx.stroke();
-    if(hurt){ctx.strokeStyle='#fff';ctx.lineWidth=1.8;for(const ex of [-8.5,8.5]){ctx.beginPath();ctx.moveTo(ex-3.5,hy-2);ctx.lineTo(ex+3.5,hy+5);ctx.moveTo(ex+3.5,hy-2);ctx.lineTo(ex-3.5,hy+5);ctx.stroke();}}
-    // 콧수염 (크고 또렷하게)
-    ctx.fillStyle='#1d1410';ctx.beginPath();ctx.moveTo(0,hy+10.5);ctx.quadraticCurveTo(-6,hy+7,-12,hy+11.5);ctx.quadraticCurveTo(-6,hy+14,0,hy+12.8);ctx.quadraticCurveTo(6,hy+14,12,hy+11.5);ctx.quadraticCurveTo(6,hy+7,0,hy+10.5);ctx.fill();
-    // 입
-    ctx.fillStyle='#7a2040';ctx.strokeStyle='#3a1018';ctx.lineWidth=1.4;ctx.beginPath();
-    if(hurt||state.falling){ctx.ellipse(0,hy+18,3.8,3.2,0,0,7);ctx.fill();}
-    else{ctx.arc(0,hy+13.5,6,.1*Math.PI,.9*Math.PI);ctx.closePath();ctx.fill();ctx.stroke();}
+     if(state.jumps>=2){ // 2단 점프: 무릎을 앞으로 모아 웅크리고 두 팔은 위로
+      farLeg=[[-3,-31],[4,-22],[-4,-15],-.5];nearLeg=[[3,-31],[15,-23],[7,-14],-.4];
+      farArm=[[-6,-51],[-13,-60],[-8,-69]];nearArm=[[7,-51],[15,-60],[20,-68]];
+     } else if(state.jvy<0){ // 1단 점프 상승: 앞무릎을 들고 뒷다리는 뒤로 뻗음, 앞팔은 앞으로
+      farLeg=[[-3,-31],[-11,-22],[-20,-14],-.6];nearLeg=[[3,-31],[15,-23],[12,-12],-.3];
+      farArm=[[-6,-51],[-15,-46],[-21,-42]];nearArm=[[7,-51],[18,-50],[25,-56]];
+     } else { // 하강: 착지 준비, 두 발을 앞으로 내밂
+      farLeg=[[-3,-31],[-4,-17],[-1,-3],.2];nearLeg=[[3,-31],[14,-19],[20,-5],.3];
+      farArm=[[-6,-51],[-15,-45],[-20,-48]];nearArm=[[7,-51],[18,-45],[24,-48]];
+     }}
+    else if(hurt){farLeg=[[-3,-31],[-9,-17],[-13,-3],-.2];nearLeg=[[3,-31],[10,-17],[15,-3],.1];farArm=[[-6,-51],[-14,-44],[-18,-38]];nearArm=[[7,-51],[15,-43],[13,-34]];}
+    else {farLeg=runLeg(u+.5,-3);nearLeg=runLeg(u,3);farArm=runArm(u+.5,-6);nearArm=runArm(u,7);}
+    // 뒤쪽(먼) 팔·다리
+    arm(...farArm,false);leg(...farLeg,false);
+    // 몸통: 3/4 옆모습, 무지개 세로줄무늬 민소매 상의 + 파란 허리
+    const torso=()=>{ctx.beginPath();ctx.moveTo(-10,-56);ctx.quadraticCurveTo(2,-60,13,-55);ctx.quadraticCurveTo(17,-47,14,-39);ctx.lineTo(12,-33);ctx.lineTo(-10,-33);ctx.lineTo(-11,-45);ctx.closePath();};
+    ctx.save();torso();ctx.fillStyle='#fff';ctx.fill();ctx.clip();
+    for(let k=0;k<7;k++){ctx.fillStyle=RB[k%5];ctx.fillRect(-12+k*4.3,-62,4.4,32);}
+    ctx.fillStyle=BLUE;ctx.fillRect(-12,-38,30,5.5);ctx.restore();
+    ctx.strokeStyle=OUT;ctx.lineWidth=2.2;torso();ctx.stroke();
+    // 목
+    ctx.fillStyle=SKIN;ctx.fillRect(0,-62,8,7);
+    // 분홍 반바지 (통통하게)
+    const shorts=()=>{ctx.beginPath();ctx.moveTo(-11,-34);ctx.lineTo(13,-34);ctx.quadraticCurveTo(17,-27,15,-20);ctx.quadraticCurveTo(9,-17,4,-20);ctx.quadraticCurveTo(0,-22,-3,-19);ctx.quadraticCurveTo(-10,-17,-13,-22);ctx.quadraticCurveTo(-14,-28,-11,-34);ctx.closePath();};
+    ctx.fillStyle=PINK;shorts();ctx.fill();ctx.strokeStyle=OUT;ctx.lineWidth=2.2;shorts();ctx.stroke();
+    ctx.fillStyle='#ffffff55';ctx.beginPath();ctx.ellipse(8,-29,3.5,2,-.5,0,7);ctx.fill();
+    // 가까운 쪽 다리 (반바지 앞)
+    leg(...nearLeg,true);
+    // 가까운 쪽 팔
+    arm(...nearArm,true);
+    // ---------- 머리 (3/4 옆모습, 오른쪽을 봄) ----------
+    const hx0=4,hy=-78;
+    const curl=(cx,cy,r,c,ring)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(ring){ctx.strokeStyle=HAIR3;ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(cx+.6,cy+.5,r*.5,.3,4.6);ctx.stroke();}};
+    // 파마머리 바깥 외곽선
+    ctx.fillStyle=OUT;ctx.beginPath();ctx.arc(hx0-2,hy-4,33,0,7);ctx.fill();
+    ctx.fillStyle=HAIR;ctx.beginPath();ctx.arc(hx0-2,hy-4,31,0,7);ctx.fill();
+    const puffs=[[-30,-6,7.5],[-28,-17,8],[-20,-27,8.5],[-9,-32,9],[3,-33,9],[14,-29,8],[23,-21,7.5],[28,-10,7],[30,0,6],[-28,5,7],[-24,14,6.5],[-16,19,6]];
+    puffs.forEach(([dx,dy,r],k)=>curl(hx0+dx,hy+dy,r+1.6,OUT,false));
+    puffs.forEach(([dx,dy,r],k)=>curl(hx0+dx,hy+dy,r,k%3===1?HAIR2:HAIR,true));
+    // 얼굴: 둥글고 통통, 오른쪽 아래로 살짝 턱
+    const face=()=>{ctx.beginPath();ctx.moveTo(hx0-20,hy-12);ctx.bezierCurveTo(hx0-23,hy+8,hx0-16,hy+21,hx0-4,hy+24);ctx.bezierCurveTo(hx0+9,hy+26,hx0+21,hy+19,hx0+23,hy+6);ctx.bezierCurveTo(hx0+25,hy-6,hx0+20,hy-16,hx0+8,hy-19);ctx.bezierCurveTo(hx0-4,hy-22,hx0-16,hy-20,hx0-20,hy-12);ctx.closePath();};
+    const fg=ctx.createRadialGradient(hx0+6,hy-4,3,hx0,hy,28);fg.addColorStop(0,SKL);fg.addColorStop(1,SKIN);
+    ctx.fillStyle=fg;face();ctx.fill();ctx.strokeStyle=OUT;ctx.lineWidth=2.2;face();ctx.stroke();
+    // 귀 (왼쪽 뒤)
+    ctx.fillStyle=SKIN;ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(hx0-19,hy+3,4.5,6,-.2,0,7);ctx.fill();ctx.stroke();
+    ctx.strokeStyle=SKD;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(hx0-19,hy+3,2.4,-1,2.5);ctx.stroke();
+    // 앞머리 곱슬이 이마 위로
+    for(const [dx,dy,r] of [[-20,-12,6],[-13,-19,6.5],[-4,-22,6.5],[6,-22,6],[15,-19,5.5],[22,-13,5]])curl(hx0+dx,hy+dy,r,HAIR,true);
+    // 무지개 머리띠 (초록·분홍·하늘)
+    ctx.save();ctx.beginPath();face();ctx.clip();
+    const hbc=['#a6e23c','#ff5fb0','#3fb6ff'];
+    for(let k=0;k<3;k++){ctx.fillStyle=hbc[k];ctx.beginPath();ctx.moveTo(hx0-24,hy-15+k*3.2);ctx.quadraticCurveTo(hx0+2,hy-24+k*3.2,hx0+26,hy-13+k*3.2);ctx.lineTo(hx0+26,hy-9.8+k*3.2);ctx.quadraticCurveTo(hx0+2,hy-20.8+k*3.2,hx0-24,hy-11.8+k*3.2);ctx.closePath();ctx.fill();}
+    ctx.restore();
+    ctx.strokeStyle=OUT;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(hx0-21,hy-15.5);ctx.quadraticCurveTo(hx0+2,hy-24.5,hx0+24,hy-13.5);ctx.moveTo(hx0-20.5,hy-6);ctx.quadraticCurveTo(hx0+2,hy-15,hx0+23.5,hy-4);ctx.stroke();
+    // 눈썹
+    ctx.strokeStyle='#2a1a12';ctx.lineWidth=2.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(hx0-8,hy-5);ctx.lineTo(hx0+1,hy-7.5);ctx.moveTo(hx0+10,hy-7.5);ctx.lineTo(hx0+18,hy-6);ctx.stroke();
+    // 갈색 보잉 선글라스
+    ctx.strokeStyle='#5a3416';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(hx0-15,hy-2);ctx.lineTo(hx0-20,hy-1);ctx.moveTo(hx0+3,hy-3);ctx.quadraticCurveTo(hx0+6,hy-5,hx0+9,hy-3);ctx.stroke();
+    for(const [ex,rw] of [[hx0-5,8.5],[hx0+15,7.5]]){
+     const lg=ctx.createLinearGradient(ex,hy-5,ex,hy+8);lg.addColorStop(0,'#b8742f');lg.addColorStop(.5,'#8a4f1e');lg.addColorStop(1,'#5e3412');
+     ctx.fillStyle=lg;ctx.strokeStyle='#4a2a10';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(ex-rw,hy-4);ctx.quadraticCurveTo(ex,hy-6,ex+rw,hy-4);ctx.quadraticCurveTo(ex+rw+1,hy+4,ex+rw*.4,hy+8);ctx.quadraticCurveTo(ex-rw*.3,hy+9.5,ex-rw,hy+4);ctx.closePath();ctx.fill();ctx.stroke();
+     ctx.fillStyle='#ffd9a077';ctx.beginPath();ctx.moveTo(ex-rw*.55,hy+6);ctx.lineTo(ex-rw*.1,hy-3.5);ctx.lineTo(ex+rw*.2,hy-3.7);ctx.lineTo(ex-rw*.25,hy+6.5);ctx.closePath();ctx.fill();}
+    if(hurt){ctx.strokeStyle='#fff';ctx.lineWidth=1.8;for(const ex of [hx0-5,hx0+15]){ctx.beginPath();ctx.moveTo(ex-3,hy-1);ctx.lineTo(ex+3,hy+5);ctx.moveTo(ex+3,hy-1);ctx.lineTo(ex-3,hy+5);ctx.stroke();}}
+    // 코 (오른쪽)
+    ctx.strokeStyle=SKD;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(hx0+8,hy+7,2.6,-.4,2.2);ctx.stroke();
+    // 콧수염
+    ctx.fillStyle='#241812';ctx.beginPath();ctx.moveTo(hx0+8,hy+11);ctx.quadraticCurveTo(hx0+3,hy+8.5,hx0-2,hy+12);ctx.quadraticCurveTo(hx0+3,hy+14.5,hx0+8,hy+13);ctx.quadraticCurveTo(hx0+13,hy+14.5,hx0+18,hy+12);ctx.quadraticCurveTo(hx0+13,hy+8.5,hx0+8,hy+11);ctx.fill();
+    // 입: 벌린 신난 웃음 (이빨 + 혀)
+    ctx.save();ctx.translate(hx0+1,0);
+    if(hurt||state.falling){ctx.fillStyle='#7a2040';ctx.strokeStyle='#3a1018';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(hx0+7,hy+18,3.6,4,0,0,7);ctx.fill();ctx.stroke();}
+    else{ctx.fillStyle='#6e1d2c';ctx.strokeStyle=OUT;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(hx0+1,hy+15);ctx.quadraticCurveTo(hx0+8,hy+14,hx0+15,hy+15.5);ctx.quadraticCurveTo(hx0+15,hy+24,hx0+8,hy+24.5);ctx.quadraticCurveTo(hx0+1,hy+23,hx0+1,hy+15);ctx.closePath();ctx.fill();ctx.stroke();
+     ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(hx0+2,hy+15.4);ctx.quadraticCurveTo(hx0+8,hy+14.6,hx0+14,hy+15.8);ctx.lineTo(hx0+13.5,hy+18);ctx.quadraticCurveTo(hx0+8,hy+17.4,hx0+2.4,hy+18);ctx.closePath();ctx.fill();
+     ctx.fillStyle='#ff7a8a';ctx.beginPath();ctx.ellipse(hx0+8.5,hy+22,4.5,2.2,0,Math.PI,Math.PI*2);ctx.fill();}
+    ctx.restore();
+    // 볼터치
+    ctx.fillStyle='#ff8a7a55';ctx.beginPath();ctx.ellipse(hx0-11,hy+12,4,2.5,0,0,7);ctx.fill();
     // 2단 점프 효과: 발밑 반짝 링
-    if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,16+(1-state.dblFx/.35)*24,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
+    if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
     ctx.restore();}
-   if(state.onGround&&!state.over){for(let i=0;i<3;i++){const d=((state.t*2.6+i/3)%1);ctx.globalAlpha=.5*(1-d);ball(px-30-d*36,gy-3-d*9,4*(1-d)+2,'#e8d8ff');}ctx.globalAlpha=1;}
+   // 발밑 먼지 구름 (뒤쪽 = 왼쪽), 사진처럼 작고 몽글몽글하게
+   if(state.onGround&&!state.over&&!blink){for(let i=0;i<3;i++){const d=((state.t*2.2+i/3)%1),cx=px-34-d*40,cy=gy-4-d*10,r=(5+d*9);
+    ctx.save();ctx.globalAlpha=.75*(1-d);ctx.fillStyle='#f4f6ff';ctx.strokeStyle='#c9d2ee';ctx.lineWidth=1.2;ctx.beginPath();
+    ctx.arc(cx,cy,r,0,7);ctx.arc(cx-r*.8,cy+r*.25,r*.7,0,7);ctx.arc(cx+r*.85,cy+r*.3,r*.65,0,7);ctx.fill();ctx.restore();}}
    // HUD: 점수 · 코인 · 목숨 (알약 모양 패널)
    pill(12,12,170,40);text('점수',28,38,14,'#ffb3e6','left');text(String(state.score).padStart(6,'0'),170,39,22,'#fff','right');
    pill(196,12,112,40);ctx.save();ctx.shadowColor='#ffd23d';ctx.shadowBlur=8;ball(216,32,11,'#ffc21f');ball(216,32,7.5,'#ffe680');ctx.restore();text('★',216,36,9,'#c98a10');text(String(state.got),296,39,22,'#ffe680','right');
