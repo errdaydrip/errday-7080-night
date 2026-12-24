@@ -1304,6 +1304,37 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  setInterval(paint,200);paint();
 })();
 // End mobile movement recorder
+// 관리자: 오락기 앞에서 그 게임 스코어보드 점수 리셋
+(function arcadeScoreResetButton(){
+ const btn=$('arcadeScoreReset');if(!btn)return;let pending=false;
+ function machineHere(){
+  const p=rig.object3D?.position;
+  if(!p||!joined||mySeat||!ARCADE.inside(p.x,p.z)||window.ARCADE_PLAYING)return null;
+  const m=nearestArcadeMachine();
+  return m&&m.game!=='pingpong'&&m.game!=='hockey'?m:null; // 탁구·하키는 스코어보드가 없음
+ }
+ function paint(){
+  const admin=joined&&adminToken&&adminAccess&&!adminAccessPending&&socket.connected;
+  const m=admin?machineHere():null;
+  btn.classList.toggle('hidden',!m);
+  if(!m)return;
+  const name=ARCADE.GAMES[m.game].name+' 스코어보드 점수 리셋';
+  btn.disabled=pending;btn.title=name;btn.setAttribute('aria-label',name);btn.dataset.game=m.game;
+ }
+ btn.onclick=()=>{
+  const m=machineHere();if(!m||pending||!adminToken)return;
+  const gameName=ARCADE.GAMES[m.game].name;
+  if(!confirm(gameName+' 스코어보드 점수를 모두 지울까요?'))return;
+  pending=true;paint();
+  socket.timeout(5000).emit('arcadeResetScores',{token:adminToken,game:m.game},(err,r)=>{
+   pending=false;paint();
+   sys(err||!r?.ok?'점수 리셋 실패: '+((r&&r.error)||'잠시 후 다시 시도해 주세요'):'🧹 '+gameName+' 스코어보드 점수를 리셋했어요');
+  });
+ };
+ // 화면이 느린 기기에서는 setInterval이 1초 가까이 밀려 버튼이 이전 게임기를 가리킬 수 있어, 매 프레임 위치를 다시 확인
+ (function frame(){paint();requestAnimationFrame(frame);})();
+ setInterval(paint,200);
+})();
 
 (function(){
  const box=document.getElementById('aiUsageBox');if(!box)return;

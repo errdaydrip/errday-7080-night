@@ -467,3 +467,15 @@ body.chatStage.thseat #hud #subsMob{display:block!important}
  body.typing #hud #chat{bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
  body.adminOpen #hud.showMusic #music{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 }
+
+/* 관리자: 게임기 앞에서 그 게임 스코어보드 점수 리셋 (동작 녹화 버튼 자리) */
+#arcadeScoreReset{display:none}
+#hud:not(.showChat) #arcadeScoreReset:not(.hidden){
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ left:calc(112px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));
+ background:#351020;border:2px solid #f1c454;color:#fff;line-height:1;padding:0;z-index:9;touch-action:manipulation
+}
+#arcadeScoreReset span{font-size:15px;line-height:1}
+#arcadeScoreReset small{font:bold 9px/1.05 sans-serif;text-align:center}
+#arcadeScoreReset:disabled{opacity:.55}
+body.chatStage #arcadeScoreReset,body.typing #arcadeScoreReset,body.adminOpen #hud.showMusic #arcadeScoreReset{display:none!important}

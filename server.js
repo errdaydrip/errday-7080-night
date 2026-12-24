@@ -511,6 +511,8 @@ io.on('connection',s=>{
   if (result.changed) {save();io.emit('arcadeRankings',arcadeScores.publicScores());}
   ack({ok:true, rank:result.rank});
  });
+ // 관리자: 게임기 앞 리셋 버튼 — 그 게임의 스코어보드 기록만 지우고 모두에게 반영
+ s.on('arcadeResetScores',(d,ack)=>{ack=typeof ack==='function'?ack:()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,error:'관리자만 가능'});const game=String(d.game||'');if(!arcadeScores.reset(game))return ack({ok:false,error:'없는 게임이에요'});save();io.emit('arcadeRankings',arcadeScores.publicScores());ack({ok:true});});
  s.on('arcadeTravel',(direction,ack)=>{ack=typeof ack==='function'?ack:()=>{};const pl=players[s.id];if(!pl||pl.seat)return ack({ok:false,err:'자리에서 일어나 주세요'});const near=(q,r)=>Math.hypot(pl.pos[0]-q.x,pl.pos[2]-q.z)<r;
   if(direction==='enter'){if(!near(ARCADE.ENTRY,2.5))return ack({ok:false,err:'빨간 자동차 앞 오락실 입구로 와 주세요'});pl.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];}
   else if(direction==='exit'){if(!ARCADE.inside(pl.pos[0],pl.pos[2])||!near(ARCADE.ARRIVE,3))return ack({ok:false,err:'출입문으로 와 주세요'});pl.pos=[ARCADE.ENTRY.x,0,ARCADE.ENTRY.z];}else return ack({ok:false});
