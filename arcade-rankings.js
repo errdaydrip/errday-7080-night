@@ -42,7 +42,13 @@ function createRankings(games, cleanName = name => name) {
     }
   }
 
-  return {record, restore, publicScores, export:() => tables};
+  function reset(game) {
+    if (!Object.prototype.hasOwnProperty.call(tables, game)) return false;
+    tables[game] = [];
+    return true;
+  }
+
+  return {record, reset, restore, publicScores, export:() => tables};
 }
 
 module.exports = {createRankings};

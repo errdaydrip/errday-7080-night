@@ -16,6 +16,7 @@
  ];
  const PUMP_STEPS=[0,2,4,2,1,3,2,4,3,2,1,0,2,4,0,2];
  const isRhythm=kind=>kind==='rhythm'||kind==='ddr'||kind==='pump';
+ const BOOST_TIME=2,BOOST_COOLDOWN=6,BOOST_MULT=1.7; // 터보 레이서 부스터
  const hasStages=kind=>isRhythm(kind)||kind==='breaker'||kind==='racer'||kind==='mole';
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),SHAPES=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]]];
  function create(kind,seed=Date.now(),level=1,track){
@@ -36,7 +37,7 @@
     }
    }
   }
-  else if(kind==='racer'){s.x=.5;s.cars=[];s.spawn=.7;s.distance=0;s.duration=25;s.roadSpeed=.46+(level-1)*.115;}
+  else if(kind==='racer'){s.x=.5;s.cars=[];s.spawn=.7;s.distance=0;s.duration=25;s.roadSpeed=.46+(level-1)*.115;s.boostT=0;s.boostCd=0;s.roadScroll=0;}
   else if(kind==='mole'){
    s.time=20;s.nextPop=.25;s.holes=Array(9).fill(null);
    s.combo=0;s.caught=0;s.goal=[13,18,24,30,36][level-1];s.pending=[];
@@ -75,6 +76,7 @@
    if(key==='down'){if(!collide(s,s.shape,s.px,s.py+1)){s.py++;s.score++;}else lock(s);s.fall=0;}
    if(key==='fire'){while(!collide(s,s.shape,s.px,s.py+1)){s.py++;s.score+=2;}lock(s);}
   }else if(s.kind==='racer'&&(key==='left'||key==='right'))s.targetX=clamp((s.targetX??s.x)+(key==='left'?-.25:.25),.22,.78);
+  else if(s.kind==='racer'&&key==='boost'){if(!(s.boostCd>0)&&!(s.boostT>0)){s.boostT=BOOST_TIME;s.boostCd=BOOST_COOLDOWN;s.boostSeq=(s.boostSeq||0)+1;}} // 부스터: 2초 동안 빨라지고, 쓴 뒤 6초 뒤에 다시 사용
   else if(s.kind==='mole'&&/^tap[0-8]$/.test(key)){
    const mole=s.holes[+key.slice(3)];
    if(mole&&mole.hitAt===null&&s.t<mole.until){
@@ -158,6 +160,8 @@
   }
   if(s.kind==='breaker'){breaker(s,dt,input,dir);return;}
   if(s.kind==='racer'){
+   s.boostT=Math.max(0,(s.boostT||0)-dt);s.boostCd=Math.max(0,(s.boostCd||0)-dt);
+   const roadV=s.roadSpeed*(s.boostT>0?BOOST_MULT:1);s.roadScroll=(s.roadScroll||0)+dt*roadV;
    const target=clamp(input.pointerX??s.targetX??s.x,.22,.78);
    s.x+=clamp(target-s.x,-dt*1.95,dt*1.95);
    s.distance=Math.min(s.duration,s.distance+dt);s.score=Math.floor(s.distance*20);s.spawn-=dt;
@@ -172,7 +176,7 @@
    s.gapTime=(Math.abs(s.x-.375)<.045||Math.abs(s.x-.625)<.045)?(s.gapTime||0)+dt:0;
    const hitW=s.gapTime>.15?.128:.09;
    for(const c of s.cars){
-    c.y+=dt*s.roadSpeed;
+    c.y+=dt*roadV;
     if(s.hit<=0&&Math.abs(c.x-s.x)<hitW&&Math.abs(c.y-.83)<.103){lost(s);c.y=2;}
    }
    s.cars=s.cars.filter(c=>c.y<1.2);
