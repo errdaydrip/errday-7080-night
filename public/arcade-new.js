@@ -189,7 +189,7 @@
  ].map(q=>({s:q,flash:0}));
  const PPOST=[{x:.19,y:vy_(1.40)},{x:.75,y:vy_(1.38)}];
  function pinLoad(s){s.balls=[{x:.932,y:.86,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
- function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;s.tflash=PTARGET.map(()=>0);s.sflash=[0,0];pinLoad(s);}
+ function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;s.multiUsed=false;s.tflash=PTARGET.map(()=>0);s.sflash=[0,0];pinLoad(s);}
  const FL={l:{px:.246,py:vy_(1.80),len:.20},r:{px:.724,py:vy_(1.80),len:.20}};
  // 하늘색 작은 막대(옛 동그라미) → 길게: 같은 쪽 플리퍼 버튼을 누르면 같이 회전
  const POST_LEN=.15;
@@ -243,7 +243,8 @@
     for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.21)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
     
     PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,0.33)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
-     if(s.comboHits>=12&&s.balls.length<3&&s.multiDone<s.comboHits-11){s.multiDone=s.comboHits;s.balls.push({x:.3,y:vy_(.62),vx:(s.random()-.5)*.6,vy:.3,live:true,inLane:false,tubeOut:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}});
+     // 멀티볼: 한 게임에 최대 1번, 콤보 24 이상에 처음 도달한 순간 18% 확률로 한 번만 판정(실패하면 그 게임엔 다시 없음)(공이 너무 많이 나온다는 요청으로 줄임)
+     if(!s.multiUsed&&s.comboHits>=24&&s.balls.length<3){s.multiUsed=true;if((s.random||Math.random)()<.18){s.balls.push({x:.3,y:vy_(.62),vx:(s.random()-.5)*.6,vy:.3,live:true,inLane:false,tubeOut:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}}});
     for(const side of ['l','r']){
      const F=FL[side],T=flipTip(side,side==='l'?fl:fr);
      const px=F.px,py=F.py*PA,tx=T[0],ty=T[1]*PA,by=b.y*PA;
