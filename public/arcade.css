@@ -198,9 +198,7 @@
 #arcadeOverlay.snake-game .arcade-cover h3{text-shadow:0 3px #168c91,0 0 24px #34fdd690}
 #arcadeOverlay.snake-game .arcade-cover{background:linear-gradient(#071a3033,#07192ff5 32%,#07192ff5 69%,#071a3033)}
 #arcadeOverlay.snake-game .arcade-controls{margin:0;justify-content:flex-start;align-items:center;gap:10px}
-#arcadeOverlay.snake-game .arcade-controls:before{content:'드래그로 방향 조절';font-size:13px;color:#b9cfe6}
-#arcadeOverlay.snake-game button[data-input=boost]{order:-1;width:46%;background:linear-gradient(120deg,#5fffd8,#59ceff);color:#062339;border:0;font-weight:900}
-@media(pointer:fine){#arcadeOverlay.snake-game .arcade-controls:before{content:'마우스 · 방향키 / Space 가속'}}
+#arcadeOverlay.snake-game button[data-input=boost]{order:-1;flex:1 1 auto;width:100%;max-width:none!important;background:linear-gradient(120deg,#5fffd8,#59ceff);color:#062339;border:0;font-weight:900}
 @media(orientation:landscape) and (max-height:550px){
  #arcadeOverlay.snake-game .arcade-shell{display:grid;width:100%;grid-template-columns:1fr 1fr}
  #arcadeOverlay.snake-game .arcade-head,#arcadeOverlay.snake-game .arcade-info{flex-wrap:wrap}

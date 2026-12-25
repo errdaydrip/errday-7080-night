@@ -15,7 +15,7 @@
   pacman:{name:'팩맨 미로',subtitle:'PAC MAZE',colour:'#ffe14d',controls:'방향키로 이동 · 점을 먹고 유령을 피하세요 · 파워 알약을 먹으면 유령을 잡을 수 있어요'},
   bubble:{name:'버블 슈터',subtitle:'BUBBLE POP',colour:'#7dffb0',controls:'← → 조준 · Space 발사 · 화면을 터치하면 그쪽으로 발사 · 같은 색 3개 이상 맞추면 터져요'},
   pinball:{name:'네온 핀볼',subtitle:'NEON PINBALL',colour:'#ff7ad9',controls:'← → 플리퍼 · ↓ 꾹 눌렀다 떼면 발사 · 화면 왼쪽/오른쪽 터치로 플리퍼 · 공 1개 · 서로 다른 범퍼 3개를 맞히면 잭팟'},
-  snake:{name:'스네이크 아레나',subtitle:'SNAKE ARENA',colour:'#53ffe0',controls:'90초 안에 점수를 최대한 올리세요 · 마우스 또는 방향키로 이동 · Space로 가속 · 상대가 내 몸에 부딪히면 250점 · 부딪혀도 다시 출발'},
+  snake:{name:'스네이크 아레나',subtitle:'SNAKE ARENA',colour:'#53ffe0',controls:'90초 안에 점수를 최대한 올리세요 · 마우스 또는 방향키로 이동 · Space로 가속 · 상대가 내 몸에 부딪히면 250점 · 상대 몸이나 경계선에 부딪히면 바로 끝'},
   fruit:{name:'과일 베기',subtitle:'FRUIT SLICE',colour:'#ff9a4d',controls:'마우스를 끌거나 손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요'},
   gems:{name:'주얼 나이트',subtitle:'JEWEL NIGHT',colour:'#ff99da',controls:'이웃한 보석을 드래그하거나 두 번 선택해 교환 · 방향키와 Space로 선택'},
   jump:{name:'함수런',subtitle:'HAMSU RUN',colour:'#5dffc8',controls:'Space · ↑ 또는 화면/점프 버튼을 눌러 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'},

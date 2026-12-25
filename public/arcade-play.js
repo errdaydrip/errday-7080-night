@@ -201,11 +201,11 @@
   if(state?.kind==='snake'){
    if(title===gameMeta.name){
     title='SNAKE ARENA';button='아레나 입장';
-    desc='90초 동안 점수를 최대한 올리세요\n먹이를 먹으면 10점 · 상대의 길을 막으면 250점\n부딪혀도 끝나지 않고 처음 길이로 다시 출발해요\n시간이 끝나면 그때까지 모은 점수로 기록\n자석 8초 · 자동 부스터 5초\n'+(IS_MOBILE?'드래그로 방향 조절 · 부스터 꾹':'마우스 또는 방향키 · Space로 가속');
+    desc='90초 동안 점수를 최대한 올리세요\n먹이를 먹으면 10점 · 상대의 길을 막으면 250점\n상대 몸이나 경계선에 부딪히면 바로 끝나요\n시간 종료 또는 부딪힐 때까지 모은 점수로 기록\n자석 8초 · 자동 부스터 5초\n'+(IS_MOBILE?'부스터 버튼 꾹':'마우스 또는 방향키 · Space로 가속');
    }else if(title==='GAME OVER'){
-    title=(state.reason==='시간 종료!'?'시간 종료!  ':'')+totalScore().toLocaleString('ko-KR')+'점';
-    desc=(state.crashes?'부딪힘 '+state.crashes+'번  ·  ':'')+'길이 '+state.me.mass+'  ·  '+state.kills+' KO  ·  종료 시 '+state.rank+'위';
-   }else if(title==='PAUSED'){title='일시정지';desc='남은 시간 '+gemTime(state)+' · 부딪혀도 다시 출발해요';}
+    title=(state.reason?state.reason+'  ':'')+totalScore().toLocaleString('ko-KR')+'점';
+    desc=state.reason+'\n길이 '+state.me.mass+'  ·  '+state.kills+' KO  ·  종료 시 '+state.rank+'위';
+   }else if(title==='PAUSED'){title='일시정지';desc='남은 시간 '+gemTime(state)+' · 부딪히면 바로 끝나요';}
   }
   if(state?.kind==='pinball'){
    if(title===gameMeta.name){
@@ -323,7 +323,7 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
-  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪혀도 다시 출발',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
+  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
  window.closeArcadeGame=close;$('arcadePause').onclick=togglePause;$('arcadeClose').onclick=close;$('arcadeStart').onclick=start;
@@ -944,8 +944,7 @@
     text(Math.floor(left/60)+':'+String(left%60).padStart(2,'0'),240,66,30,tc);ctx.restore();
     box(170,78,140,5,'#293857',2);if(s.seconds>0)box(170,78,140*s.seconds/C.NEW.SNAKE_SECONDS,5,tc,2);
    }
-   if(s.crashNotice>0&&!s.over)text(s.crashText,240,170,22,'#ff9fb0');
-   else if(s.notice>0)text('KO   +250',240,210,26,'#ffe277');
+   if(s.notice>0)text('KO   +250',240,210,26,'#ffe277');
    else if(Math.min(m.x,m.y,n-m.x,n-m.y)<125)text('경계 주의',240,140,19,'#ff8295');
    if(swipeStart&&swipeStart.stick){
     const {x,y}=swipeStart;ball(x*W,y*H,41,'#ffffff25');ball(x*W+Math.cos(m.target)*28,y*H+Math.sin(m.target)*28,14,'#cfffffbb');

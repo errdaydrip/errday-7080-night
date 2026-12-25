@@ -17,12 +17,12 @@ for(const reverse of [false,true]){
  a.shield=b.shield=0;a.think=b.think=1;
  a.x=b.body[10].x;a.y=b.body[10].y;
  N.update(g,.001);
- if(reverse)assert(!g.over&&g.crashes===1&&g.me.mass===16); // 타이머 방식: 부딪혀도 다시 출발
+ if(reverse)assert(g.over&&/와 충돌!$/.test(g.reason)); // 부딪히면 바로 끝
  else{assert(!g.over&&g.kills===1&&g.score>=250&&a.dead>0);
  for(let i=0;i<160;i++)N.update(g,1/60);
  assert.notEqual(g.worms[1],a);}
 }
-const g=fresh();g.me.x=N.SN-10;N.update(g,.02);assert(!g.over&&g.crashes===1); // 경계선도 다시 출발
+const g=fresh();g.me.x=N.SN-10;N.update(g,.02);assert(g.over&&g.reason==='경계선 충돌!'); // 경계선도 바로 끝
 console.log('PASS arena');
 const power=fresh();
 power.items=[{x:900,y:900,type:'magnet'},{x:900,y:900,type:'turbo'}];
