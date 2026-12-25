@@ -1,6 +1,6 @@
 // Five new arcade games (pac maze, bubble shooter, pinball, snake, fruit slice). Pure simulation, shared by browser and tests.
 (function(root){
- const KINDS=['pacman','bubble','pinball','snake','fruit','jump'];
+ const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems'];
  const isNew=kind=>KINDS.includes(kind);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
@@ -305,6 +305,10 @@
  function initSnake(s){
   s.worms=[];s.foods=Array.from({length:510},()=>pellet(s));
   for(let i=0;i<rivals.length;i++)s.worms.push(spawnWorm(s,i));
+  s.magnet=0;s.turbo=0;
+  s.items=Array.from({length:25},(_,i)=>({type:i%2?'turbo':'magnet',x:150+i%5*367+s.random()*60,y:150+Math.floor(i/5)*367+s.random()*60}));
+  s.items[12]={x:1075,y:856,type:'magnet'};
+  s.items[13]={x:1180,y:963,type:'turbo'};
   s.me=s.worms[0];s.body=s.me.body;s.kills=0;s.notice=0;
   for(let i=1;i<=6;i++)s.foods.push({x:900+i*35,y:900,color:skins[i],value:1});
   rankWorms(s);
@@ -359,13 +363,26 @@
   if(dx||dy)me.target=Math.atan2(dy,dx);
   else if(Number.isFinite(input.heading))me.target=input.heading;
   s.notice=Math.max(0,s.notice-dt);
+  s.magnet=Math.max(0,s.magnet-dt);s.turbo=Math.max(0,s.turbo-dt);
+  for(const item of s.items){
+   if(item.wait>0){item.wait-=dt;continue;}
+   if(dist2(me,item)>(me.r+17)**2)continue;
+   s[item.type]=item.type==='magnet'?8:5;s.event++;
+   if(item.type==='turbo'){me.energy=1;me.tired=false;}
+   item.wait=9;
+  }
+  if(s.magnet>0)for(const f of s.foods){
+   const d=dist2(me,f);
+   if(d<165**2){const k=Math.min(1,dt*420/Math.max(1,Math.sqrt(d)));f.x+=(me.x-f.x)*k;f.y+=(me.y-f.y)*k;}
+  }
   for(const w of s.worms){
    if(w.dead){
     if((w.dead-=dt)<=0)s.worms[w.id]=spawnWorm(s,w.id);
     continue;
    }
    if(w.id){if((w.think-=dt)<=0)thinkWorm(s,w);w.dash=(w.dash||0)-dt;}
-   moveWorm(w,dt,w.id?w.dash>0:!!input.boost);
+   moveWorm(w,dt,w.id?w.dash>0:s.turbo>0||!!input.boost);
+   if(!w.id&&s.turbo>0)w.energy=1;
    for(let i=s.foods.length-1;i>=0;i--){
     const f=s.foods[i];
     if(dist2(w,f)>(w.r+9)**2)continue;
@@ -621,17 +638,115 @@
    s.pits=s.pits.filter(p=>p.x+p.w>-.08);
   }
 
+ // Jewel Night: flat 8x8 board, one transaction per valid swap.
+ const gemColors=['#ff477e','#49deff','#ffb834','#59ffab','#b68aff','#ff85ec'];
+ const adjacent=(a,b)=>Math.abs(a%8-b%8)+Math.abs((a>>3)-(b>>3))===1;
+ function gemRuns(board){
+  const runs=[];
+  for(const step of [1,8])for(let i=0;i<64;i++){
+   const left=step===1?i%8:i>>3;
+   if(left&&board[i-step]===board[i])continue;
+   const run=[i];
+   while(left+run.length<8&&board[i+run.length*step]===board[i])run.push(i+run.length*step);
+   if(run.length>=3)runs.push(run);
+  }
+  return runs;
+ }
+ function gemSwap(b,i,j){[b[i],b[j]]=[b[j],b[i]];}
+ function gemHint(b){
+  for(let i=0;i<64;i++)for(const j of [i+1,i+8]){
+   if(j>=64||!adjacent(i,j)||b[i]===b[j])continue;
+   gemSwap(b,i,j);const ok=gemRuns(b).length;gemSwap(b,i,j);
+   if(ok)return [i,j];
+  }
+ }
+ function gemBoard(s){
+  const b=s.board=[];
+  for(let i=0;i<64;i++){
+   let v=Math.floor(s.random()*6);
+   while((i%8>=2&&b[i-1]===v&&b[i-2]===v)||(i>=16&&b[i-8]===v&&b[i-16]===v))v=(v+1)%6;
+   b.push(v);
+  }
+  s.hint=gemHint(b);
+  if(!s.hint){
+   for(let i=0;i<64;i++)b[i]=(i%8+(i>>3))%6;
+   b[0]=b[2]=b[9]=4;s.hint=[1,9];
+  }
+ }
+ function initGems(s){
+  Object.assign(s,{moves:30,chain:0,maxChain:0,selected:-1,cursor:27,phase:'idle',idle:0,flash:0,lines:[],message:''});
+  gemBoard(s);
+ }
+ function gemPick(s,i){
+  if(s.over||s.phase!=='idle'||i<0||i>=64)return;
+  const a=s.selected;s.cursor=i;s.idle=0;
+  if(a<0||!adjacent(a,i)){s.selected=i===a?-1:i;return;}
+  s.selected=-1;s.pair=[a,i];s.phase='swap';s.delay=.13;s.gemSound='swap';s.chain=0;
+ }
+ function gemKey(s,key){
+  const d=DIRS[key],i=s.cursor;
+  if(d){s.keyboard=true;s.cursor=clamp(i%8+d[0],0,7)+8*clamp((i>>3)+d[1],0,7);}
+  if(key==='fire')gemPick(s,i);
+ }
+ function gemClear(s,runs){
+  const hits=s.hits=new Set(runs.flat());s.lines=[];
+  for(const run of runs)if(run.length>=4){
+   const mid=run[run.length>>1];
+   for(const step of [1,8])if(run.length>=5||step===run[1]-run[0]){
+    const first=step===1?mid-mid%8:mid%8;
+    s.lines.push([first,first+7*step]);
+    for(let j=0;j<8;j++)hits.add(first+j*step);
+   }
+  }
+  s.chain++;s.maxChain=Math.max(s.maxChain,s.chain);
+  const points=hits.size*50*s.chain;s.score+=points;s.flash=.68;
+  s.message=(s.chain>1?s.chain+' COMBO  ':s.lines.length?'BLAST  ':'')+'+'+points;
+  s.gemSound=s.lines.length||s.chain>1?'blast':'match';
+  for(const i of hits)burst(s,(44+i%8*56)/480,(116+(i>>3)*56)/600,gemColors[s.board[i]],7,.28);
+  s.phase='clear';s.delay=.21;
+ }
+ function updateGems(s,dt){
+  s.flash=Math.max(0,s.flash-dt);
+  if(s.phase==='idle'){s.idle+=dt;return;}
+  if((s.delay-=dt)>0)return;
+  if(s.phase==='back'){s.phase='idle';return;}
+  if(s.phase==='clear'){
+   s.drop=Array(64).fill(0);
+   for(let x=0;x<8;x++){
+    let to=x+56;
+    for(let i=to;i>=0;i-=8)if(!s.hits.has(i)){
+     s.board[to]=s.board[i];s.drop[to]=(to-i)/8;to-=8;
+    }
+    const count=(to-x)/8+1;
+    for(;to>=0;to-=8){s.board[to]=(Math.floor(s.random()*6)+(to%8)+(to>>3))%6;s.drop[to]=count;}
+   }
+   s.phase='fall';s.delay=.25;return;
+  }
+  if(s.phase==='swap'){
+   gemSwap(s.board,...s.pair);
+   const runs=gemRuns(s.board);
+   if(!runs.length){gemSwap(s.board,...s.pair);s.phase='back';s.delay=.13;return;}
+   s.moves--;gemClear(s,runs);return;
+  }
+  const runs=gemRuns(s.board);
+  if(runs.length){gemClear(s,runs);return;}
+  if(!s.moves){s.over=true;return;}
+  s.hint=gemHint(s.board);
+  if(!s.hint){gemBoard(s);s.message='새 보석판';s.flash=1;}
+  s.phase='idle';s.idle=0;
+ }
+
  function init(s){s.parts=[];s.pops=[];s.cue='';
-  if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
+  if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
  function action(s,key){if(s.over)return;
-  if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
+  if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
   else if(s.kind==='jump'&&(key==='jump'||key==='up'||key==='fire'))jumpDo(s);
  }
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
-  if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
+  if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

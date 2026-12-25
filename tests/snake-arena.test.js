@@ -24,3 +24,12 @@ for(const reverse of [false,true]){
 }
 const g=fresh();g.me.x=N.SN-10;N.update(g,.02);assert(g.over);
 console.log('PASS arena');
+const power=fresh();
+power.items=[{x:900,y:900,type:'magnet'},{x:900,y:900,type:'turbo'}];
+const food={x:900,y:1000,value:1};power.foods.push(food);
+power.me.energy=0;power.me.tired=true;
+N.update(power,.02);
+assert(power.me.boost&&power.me.energy===1&&power.turbo===5&&power.magnet===8);
+assert(food.y<1000);
+power.magnet=power.turbo=.01;
+N.update(power,.02);assert(!power.me.boost&&!power.magnet&&!power.turbo);

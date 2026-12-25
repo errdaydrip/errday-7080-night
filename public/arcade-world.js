@@ -137,6 +137,14 @@
    }
   }
   else if(kind==='fruit'){c.fillStyle='#ff4f5e';c.beginPath();c.arc(84,120,28,0,7);c.fill();c.fillStyle='#ffae33';c.beginPath();c.arc(160,150,24,0,7);c.fill();c.fillStyle='#111';c.beginPath();c.arc(190,92,18,0,7);c.fill();c.strokeStyle='#e6fcff';c.lineWidth=5;c.shadowColor='#bff6ff';c.shadowBlur=12;c.beginPath();c.moveTo(40,190);c.lineTo(210,64);c.stroke();c.shadowBlur=0;}
+  else if(kind==='gems'){
+   for(let i=0;i<20;i++){
+    const x=56+i%5*36,y=72+Math.floor(i/5)*36;
+    c.fillStyle=['#54daff','#ff5084','#ffc65b','#70ffbd','#c988ff'][(i*3+Math.floor(i/5))%5];
+    c.beginPath();c.moveTo(x,y-15);c.lineTo(x+15,y);c.lineTo(x,y+15);c.lineTo(x-15,y);c.closePath();c.fill();
+    c.fillStyle='#ffffffaa';c.fillRect(x-5,y-6,6,5);
+   }
+  }
   else if(kind==='jump'){
    const art=new Image();
    art.onload=()=>{c.drawImage(art,276,0,765,550,10,43,236,170);screenTextures[kind].needsUpdate=true;};
