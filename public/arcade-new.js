@@ -282,6 +282,7 @@
  }
  function pinAction(s,key){}
  // ---------- SNAKE ARENA ----------
+ const SNAKE_SECONDS=90; // 제한 시간 안에 점수를 최대한 올리는 타이머 방식
  const SN=1800, skins=['#53ffe0','#ff658f','#af93ff','#ffbb51','#62bfff','#c1f864','#ff84ed'];
  const rivals=['나','모카','제트','키위','노바','유자','블루','루비','체리','미르','라임','로켓','나비'];
  const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
@@ -310,6 +311,7 @@
   s.items[12]={x:1075,y:856,type:'magnet'};
   s.items[13]={x:1180,y:963,type:'turbo'};
   s.me=s.worms[0];s.body=s.me.body;s.kills=0;s.notice=0;
+  s.seconds=SNAKE_SECONDS;s.crashes=0;s.crashNotice=0;s.crashText='';s.reason='';
   for(let i=1;i<=6;i++)s.foods.push({x:900+i*35,y:900,color:skins[i],value:1});
   rankWorms(s);
  }
@@ -358,7 +360,17 @@
    if(d>6){p.x=q.x+dx*6/d;p.y=q.y+dy*6/d;}
   }
  }
+ function snakeCrash(s,o){
+  // 충돌해도 끝나지 않고, 점수는 그대로 둔 채 처음 길이로 가운데에서 다시 출발(잠깐 무적). 시간은 계속 흘러요.
+  const w=spawnWorm(s,0);w.shield=2.5;
+  s.worms[0]=w;s.me=w;s.body=w.body;
+  s.crashes++;s.crashNotice=1.6;s.crashText=(o?o.name+'와 충돌':'경계선 충돌')+'! 다시 출발';
+  s.cue='die';s.hit=.5;s.event++;
+ }
  function updateSnake(s,dt,input){
+  s.seconds=Math.max(0,s.seconds-dt);if(s.seconds<1e-7)s.seconds=0;
+  if(!s.seconds){s.over=true;s.reason='시간 종료!';s.crashNotice=0;return;}
+  s.crashNotice=Math.max(0,(s.crashNotice||0)-dt);
   const me=s.me,dx=+!!input.right-!!input.left,dy=+!!input.down-!!input.up;
   if(dx||dy)me.target=Math.atan2(dy,dx);
   else if(Number.isFinite(input.heading))me.target=input.heading;
@@ -410,7 +422,7 @@
    }
   }
   for(const [w,o] of hits){
-   if(!w.id){s.over=true;s.reason=o?o.name+'와 충돌':'경계선 충돌';continue;}
+   if(!w.id){snakeCrash(s,o);continue;}
    if(o===me){s.kills++;s.score+=250;s.notice=1.2;s.event++;}
    w.dead=2.5;
    for(let i=0;i<w.body.length&&s.foods.length<680;i+=3)s.foods.push({...w.body[i],value:2,color:w.color});
@@ -756,6 +768,6 @@
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);
