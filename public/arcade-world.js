@@ -126,7 +126,16 @@
   else if(kind==='pacman'){c.strokeStyle='#2f4bff';c.lineWidth=6;c.strokeRect(30,56,196,140);c.strokeRect(70,86,40,30);c.strokeRect(146,86,40,30);c.fillStyle='#ffe14d';c.beginPath();c.moveTo(78,160);c.arc(78,160,20,.25*Math.PI,1.75*Math.PI);c.closePath();c.fill();for(let i=0;i<4;i++){c.fillStyle='#ffe3b0';c.beginPath();c.arc(112+i*16,160,3,0,7);c.fill();}c.fillStyle='#ff4b5c';c.beginPath();c.arc(184,160,18,Math.PI,0);c.lineTo(202,178);c.lineTo(166,178);c.fill();c.fillStyle='#fff';c.fillRect(176,152,6,8);c.fillRect(188,152,6,8);}
   else if(kind==='bubble'){const cols=['#ff5f8f','#4fd8ff','#ffe05a','#8dff6a','#c08bff'];for(let r=0;r<3;r++)for(let k=0;k<6-(r%2);k++){c.fillStyle=cols[(r*2+k)%5];c.beginPath();c.arc(48+k*32+(r%2)*16,70+r*27,13,0,7);c.fill();}c.fillStyle='#7dffb0';c.beginPath();c.arc(128,176,13,0,7);c.fill();c.strokeStyle='#d9ffe9';c.setLineDash([4,6]);c.beginPath();c.moveTo(128,160);c.lineTo(160,110);c.stroke();c.setLineDash([]);}
   else if(kind==='pinball'){c.strokeStyle='#ff7ad9';c.lineWidth=5;c.strokeRect(36,54,184,150);for(const [x,y] of [[90,90],[166,90],[128,124]]){c.fillStyle='#ff5fcf';c.beginPath();c.arc(x,y,15,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,4,0,7);c.fill();}c.strokeStyle='#ffcf3d';c.lineWidth=8;c.lineCap='round';c.beginPath();c.moveTo(70,180);c.lineTo(112,190);c.moveTo(186,180);c.lineTo(144,190);c.stroke();c.fillStyle='#dfe6ff';c.beginPath();c.arc(128,150,7,0,7);c.fill();}
-  else if(kind==='snake'){c.strokeStyle='#1d4a2c';c.strokeRect(30,54,196,150);const pts=[[60,170],[84,170],[108,170],[108,146],[108,122],[132,122],[156,122],[156,98]];pts.forEach(([x,y],i)=>{c.fillStyle=i===pts.length-1?'#d6ffb0':'#7be04a';c.fillRect(x-11,y-11,22,22);});c.fillStyle='#ff4f6d';c.beginPath();c.arc(196,98,10,0,7);c.fill();c.fillStyle='#ffd465';c.beginPath();c.arc(190,170,8,0,7);c.fill();}
+  else if(kind==='snake'){
+   for(let i=0;i<24;i++){
+    const x=44+i*6,y=125+35*Math.sin(i*.24);
+    c.fillStyle=i%6<3?'#53ffe0':'#91fff1';c.beginPath();c.arc(x,y,12,0,7);c.fill();
+    if(i===23)for(const d of [-5,5]){c.fillStyle='#07122b';c.beginPath();c.arc(x+4,y+d,3,0,7);c.fill();}
+   }
+   for(const [x,y,color] of [[210,101,'#ffd465'],[165,169,'#ff7096'],[74,81,'#b284ff']]){
+    c.fillStyle=color;c.beginPath();c.arc(x,y,7,0,7);c.fill();
+   }
+  }
   else if(kind==='fruit'){c.fillStyle='#ff4f5e';c.beginPath();c.arc(84,120,28,0,7);c.fill();c.fillStyle='#ffae33';c.beginPath();c.arc(160,150,24,0,7);c.fill();c.fillStyle='#111';c.beginPath();c.arc(190,92,18,0,7);c.fill();c.strokeStyle='#e6fcff';c.lineWidth=5;c.shadowColor='#bff6ff';c.shadowBlur=12;c.beginPath();c.moveTo(40,190);c.lineTo(210,64);c.stroke();c.shadowBlur=0;}
   else if(kind==='jump'){
    const art=new Image();

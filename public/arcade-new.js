@@ -189,7 +189,7 @@
  ].map(q=>({s:q,flash:0}));
  const PPOST=[{x:.19,y:vy_(1.40)},{x:.75,y:vy_(1.38)}];
  function pinLoad(s){s.balls=[{x:.932,y:.86,vx:0,vy:0,live:false,inLane:true}];s.charge=0;s.charging=false;}
- function initPin(s){s.ballsLeft=3;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.multiDone=0;s.multiUsed=false;s.tflash=PTARGET.map(()=>0);s.sflash=[0,0];pinLoad(s);}
+ function initPin(s){s.ballsLeft=1;s.lit=new Set();s.jackpots=0;s.rush=0;s.bestCombo=0;s.mult=1;s.comboHits=0;s.comboT=0;s.flip={l:0,r:0,lprev:0,rprev:0};s.bumpFlash=PBUMP.map(()=>0);s.tflash=PTARGET.map(()=>0);s.sflash=[0,0];pinLoad(s);}
  const FL={l:{px:.246,py:vy_(1.80),len:.20},r:{px:.724,py:vy_(1.80),len:.20}};
  // 하늘색 작은 막대(옛 동그라미) → 길게: 같은 쪽 플리퍼 버튼을 누르면 같이 회전
  const POST_LEN=.15;
@@ -209,8 +209,23 @@
  }
  function circHit(b,c,rad,rest,kick){let nx=b.x-c.x,ny=(b.y-c.y)*PA,d=Math.hypot(nx,ny);if(d>=rad)return false;if(d<1e-6){nx=0;ny=-1;d=1e-6;}nx/=d;ny/=d;b.x=c.x+nx*rad;b.y=c.y+ny*rad/PA;
   let vx=b.vx,vy=b.vy*PA;const vn=vx*nx+vy*ny;if(vn<0){vx-=(1+rest)*vn*nx;vy-=(1+rest)*vn*ny;}if(kick){vx+=nx*kick;vy+=ny*kick;}b.vx=vx;b.vy=vy/PA;return true;}
- function pinCombo(s,base,x,y,color){s.comboHits++;s.comboT=2.2;s.mult=1+Math.floor(s.comboHits/4);const pts=base*s.mult;s.score+=pts;if(base>=100||s.mult>1)pop(s,x,y-.03,'+'+pts+(s.mult>1?' x'+s.mult:''),color);}
+ function pinCombo(s,base,x,y,color){
+  s.comboHits++;s.bestCombo=Math.max(s.bestCombo,s.comboHits);s.comboT=2.2;
+  s.mult=Math.min(8,1+Math.floor(s.comboHits/4));
+  const pts=base*s.mult*(s.rush>0?2:1);s.score+=pts;
+  if(base>=100||s.mult>1)pop(s,x,y-.03,'+'+pts,color);
+ }
+ function lightBumper(s,i){
+  if(s.rush>0)return;
+  s.lit.add(i);
+  if(s.lit.size===3){
+   s.jackpots++;s.score+=1000;s.rush=6;s.lit.clear();
+   pop(s,.47,.61,'JACKPOT  +1,000','#ffe289');
+   burst(s,.47,.62,'#ffcf4d',26,1.1);
+  }
+ }
  function updatePin(s,dt,input){
+  s.rush=Math.max(0,s.rush-dt);
   const f=s.flip;f.lprev=f.l;f.rprev=f.r;
   f.l=clamp(f.l+(input.left?dt*14:-dt*12),0,1);f.r=clamp(f.r+(input.right?dt*14:-dt*12),0,1);
   for(let i=0;i<PBUMP.length;i++)s.bumpFlash[i]=Math.max(0,s.bumpFlash[i]-dt*4);
@@ -243,8 +258,8 @@
     for(const q of PPOSTS)if(circHit(b,q,q.r+PR,.6,0.21)){pinCombo(s,30,q.x,q.y,'#ffe14d');}
     
     PBUMP.forEach((q,i)=>{if(circHit(b,q,q.r+PR,.5,0.33)){s.bumpFlash[i]=1;pinCombo(s,100,q.x,q.y,'#ffd465');burst(s,q.x,q.y,'#ff7ad9',8,.8);s.event++;s.cue='bump';
-     // 멀티볼: 한 게임에 최대 1번, 콤보 24 이상에 처음 도달한 순간 18% 확률로 한 번만 판정(실패하면 그 게임엔 다시 없음)(공이 너무 많이 나온다는 요청으로 줄임)
-     if(!s.multiUsed&&s.comboHits>=24&&s.balls.length<3){s.multiUsed=true;if((s.random||Math.random)()<.18){s.balls.push({x:.3,y:vy_(.62),vx:(s.random()-.5)*.6,vy:.3,live:true,inLane:false,tubeOut:true});pop(s,.46,.1,'MULTIBALL!','#7dffb0');burst(s,.46,.15,'#7dffb0',24,1.5);s.cue='multi';}}}});
+     lightBumper(s,i);
+    }});
     for(const side of ['l','r']){
      const F=FL[side],T=flipTip(side,side==='l'?fl:fr);
      const px=F.px,py=F.py*PA,tx=T[0],ty=T[1]*PA,by=b.y*PA;
@@ -261,36 +276,130 @@
     }
    }
   }
-  const before=s.balls.length;
-  s.balls=s.balls.filter(b=>b.y<1.06);
-  if(s.balls.length<before){const lost=before-s.balls.length;s.event++;
-   if(!s.balls.length){s.ballsLeft--;s.cue='drain';s.hit=.4;if(s.ballsLeft<=0){s.over=true;return;}pinLoad(s);s.multiDone=0;pop(s,.45,.55,'BALL '+ (4-s.ballsLeft)+' / 3','#ff9ad5');}else s.cue='drain';}
+  if(s.balls[0].y>=1.06){
+   s.balls.length=0;s.ballsLeft=0;s.event++;s.cue='drain';s.hit=.4;s.over=true;
+  }
  }
  function pinAction(s,key){}
- // ---------- SNAKE ----------
- const SN=18;
- function snakeFood(s,bonus){const free=[];for(let y=0;y<SN;y++)for(let x=0;x<SN;x++)if(!s.body.some(b=>b.x===x&&b.y===y))free.push({x,y});const q=free[Math.floor(s.random()*free.length)]||{x:0,y:0};if(bonus)s.bonus={...q,life:7};else s.food=q;}
- function initSnake(s){s.body=[{x:8,y:10},{x:7,y:10},{x:6,y:10}];s.dir=[1,0];s.queue=[];s.step=0;s.grow=0;s.eaten=0;s.bonus=null;s.bonusTimer=9;s.level=1;snakeFood(s,false);}
- function snakeTurn(s,key){const d=DIRS[key];if(!d)return;const last=s.queue.length?s.queue[s.queue.length-1]:s.dir;if(d[0]===-last[0]&&d[1]===-last[1])return;if(d[0]===last[0]&&d[1]===last[1])return;if(s.queue.length<2)s.queue.push(d);}
- function updateSnake(s,dt,input){
-  for(const k of ['up','down','left','right'])if(input[k]&&!s['h_'+k])snakeTurn(s,k);
-  for(const k of ['up','down','left','right'])s['h_'+k]=!!input[k];
-  if(s.bonus){s.bonus.life-=dt;if(s.bonus.life<=0)s.bonus=null;}
-  s.bonusTimer-=dt;if(s.bonusTimer<=0){s.bonusTimer=11+s.random()*5;if(!s.bonus)snakeFood(s,true);}
-  const interval=Math.max(.055,.17-s.eaten*.0042);
-  s.step+=dt;s.prog=Math.min(1,s.step/interval);
-  while(s.step>=interval&&!s.over){
-   s.step-=interval;
-   if(s.queue.length)s.dir=s.queue.shift();
-   const head={x:s.body[0].x+s.dir[0],y:s.body[0].y+s.dir[1]};
-   const hx=(head.x+.5)/SN,hy=(head.y+.5)/SN;
-   const bite=s.grow>0?s.body:s.body.slice(0,-1);
-   if(head.x<0||head.y<0||head.x>=SN||head.y>=SN||bite.some(b=>b.x===head.x&&b.y===head.y)){s.over=true;s.cue='die';s.hit=.6;s.event++;burst(s,clamp(hx,0,1),clamp(hy,0,1),'#9bff5a',26,1.5);return;}
-   s.body.unshift(head);
-   if(s.food&&head.x===s.food.x&&head.y===s.food.y){s.grow+=1;s.eaten++;const pts=10+Math.floor(s.eaten/5)*5;s.score+=pts;s.level=1+Math.floor(s.eaten/5);pop(s,hx,hy,'+'+pts,'#9bff5a');burst(s,hx,hy,'#ff5f8f',10,.8);s.cue='eat';s.event++;snakeFood(s,false);}
-   else if(s.bonus&&head.x===s.bonus.x&&head.y===s.bonus.y){const pts=50+Math.round(s.bonus.life*10);s.score+=pts;s.grow+=2;pop(s,hx,hy,'BONUS +'+pts,'#ffd465');burst(s,hx,hy,'#ffd465',18,1.2);s.bonus=null;s.cue='bonus';s.event++;}
-   if(s.grow>0)s.grow--;else s.body.pop();
+ // ---------- SNAKE ARENA ----------
+ const SN=1800, skins=['#53ffe0','#ff658f','#af93ff','#ffbb51','#62bfff','#c1f864','#ff84ed'];
+ const rivals=['나','모카','제트','키위','노바','유자','블루','루비','체리','미르','라임','로켓','나비'];
+ const dist2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2;
+ function pellet(s){
+  return {x:28+s.random()*(SN-56),y:28+s.random()*(SN-56),color:skins[Math.floor(s.random()*skins.length)],value:s.random()<.045?5:1};
+ }
+ function spawnWorm(s,id){
+  const a=id*2.4, d=id?360+(id%3)*145:0;
+  let x=SN/2+Math.cos(a)*d,y=SN/2+Math.sin(a)*d;
+  if(s.worms.length>=rivals.length){
+   for(let n=0;n<30;n++){
+    x=140+s.random()*(SN-280);y=140+s.random()*(SN-280);
+    if(s.worms.every(w=>w.dead||dist2(w,{x,y})>220**2)&&dist2(s.me,{x,y})>360**2)break;
+   }
   }
+  const angle=id?Math.atan2(SN/2-y,SN/2-x)+.85:0;
+  const mass=id?10+id*2:16,body=[];
+  for(let i=0;i<mass;i++)body.push({x:x-6*i*Math.cos(angle),y:y-6*i*Math.sin(angle)});
+  return {id,name:rivals[id],color:skins[id%skins.length],x,y,body,mass,angle,target:angle,r:11,think:0,shield:1.6,energy:1,boost:false,dead:0};
+ }
+ function initSnake(s){
+  s.worms=[];s.foods=Array.from({length:510},()=>pellet(s));
+  for(let i=0;i<rivals.length;i++)s.worms.push(spawnWorm(s,i));
+  s.me=s.worms[0];s.body=s.me.body;s.kills=0;s.notice=0;
+  for(let i=1;i<=6;i++)s.foods.push({x:900+i*35,y:900,color:skins[i],value:1});
+  rankWorms(s);
+ }
+ function rankWorms(s){
+  s.order=s.worms.filter(w=>!w.dead).sort((a,b)=>b.mass-a.mass);
+  s.rank=s.order.indexOf(s.me)+1;
+ }
+ function snakeTurn(s,key){const d=DIRS[key];if(d)s.me.target=Math.atan2(d[1],d[0]);}
+ function thinkWorm(s,w){
+  const ahead={x:w.x+Math.cos(w.angle)*58,y:w.y+Math.sin(w.angle)*58};
+  let dx=0,dy=0;
+  for(const other of s.worms){
+   if(other===w||other.dead||other.shield>0)continue;
+   for(let i=0;i<other.body.length;i+=3){
+    const p=other.body[i],d=dist2(p,ahead);
+    if(d<55**2){dx+=(ahead.x-p.x)/(1+d);dy+=(ahead.y-p.y)/(1+d);}
+   }
+  }
+  if(Math.min(w.x,w.y,SN-w.x,SN-w.y)<92)w.target=Math.atan2(900-w.y,900-w.x);
+  else if(dx||dy)w.target=Math.atan2(dy,dx);
+  else {
+   let best=Infinity;
+   for(const f of s.foods){
+    const a=Math.atan2(f.y-w.y,f.x-w.x),cost=(dist2(w,f)+800)*(2-Math.cos(a-w.angle))/f.value;
+    if(cost<best){best=cost;w.target=a;}
+   }
+   if(s.random()<.035)w.dash=.55;
+  }
+  w.think=.1+s.random()*.12;
+ }
+ function moveWorm(w,dt,boost){
+  w.shield=Math.max(0,w.shield-dt);
+  if(w.energy>.32)w.tired=false;
+  w.boost=boost&&!w.tired&&w.energy>0;
+  w.energy=clamp(w.energy+dt*(w.boost?-.43:.17),0,1);
+  if(!w.energy)w.tired=true;
+  const diff=w.target-w.angle,turn=dt*(w.boost?4.7:6.3);
+  w.angle+=clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-turn,turn);
+  const step=dt*(w.boost?235:126);
+  w.x+=Math.cos(w.angle)*step;w.y+=Math.sin(w.angle)*step;
+  w.r=11+Math.min(8,Math.sqrt(Math.max(0,w.mass-16))*.65);
+  const b=w.body;b[0].x=w.x;b[0].y=w.y;
+  if(b.length<Math.min(250,w.mass))b.push({...b[b.length-1]});
+  for(let i=1;i<b.length;i++){
+   const p=b[i],q=b[i-1],dx=p.x-q.x,dy=p.y-q.y,d=Math.sqrt(dx*dx+dy*dy);
+   if(d>6){p.x=q.x+dx*6/d;p.y=q.y+dy*6/d;}
+  }
+ }
+ function updateSnake(s,dt,input){
+  const me=s.me,dx=+!!input.right-!!input.left,dy=+!!input.down-!!input.up;
+  if(dx||dy)me.target=Math.atan2(dy,dx);
+  else if(Number.isFinite(input.heading))me.target=input.heading;
+  s.notice=Math.max(0,s.notice-dt);
+  for(const w of s.worms){
+   if(w.dead){
+    if((w.dead-=dt)<=0)s.worms[w.id]=spawnWorm(s,w.id);
+    continue;
+   }
+   if(w.id){if((w.think-=dt)<=0)thinkWorm(s,w);w.dash=(w.dash||0)-dt;}
+   moveWorm(w,dt,w.id?w.dash>0:!!input.boost);
+   for(let i=s.foods.length-1;i>=0;i--){
+    const f=s.foods[i];
+    if(dist2(w,f)>(w.r+9)**2)continue;
+    w.mass+=f.value;
+    if(!w.id){s.score+=10*f.value;s.event++;if(f.value===5)w.energy=1;}
+    s.foods[i]=s.foods[s.foods.length-1];s.foods.pop();
+   }
+  }
+  // Resolve all head contacts against the same frame before removing rivals.
+  const hits=[];
+  for(const w of s.worms){
+   if(w.dead)continue;
+   if(Math.min(w.x,w.y,SN-w.x,SN-w.y)<w.r){hits.push([w,null]);continue;}
+   if(w.shield>0)continue;
+   for(const o of s.worms){
+    if(o===w||o.dead||o.shield>0)continue;
+    const limit=(w.r+o.r-3)**2;
+    if(dist2(w,o)<limit){
+     if(w.mass<=o.mass){hits.push([w,o]);break;}
+     continue;
+    }
+    let hit=false;
+    for(let i=3;i<o.body.length;i++)if(dist2(w,o.body[i])<limit){hit=true;break;}
+    if(hit){hits.push([w,o]);break;}
+   }
+  }
+  for(const [w,o] of hits){
+   if(!w.id){s.over=true;s.reason=o?o.name+'와 충돌':'경계선 충돌';continue;}
+   if(o===me){s.kills++;s.score+=250;s.notice=1.2;s.event++;}
+   w.dead=2.5;
+   for(let i=0;i<w.body.length&&s.foods.length<680;i+=3)s.foods.push({...w.body[i],value:2,color:w.color});
+  }
+  while(s.foods.length<510)s.foods.push(pellet(s));
+  rankWorms(s);
  }
 
  // ---------- FRUIT SLICE ----------

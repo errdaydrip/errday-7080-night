@@ -112,15 +112,15 @@
 @media(max-width:365px) and (orientation:portrait){.arcade-controls.pad-pin.pad-side-left,.arcade-controls.pad-pin.pad-side-right{min-height:88px}}
 
 /* 네온 핀볼: 세로로 긴 화면(1:2). 설명·바닥글·머리 문구를 빼고 게임판을 세로로 최대한 길게 */
-#arcadeOverlay.pinball-game{grid-template-rows:minmax(0,1fr)}
-#arcadeOverlay.pinball-game .arcade-shell{height:100%;max-height:100%}
-#arcadeOverlay.pinball-game .arcade-kicker,#arcadeOverlay.pinball-game .arcade-instructions,#arcadeOverlay.pinball-game .arcade-footer{display:none}
-#arcadeOverlay.pinball-game .arcade-head h2{margin:0;font-size:18px}
-#arcadeOverlay.pinball-game .arcade-info{margin:4px 0 6px}
-#arcadeOverlay.pinball-game .arcade-stage{flex:1 1 auto;min-height:0;align-items:center}
-#arcadeOverlay.pinball-game .arcade-stage{overflow:hidden}
+#arcadeOverlay:is(.pinball-game,.snake-game){grid-template-rows:minmax(0,1fr)}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-shell{height:100%;max-height:100%}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-kicker,#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-instructions,#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-footer{display:none}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-head h2{margin:0;font-size:18px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-info{margin:4px 0 6px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-stage{flex:1 1 auto;min-height:0;align-items:center}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-stage{overflow:hidden}
 #arcadeOverlay.pinball-game #arcadeCanvas{height:100%;width:auto;align-self:center;flex:0 1 auto;max-width:100%;max-height:100%;aspect-ratio:1/2;object-fit:contain}
-#arcadeOverlay.pinball-game .arcade-controls{margin-top:8px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-controls{margin-top:8px}
 @media(orientation:landscape) and (max-height:550px){#arcadeOverlay.pinball-game .arcade-shell{display:flex}#arcadeOverlay.pinball-game #arcadeCanvas{height:100%}}
 
 /* 함수런 */
@@ -159,4 +159,51 @@
  .jump-game .arcade-head-actions{flex-wrap:wrap}
  .jump-game .arcade-shell:has(.run-intro:not(.hidden)) h2{display:none}
  .jump-game #arcadeControls{align-items:end}
+}
+
+/* One-ball neon cabinet */
+#arcadeOverlay:is(.pinball-game,.snake-game){background:radial-gradient(ellipse at 50% 35%,#282052,#08091b 76%);padding:clamp(5px,1.4dvh,15px)}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-shell{width:min(100%,max(380px,calc(50dvh - 42px)));min-width:0;gap:8px;background:#111229;border:1px solid #48416b;border-radius:22px;padding:clamp(8px,1.35dvh,16px);box-shadow:0 20px 80px #05061899}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-head{align-items:center}
+#arcadeOverlay:is(.pinball-game,.snake-game) h2{font-weight:900;letter-spacing:-.04em;color:#fff}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-close{background:#232240;border:1px solid #444161;padding:0 10px;font-size:13px;min-height:34px;height:34px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-info{align-items:center;justify-content:space-between;gap:4px;margin:0;font-size:12px;font-weight:600;color:#b3b3d4;min-height:28px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-info strong{display:block;font-size:17px;color:#fff;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-info span:first-child strong{color:#71fff2}
+#arcadeOverlay:is(.pinball-game,.snake-game) #arcadeStatus{background:#27223e;color:#ffde94;border-radius:11px;padding:7px 9px;font-variant-numeric:tabular-nums}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-stage{background:linear-gradient(90deg,#111026,#050517,#111026);border:1px solid #34305b;border-radius:14px;container-type:size}
+#arcadeOverlay.pinball-game #arcadeCanvas{width:min(100cqw,50cqh);height:min(100cqh,200cqw);flex:none}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-cover{background:linear-gradient(#100e2980,#090924f5 37%,#090924f5 66%,#100e2966);gap:clamp(8px,3cqh,22px)}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-cover h3{font:950 min(9cqw,10cqh)/1.15 system-ui,sans-serif;letter-spacing:-.04em;transform:skew(-7deg);color:white;text-shadow:0 3px #b53d95,0 0 22px #ff62dc88}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-cover p{white-space:pre-line;line-height:1.65;font-size:clamp(12px,4cqw,16px);color:#e1e2ff;word-break:keep-all}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-start{color:#101630;background:linear-gradient(115deg,#6bffe8,#81dcff);border-radius:14px;box-shadow:0 4px #276a88,0 0 24px #62f5fa26;width:72%;font-weight:900}
+#arcadeOverlay.pinball-game .arcade-controls{margin:0;display:grid;grid-template-columns:1fr .72fr 1fr;gap:8px}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-controls button{max-width:none;min-width:0;min-height:clamp(44px,7dvh,62px);font-size:clamp(13px,3.8vw,16px);padding:0;background:#28254b;color:#bafaff;border:1px solid #4eb4ce;border-radius:14px;box-shadow:inset 0 -4px #11142d80;touch-action:none}
+#arcadeOverlay.pinball-game button[data-input=down]{color:#311329;background:linear-gradient(#ffde92,#ff9f80);border-color:#ffd293}
+#arcadeOverlay:is(.pinball-game,.snake-game) button:active{filter:brightness(1.4);transform:translateY(2px)}
+#arcadeOverlay:is(.pinball-game,.snake-game) .arcade-shell:has(.arcade-cover:not(.hidden)) :is(.arcade-controls,#arcadePause){display:none}
+@media(orientation:landscape) and (max-height:550px){
+ #arcadeOverlay.pinball-game .arcade-shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(168px,37%);grid-template-rows:auto auto 1fr;width:min(100%,calc(55dvh + 260px))}
+ #arcadeOverlay.pinball-game .arcade-stage{grid-column:1;grid-row:1/4;height:100%;box-sizing:border-box}
+ #arcadeOverlay.pinball-game .arcade-head,#arcadeOverlay.pinball-game .arcade-info,#arcadeOverlay.pinball-game .arcade-controls{grid-column:2;flex-wrap:wrap}
+ #arcadeOverlay.pinball-game .arcade-head-actions{max-width:100%}
+ #arcadeOverlay.pinball-game .arcade-controls{grid-template-columns:1fr 1fr;align-content:end}
+ #arcadeOverlay.pinball-game button[data-input=down]{grid-column:1/3;grid-row:1}
+}
+
+/* Snake arena */
+#arcadeOverlay.snake-game{background:radial-gradient(ellipse at 25% 10%,#164652,#070c20 78%)}
+#arcadeOverlay.snake-game .arcade-shell{width:min(100%,max(390px,79dvh));background:#0d1730;border-color:#296071}
+#arcadeOverlay.snake-game #arcadeCanvas{width:min(100cqw,80cqh);height:min(100cqh,125cqw);flex:none}
+#arcadeOverlay.snake-game .arcade-cover h3{text-shadow:0 3px #168c91,0 0 24px #34fdd690}
+#arcadeOverlay.snake-game .arcade-cover{background:linear-gradient(#071a3033,#07192ff5 32%,#07192ff5 69%,#071a3033)}
+#arcadeOverlay.snake-game .arcade-controls{margin:0;justify-content:flex-end;align-items:center;gap:10px}
+#arcadeOverlay.snake-game .arcade-controls:before{content:'드래그로 방향 조절';font-size:13px;color:#b9cfe6}
+#arcadeOverlay.snake-game button[data-input=boost]{width:46%;background:linear-gradient(120deg,#5fffd8,#59ceff);color:#062339;border:0;font-weight:900}
+@media(pointer:fine){#arcadeOverlay.snake-game .arcade-controls:before{content:'마우스 · 방향키 / Space 가속'}}
+@media(orientation:landscape) and (max-height:550px){
+ #arcadeOverlay.snake-game .arcade-shell{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ #arcadeOverlay.snake-game .arcade-head,#arcadeOverlay.snake-game .arcade-info{flex-wrap:wrap}
+ #arcadeOverlay.snake-game .arcade-cover{gap:5px}
+ #arcadeOverlay.snake-game .arcade-cover p{line-height:1.3;font-size:12px}
 }
