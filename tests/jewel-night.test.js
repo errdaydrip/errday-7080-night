@@ -13,22 +13,40 @@ function settle(s){
  assert(s.over||s.phase==='idle');
  assert(!N.gemRuns(s.board).length);
 }
-for(let k=0;k<50;k++){
- const s={kind:'gems',score:0,t:0,random};N.init(s);
+function fresh(){
+ const s={kind:'gems',score:0,t:0,random};N.init(s);return s;
+}
+const base=()=>Array.from({length:64},(_,i)=>(i%8+(i>>3))%6);
+const square=fresh();
+square.board=base();
+for(const i of [0,1,8,10])square.board[i]=5;
+assert.equal(N.gemRuns(square.board).length,0);
+square.seconds=.05;N.gemPick(square,9);N.gemPick(square,10);N.update(square,.14);
+assert.equal(square.seconds,0);assert.equal(square.phase,'clear');
+assert.equal(square.score,200);assert.equal(square.cleared,4);
+assert.equal(square.lines.length,0);assert.equal(square.gemSound,'square');
+settle(square);assert(square.over);
+const edge=base();for(const i of [7,8,15,16])edge[i]=5;
+assert.equal(N.gemRuns(edge).length,0);
+const idle=fresh();N.update(idle,89.99);assert(!idle.over);
+N.update(idle,.01);assert(idle.over);N.gemPick(idle,3);assert.equal(idle.selected,-1);
+const invalid=fresh();invalid.board=base();invalid.seconds=.05;
+N.gemPick(invalid,0);N.gemPick(invalid,1);settle(invalid);
+assert(invalid.over);assert.deepEqual(invalid.board,base());assert.equal(invalid.score,0);
+let swaps=0;
+for(let k=0;k<25;k++){
+ const s=fresh();
  assert.equal(N.gemRuns(s.board).length,0);
- for(let n=30;n>0;n--){
-  assert(s.hint&&!s.over);assert.equal(s.moves,n);
+ let n=0;
+ while(!s.over){
+  assert(s.hint&&s.seconds>0);
   const [a,b]=s.hint;N.gemPick(s,a);N.gemPick(s,b);
   const score=s.score;settle(s);
-  assert(s.score>=score+150);assert.equal(s.moves,n-1);
+  assert(s.score>=score+150);
   if(s.chain>1)chains++;
+  n++;assert(n<200);
  }
- assert(s.over);
+ assert(n>30);assert(s.t>=89.99);swaps+=n;
 }
 assert(chains&&lines);
-const s={kind:'gems',score:0,t:0,random};N.init(s);
-s.board=Array.from({length:64},(_,i)=>(i%8+(i>>3))%6);
-const before=s.board.slice();
-N.gemPick(s,0);N.gemPick(s,1);settle(s);
-assert.equal(s.moves,30);assert.deepEqual(s.board,before);
-console.log('PASS 50 rounds, 1500 moves, chains:',chains);
+console.log('PASS 25 timed rounds',swaps,'swaps',chains,'cascades');

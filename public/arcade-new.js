@@ -641,6 +641,7 @@
  // Jewel Night: flat 8x8 board, one transaction per valid swap.
  const gemColors=['#ff477e','#49deff','#ffb834','#59ffab','#b68aff','#ff85ec'];
  const adjacent=(a,b)=>Math.abs(a%8-b%8)+Math.abs((a>>3)-(b>>3))===1;
+ const GEM_SECONDS=90;
  function gemRuns(board){
   const runs=[];
   for(const step of [1,8])for(let i=0;i<64;i++){
@@ -650,6 +651,9 @@
    while(left+run.length<8&&board[i+run.length*step]===board[i])run.push(i+run.length*step);
    if(run.length>=3)runs.push(run);
   }
+  // Squares clear only their four cells.
+  for(let i=0;i<55;i++)if(i%8!==7&&board[i]===board[i+1]&&board[i]===board[i+8]&&board[i]===board[i+9])
+   runs.push([i,i+1,i+8,i+9]);
   return runs;
  }
  function gemSwap(b,i,j){[b[i],b[j]]=[b[j],b[i]];}
@@ -664,7 +668,7 @@
   const b=s.board=[];
   for(let i=0;i<64;i++){
    let v=Math.floor(s.random()*6);
-   while((i%8>=2&&b[i-1]===v&&b[i-2]===v)||(i>=16&&b[i-8]===v&&b[i-16]===v))v=(v+1)%6;
+   while((i%8>=2&&b[i-1]===v&&b[i-2]===v)||(i>=16&&b[i-8]===v&&b[i-16]===v)||(i>=9&&i%8!==0&&b[i-1]===v&&b[i-8]===v&&b[i-9]===v))v=(v+1)%6;
    b.push(v);
   }
   s.hint=gemHint(b);
@@ -674,11 +678,11 @@
   }
  }
  function initGems(s){
-  Object.assign(s,{moves:30,chain:0,maxChain:0,selected:-1,cursor:27,phase:'idle',idle:0,flash:0,lines:[],message:''});
+  Object.assign(s,{seconds:GEM_SECONDS,cleared:0,chain:0,maxChain:0,selected:-1,cursor:27,phase:'idle',idle:0,flash:0,lines:[],message:''});
   gemBoard(s);
  }
  function gemPick(s,i){
-  if(s.over||s.phase!=='idle'||i<0||i>=64)return;
+  if(s.over||!s.seconds||s.phase!=='idle'||i<0||i>=64)return;
   const a=s.selected;s.cursor=i;s.idle=0;
   if(a<0||!adjacent(a,i)){s.selected=i===a?-1:i;return;}
   s.selected=-1;s.pair=[a,i];s.phase='swap';s.delay=.13;s.gemSound='swap';s.chain=0;
@@ -690,7 +694,8 @@
  }
  function gemClear(s,runs){
   const hits=s.hits=new Set(runs.flat());s.lines=[];
-  for(const run of runs)if(run.length>=4){
+  const squares=runs.filter(r=>r.length===4&&r[3]-r[0]===9);
+  for(const run of runs)if(run.length>=4&&!squares.includes(run)){
    const mid=run[run.length>>1];
    for(const step of [1,8])if(run.length>=5||step===run[1]-run[0]){
     const first=step===1?mid-mid%8:mid%8;
@@ -699,17 +704,21 @@
    }
   }
   s.chain++;s.maxChain=Math.max(s.maxChain,s.chain);
-  const points=hits.size*50*s.chain;s.score+=points;s.flash=.68;
-  s.message=(s.chain>1?s.chain+' COMBO  ':s.lines.length?'BLAST  ':'')+'+'+points;
-  s.gemSound=s.lines.length||s.chain>1?'blast':'match';
+  const points=hits.size*50*s.chain;s.score+=points;s.cleared+=hits.size;s.flash=.68;
+  s.message=(s.chain>1?s.chain+' COMBO  ':s.lines.length?'BLAST  ':squares.length?'SQUARE  ':'')+'+'+points;
+  s.gemSound=s.lines.length||s.chain>1?'blast':squares.length?'square':'match';
   for(const i of hits)burst(s,(44+i%8*56)/480,(116+(i>>3)*56)/600,gemColors[s.board[i]],7,.28);
   s.phase='clear';s.delay=.21;
  }
  function updateGems(s,dt){
+  // Stop new moves at zero. Finish the last swap and all of its cascades.
+  s.seconds=Math.max(0,s.seconds-dt);
+  if(s.seconds<1e-7)s.seconds=0;
+  if(!s.seconds&&s.phase==='idle'){s.over=true;return;}
   s.flash=Math.max(0,s.flash-dt);
   if(s.phase==='idle'){s.idle+=dt;return;}
   if((s.delay-=dt)>0)return;
-  if(s.phase==='back'){s.phase='idle';return;}
+  if(s.phase==='back'){s.phase='idle';if(!s.seconds)s.over=true;return;}
   if(s.phase==='clear'){
    s.drop=Array(64).fill(0);
    for(let x=0;x<8;x++){
@@ -726,11 +735,11 @@
    gemSwap(s.board,...s.pair);
    const runs=gemRuns(s.board);
    if(!runs.length){gemSwap(s.board,...s.pair);s.phase='back';s.delay=.13;return;}
-   s.moves--;gemClear(s,runs);return;
+   gemClear(s,runs);return;
   }
   const runs=gemRuns(s.board);
   if(runs.length){gemClear(s,runs);return;}
-  if(!s.moves){s.over=true;return;}
+  if(!s.seconds){s.over=true;return;}
   s.hint=gemHint(s.board);
   if(!s.hint){gemBoard(s);s.message='새 보석판';s.flash=1;}
   s.phase='idle';s.idle=0;
@@ -747,6 +756,6 @@
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

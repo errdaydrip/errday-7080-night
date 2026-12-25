@@ -1,7 +1,7 @@
 // Playable cabinet UI. World movement pauses while a game is open.
 (function(){
  const C=ARCADE_CORE,A=ARCADE,overlay=document.createElement('section');overlay.id='arcadeOverlay';overlay.className='hidden';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','arcadeTitle');
- overlay.innerHTML='<div class="arcade-shell"><header class="arcade-head"><div><div class="arcade-kicker">ERRDAY ARCADE / PLAYER ONE</div><h2 id="arcadeTitle"></h2></div><div class="arcade-head-actions"><button type="button" class="arcade-close" id="arcadePause">일시정지</button><button type="button" class="arcade-close" id="arcadeClose" aria-label="게임 종료">나가기 ✕</button></div></header><div class="arcade-info"><span>점수 <strong id="arcadeScore">0</strong></span><span>내 최고 <strong id="arcadeBest">0</strong></span><span id="arcadeStatus"></span></div><p class="arcade-instructions" id="arcadeHelp"></p><div class="arcade-stage"><canvas id="arcadeCanvas" width="480" height="600" tabindex="0" aria-label="오락실 게임 화면"></canvas><div class="arcade-cover" id="arcadeCover"><h3 id="arcadeCoverTitle">READY?</h3><p id="arcadeCoverText">준비되면 시작하세요</p><button type="button" class="arcade-start" id="arcadeStart">게임 시작</button></div></div><div class="arcade-controls" id="arcadeControls"></div><p class="arcade-footer">무료 플레이 · 게임별 개인 최고 기록으로 순위 집계</p></div>';
+ overlay.innerHTML='<div class="arcade-shell"><header class="arcade-head"><div><div class="arcade-kicker">ERRDAY ARCADE / PLAYER ONE</div><h2 id="arcadeTitle"></h2></div><div class="arcade-head-actions"><button type="button" class="arcade-close" style="display:none;padding:0 6px;font-size:12px" id="gemVolume">효과음</button><button type="button" class="arcade-close" id="arcadePause">일시정지</button><button type="button" class="arcade-close" id="arcadeClose" aria-label="게임 종료">나가기 ✕</button></div></header><div class="arcade-info"><span>점수 <strong id="arcadeScore">0</strong></span><span>내 최고 <strong id="arcadeBest">0</strong></span><span id="arcadeStatus"></span></div><p class="arcade-instructions" id="arcadeHelp"></p><div class="arcade-stage"><canvas id="arcadeCanvas" width="480" height="600" tabindex="0" aria-label="오락실 게임 화면"></canvas><div class="arcade-cover" id="arcadeCover"><h3 id="arcadeCoverTitle">READY?</h3><p id="arcadeCoverText">준비되면 시작하세요</p><button type="button" class="arcade-start" id="arcadeStart">게임 시작</button></div></div><div class="arcade-controls" id="arcadeControls"></div><p class="arcade-footer">무료 플레이 · 게임별 개인 최고 기록으로 순위 집계</p></div>';
  document.body.appendChild(overlay);
  const $=id=>document.getElementById(id),canvas=$('arcadeCanvas'),ctx=canvas.getContext('2d');let W=480,H=600;
  let lastCue='',state=null,machine=null,gameMeta=null,input={},running=false,paused=false,frame=0,last=0,best=0,saved=false,focusBefore=null,repeat=0,audio=null,rhythmBus=null,lastEvent=0,lastBeat=null,sessionToken=null,startPending=false,openVersion=0;
@@ -74,23 +74,57 @@
    const t=audio.currentTime;[[0,'square',900,300,.32],[.05,'triangle',1400,700,.24]].forEach(([d,type,a,b,g])=>{const o=audio.createOscillator(),e=audio.createGain(),at=t+d;o.type=type;o.frequency.setValueAtTime(a,at);o.frequency.exponentialRampToValueAtTime(b,at+.09);e.gain.setValueAtTime(g,at);e.gain.exponentialRampToValueAtTime(.001,at+.11);o.connect(e);e.connect(audio.destination);o.start(at);o.stop(at+.13);});
   }catch(e){}
  }
- let gemAudio;
+ let gemAudio,gemBuffer,gemBus,gemLevel=2;
+ const gemButton=$('gemVolume');
+ function gemVolumeLabel(){
+  gemButton.textContent=['소리 끔','소리 중','소리 큼'][gemLevel];
+  gemButton.setAttribute('aria-label','주얼 나이트 효과음 조절 · '+gemButton.textContent);
+ }
+ gemButton.onclick=()=>{
+  unlockAudio();loadGemAudio();gemLevel=(gemLevel+1)%3;gemVolumeLabel();
+  if(gemBus)gemBus.gain.value=[0,.5,1][gemLevel];
+  if(gemLevel)playGemSound({gemSound:'match',chain:1});
+  canvas.focus();
+ };
  function loadGemAudio(){
-  if(audio&&!gemAudio&&typeof fetch==='function')gemAudio=fetch('gem-fx.mp3').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)).catch(()=>{gemAudio=null;});
+  if(audio&&!gemAudio&&typeof fetch==='function')gemAudio=fetch('gem-fx.mp3')
+   .then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)).then(b=>{gemBuffer=b;}).catch(()=>{gemAudio=null;});
  }
  function playGemSound(s){
   const type=s.gemSound;s.gemSound=null;
-  if(!type||!audio||!gemAudio||typeof muted!=='undefined'&&muted)return;
-  const [start,len]=type==='swap'?[.265,.08]:type==='match'?[.375,.39]:[.36,1.28];
-  const rate=type==='blast'?.86+Math.min(.55,s.chain*.1):1.15;
-  gemAudio.then(buffer=>{
-   if(!buffer||state!==s||paused||!window.ARCADE_PLAYING||typeof muted!=='undefined'&&muted)return;
-   const src=audio.createBufferSource(),gain=audio.createGain();
-   src.buffer=buffer;src.playbackRate.value=rate;src.connect(gain);gain.connect(audio.destination);
-   const t=audio.currentTime,level=(typeof volume==='number'?volume/100:1)*(type==='blast'?1.3:.85);
-   gain.gain.setValueAtTime(level,t);gain.gain.setValueAtTime(level,t+len/rate*.68);gain.gain.linearRampToValueAtTime(0,t+len/rate);
-   src.start(t,start,len);
-  });
+  if(!type||!audio||!gemLevel)return;
+  if(!gemBus){
+   gemBus=audio.createGain();
+   const limiter=audio.createDynamicsCompressor();
+   limiter.threshold.value=-10;limiter.ratio.value=8;limiter.attack.value=.003;
+   gemBus.connect(limiter);limiter.connect(audio.destination);
+  }
+  gemBus.gain.value=[0,.5,1][gemLevel];
+  const t=audio.currentTime,swap=type==='swap',blast=type==='blast';
+  // Immediate glass-like transients work even before MP3 decoding completes.
+  function ping(from,to,duration,level,delay=0){
+   const o=audio.createOscillator(),g=audio.createGain(),at=t+delay;
+   o.type='sine';o.frequency.setValueAtTime(from,at);o.frequency.exponentialRampToValueAtTime(to,at+duration);
+   g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(level,at+.005);
+   g.gain.exponentialRampToValueAtTime(.0001,at+duration);
+   o.connect(g);g.connect(gemBus);o.start(at);o.stop(at+duration+.01);
+  }
+  if(swap)ping(1050,560,.135,.36);
+  else{
+   const pitch=type==='square'?1320:850+Math.min(6,s.chain)*90;
+   ping(pitch,pitch*.93,.34,.46);ping(pitch*2.37,pitch*2.1,.22,.18,.018);
+   if(blast)ping(300,70,.46,.58);
+  }
+  if(!gemBuffer)return;
+  const [start,len]=swap?[.265,.08]:blast?[.36,1.28]:[.375,.39];
+  const src=audio.createBufferSource(),gain=audio.createGain(),rate=blast?.86+Math.min(.55,s.chain*.1):1.15;
+  src.buffer=gemBuffer;src.playbackRate.value=rate;src.connect(gain);gain.connect(gemBus);
+  gain.gain.setValueAtTime(2,t);gain.gain.setValueAtTime(2,t+len/rate*.68);gain.gain.linearRampToValueAtTime(0,t+len/rate);
+  src.start(t,start,len);
+ }
+ function gemTime(s){
+  const n=Math.ceil(s.seconds);
+  return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
  }
  function unlockAudio(){
   try{
@@ -159,10 +193,10 @@
   if(state?.kind==='gems'){
    if(title===gameMeta.name){
     title='JEWEL NIGHT';button='보석 맞추기';
-    desc='이웃한 보석을 바꿔 같은 색 3개를 모으세요\n4개는 한 줄 폭발 · 5개는 십자 폭발\n30번의 기회로 연쇄 기록에 도전하세요\n'+(IS_MOBILE?'밀어서 교환하거나 두 칸을 차례로 탭':'드래그 또는 방향키와 Space');
+    desc='같은 색 3개를 잇거나 2×2로 모으세요\n4개는 한 줄 폭발 · 5개는 십자 폭발\n90초 동안 최대한 많이 터뜨리세요\n'+(IS_MOBILE?'밀어서 교환하거나 두 칸을 차례로 탭':'드래그 또는 방향키와 Space');
    }else if(title==='GAME OVER'){
-    title=totalScore().toLocaleString('ko-KR')+'점';desc='최대 '+state.maxChain+'연쇄';
-   }else if(title==='PAUSED'){title='일시정지';desc='남은 기회 '+state.moves+'회';}
+    title=totalScore().toLocaleString('ko-KR')+'점';desc='보석 '+state.cleared+'개 · 최대 '+state.maxChain+'연쇄';
+   }else if(title==='PAUSED'){title='일시정지';desc='남은 시간 '+gemTime(state);}
   }
   if(state?.kind==='snake'){
    if(title===gameMeta.name){
@@ -258,7 +292,7 @@
   btn.textContent='방향키 '+(side==='left'?'◀ 왼쪽':side==='right'?'오른쪽 ▶':'◆ 중앙');
   btn.setAttribute('aria-label','방향키 위치: 지금 '+PAD_NAMES[side]+', 누르면 '+PAD_NAMES[PAD_MODES[(PAD_MODES.indexOf(side)+1)%3]]+'(으)로 바뀜');
  }
- function press(key){if(!running||paused||!state||state.over)return;if(C.isRhythm(state.kind)&&audio?.state!=='running')unlockAudio();input[key]=true;if(hockeyMatch){if(key==='fire')netServe=true;}else C.action(state,key);repeat=.13;}
+ function press(key){if(!running||paused||!state||state.over)return;if((state.kind==='gems'||C.isRhythm(state.kind))&&audio?.state!=='running')unlockAudio();input[key]=true;if(hockeyMatch){if(key==='fire')netServe=true;}else C.action(state,key);repeat=.13;}
  function togglePause(){if(hockeyMatch){input={};sys('실시간 대전은 일시정지할 수 없어요');return;}if(!running||state?.over)return;paused=!paused;pinTouches.clear();overlay.classList.remove('canvas-touching');swipeStart=null;pointerId=null;pointerBounds=null;input={};if(!paused)unlockAudio();setRhythmMusic(!paused);if(paused)cover('PAUSED','잠시 쉬어가세요','계속하기');else{$('arcadeCover').classList.add('hidden');last=performance.now();canvas.focus();}}
  function start(){
   unlockAudio();if(state.kind==='gems')loadGemAudio();
@@ -284,7 +318,11 @@
  function close(){if(!window.ARCADE_PLAYING)return;pinTouches.clear();overlay.classList.remove('canvas-touching');swipeStart=null;pointerId=null;pointerBounds=null;if(machine?.game==='hockey')socket.emit('hockeyCancelInvite');if(hockeyMatch)socket.emit('hockeyLeave',{id:hockeyMatch.id});save();hockeyMatch=null;hockeyJoining=false;window.ARCADE_HOCKEY_MATCH=null;openVersion++;startPending=false;cancelAnimationFrame(frame);frame=0;running=false;paused=false;input={};state=null;window.ARCADE_ACTIVE_STATE=null;window.ARCADE_PLAYING=false;overlay.classList.add('hidden');document.body.classList.remove('arcade-playing');scene.play();scene.renderer.setAnimationLoop(scene.render);window.ARCADE_DUCK=1;applyVolume();resetRollerMovement();if(focusBefore?.isConnected)focusBefore.focus();refreshAct(true);}
  function openGame(m,invited=false){
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
-  if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
+  if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';gemButton.style.display=m.game==='gems'?'':'none';
+  if(m.game==='gems'){
+   gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
+  }
+  overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'드래그로 이동 · 부스터를 누르면 가속',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
@@ -346,6 +384,7 @@
  function pointerStart(e){
   if(!running||paused||state.over||e.target.closest('button')||(!tableGame()&&e.target!==canvas))return;
   e.preventDefault();
+  if(state.kind==='gems'&&audio?.state!=='running')unlockAudio();
   if(state.kind==='pinball'){
    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
    const key=x>.78&&y>.82&&!state.balls[0].live?'down':x<.5?'left':'right';
@@ -381,7 +420,7 @@
    racerPrevX=x;
   }catch(e){}
  }
- function loop(now){if(!window.ARCADE_PLAYING)return;const dt=Math.min(.04,(now-last)/1000);last=now;racerAudioTick();
+ function loop(now){if(!window.ARCADE_PLAYING)return;const elapsed=Math.max(0,(now-last)/1000),dt=state.kind==='gems'?elapsed:Math.min(.04,elapsed);last=now;racerAudioTick();
 
   if(running&&!paused&&!state.over&&!hockeyMatch){repeat-=dt;if(state.kind==='blocks'&&repeat<=0){for(const k of ['left','right','down'])if(input[k])C.action(state,k);repeat=input.down?.06:.13;}if(state.kind==='fruit'){const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx||dy){fruitCursor.x=Math.max(.03,Math.min(.97,fruitCursor.x+dx*dt*.9));fruitCursor.y=Math.max(.03,Math.min(.97,fruitCursor.y+dy*dt*.9));(input.swipes=input.swipes||[]).push([fruitCursor.x,fruitCursor.y]);}state.cursor=fruitCursor;}
    C.update(state,dt,input);if(state.kind==='gems'&&state.gemSound)playGemSound(state);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else if(state.kind==='mole')moleSound();else sound();}if(state.over)finishRound();}
@@ -806,9 +845,10 @@
    bgGrad('#281348','#080e26');
    for(let i=0;i<60;i++)ball((i*157)%480,(i*271)%600,1+.7*Math.sin(s.t*3+i),'#ffc9fc99');
    glowText('JEWEL  NIGHT',24,37,22,'#fff5d2','#ff71ce','left');
-   text('남은 기회  '+s.moves,454,36,19,'#ffde85','right');
+   const timerColor=s.seconds<=10?'#ff698a':'#ffde85';
+   text(s.seconds?'남은 시간  '+gemTime(s):s.over?'시간 종료':'마지막 연쇄',454,36,19,timerColor,'right');
    box(21,53,438,8,'#493062',4);
-   if(s.moves)box(21,53,438*s.moves/30,8,'#ffaf76',4);
+   if(s.seconds)box(21,53,438*s.seconds/C.NEW.GEM_SECONDS,8,timerColor,4);
    box(10,82,460,460,'#b9815a',17);box(12,84,456,456,'#120e2e',16);
    for(let i=0;i<64;i++){
     const hint=s.phase==='idle'&&s.idle>5&&s.hint?.includes(i);
@@ -846,7 +886,7 @@
     ctx.shadowBlur=20;ctx.shadowColor='#ff48c7';line(X(a),Y(a),X(b),Y(b),'#ff72dd',14);line(X(a),Y(a),X(b),Y(b),'#fff',5);
    }
    ctx.restore();
-   glowText(s.flash>0?s.message:s.idle>5?'빛나는 두 보석을 바꿔 보세요':'4개 한 줄 폭발   ·   5개 십자 폭발',240,578,s.flash>0?24:17,'#ffe8ae','#fc59c7');
+   glowText(s.flash>0?s.message:s.idle>5?'빛나는 두 보석을 바꿔 보세요':'2×2 사각형   ·   4개 한 줄   ·   5개 십자',240,578,s.flash>0?24:17,'#ffe8ae','#fc59c7');
   }
   function drawSnake(){
    const s=state,m=s.me,n=C.NEW.SN,z=Math.max(.69,1.12-Math.sqrt(m.mass)*.036);
