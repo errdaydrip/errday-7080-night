@@ -318,7 +318,7 @@
  function close(){if(!window.ARCADE_PLAYING)return;pinTouches.clear();overlay.classList.remove('canvas-touching');swipeStart=null;pointerId=null;pointerBounds=null;if(machine?.game==='hockey')socket.emit('hockeyCancelInvite');if(hockeyMatch)socket.emit('hockeyLeave',{id:hockeyMatch.id});save();hockeyMatch=null;hockeyJoining=false;window.ARCADE_HOCKEY_MATCH=null;openVersion++;startPending=false;cancelAnimationFrame(frame);frame=0;running=false;paused=false;input={};state=null;window.ARCADE_ACTIVE_STATE=null;window.ARCADE_PLAYING=false;overlay.classList.add('hidden');document.body.classList.remove('arcade-playing');scene.play();scene.renderer.setAnimationLoop(scene.render);window.ARCADE_DUCK=1;applyVolume();resetRollerMovement();if(focusBefore?.isConnected)focusBefore.focus();refreshAct(true);}
  function openGame(m,invited=false){
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
-  if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';gemButton.style.display=m.game==='gems'?'':'none';
+  if(m.game==='jump'&&!runner.src)runner.src='hamsu-run8.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';gemButton.style.display=m.game==='gems'?'':'none';
   if(m.game==='gems'){
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
@@ -983,44 +983,25 @@
    glowText('FRUIT SLICE',12,24,15,'#ffd9b8','#ff7a2a','left');
    for(let i=0;i<3;i++)text(i<state.lives?'❤':'♡',W-20-i*24,26,20,i<state.lives?'#ff5f7a':'#664455','right');
   }
-  // Tint only the runner's alpha mask. Reuse one small surface on mobile.
-  let boostMask,boostInk;
-  function drawBoostRunner(frame,width,height){
-   if(!boostMask){
-    boostMask=document.createElement('canvas');boostMask.width=124;boostMask.height=188;
-    boostInk=boostMask.getContext('2d');
+  // The white overlay uses the exact alpha of each frame, including airborne poses.
+  let runnerFlash;
+  function drawRunnerFrame(frame){
+   const size=runner.naturalWidth/8;
+   const rect=[frame*size,0,size,size,-50,-97,100,100];
+   ctx.drawImage(runner,...rect);
+   if(state.boost<=0||state.over)return;
+   if(!runnerFlash){
+    runnerFlash=document.createElement('canvas');
+    runnerFlash.width=runner.naturalWidth;runnerFlash.height=size;
+    const ink=runnerFlash.getContext('2d');
+    ink.drawImage(runner,0,0);
+    ink.globalCompositeOperation='source-in';
+    ink.fillStyle='#fff';ink.fillRect(0,0,runnerFlash.width,size);
    }
-   const t=state.t,remaining=state.boost;
-   const pulse=remaining<1?.62+.38*Math.cos(remaining*4*Math.PI):1;
-   const color=offset=>'hsl('+((t*210+offset)%360)+',100%,65%)';
-   const ink=boostInk;
-   ink.save();ink.clearRect(0,0,124,188);
-   ink.drawImage(runner,frame*width,8,width,height,0,0,124,188);
-   ink.globalCompositeOperation='source-in';
-   const rainbow=ink.createLinearGradient(0,0,115,188);
-   for(let i=0;i<=6;i++)rainbow.addColorStop(i/6,color(i*55));
-   ink.fillStyle=rainbow;ink.fillRect(0,0,124,188);ink.restore();
-
+   const elapsed=C.NEW.JBOOST_T-state.boost;
    ctx.save();
-   for(let i=3;i>0;i--){
-    ctx.globalAlpha=pulse*(.53-i*.12);
-    ctx.drawImage(boostMask,-31-i*14,-94-i*Math.max(-6,Math.min(6,state.jvy*7)),62,94);
-   }
-   ctx.globalAlpha=1;ctx.shadowColor=color(60);ctx.shadowBlur=12;
-   ctx.drawImage(boostMask,-34,-97,68,100);
-   ctx.shadowBlur=0;
-   ctx.drawImage(runner,frame*width,8,width,height,-31,-94,62,94);
-   ctx.globalAlpha=.48*pulse;
-   ctx.drawImage(boostMask,-31,-94,62,94);
-   for(let i=0;i<7;i++){
-    const age=(t*1.55+i/7)%1,x=14-94*age,y=-10-(i*31%84)-age*9;
-    const size=3+4*Math.sin(age*Math.PI);
-    ctx.globalAlpha=pulse*Math.sin(age*Math.PI);
-    ctx.save();ctx.translate(x,y);ctx.scale(size*.75,size);
-    ctx.beginPath();ctx.moveTo(0,-1);
-    for(let j=0;j<4;j++){ctx.quadraticCurveTo(.12,-.12,1,0);ctx.rotate(Math.PI/2);}
-    ctx.fillStyle='#fff';ctx.fill();ctx.restore();
-   }
+   ctx.globalAlpha=.76*Math.pow(Math.cos(elapsed*2*Math.PI),4);
+   ctx.drawImage(runnerFlash,...rect);
    ctx.restore();
   }
   function drawJump(){
@@ -1100,15 +1081,11 @@
    const air=!state.onGround;
    if(!state.falling){ctx.fillStyle='#54224544';ctx.beginPath();ctx.ellipse(px,gy+4,air?18:28,4,0,0,7);ctx.fill();}
    if(!blink){ctx.save();ctx.translate(px,fy);
-    const frame=air?(state.jumps>=2?1:0):Math.floor(state.run*.66)%4;
+    const frame=air?(state.jumps>=2?6:3):Math.floor(T/.08)%8;
     if(state.falling)ctx.rotate(-.35);
     else if(air)ctx.rotate(Math.min(.21,Math.max(-.2,state.jvy*.2)));
-    if(runner.naturalWidth){
-     const width=runner.naturalWidth/4;
-     const bottom=frame%2?234:227;
-     if(state.boost>0&&!state.over)drawBoostRunner(frame,width,bottom-8);
-     else ctx.drawImage(runner,frame*width,8,width,bottom-8,-31,-94,62,94);
-    }else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
+    if(runner.naturalWidth)drawRunnerFrame(frame);
+    else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
     // 2단 점프 효과: 발밑 반짝 링
     if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
     ctx.restore();}
