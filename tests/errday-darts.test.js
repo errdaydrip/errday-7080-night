@@ -25,7 +25,7 @@ assert.equal(throwDart(h,'a',0,.59).hit.pts,0);
 let latest,saved=0;
 const players={},records=[[],[],[]];
 const messages=[];
-const connect=attach({to:id=>({emit:(event,d)=>messages.push({id,event,d})}),emit:(name,state)=>latest=state},players,records,()=>saved++);
+const connect=attach({to:id=>({emit:(event,d)=>messages.push({id,event,d})}),emit:(name,state)=>latest=state},players,records,()=>saved++,token=>token==="test-admin");
 function client(id){
  const events={};players[id]={nick:id,pos:[10.2,0,-6.1]};
  connect({id,on:(name,f)=>events[name]=f,emit:()=>{}});
@@ -114,3 +114,19 @@ assert.deepEqual(project(release(locked,490)),project(release(locked,870)));
 assert.notEqual(project(release(locked,50)).y,project(locked).y);
 assert.equal(project({...bull,hold:NaN}),null);
 console.log('PASS one gauge cycle, timeout power, capped drift and fixed aim during gauge');
+
+// Only an authenticated administrator near a cabinet can erase shared records.
+const previous=JSON.stringify(records),beforeSave=saved;
+assert(!a('dartResetScores',{token:'invalid'}).ok);
+assert.equal(JSON.stringify(records),previous);
+const oldPos=players.A.pos;players.A.pos=[0,0,0];
+assert(!a('dartResetScores',{token:'test-admin'}).ok);
+assert.equal(saved,beforeSave);
+players.A.pos=oldPos;
+assert(a('dartResetScores',{token:'test-admin'}).ok);
+assert.deepEqual(records,[[],[],[]]);
+assert.equal(saved,beforeSave+1);
+assert(Object.values(latest.top).every(rows=>rows.length===0));
+// The 301 game started earlier remains active after resetting the rankings.
+assert(a('dart',{...packet,b:0}).ok);
+console.log('PASS admin-only shared leaderboard reset, persistence and active game');

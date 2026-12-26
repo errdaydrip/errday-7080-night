@@ -59,7 +59,7 @@ const key=r=>r.mode|| (r.rounds===8?'legacy':'high');
 function rank(rows,mode){
  return rows.filter(r=>key(r)===mode).sort((a,b)=>(mode==='301'?a.score-b.score:b.score-a.score)||a.t-b.t).slice(0,10);
 }
-function attach(io,players,records,save){
+function attach(io,players,records,save,isAdmin=()=>false){
  const games=Object.keys(names).map(mode=>newGame(3,mode));
  function state(g,b,extra){
   const all=records.flat();
@@ -102,6 +102,16 @@ function attach(io,players,records,save){
   games.forEach(g=>s.emit('dartState',state(g,0)));
   s.on('disconnect',()=>leave(s.id));
   s.on('dartLeave',()=>leave(s.id));
+  // All physical cabinets share leaderboards. Reset historical records only.
+  s.on('dartResetScores',(d,ack)=>{
+   if(typeof ack!=='function')return;
+   if(!isAdmin(d?.token))return ack({ok:false,error:'관리자만 가능'});
+   if(station(s.id)<0)return ack({ok:false,error:'다트 기계 앞으로 와 주세요'});
+   for(const rows of records)rows.length=0;
+   save();
+   for(const g of games)emit(g,0);
+   ack({ok:true});
+  });
   function listen(event,fn){
    s.on(event,(d,ack)=>{
     if(typeof ack!=='function')return;

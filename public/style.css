@@ -479,3 +479,8 @@ body.chatStage.thseat #hud #subsMob{display:block!important}
 #arcadeScoreReset small{font:bold 9px/1.05 sans-serif;text-align:center}
 #arcadeScoreReset:disabled{opacity:.55}
 body.chatStage #arcadeScoreReset,body.typing #arcadeScoreReset,body.adminOpen #hud.showMusic #arcadeScoreReset{display:none!important}
+
+/* Mobile music panel is an admin-only overlay. Closing it must hide all song info. */
+@media (max-width:700px),(pointer:coarse){
+ #hud #music.fold,#hud #music:has(#adminCtl.hidden){display:none!important}
+}

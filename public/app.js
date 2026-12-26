@@ -595,7 +595,7 @@ function reportDur(sec){const c=music.playlist[music.index];if(c&&sec>1&&!curDur
 function curPos(){return music.playing?(Date.now()+offset-music.startedAt)/1000:(music.pausedAt||0)/1000;}
 const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=music.liveVideoId?'🔴 유튜브 라이브 방송 중':cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
- $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);document.body.classList.toggle('adminOpen',!!adminToken&&!fold);$('adminMobBtn').classList.toggle('hidden',!adminToken);$('admFold').textContent=fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
+ $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);document.body.classList.toggle('adminOpen',!!adminToken&&!fold);$('adminMobBtn').classList.toggle('hidden',!adminToken);const mobileAdmin=matchMedia('(max-width:700px), (pointer:coarse)').matches;if(mobileAdmin&&(!adminToken||fold))$('hud').classList.remove('showMusic');$('admFold').textContent=mobileAdmin?'관리자 창 닫기':fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
 function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
 const isAud=c=>c&&(c.type==='mp3'||c.type==='url');let hls=null,hlsUrl=null;
 function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
@@ -697,7 +697,12 @@ function askTextPw(initial=''){return new Promise(ok=>{const d=document.createEl
  document.body.appendChild(d);const f=d.querySelector('form'),i=d.querySelector('input');i.value=initial;i.focus();const done=v=>{d.remove();ok(v);};
  f.onsubmit=e=>{e.preventDefault();done(i.value);};d.querySelector('button[type=button]').onclick=()=>done('');i.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape')done('');};});}
 $('adminMobBtn').onclick=()=>{const h=$('hud');const open=h.classList.contains('showMusic')&&localStorage.getItem('admFold')!=='1';if(open){h.classList.remove('showMusic');}else{localStorage.setItem('admFold','0');h.classList.add('showMusic');h.classList.remove('showChat');renderMusic();}};
-$('admFold').onclick=()=>{localStorage.setItem('admFold',localStorage.getItem('admFold')==='1'?'0':'1');renderMusic();};
+$('admFold').onclick=()=>{
+ if(matchMedia('(max-width:700px), (pointer:coarse)').matches){
+  $('hud').classList.remove('showMusic');localStorage.setItem('admFold','1');
+ }else localStorage.setItem('admFold',localStorage.getItem('admFold')==='1'?'0':'1');
+ renderMusic();
+};
 $('adminBtn').onclick=async()=>{if(adminToken){if(confirm('관리자 로그아웃할까요?')){adminToken=null;sessionStorage.removeItem('adminToken');syncAdminAccess();renderMusic();}return;}
  const pw=await askPw();if(!pw)return;const r=await fetch('/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
  const j=await r.json();if(j.token){adminToken=j.token;sessionStorage.setItem('adminToken',j.token);sys('관리자 로그인 완료');syncAdminAccess();renderMusic();renderPresets();window.loadNpcCtl&&window.loadNpcCtl();}else alert(j.error);};
@@ -1322,7 +1327,9 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  const btn=$('arcadeScoreReset');if(!btn)return;let pending=false;
  function machineHere(){
   const p=rig.object3D?.position;
-  if(!p||!joined||mySeat||!ARCADE.inside(p.x,p.z)||window.ARCADE_PLAYING)return null;
+  if(!p||!joined||mySeat||window.ARCADE_PLAYING||document.getElementById('edarts'))return null;
+  if(nearestDart()>=0)return {game:'dart'};
+  if(!ARCADE.inside(p.x,p.z))return null;
   const m=nearestArcadeMachine();
   return m&&m.game!=='pingpong'&&m.game!=='hockey'?m:null; // 탁구·하키는 스코어보드가 없음
  }
@@ -1331,15 +1338,15 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   const m=admin?machineHere():null;
   btn.classList.toggle('hidden',!m);
   if(!m)return;
-  const name=ARCADE.GAMES[m.game].name+' 스코어보드 점수 리셋';
+  const name=(m.game==='dart'?'다트':ARCADE.GAMES[m.game].name)+' 스코어보드 점수 리셋';
   btn.disabled=pending;btn.title=name;btn.setAttribute('aria-label',name);btn.dataset.game=m.game;
  }
  btn.onclick=()=>{
-  const m=machineHere();if(!m||pending||!adminToken)return;
-  const gameName=ARCADE.GAMES[m.game].name;
+  const m=machineHere();if(!m||pending||!adminToken||!adminAccess||adminAccessPending||!socket.connected)return;
+  const gameName=m.game==='dart'?'다트 전체':ARCADE.GAMES[m.game].name;
   if(!confirm(gameName+' 스코어보드 점수를 모두 지울까요?'))return;
   pending=true;paint();
-  socket.timeout(5000).emit('arcadeResetScores',{token:adminToken,game:m.game},(err,r)=>{
+  socket.timeout(5000).emit(m.game==='dart'?'dartResetScores':'arcadeResetScores',{token:adminToken,game:m.game},(err,r)=>{
    pending=false;paint();
    sys(err||!r?.ok?'점수 리셋 실패: '+((r&&r.error)||'잠시 후 다시 시도해 주세요'):'🧹 '+gameName+' 스코어보드 점수를 리셋했어요');
   });
