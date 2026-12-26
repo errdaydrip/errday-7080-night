@@ -983,6 +983,46 @@
    glowText('FRUIT SLICE',12,24,15,'#ffd9b8','#ff7a2a','left');
    for(let i=0;i<3;i++)text(i<state.lives?'❤':'♡',W-20-i*24,26,20,i<state.lives?'#ff5f7a':'#664455','right');
   }
+  // Tint only the runner's alpha mask. Reuse one small surface on mobile.
+  let boostMask,boostInk;
+  function drawBoostRunner(frame,width,height){
+   if(!boostMask){
+    boostMask=document.createElement('canvas');boostMask.width=124;boostMask.height=188;
+    boostInk=boostMask.getContext('2d');
+   }
+   const t=state.t,remaining=state.boost;
+   const pulse=remaining<1?.62+.38*Math.cos(remaining*4*Math.PI):1;
+   const color=offset=>'hsl('+((t*210+offset)%360)+',100%,65%)';
+   const ink=boostInk;
+   ink.save();ink.clearRect(0,0,124,188);
+   ink.drawImage(runner,frame*width,8,width,height,0,0,124,188);
+   ink.globalCompositeOperation='source-in';
+   const rainbow=ink.createLinearGradient(0,0,115,188);
+   for(let i=0;i<=6;i++)rainbow.addColorStop(i/6,color(i*55));
+   ink.fillStyle=rainbow;ink.fillRect(0,0,124,188);ink.restore();
+
+   ctx.save();
+   for(let i=3;i>0;i--){
+    ctx.globalAlpha=pulse*(.53-i*.12);
+    ctx.drawImage(boostMask,-31-i*14,-94-i*Math.max(-6,Math.min(6,state.jvy*7)),62,94);
+   }
+   ctx.globalAlpha=1;ctx.shadowColor=color(60);ctx.shadowBlur=12;
+   ctx.drawImage(boostMask,-34,-97,68,100);
+   ctx.shadowBlur=0;
+   ctx.drawImage(runner,frame*width,8,width,height,-31,-94,62,94);
+   ctx.globalAlpha=.48*pulse;
+   ctx.drawImage(boostMask,-31,-94,62,94);
+   for(let i=0;i<7;i++){
+    const age=(t*1.55+i/7)%1,x=14-94*age,y=-10-(i*31%84)-age*9;
+    const size=3+4*Math.sin(age*Math.PI);
+    ctx.globalAlpha=pulse*Math.sin(age*Math.PI);
+    ctx.save();ctx.translate(x,y);ctx.scale(size*.75,size);
+    ctx.beginPath();ctx.moveTo(0,-1);
+    for(let j=0;j<4;j++){ctx.quadraticCurveTo(.12,-.12,1,0);ctx.rotate(Math.PI/2);}
+    ctx.fillStyle='#fff';ctx.fill();ctx.restore();
+   }
+   ctx.restore();
+  }
   function drawJump(){
    const N=C.NEW,sc=state.dist||0,gy=JGY(),T=state.t;
    const pill=(x,y,w,h)=>box(x,y,w,h,'#292042ef',h/2);
@@ -1066,7 +1106,8 @@
     if(runner.naturalWidth){
      const width=runner.naturalWidth/4;
      const bottom=frame%2?234:227;
-     ctx.drawImage(runner,frame*width,8,width,bottom-8,-31,-94,62,94);
+     if(state.boost>0&&!state.over)drawBoostRunner(frame,width,bottom-8);
+     else ctx.drawImage(runner,frame*width,8,width,bottom-8,-31,-94,62,94);
     }else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
     // 2단 점프 효과: 발밑 반짝 링
     if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
