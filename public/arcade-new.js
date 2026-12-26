@@ -894,7 +894,7 @@
  // separately so all sizes still fall with the same gravitational acceleration.
  const fruitPhysics=fruitSize.map(r=>{
   const size=(r-fruitSize[0])/(fruitSize[fruitSize.length-1]-fruitSize[0]);
-  return {mass:(r/16)**3,size,grip:1+size*1.2,maxRoll:235-135*size};
+  return {mass:(r/16)**3,size,grip:1+size*1.2,maxRoll:255-143*size};
  });
  const gardenLine=151,gardenFloor=679;
  const gardenPick=s=>Math.floor(s.random()*4);
@@ -905,7 +905,7 @@
   Object.assign(s,{pile:[],held:0,next:gardenPick(s),aim:240,wait:0,combo:0,watermelons:0,danger:0,largest:0});
  }
  function gardenFruit(kind,x,y){
-  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,spin:0,prevX:x,grounded:false,supported:false,contact:false};
+  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,spin:0,quiet:0,asleep:false,restX:x,restY:y,grounded:false,supported:false,contact:false};
  }
  function gardenDrop(s){
   if(s.over||s.wait>0)return;
@@ -929,13 +929,32 @@
   const weight=fruitPhysics[k];
   f.vx=(a.vx+b.vx)*.38/weight.grip;f.vy=-50/weight.grip;s.pile.push(f);
  }
+ // A resting fruit must still have a floor or two opposing supports.
+ // Recheck the geometry so a merge underneath releases the fruit immediately.
+ function gardenBraced(a,pile){
+  if(a.y+a.r>=gardenFloor-.25)return true;
+  let left=a.x-a.r<=24.2,right=a.x+a.r>=455.8;
+  for(const b of pile){
+   if(b===a||b.gone||b.y<a.y-.25)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,r=b.r+a.r+.35;
+   if(dx*dx+dy*dy>r*r)continue;
+   if(dx<0)left=true;
+   if(dx>0)right=true;
+   if(left&&right)return true;
+  }
+  return false;
+ }
+ function gardenWake(f){f.asleep=false;f.quiet=0;}
  function gardenStep(s,h){
   const pile=s.pile;
   for(const f of pile){
-   f.prevX=f.x;f.grounded=false;f.supported=false;
-   f.age+=h;f.vy+=1450*h;
-   f.x+=f.vx*h;f.y+=f.vy*h;
-
+   f.age+=h;
+   if(f.asleep){
+    if(gardenBraced(f,pile))continue;
+    gardenWake(f);
+   }
+   f.grounded=false;f.supported=false;
+   f.vy+=1450*h;f.x+=f.vx*h;f.y+=f.vy*h;
   }
   for(let pass=0;pass<6;pass++){
    const count=pile.length;
@@ -946,15 +965,22 @@
      const dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r;
      if(Math.abs(dx)>r||Math.abs(dy)>r||dx*dx+dy*dy>r*r)continue;
      if(a.kind===b.kind){gardenMerge(s,a,b);break;}
+     if(a.asleep&&b.asleep)continue;
      const d=Math.hypot(dx,dy),nx=d?dx/d:1,ny=d?dy/d:0;
      const pa=fruitPhysics[a.kind],pb=fruitPhysics[b.kind];
-     const wa=pb.mass/(pa.mass+pb.mass),wb=1-wa;
+     const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+     let wa=pb.mass/(pa.mass+pb.mass),wb=1-wa;
+     // Only a meaningful sideways impulse or expansion should shake the base.
+     const impact=Math.max(0,-v)*Math.abs(nx);
+     if(a.asleep&&(impact*wa>50||(b.age<.1&&r-d>2.5)))gardenWake(a);
+     if(b.asleep&&(impact*wb>50||(a.age<.1&&r-d>2.5)))gardenWake(b);
+     if(a.asleep){wa=0;wb=1;}
+     if(b.asleep){wa=1;wb=0;}
      a.contact=b.contact=true;
      if(ny>.15)a.supported=true;
      if(ny<-.15)b.supported=true;
-     const push=(r-d)*.92;
+     const push=Math.max(0,r-d-.025)*.92;
      a.x-=nx*push*wa;a.y-=ny*push*wa;b.x+=nx*push*wb;b.y+=ny*push*wb;
-     const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
      if(v<0){
       // Break the perfectly vertical balance only on a fresh, centered impact.
       if(Math.abs(nx)<.025&&v<-180){
@@ -967,6 +993,7 @@
     }
    }
    for(const a of pile){
+    if(a.asleep)continue;
     if(a.x<24+a.r||a.x>456-a.r){
      if((a.x<24+a.r&&a.vx<0)||(a.x>456-a.r&&a.vx>0))a.vx*=-.18/fruitPhysics[a.kind].grip;
      a.x=clamp(a.x,24+a.r,456-a.r);
@@ -981,24 +1008,35 @@
   s.pile=pile.filter(f=>!f.gone);
   let overLine=false;
   for(const a of s.pile){
+   if(a.contact&&a.age>.32&&a.y-a.r<gardenLine)overLine=true;
+   if(a.asleep)continue;
    // Apply rolling resistance once per physical step, outside the contact solver.
    const grounded=a.grounded||a.supported;
    const {grip,maxRoll}=fruitPhysics[a.kind];
-   const drag=(a.grounded?3.15:a.supported?1.85:.22)*grip;
-   const braking=(a.grounded?65:a.supported?12:0)*grip;
+   const drag=(a.grounded?2.25:a.supported?1.23:.18)*grip;
+   const braking=(a.grounded?46:a.supported?8:0)*grip;
    const speed=Math.min(maxRoll,Math.abs(a.vx));
    a.vx=Math.sign(a.vx)*Math.max(0,speed*Math.exp(-drag*h)-braking*h);
-   const travel=a.x-(a.prevX??a.x);
+   // Ignore residual contact forces in a tightly packed pocket.
+   const still=a.quiet>.15;
    const limit=Math.min(8,maxRoll/a.r);
-   const target=clamp(travel/(h*a.r),-limit,limit);
+   const target=still?0:clamp(a.vx/a.r,-limit,limit);
    const spin=a.spin||0;
    a.spin=grounded?spin+(target-spin)*(1-Math.exp(-20*h/grip)):spin*Math.exp(-2*h*grip);
    a.angle+=a.spin*h;
-   if(grounded&&Math.abs(a.vx)<4&&Math.abs(a.spin)<.35){
+   if(grounded&&!still&&Math.abs(a.vx)<4&&Math.abs(a.spin)<.35){
     const offset=Math.atan2(Math.sin(a.angle),Math.cos(a.angle));
     a.angle-=offset*(1-Math.exp(-3*h));
    }
-   if(a.contact&&a.age>.32&&a.y-a.r<gardenLine)overLine=true;
+   // Measure net drift across a time window, not the instantaneous
+   // solver velocity, which may oscillate under a heavy load.
+   if(!grounded||!a.quiet||Math.hypot(a.x-a.restX,a.y-a.restY)>.65){
+    a.restX=a.x;a.restY=a.y;a.quiet=0;
+   }
+   if(grounded)a.quiet+=h;
+   if(a.quiet>=.25&&gardenBraced(a,s.pile)){
+    a.asleep=true;a.vx=0;a.vy=0;a.spin=0;
+   }
   }
   s.danger=overLine?s.danger+h:0;
   if(s.danger>=2)s.over=true;

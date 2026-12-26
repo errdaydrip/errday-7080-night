@@ -39,7 +39,7 @@ for(const fps of [30,60,120]){
  for(let i=0;i<fps*4;i++){
   N.update(roll,1/fps);angle=Math.max(angle,Math.abs(f.angle));
  }
- assert(f.x>168&&f.x<176&&angle>.45&&Math.abs(f.vx)<.1);
+ assert(f.x>177&&f.x<183&&angle>.45&&Math.abs(f.vx)<.1);
  let previous=Infinity;
  for(let k=0;k<N.fruitSize.length;k++){
   const trial=fresh(),ball=fruit(k,150,N.gardenFloor-N.fruitSize[k]);
@@ -58,3 +58,21 @@ console.log('PASS rolling, settling and centered impacts at 30/60/120 fps');
 const impact=fresh(),light=fruit(0,110,350),heavy=fruit(9,239,350);
 light.vx=150;impact.pile=[light,heavy];N.update(impact,1/120);
 assert(light.vx<0&&heavy.vx>0&&heavy.vx<1);
+// A wedged fruit must stop moving and wake up when a support disappears.
+const resting=fresh(),left=fruit(4,188,N.gardenFloor-42),right=fruit(5,282,N.gardenFloor-52);
+const perched=fruit(2,229,580);
+resting.pile=[left,right];advance(resting,60);resting.pile.push(perched);advance(resting,240);
+assert(perched.asleep&&left.asleep&&right.asleep);
+const snapshot=resting.pile.map(p=>[p.x,p.y,p.angle]);advance(resting,120);
+assert.deepEqual(resting.pile.map(p=>[p.x,p.y,p.angle]),snapshot);
+resting.pile.splice(1,1);advance(resting,1);assert(!perched.asleep);
+advance(resting,100);assert(perched.y>snapshot[2][1]+20);
+const push=fresh(),target=fruit(2,220,N.gardenFloor-27);
+push.pile=[target];advance(push,60);assert(target.asleep);
+const heavyBall=fruit(5,141,N.gardenFloor-52);heavyBall.vx=250;
+push.pile.push(heavyBall);advance(push,12);assert(!target.asleep&&target.x>230);
+const merge=fresh();merge.pile=[fruit(0,240,N.gardenFloor-16)];
+advance(merge,60);assert(merge.pile[0].asleep);
+N.action(merge,'fire');advance(merge,90);
+assert.equal(merge.pile.length,1);assert.equal(merge.pile[0].kind,1);
+console.log('PASS resting pile, support release, collision wake, sleeping merge');
