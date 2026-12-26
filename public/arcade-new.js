@@ -1,6 +1,6 @@
 // Five new arcade games (pac maze, bubble shooter, pinball, snake, fruit slice). Pure simulation, shared by browser and tests.
 (function(root){
- const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems','orbit'];
+ const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems','orbit','garden'];
  const isNew=kind=>KINDS.includes(kind);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
@@ -749,38 +749,38 @@
   s.phase='idle';s.idle=0;
  }
 
- // Orbital: pixel world (480 x 800), substepped moving-capsule collisions.
- const ORails=[[26,597,108,674],[26,597,26,191],[26,191,55,132],[55,132,125,85],[125,85,240,74],
-  [91,514,147,588,1],[147,588,91,557,1],[91,557,91,514,1],[26,292,59,322],[26,459,61,427]];
+ // Orbital: pixel world (480 x 920), substepped moving-capsule collisions.
+ const ORails=[[26,747,108,824],[26,747,26,185],[26,185,55,86],[55,86,125,32],[125,32,240,17],
+  [91,664,147,738,1],[147,738,91,707,1],[91,707,91,664,1],[26,324,59,354],[26,548,61,516]];
  const mirrorRail=([x,y,u,v,k])=>[480-x,y,480-u,v,k];
  const OWalls=ORails.concat(ORails.map(mirrorRail));
- const OPads=[[112,218,27],[368,218,27],[240,302,38]];
+ const OPads=[[112,201,27],[368,201,27],[240,329,38]];
  const orbitBall=(x,y,vx,vy)=>({x,y,vx,vy,trail:[],warp:0,cool:0});
  function initOrbit(s){
-  Object.assign(s,{ready:true,balls:[orbitBall(240,630,0,0)],flips:[0,0],energy:0,wave:1,
+  Object.assign(s,{ready:true,balls:[orbitBall(240,780,0,0)],flips:[0,0],energy:0,wave:1,
    rescue:0,guard:0,warps:0,clock:0,streak:0,lastHit:-10,flash:[],notice:'',noticeT:0});
  }
  function orbitTargets(t){
   const a=Math.sin(t*1.85)*48;
-  return [...OPads,[157+a,434,19],[323-a,434,19]];
+  return [...OPads,[157+a,535,19],[323-a,535,19]];
  }
  function orbitFlipper(side,f){
   const x=side?372:108,d=side?-1:1,a=.4-f*.94;
-  return [x,674,x+d*114*Math.cos(a),674+114*Math.sin(a)];
+  return [x,824,x+d*114*Math.cos(a),824+114*Math.sin(a)];
  }
  function orbitPath(side,t){
   const a=t*Math.PI;
-  return [240+(side?1:-1)*(184*Math.cos(a)+29*Math.sin(2*a)),381-264*Math.sin(a)];
+  return [240+(side?1:-1)*(184*Math.cos(a)+29*Math.sin(2*a)),436-361*Math.sin(a)];
  }
  function orbitMessage(s,msg,cue){
   s.notice=msg;s.noticeT=1.05;s.cue=cue;
  }
  function orbitPress(s){
   if(s.ready){
-   s.ready=false;s.guard=5;Object.assign(s.balls[0],{vx:105+(s.random()-.5)*110,vy:-1130});
+   s.ready=false;s.guard=5;Object.assign(s.balls[0],{vx:105+(s.random()-.5)*110,vy:-1250});
    orbitMessage(s,'발사  ·  5초 보호','launch');
   }else if(s.rescue<=0&&s.balls.some(b=>!b.warp)){
-   for(const b of s.balls)if(!b.warp){b.vy=-Math.max(740,Math.abs(b.vy));b.vx+=(240-b.x)*.65;}
+   for(const b of s.balls)if(!b.warp){b.vy=-Math.max(810,Math.abs(b.vy));b.vx+=(240-b.x)*.65;}
    s.rescue=9;orbitMessage(s,'중력 반전','power');
   }
  }
@@ -789,13 +789,13 @@
   s.streak=s.clock-s.lastHit<1.65?Math.min(5,s.streak+1):1;s.lastHit=s.clock;
   const points=base*s.streak*(multi?3:1);
   s.score+=points;s.cue=cue;
-  pop(s,b.x/480,b.y/800,'+'+points,multi?'#ffcd63':'#b0fbff');
-  burst(s,b.x/480,b.y/800,multi?'#ffbc56':'#63f6fc',10,.38);
+  pop(s,b.x/480,b.y/920,'+'+points,multi?'#ffcd63':'#b0fbff');
+  burst(s,b.x/480,b.y/920,multi?'#ffbc56':'#63f6fc',10,.38);
   if(multi||!charge)return;
   s.energy+=charge;
-  if(s.energy>=4){
+  if(s.energy>=8){
    s.energy=0;s.wave++;s.score+=5000;s.rescue=0;
-   s.balls.push(orbitBall(170,156,-270,90),orbitBall(310,156,270,90));
+   s.balls.push(orbitBall(170,120,-270,90),orbitBall(310,120,270,90));
    orbitMessage(s,'MULTIBALL   +5,000','multi');
   }
  }
@@ -834,7 +834,7 @@
    }
    b.vy+=1150*h;b.x+=b.vx*h;b.y+=b.vy*h;
    if(b.gateLock>0)b.gateLock-=h;
-   if(!(b.gateLock>0)&&Math.hypot(Math.abs(b.x-240)-184,b.y-381)<29){
+   if(!(b.gateLock>0)&&Math.hypot(Math.abs(b.x-240)-184,b.y-436)<29){
     b.side=b.x>240;b.warp=.85;s.warps++;
     orbitScore(s,b,750,2,'power');continue;
    }
@@ -855,7 +855,7 @@
     }
    });
    // Free a ball resting in a rail pocket, but allow a held flipper to cradle it.
-   if(b.y<610){
+   if(b.y<760){
     if(!b.anchor||Math.hypot(b.x-b.anchor.x,b.y-b.anchor.y)>12)b.anchor={x:b.x,y:b.y,t:s.clock};
     if(s.clock-b.anchor.t>.85){
      b.vx=b.x>240?-370:370;b.vy=-510;b.anchor=null;b.gateLock=0;
@@ -863,10 +863,10 @@
    }else b.anchor=null;
    const speed=Math.hypot(b.vx,b.vy);
    if(speed>1320){b.vx*=1320/speed;b.vy*=1320/speed;}
-   if(b.y>750&&s.guard>0&&s.balls.length===1){
-    b.y=740;b.vy=-990;b.vx=(240-b.x)*2+(s.random()>.5?270:-270);orbitMessage(s,'BALL SAVE','bonus');
+   if(b.y>900&&s.guard>0&&s.balls.length===1){
+    b.y=890;b.vy=-990;b.vx=(240-b.x)*2+(s.random()>.5?270:-270);orbitMessage(s,'BALL SAVE','bonus');
    }
-   if(b.y>815){
+   if(b.y>935){
     s.balls.splice(s.balls.indexOf(b),1);
     if(!s.balls.length){s.over=true;s.cue='drain';return;}
    }
@@ -884,17 +884,107 @@
   for(let i=0;i<n&&!s.over;i++)orbitStep(s,dt/n,input);
  }
 
+ // Watermelon Garden. Resolve equal circles once per pair, then settle the pile.
+ const fruitSize=[16,21,27,34,42,52,64,78,95,114];
+ const gardenLine=151,gardenFloor=679;
+ const gardenPick=s=>Math.floor(s.random()*4);
+ function gardenAim(s,x){
+  const r=fruitSize[s.held];s.aim=clamp(x,24+r,456-r);
+ }
+ function initGarden(s){
+  Object.assign(s,{pile:[],held:0,next:gardenPick(s),aim:240,wait:0,combo:0,watermelons:0,danger:0,largest:0});
+ }
+ function gardenFruit(kind,x,y){
+  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,contact:false};
+ }
+ function gardenDrop(s){
+  if(s.over||s.wait>0)return;
+  const f=gardenFruit(s.held,s.aim,89);
+  if(s.pile.some(p=>(p.x-f.x)**2+(p.y-f.y)**2<(p.r+f.r-1)**2))return;
+  s.pile.push(f);s.held=s.next;s.next=gardenPick(s);gardenAim(s,s.aim);
+  s.wait=.38;s.combo=0;s.cue='drop';
+ }
+ function gardenMerge(s,a,b){
+  const k=a.kind+1,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  a.gone=b.gone=true;s.combo++;
+  const score=5*k*(k+1)*Math.min(5,s.combo);
+  s.score+=score;
+  s.cue=k>=9?'multi':s.combo>1?'bonus':'pop';
+  pop(s,x/480,y/760,(s.combo>1?s.combo+'연쇄  ':'')+'+'+score,'#763448');
+  burst(s,x/480,y/760,k>=9?'#2fedab':'#ffb644',12,.32);
+  s.largest=Math.max(s.largest,Math.min(k,9));
+  if(k===9)s.watermelons++;
+  if(k===fruitSize.length){s.score+=2000;pop(s,.5,.36,'수박 수확 +2000','#146244');return;}
+  const f=gardenFruit(k,x,y);f.contact=true;
+  f.vx=(a.vx+b.vx)*.35;f.vy=-55;s.pile.push(f);
+ }
+ function gardenStep(s,h){
+  const pile=s.pile;
+  for(const f of pile){
+   f.age+=h;f.vy+=1450*h;
+   f.x+=f.vx*h;f.y+=f.vy*h;
+   f.angle=clamp(f.angle+f.vx*h/f.r*.35,-.55,.55)*Math.exp(-1.2*h);
+  }
+  for(let pass=0;pass<6;pass++){
+   const count=pile.length;
+   for(let i=0;i<count;i++){
+    const a=pile[i];if(a.gone)continue;
+    for(let j=i+1;j<count;j++){
+     const b=pile[j];if(b.gone)continue;
+     const dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r;
+     if(Math.abs(dx)>r||Math.abs(dy)>r||dx*dx+dy*dy>r*r)continue;
+     if(a.kind===b.kind){gardenMerge(s,a,b);break;}
+     const d=Math.hypot(dx,dy),nx=d?dx/d:1,ny=d?dy/d:0;
+     const wa=b.r*b.r/(a.r*a.r+b.r*b.r),wb=1-wa;
+     a.contact=b.contact=true;
+     const push=(r-d)*.92;
+     a.x-=nx*push*wa;a.y-=ny*push*wa;b.x+=nx*push*wb;b.y+=ny*push*wb;
+     const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+     if(v<0){
+      const kick=-v*(v<-120?1.16:1);
+      a.vx-=nx*kick*wa;a.vy-=ny*kick*wa;b.vx+=nx*kick*wb;b.vy+=ny*kick*wb;
+     }
+    }
+   }
+   for(const a of pile){
+    if(a.x<24+a.r||a.x>456-a.r){
+     a.x=clamp(a.x,24+a.r,456-a.r);a.vx*=-.25;
+    }
+    if(a.y>gardenFloor-a.r){
+     a.contact=true;a.y=gardenFloor-a.r;
+     if(a.vy>0)a.vy=a.vy>90?-a.vy*.14:0;
+     a.vx*=.95;
+    }
+   }
+  }
+  s.pile=pile.filter(f=>!f.gone);
+  let overLine=false;
+  for(const a of s.pile){
+   if(a.contact)a.vx*=Math.exp(-2.4*h);
+   if(a.contact&&a.age>.32&&a.y-a.r<gardenLine)overLine=true;
+  }
+  s.danger=overLine?s.danger+h:0;
+  if(s.danger>=2)s.over=true;
+ }
+ function updateGarden(s,dt,input){
+  s.wait=Math.max(0,s.wait-dt);
+  const dir=(input.right?1:0)-(input.left?1:0);
+  if(dir)gardenAim(s,s.aim+320*dir*dt);
+  const n=Math.ceil(dt*120);
+  for(let i=0;i<n&&!s.over;i++)gardenStep(s,dt/n);
+ }
+
  function init(s){s.parts=[];s.pops=[];s.cue='';
-  if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
+  if(s.kind==='garden')initGarden(s);else if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
  function action(s,key){if(s.over)return;
-  if(s.kind==='orbit'&&key==='down'){orbitPress(s);s.pressed=true;}else if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
+  if(s.kind==='garden'&&key==='fire')gardenDrop(s);else if(s.kind==='orbit'&&key==='down'){orbitPress(s);s.pressed=true;}else if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
   else if(s.kind==='jump'&&(key==='jump'||key==='up'||key==='fire'))jumpDo(s);
  }
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
-  if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
+  if(s.kind==='garden')updateGarden(s,dt,input);else if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={gardenAim,gardenLine,gardenFloor,fruitSize,OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

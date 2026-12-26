@@ -1,0 +1,33 @@
+'use strict';
+const N=require('../public/arcade-new'),assert=require('node:assert/strict'),A=require('../public/arcade');
+assert(!A.machines.some(m=>m.game==='pump'));
+assert.equal(A.machines.find(m=>m.id==='AC-L7').game,'garden');
+function fresh(seed=1){
+ const s={kind:'garden',score:0,random:()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296)};
+ N.init(s);return s;
+}
+const advance=(s,n)=>{for(let i=0;i<n&&!s.over;i++)N.update(s,1/60)};
+const game=fresh();N.gardenAim(game,-200);assert.equal(game.aim,40);
+N.action(game,'fire');N.action(game,'fire');assert.equal(game.pile.length,1);
+advance(game,70);assert(!game.over);game.held=0;N.action(game,'fire');advance(game,80);
+assert.equal(game.pile.length,1);assert.equal(game.pile[0].kind,1);assert.equal(game.score,10);
+function fruit(kind,x,y){return {kind,x,y,vx:0,vy:0,r:N.fruitSize[kind],age:1,angle:0,contact:true};}
+for(let k=0;k<10;k++){
+ const s=fresh(),r=N.fruitSize[k];
+ s.pile=[fruit(k,240-r+1,480),fruit(k,240+r-1,480)];advance(s,1);
+ if(k===9){assert.equal(s.pile.length,0);assert(s.score>=2000);}
+ else {assert.equal(s.pile[0].kind,k+1);if(k===8)assert.equal(s.watermelons,1);}
+}
+const chain=fresh();chain.pile=[fruit(0,190,400),fruit(0,221,400),fruit(1,246,400)];
+advance(chain,1);assert.equal(chain.combo,2);assert.equal(chain.pile.length,1);
+const fall=fresh();N.action(fall,'fire');advance(fall,10);assert.equal(fall.danger,0);
+let drops=0;
+for(let i=1;i<=8;i++){
+ const s=fresh(i);
+ for(let k=0;k<300&&!s.over;k++){
+  N.gardenAim(s,30+s.random()*420);N.action(s,'fire');advance(s,28);drops++;
+  assert(s.pile.every(f=>Number.isFinite(f.y)&&f.y<=N.gardenFloor-f.r+.01&&f.x>=24+f.r-.01&&f.x<=456-f.r+.01));
+ }
+ assert(s.over&&s.danger>=2&&s.score>0);
+}
+console.log('PASS garden',drops,'turns, 8 rounds, harvest, chain, overflow');
