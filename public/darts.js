@@ -100,10 +100,12 @@ window.ErrdayDarts=function(socket){
   const mine=()=>game?.players.find(p=>p.id===socket.id);
   const waiting=()=>mode==='battle'&&(!game||game.players.length<2||me?.finished);
   const hint=t=>{notice=t;noticeEnd=performance.now()+1700;info.textContent=t;};
+  // Power gauge sits in a band above the board so a thumb never covers it.
+  const GAUGE_BAND=72;
   function resize(){
    const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(devicePixelRatio||1,2.5);
    cv.width=Math.round(w*d);cv.height=Math.round(h*d);
-   const vh=mode?556:400;scale=Math.min(w/400,h/vh);
+   const vh=mode?556+GAUGE_BAND:400;scale=Math.min(w/400,h/vh);
    ox=(w-400*scale)/2;oy=(h-vh*scale)/2;
    ctx.setTransform(d*scale,0,0,d*scale,d*ox,d*oy);
   }
@@ -263,7 +265,7 @@ window.ErrdayDarts=function(socket){
    ctx.fillStyle=color;ctx.fill();ctx.strokeStyle=edge;ctx.lineWidth=.85;ctx.stroke();
   }
   function board(t){
-   ctx.save();ctx.translate(200,200);
+   ctx.save();ctx.translate(200,200+GAUGE_BAND);
    ctx.drawImage(DartFace.face,-200,-200,400,400);
    const focused=mode==='hunter'?me?.target:null;
    const lit=flash&&t-flash.t<420?flash:null;
@@ -328,7 +330,7 @@ window.ErrdayDarts=function(socket){
    if(mode&&!finished){
     if(lock){
      const x=power(lock.elapsed)*324;
-     ctx.save();ctx.translate(38,469);
+     ctx.save();ctx.translate(38,36);
      label(lock.elapsed>cycle/2?'LAST CHANCE':'POWER',52,-25,14,lock.elapsed>cycle/2?'#ff775d':'#ffdc75');label('TAP  /  SPACE',266,-25,13,'#e1e5ea');
      ctx.fillStyle='#272f43';ctx.fillRect(0,0,324,24);
      ctx.fillStyle='#1ee3a5';ctx.fillRect(324*.673,0,324*.094,24);
@@ -336,7 +338,7 @@ window.ErrdayDarts=function(socket){
      ctx.fillStyle='#fff';ctx.fillRect(x-2,-6,4,36);
      ctx.restore();
     }else if(flight){
-     const f=flight,k=Math.min(1,Math.max(0,(t-f.t)/f.duration)),x=200+160*f.x*k,y=404+(160*-f.y-204)*k-75*Math.sin(k*Math.PI);
+     const f=flight,k=Math.min(1,Math.max(0,(t-f.t)/f.duration)),x=200+160*f.x*k,y=404+GAUGE_BAND+(160*-f.y-204)*k-75*Math.sin(k*Math.PI);
      if(t>=f.t)dart(x,y,1-.66*k,-.35*k,10*k);
      if(k===1&&f.reply){
       const r=f.reply,bull=score(f.x,f.y).label==='BULL';
@@ -354,13 +356,13 @@ window.ErrdayDarts=function(socket){
       if(r.done&&(mode!=='battle'||result||r.result)){result=result||r.result;finish();}
      }
     }else if(!waiting()){
-     ctx.save();ctx.translate(200,480);
+     ctx.save();ctx.translate(200,480+GAUGE_BAND);
      for(let j=0;j<3;j++){
       ctx.strokeStyle='rgba(80,255,225,'+(.22+j*.23)+')';ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(-64,28-j*18);ctx.lineTo(0,4-j*18);ctx.lineTo(64,28-j*18);ctx.stroke();
      }
-     ctx.restore();dart(200,402,.98,0,t*.0015);
-     label('SWIPE',85,499,13,mint);label('UP',310,499,13,mint);
+     ctx.restore();dart(200,402+GAUGE_BAND,.98,0,t*.0015);
+     label('SWIPE',85,499+GAUGE_BAND,13,mint);label('UP',310,499+GAUGE_BAND,13,mint);
     }
     if(t>noticeEnd){const line=lock?(lock.elapsed>cycle/2?'게이지가 끝나면 자동 투척!':'초록 구간에서 탭 또는 스페이스바'):waiting()?(me?.finished?'상대의 마지막 투척을 기다리는 중':'상대를 기다리는 중'):drag?'손을 떼면 파워 게이지 시작':'아래에서 위로 밀어 던지세요';if(info.textContent!==line)info.textContent=line;}
    }
