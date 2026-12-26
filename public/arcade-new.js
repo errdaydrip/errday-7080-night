@@ -972,6 +972,12 @@
      let wa=pb.mass/(pa.mass+pb.mass),wb=1-wa;
      // Only a meaningful sideways impulse or expansion should shake the base.
      const impact=Math.max(0,-v)*Math.abs(nx);
+     // A small striker can dislodge a medium fruit without softening
+     // the whole stack. Ignore resting pressure and glancing contacts.
+     const large=a.kind>b.kind?a:b,small=large===a?b:a;
+     const nudge=large.asleep&&!small.contact&&large.kind>=3&&large.kind<=5&&small.kind<=2&&-v>85&&impact>30
+      ? Math.min(68-large.kind*5,impact*.26):0;
+     if(nudge)gardenWake(large);
      if(a.asleep&&(impact*wa>50||(b.age<.1&&r-d>2.5)))gardenWake(a);
      if(b.asleep&&(impact*wb>50||(a.age<.1&&r-d>2.5)))gardenWake(b);
      if(a.asleep){wa=0;wb=1;}
@@ -989,6 +995,11 @@
       }
       const kick=-v*(v<-120?1.12-.07*Math.max(pa.size,pb.size):1);
       a.vx-=nx*kick*wa;a.vy-=ny*kick*wa;b.vx+=nx*kick*wb;b.vy+=ny*kick*wb;
+      if(nudge){
+       const share=large===a?wa:wb;
+       const extra=Math.max(0,nudge-Math.abs(nx)*kick*share);
+       large.vx+=Math.sign(large.x-small.x)*extra;
+      }
      }
     }
    }

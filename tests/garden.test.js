@@ -76,3 +76,16 @@ advance(merge,60);assert(merge.pile[0].asleep);
 N.action(merge,'fire');advance(merge,90);
 assert.equal(merge.pile.length,1);assert.equal(merge.pile[0].kind,1);
 console.log('PASS resting pile, support release, collision wake, sleeping merge');
+// A newly dropped smallest fruit can nudge a resting medium one in either direction.
+for(const fps of [30,60,120])for(const dir of [-1,1])for(const kind of [3,4,5,6,9]){
+ const trial=fresh(),base=fruit(kind,240,N.gardenFloor-N.fruitSize[kind]);
+ trial.pile=[base];advance(trial,60);assert(base.asleep);
+ N.gardenAim(trial,240-dir*15);N.action(trial,'fire');
+ for(let n=0;n<fps*3;n++)N.update(trial,1/fps);
+ const shift=dir*(base.x-240);
+ if(kind<=5)assert(shift>3&&shift<13);
+ else assert.equal(base.x,240);
+ assert(base.asleep);
+ const x=base.x;advance(trial,120);assert.equal(base.x,x);
+}
+console.log('PASS smallest fruit nudge, heavy fruit stability and re-settling');
