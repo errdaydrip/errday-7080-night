@@ -1,0 +1,105 @@
+(function(root){
+ const dayAt=ms=>Math.floor((ms+9*3600000)/86400000);
+ function phase(day){
+  // Replay daily choices from a common seed, excluding yesterday's shape.
+  let shape=0;
+  for(let i=0;i<=day;i++){
+   let x=Math.imul(i+1970,0x9e3779b1);
+   x=Math.imul(x^(x>>>16),0x45d9f3b);
+   shape=(shape+1+((x^(x>>>16))&1))%3;
+  }
+  return shape;
+ }
+ function moon(c,k){
+  c.clearRect(0,0,512,512);
+  c.save();c.translate(256,256);c.rotate(.29);
+  const halo=c.createRadialGradient(0,0,90,0,0,256);
+  halo.addColorStop(0,'#ffdf9350');halo.addColorStop(.44,'#ffe5b319');halo.addColorStop(1,'#ffe7b000');
+  c.fillStyle=halo;c.fillRect(-256,-256,512,512);
+  c.beginPath();c.arc(0,0,116,-Math.PI/2,Math.PI/2);
+  if(k===0)c.bezierCurveTo(101,65,101,-65,0,-116);
+  if(k===2)c.arc(0,0,116,Math.PI/2,Math.PI*1.5);
+  c.closePath();c.clip();
+  const light=c.createLinearGradient(-85,125,70,-80);
+  light.addColorStop(0,'#ffcc7c');light.addColorStop(1,'#fffce1');
+  c.fillStyle=light;c.fillRect(-120,-120,240,240);
+  c.fillStyle='#bf88551c';
+  for(const [x,y,r] of [[60,-45,22],[38,-64,13],[-60,40,33],[33,75,14],[-25,-5,10],[78,16,8]]){
+   c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  c.restore();
+ }
+ function facade(c){
+  c.fillStyle='#312036';c.fillRect(0,0,768,1024);
+  for(let row=0;row<3;row++){
+   const y=65+row*207;
+   c.fillStyle='#52334b';c.fillRect(0,y-12,768,175);
+   for(let col=0;col<4;col++){
+    const x=41+col*180,lit=[0,2,5,6,8,11].includes(row*4+col);
+    c.fillStyle='#170f21';c.fillRect(x,y+10,139,132);
+    const glow=c.createLinearGradient(x,y,x,y+130);
+    glow.addColorStop(0,lit?'#ffbf73':'#483e63');glow.addColorStop(1,lit?'#ab5144':'#1a2336');
+    c.fillStyle=glow;c.fillRect(x+7,y+17,125,115);
+    c.fillStyle='#28192f';c.fillRect(x+66,y+15,6,121);
+    c.fillStyle='#20122466';c.fillRect(x+7,y+17,23,115);c.fillRect(x+109,y+17,23,115);
+    c.fillStyle='#96717c';c.fillRect(x-5,y+139,149,5);
+   }
+  }
+  c.fillStyle='#170f27';c.fillRect(0,645,768,137);
+  c.textAlign='center';c.font='bold 82px "Noto Sans CJK KR","Malgun Gothic",sans-serif';
+  c.shadowColor='#ff287d';c.shadowBlur=24;c.fillStyle='#fff1dc';c.fillText('달 빛 모 텔',384,744);
+  c.shadowBlur=0;c.fillStyle='#100e1c';c.fillRect(232,800,304,224);
+  for(const x of [247,390]){
+   c.fillStyle='#473956';c.fillRect(x,806,131,218);
+   c.fillStyle='#997d8c';c.fillRect(x,909,131,7);
+  }
+  for(const x of [100,660]){c.shadowColor='#ff925c';c.shadowBlur=28;c.fillStyle='#ffdaa0';c.fillRect(x,854,9,75);}
+  c.shadowBlur=0;
+ }
+ function build(E,obstacles,T){
+  const host=E('a-entity',{id:'nightStreet'});
+  const texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;return t;};
+  const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+  const sky=canvas(8,512),s=sky.getContext('2d'),g=s.createLinearGradient(0,0,0,512);
+  for(const [y,color] of [[0,'#030617'],[.31,'#0c1837'],[.45,'#302044'],[.5,'#512339'],[.58,'#130819'],[1,'#090416']])g.addColorStop(y,color);
+  s.fillStyle=g;s.fillRect(0,0,8,512);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(195,48,32),new THREE.MeshBasicMaterial({map:texture(sky),side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
+  dome.position.z=20;dome.renderOrder=-100;host.object3D.add(dome);
+  // One batch for the stars, independent of the street fog.
+  const pos=[],rgb=[];
+  for(let i=0;i<1650;i++){
+   const a=Math.random()*Math.PI*2,h=.06+.94*Math.random(),r=158*Math.sqrt(1-h*h);
+   const x=r*Math.cos(a),z=r*Math.sin(a);
+   if(Math.hypot(x+100,158*h-96,z-76)<17)continue;
+   pos.push(x,h*158,20+z);
+   const v=.17+.83*Math.random()**3;rgb.push(v*.91,v*.94,v);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+  host.object3D.add(new THREE.Points(geo,new THREE.PointsMaterial({size:1.65,sizeAttenuation:false,vertexColors:true,fog:false,toneMapped:false})));
+  const cv=canvas(512,512),map=texture(cv);
+  const lunar=new THREE.Sprite(new THREE.SpriteMaterial({map,fog:false,toneMapped:false,depthWrite:false}));
+  lunar.scale.set(37,37,1);lunar.position.set(-100,96,96);host.object3D.add(lunar);
+  let today;
+  function refresh(){
+   const day=dayAt(Date.now()+(root.SERVER_OFFSET||0));
+   if(day===today)return;
+   today=day;moon(cv.getContext('2d'),phase(day));map.needsUpdate=true;
+  }
+  refresh();setInterval(refresh,1000);
+  const width=7.2,x=T.x0-width/2-.45,z=T.z0;
+  const block=(y,dz,w,h,d,color,flat=false)=>E('a-box',{position:`${x} ${y} ${z+dz}`,width:w,height:h,depth:d,material:(flat?'shader:flat;':'')+'color:'+color},host);
+  block(4.8,4.6,width,9.6,9.2,'#37253b');
+  const front=canvas(768,1024);facade(front.getContext('2d'));
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(width,9.6),new THREE.MeshBasicMaterial({map:texture(front),toneMapped:false}));
+  wall.position.set(x,4.8,z-.012);wall.rotation.y=Math.PI;host.object3D.add(wall);
+  block(9.65,4.5,width+.28,.22,9.6,'#251832');
+  block(9.58,-.32,width+.24,.055,.06,'#ff6c9e',true);
+  block(2.18,-.37,width+.12,.2,.82,'#261427');
+  block(2.2,-.8,width+.1,.054,.04,'#ff669b',true);
+  block(.1,-.34,3.35,.2,.85,'#5c4454');
+  obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
+ }
+ const api={build,phase,dayAt,moon,facade};
+ if(typeof module==='object')module.exports=api;else root.NightStreet=api;
+})(globalThis);

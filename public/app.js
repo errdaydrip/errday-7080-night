@@ -190,7 +190,7 @@ scene.addEventListener('loaded',()=>{const c=scene.canvas;
   if(ptrs.size===1)down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0};else{down=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=camDist;zoom0=thZoom;}});
  c.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0){if(inThSeat())thZoom=Math.max(.6,Math.min(1.8,zoom0*pinch0/d));else camDist=Math.max(2,Math.min(10,dist0*pinch0/d));}return;}
-  if(down){down.moved+=Math.abs(dx)+Math.abs(dy);if(down.moved>8){camGoal=null;const T=e.pointerType==='touch',sg=T?1.3:1;camYaw-=dx*.006*sg;camPitch=Math.max(mySeat&&mySeat.startsWith('TH-')?-.4:.05,Math.min(1.2,camPitch+dy*.005*sg));}}});
+  if(down){down.moved+=Math.abs(dx)+Math.abs(dy);if(down.moved>8){camGoal=null;const T=e.pointerType==='touch',sg=T?1.3:1;camYaw-=dx*.006*sg;camPitch=Math.max(mySeat&&mySeat.startsWith('TH-')?-.4:window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER?-.42:.05,Math.min(1.2,camPitch+dy*.005*sg));}}});
  const up=e=>{ptrs.delete(e.pointerId);if(down&&e.type==='pointerup'&&down.moved<=8&&performance.now()-down.t<600)tapAt(e.clientX,e.clientY);if(ptrs.size===0)down=null;pinch0=0;};
  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
  c.addEventListener('wheel',e=>{e.preventDefault();if(inThSeat()){thZoom=Math.max(.6,Math.min(1.8,thZoom*(1+e.deltaY*.001)));return;}camDist=Math.max(2,Math.min(10,camDist+e.deltaY*.004));},{passive:false});});
@@ -306,9 +306,11 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!isOut(p.z)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=isOut(p.z);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
  const tx=p.x,ty=p.y+(mySeat?.95:1.1)+(mySeat&&mySeat.startsWith('TH-')?THEATER.CAM_LIFT:0),tz=p.z;let d=camDist;
  if(camGoal){let d=camGoal.yaw-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));const k=1-Math.exp(-dt*5);camYaw+=d*k;camPitch+=(camGoal.pitch-camPitch)*k;if(Math.abs(d)<.002&&Math.abs(camGoal.pitch-camPitch)<.002)camGoal=null;}
- const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch));
+ const skyTilt=window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER&&camPitch<0?camPitch:0;
+ const orbit=skyTilt?0:camPitch;
+ const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
  {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
- const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty,2*cz-tz);hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
+ const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  if(joined&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
@@ -1341,7 +1343,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  function machineHere(){
   const p=rig.object3D?.position;
   if(!p||!joined||mySeat||window.ARCADE_PLAYING||document.getElementById('edarts'))return null;
-  if(nearestDart()>=0)return {game:'dart'};
+  const station=nearestDart();if(station>=0)return {game:'dart',mode:DartRules.boards[station]};
   if(!ARCADE.inside(p.x,p.z))return null;
   const m=nearestArcadeMachine();
   return m&&m.game!=='pingpong'&&m.game!=='hockey'?m:null; // 탁구·하키는 스코어보드가 없음
@@ -1351,15 +1353,15 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   const m=admin?machineHere():null;
   btn.classList.toggle('hidden',!m);
   if(!m)return;
-  const name=(m.game==='dart'?'다트':ARCADE.GAMES[m.game].name)+' 스코어보드 점수 리셋';
+  const name=(m.game==='dart'?'다트 '+DartRules.names[m.mode]:ARCADE.GAMES[m.game].name)+' 스코어보드 점수 리셋';
   btn.disabled=pending;btn.title=name;btn.setAttribute('aria-label',name);btn.dataset.game=m.game;
  }
  btn.onclick=()=>{
   const m=machineHere();if(!m||pending||!adminToken||!adminAccess||adminAccessPending||!socket.connected)return;
-  const gameName=m.game==='dart'?'다트 전체':ARCADE.GAMES[m.game].name;
+  const gameName=m.game==='dart'?'다트 '+DartRules.names[m.mode]:ARCADE.GAMES[m.game].name;
   if(!confirm(gameName+' 스코어보드 점수를 모두 지울까요?'))return;
   pending=true;paint();
-  socket.timeout(5000).emit(m.game==='dart'?'dartResetScores':'arcadeResetScores',{token:adminToken,game:m.game},(err,r)=>{
+  socket.timeout(5000).emit(m.game==='dart'?'dartResetScores':'arcadeResetScores',{token:adminToken,game:m.game,mode:m.mode},(err,r)=>{
    pending=false;paint();
    sys(err||!r?.ok?'점수 리셋 실패: '+((r&&r.error)||'잠시 후 다시 시도해 주세요'):'🧹 '+gameName+' 스코어보드 점수를 리셋했어요');
   });

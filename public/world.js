@@ -771,9 +771,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  E('a-entity',{position:`${C2.x} ${C2.h+.9} 12.8`,light:`type:point;color:#ff3cac;intensity:.8;distance:5`});
  // 바닥(아스팔트) + 하늘 + 주변 건물
  texMesh(E('a-plane',{rotation:'-90 0 0',position:'0 0 19.05',width:26,height:14.1,material:'roughness:1'}),TEX.asphalt());
- E('a-sky',{color:'#070b1c',radius:120});
- for(let i=0;i<70;i++){const th=Math.random()*Math.PI-Math.PI/2*0,ph=.15+Math.random()*1.1;E('a-sphere',{radius:.25,'segments-width':4,'segments-height':3,position:`${100*Math.cos(ph)*Math.cos(th)} ${100*Math.sin(ph)} ${20+100*Math.cos(ph)*Math.sin(th)}`,material:'shader:flat;color:#fff'});}
- E('a-sphere',{position:'-30 45 90',radius:4,material:'shader:flat;color:#fff6d0'});
+ NightStreet.build(E,OBSTACLES,ARCADE.T);
  const bld=(x,z,w,h,d,ry,col,sign)=>{const b=E('a-box',{position:`${x} ${h/2} ${z}`,rotation:`0 ${ry} 0`,width:w,height:h,depth:d,material:'roughness:1'});{const ft=TEX.facade(w,h,col);texMesh(b,ft,{emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.55});}
   if(sign){const s=E('a-entity',{position:`${x} ${sign[1]} ${z}`,rotation:`0 ${ry} 0`});E('a-entity',{position:`0 0 ${d/2+.06}`,ktext:hand(sign[0],{c:'#fff',g:sign[2],bg:'#1a1a1a',s:70,w:sign[3]||2.6})},s);}};
  // 천막 뒤는 열린 거리: 인도 + 차선
@@ -1183,7 +1181,7 @@ window.createAlba({home:[.2,18.4]});
   el.addEventListener('loaded',()=>{el.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tx,toneMapped:false});});
  }
  // Positive local X faces the viewer's right along the east wall.
- const modes=['high','301','hunter'],colors=['#55e9ce','#ff6970','#f4c159'];
+ const modes=DartRules.boards,colors=['#55e9ce','#ff6970','#f4c159'];
  const displays=G.map((host,i)=>{
   const trim=colors[i],mode=modes[i];
   const box=(position,width,height,depth,color,luminous=false)=>E('a-box',{position,width,height,depth,material:luminous?'shader:flat;color:'+color:'roughness:.48;metalness:.22;color:'+color},host);

@@ -36,6 +36,6 @@
   const m=r>.92?2:r>.55&&r<.62?3:1;
   return{n,m,pts:n*m,label:(m===2?'D':m===3?'T':'')+n};
  }
- const api={names,order,project,score,power,cycle,release};
+ const api={boards:["high","301","hunter"],names,order,project,score,power,cycle,release};
  if(typeof module==='object')module.exports=api;else root.DartRules=api;
 })(globalThis);

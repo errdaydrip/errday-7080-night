@@ -12,7 +12,7 @@ for(const mobile of [true,false]){
   return items[id]??={classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)},dataset:{},setAttribute:noop};
  }
  let sent,frame,admin=true,atDart=true,inArcade=false;
- const env={$:el,window:{},document:{body:el('body'),getElementById:()=>null},music:{playlist:[],index:0},muted:false,
+ const env={DartRules:require("../public/dart-rules"),$:el,window:{},document:{body:el('body'),getElementById:()=>null},music:{playlist:[],index:0},muted:false,
  localStorage:{getItem:k=>values[k],setItem:(k,v)=>values[k]=v},matchMedia:()=>({matches:mobile}),adminToken:'token',adminAccess:true,adminAccessPending:false,
  placeYtWindow:noop,rig:{object3D:{position:{x:10.2,z:-6.1}}},joined:true,mySeat:null,nearestDart:()=>atDart?1:-1,
  ARCADE:{inside:()=>inArcade,GAMES:{garden:{name:'수박 정원'}}},nearestArcadeMachine:()=>({game:'garden'}),
@@ -25,7 +25,7 @@ for(const mobile of [true,false]){
  el('adminMobBtn').onclick();assert(el('hud').classList.contains('showMusic'));assert.equal(values.admFold,'0');
  env.adminToken=null;env.renderMusic();if(mobile)assert(!el('hud').classList.contains('showMusic'));
  env.adminToken='token';frame();assert.equal(el('arcadeScoreReset').dataset.game,'dart');
- el('arcadeScoreReset').onclick();assert.equal(sent.n,'dartResetScores');
+ el('arcadeScoreReset').onclick();assert.equal(sent.n,'dartResetScores');assert.equal(sent.d.mode,'301');
  atDart=false;inArcade=true;frame();el('arcadeScoreReset').onclick();assert.equal(sent.n,'arcadeResetScores');
  env.adminAccess=false;frame();assert(el('arcadeScoreReset').classList.contains('hidden'));
 }

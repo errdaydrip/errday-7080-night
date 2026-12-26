@@ -1,4 +1,4 @@
-const {score,order,names,project}=require('./public/dart-rules');
+const {score,order,names,project,boards}=require('./public/dart-rules');
 const newGame=(rounds=3,mode='high')=>({mode,rounds:mode==='301'?Infinity:rounds===8?8:3,players:[],t:Date.now()});
 const target=prev=>{
  const choices=order.filter(n=>n!==prev);
@@ -70,9 +70,9 @@ function attach(io,players,records,save,isAdmin=()=>false){
  const emit=(g,b,extra)=>io.emit('dartState',state(g,b,extra));
  const invites=new Map(),battle=games.find(g=>g.mode==='battle');
  const busy=id=>games.some(g=>g.players.some(p=>p.id===id));
- function station(id){
+ function station(id,radius=3.01){
   const p=players[id];if(!p||p.gone||p.isNpc||!p.pos)return -1;
-  let best=-1,distance=3.01;
+  let best=-1,distance=radius;
   [-4.6,-6.1,-7.6].forEach((z,i)=>{
    const d=Math.hypot(p.pos[0]-10.2,p.pos[2]-z);
    if(d<distance){best=i;distance=d;}
@@ -106,8 +106,11 @@ function attach(io,players,records,save,isAdmin=()=>false){
   s.on('dartResetScores',(d,ack)=>{
    if(typeof ack!=='function')return;
    if(!isAdmin(d?.token))return ack({ok:false,error:'관리자만 가능'});
-   if(station(s.id)<0)return ack({ok:false,error:'다트 기계 앞으로 와 주세요'});
-   for(const rows of records)rows.length=0;
+   const mode=boards[station(s.id,1.25)];
+   if(!mode)return ack({ok:false,error:'다트 기계 앞으로 와 주세요'});
+   if(d.mode!==mode)return ack({ok:false,error:'점수판 앞에서 다시 확인해 주세요'});
+   // Each board ranks its mode across all three stations.
+   records.forEach((rows,b)=>{records[b]=rows.filter(row=>key(row)!==mode);});
    save();
    for(const g of games)emit(g,0);
    ack({ok:true});

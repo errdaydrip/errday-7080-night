@@ -123,10 +123,20 @@ const oldPos=players.A.pos;players.A.pos=[0,0,0];
 assert(!a('dartResetScores',{token:'test-admin'}).ok);
 assert.equal(saved,beforeSave);
 players.A.pos=oldPos;
-assert(a('dartResetScores',{token:'test-admin'}).ok);
-assert.deepEqual(records,[[],[],[]]);
+assert(!a('dartResetScores',{token:'test-admin',mode:'high'}).ok);
+for(const rows of records)rows.push(...['301','hunter','high','battle'].map(mode=>({mode,nick:'test',score:5})));
+const keep=records.map(rows=>rows.filter(r=>r.mode!=='301'));
+assert(a('dartResetScores',{token:'test-admin',mode:'301'}).ok);
+assert.deepEqual(records,keep);assert.equal(latest.top['301'].length,0);
+assert(latest.top.high.length&&latest.top.hunter.length&&latest.top.battle.length);
 assert.equal(saved,beforeSave+1);
-assert(Object.values(latest.top).every(rows=>rows.length===0));
 // The 301 game started earlier remains active after resetting the rankings.
 assert(a('dart',{...packet,b:0}).ok);
 console.log('PASS admin-only shared leaderboard reset, persistence and active game');
+
+for(const [z,mode] of [[-4.6,'high'],[-7.6,'hunter']]){
+ players.A.pos=[10.2,0,z];
+ assert(a('dartResetScores',{token:'test-admin',mode}).ok);
+ assert.equal(latest.top[mode].length,0);assert(latest.top.battle.length);
+}
+console.log('PASS selective score reset across cabinets');
