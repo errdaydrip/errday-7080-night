@@ -1165,54 +1165,72 @@ window.createAlba({home:[.2,18.4]});
    E('a-entity',{position:`0 ${D.h*.55} ${z<12?-.06:.06}`,rotation:z<12?'0 180 0':'0 0 0',ktext:'value:CLOSED;color:#ffe0e0;glow:#ff2040;size:60;width:1.6'},e);g.push(e);}}
  window.setClubDoorVis=open=>g.forEach(e=>e.setAttribute('visible',!open));})();
 // ---------- 🎯 다트판 (바 옆 오른쪽 벽) ----------
-(function dartGame(){const BX=11.94,BY=1.75,ZS=[-4.6,-6.1,-7.6];window.DARTS=ZS.map(z=>({x:10.2,z}));window.DART=window.DARTS[0];
- const G=ZS.map(z=>E('a-entity',{position:`${BX} ${BY} ${z}`,rotation:'0 -90 0'})),g=G[0];
- const cv=document.createElement('canvas');cv.width=cv.height=512;const c=cv.getContext('2d'),C=256,R=200;
- c.fillStyle='#111';c.beginPath();c.arc(C,C,250,0,7);c.fill();
- for(let i=0;i<20;i++){const a0=(-90-9+i*18)*Math.PI/180,a1=a0+Math.PI/10,dark=i%2===0;
-  [[R,'#c8102e','#0a7d3a'],[R*.92,dark?'#151515':'#f3e6c4',dark?'#151515':'#f3e6c4'],[R*.62,'#c8102e','#0a7d3a'],[R*.55,dark?'#151515':'#f3e6c4',dark?'#151515':'#f3e6c4']].forEach(([r,a,b])=>{c.fillStyle=r===R||r===R*.62?(dark?a:b):a;c.beginPath();c.moveTo(C,C);c.arc(C,C,r,a0,a1);c.fill();});}
- c.fillStyle='#0a7d3a';c.beginPath();c.arc(C,C,R*.11,0,7);c.fill();c.fillStyle='#c8102e';c.beginPath();c.arc(C,C,R*.05,0,7);c.fill();
- const ord=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];c.fillStyle='#fff';c.font='bold 26px sans-serif';c.textAlign='center';c.textBaseline='middle';
- ord.forEach((n,i)=>{const a=(-90+i*18)*Math.PI/180;c.fillText(n,C+Math.cos(a)*228,C+Math.sin(a)*228);});
- window.DART_IMG=cv;const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace||tex.colorSpace;
- G.forEach((g,bi)=>{ E('a-cylinder',{position:'0 0 -.03',rotation:'90 0 0',radius:.52,height:.05,material:'color:#3a2410;roughness:.8'},g);
- const face=E('a-circle',{position:'0 0 .002',radius:.5,'segments':64},g);face.addEventListener('loaded',()=>{const m=face.getObject3D('mesh');m.material=new THREE.MeshBasicMaterial({map:tex});});
- E('a-entity',{position:'0 -.66 0',ktext:'value:🎯 DARTS '+(bi+1)+';color:#fff;glow:#ff3cac;size:70;width:1.4'},g);
- if(bi===1)E('a-entity',{position:'0 2.25 1.5',light:'type:point;intensity:2.4;color:#fff3d0;distance:6'},g); /* 다트판 위 스포트 3개 → 가운데 판 위 조명 1개 (판 얼굴은 조명 영향 없는 재질) */
- // 던지는 선 (바닥)
- E('a-box',{position:`${window.DARTS[bi].x-.2} .015 ${ZS[bi]}`,width:.05,height:.01,depth:1.2,material:'color:#ffd23c;emissive:#ffd23c;emissiveIntensity:.8'});
+(function dartGame(){
+ const ZS=[-4.6,-6.1,-7.6];
+ window.DARTS=ZS.map(z=>({x:10.2,z}));window.DART=window.DARTS[0];
+ const G=ZS.map(z=>E('a-entity',{position:`11.57 1.66 ${z}`,rotation:'0 -90 0'}));
+ const texture=canvas=>{
+  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;
+  return t;
+ };
+ const face=texture(DartFace.face),controls=texture(DartFace.panel);
+ DartFace.subscribe(()=>{face.needsUpdate=controls.needsUpdate=true;});
+ function surface(host,position,tx,shape){
+  const el=E(shape.radius?'a-circle':'a-plane',{position,...shape},host);
+  el.addEventListener('loaded',()=>{el.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tx,toneMapped:false});});
+ }
+ // Positive local X faces the viewer's right along the east wall.
+ const modes=['hunter','301','high'],colors=['#f4c159','#ff6970','#55e9ce'];
+ const displays=G.map((host,i)=>{
+  const trim=colors[i],mode=modes[i];
+  const box=(position,width,height,depth,color,luminous=false)=>E('a-box',{position,width,height,depth,material:luminous?'shader:flat;color:'+color:'roughness:.48;metalness:.22;color:'+color},host);
+  box('0 -.1 -.21',1.09,2.98,.39,'#21232c');
+  box('0 -1.57 -.11',1.22,.18,.62,'#0d0e13');
+  box('0 -1.18 -.095',1.03,.63,.42,'#16171d');
+  box('0 -1.45 .12',.92,.021,.012,trim,true);
+  for(const dir of [-1,1]){
+   box(`${dir*.548} -.25 -.095`,.08,2.26,.29,'#393c45');
+   box(`${dir*.548} -.19 .055`,.018,2.06,.012,trim,true);
+  }
+  E('a-cylinder',{position:'0 0 -.023',rotation:'90 0 0',radius:.54,height:.12,'segments-radial':64,material:'color:#292932;roughness:.4'},host);
+  surface(host,'0 0 .042',face,{radius:.52,segments:96});
+  box('0 -.713 .06',1.105,.345,.22,'#25262e');
+  surface(host,'0 -.713 .173',controls,{width:1.04,height:.29});
+  box('0 -.899 .058',1.16,.04,.275,'#444650');
+  box('0 -1.151 .122',.54,.17,.016,'#07080c');
+  box('0 -1.105 .136',.36,.022,.014,'#888a93');
+  box('0 .972 -.092',1.25,.818,.32,'#171921');
+  box('0 .972 .071',1.19,.756,.012,trim,true);
+  const cv=document.createElement('canvas');cv.width=900;cv.height=560;
+  const ctx=cv.getContext('2d'),tx=texture(cv);
+  surface(host,'0 .972 .081',tx,{width:1.165,height:.731});
+  E('a-box',{position:`10 .014 ${ZS[i]}`,width:.045,height:.01,depth:1.16,material:'shader:flat;color:'+trim});
+  let last;
+  return top=>{
+   const rows=top?.[mode]||[],key=JSON.stringify(rows);if(key===last)return;last=key;
+   const c=ctx;c.fillStyle='#080c16';c.fillRect(0,0,900,560);
+   c.textBaseline='middle';c.textAlign='left';c.font='bold 60px "Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';c.fillStyle=trim;
+   c.fillText(DartRules.names[mode],38,66);
+   c.textAlign='right';c.font='bold 34px "Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';c.fillText(mode==='301'?'최소 투척  /  TOP 5':'최고 점수  /  TOP 5',860,68);
+   c.fillRect(36,119,828,3);
+   c.font='bold 48px "Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif';
+   rows.slice(0,5).forEach((p,j)=>{
+    const y=171+84*j;c.fillStyle=j%2?'#0f1521':'#182133';c.fillRect(32,y-37,836,74);
+    c.textAlign='left';c.fillStyle=j?'#99a7bb':'#ffdb68';c.fillText('0'+(j+1),52,y);
+    c.fillStyle=j?'#eef2f7':'#ffdf7f';c.fillText(p.nick,160,y,465);c.textAlign='right';
+    c.fillText(p.total+(mode==='301'?'발':'점'),839,y,194);
+   });
+   if(!rows.length){c.textAlign='center';c.fillStyle='#a6b1c5';c.fillText('첫 기록에 도전하세요',450,326);}
+   tx.needsUpdate=true;
+  };
  });
- // 하이스코어판: 오른쪽 = 3R, 왼쪽(맨 끝) = 8R. 3대 전체 끝난 게임 기록 하나하나 상위 6
- const mkRank=(host,pos,title)=>{const sc=document.createElement('canvas');sc.width=1024;sc.height=1024;const s=sc.getContext('2d');s.scale(2,2);const stex=new THREE.CanvasTexture(sc);stex.colorSpace=THREE.SRGBColorSpace||stex.colorSpace;
-  const sp=E('a-plane',{position:pos,width:1.2,height:1.2},host);sp.addEventListener('loaded',()=>{sp.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:stex,toneMapped:false});});
-  return top=>{s.fillStyle='#14051c';s.fillRect(0,0,512,512);s.strokeStyle='#ff3cac';s.lineWidth=10;s.strokeRect(5,5,502,502);s.textBaseline='middle';
-   s.fillStyle='#ffd23c';s.font='bold 46px "Malgun Gothic","Noto Sans KR",sans-serif';s.textAlign='center';s.fillText(title,256,60);
-   s.font='bold 36px "Malgun Gothic","Noto Sans KR",sans-serif';(top||[]).slice(0,6).forEach((t,i)=>{const y=135+i*58;s.fillStyle=i?'#fff':'#7cff5c';s.textAlign='left';s.fillText(`${i+1}. ${String(t.nick).slice(0,9)}`,30,y);s.textAlign='right';s.fillText(`${t.total}점`,482,y);});
-   if(!(top||[]).length){s.fillStyle='#aaa';s.textAlign='center';s.fillText('아직 기록 없음',256,250);}stex.needsUpdate=true;};};
- const R3=mkRank(G[0],'1.35 .1 0','클래식 · TOP 6'),RH=mkRank(G[2],'-1.35 .1 0','헌터 · TOP 6');
- window.dartBoard=top=>{if(top){R3(top.high);RH(top.hunter);}};window.dartBoard({});
- /* 판마다 게임 상태판 (판 아래) */
- const ST=G.map(g=>{const c2=document.createElement('canvas');c2.width=1024;c2.height=600;c2.getContext('2d').scale(2,2);const tx=new THREE.CanvasTexture(c2);tx.colorSpace=THREE.SRGBColorSpace||tx.colorSpace;E('a-box',{position:'0 .97 -.03',width:1.32,height:.82,depth:.05,material:'color:#3cd8ff;emissive:#3cd8ff;emissiveIntensity:.6'},g);const pl=E('a-plane',{position:'0 .97 .002',width:1.24,height:.74},g); /* 다트판 바로 위 이 판 전용 점수판 */pl.addEventListener('loaded',()=>{pl.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tx,toneMapped:false});});return{c:c2.getContext('2d'),tx};});
- window.dartState=d=>{const S=ST[d.b];if(!S)return;const c=S.c,g=d.g;c.fillStyle='#14051c';c.fillRect(0,0,512,300);c.strokeStyle='#3cd8ff';c.lineWidth=8;c.strokeRect(4,4,504,292);const F='"Malgun Gothic","Noto Sans KR",sans-serif';
-  c.textBaseline='middle';c.textAlign='center';c.fillStyle='#ffd23c';c.font=`bold 36px ${F}`;
-  c.fillText('ERRDAY  /  '+(g.players.length||d.hit?DartRules.names[g.mode]:'DARTS'),256,38);
-  c.font=`bold 29px ${F}`;
-  const rows=g.players.length?g.players:(d.result?.players||d.top[g.mode].slice(0,3));
-  if(!rows.length)c.fillText('가까이 와서 시작하세요',256,148);
-  rows.slice(0,6).forEach((p,i)=>{
-   const x=rows.length>3?(i%2)*245+24:28,y=100+(rows.length>3?Math.floor(i/2):i)*48;
-   c.fillStyle='#fff';c.textAlign='left';c.fillText(p.nick,x,y,rows.length>3?132:300);
-   c.fillStyle='#45ffe2';c.textAlign='right';c.fillText(String(p.score??p.total)+(g.mode==='301'&&p.total!=null?'발':'점'),rows.length>3?x+218:478,y);
-  });
-  c.textAlign='center';c.fillStyle='#ff84c2';c.font=`bold 26px ${F}`;
-  const winner=d.result?.players.find(p=>p.id===d.result.winner);
-  c.fillText(d.result?(winner?winner.nick+' 승리':'무승부'):d.hit?d.hit.nick+'  '+d.hit.label+'  ·  '+d.hit.total+'점':g.mode==='battle'&&g.players.length===1?'배틀 상대 모집 중':'SWIPE  ▲  PLAY',256,262,462);
-  S.tx.needsUpdate=true;window.dartBoard(d.top);if(d.hit)window.dartHit({...d.hit,b:d.b});};
- const stuck=[[],[],[]];window.dartHit=d=>{const bi=Math.max(0,Math.min(2,d.b|0)),g=G[bi];const el=E('a-entity',{position:`${d.x*200/512} ${d.y*200/512} .9`},g);
+ window.dartBoard=top=>displays.forEach(paint=>paint(top));window.dartBoard({});
+ window.dartState=d=>{window.dartBoard(d.top);if(d.hit)window.dartHit({...d.hit,b:d.b});};
+ const stuck=[[],[],[]];window.dartHit=d=>{const bi=Math.max(0,Math.min(2,d.b|0)),g=G[bi];const el=E('a-entity',{position:`${d.x*.416} ${d.y*.416} .9`},g);
   E('a-cylinder',{position:'0 0 .13',rotation:'90 0 0',radius:.008,height:.14,color:'#ccc'},el);E('a-cone',{position:'0 0 .035',rotation:'-90 0 0','radius-bottom':.03,'radius-top':0,height:.07,color:'#ff3cac'},el);
   for(const angle of [0,90])E('a-box',{position:'0 0 .18',rotation:'0 0 '+angle,width:.065,height:.003,depth:.055,color:angle?'#35ffdf':'#ff4294'},el);
   const t0=performance.now(),fly=()=>{const k=Math.min(1,(performance.now()-t0)/(d.label==='BULL'?680:320));
-  el.object3D.position.set(d.x*200/512*k,d.y*200/512*k+.14*Math.sin(k*Math.PI),.9*(1-k)+.003);
+  el.object3D.position.set(d.x*.416*k,d.y*.416*k+.14*Math.sin(k*Math.PI),.9*(1-k)+.043);
   el.object3D.rotation.z=10*k;if(k<1)requestAnimationFrame(fly);};requestAnimationFrame(fly);
   stuck[bi].push(el);if(stuck[bi].length>3)stuck[bi].shift().remove();};
 })();

@@ -49,3 +49,25 @@ assert(c('dartNew',{mode:'high'}).ok);
 for(let i=0;i<9;i++)c('dart',bull);
 assert.equal(latest.top.high[0].total,450);
 console.log('PASS swipe, sectors, 301, hunter, battle, disconnect, classic and rankings');
+// Every cabinet can join the same match without locking the solo modes.
+assert(a('dartNew',{mode:'battle',b:0}).ok);
+assert(b('dartNew',{mode:'battle',b:2}).ok);
+assert.deepEqual(latest.g.players.map(p=>p.station),[0,2]);
+assert(c('dartNew',{mode:'high',b:2}).ok);
+for(let i=0;i<9;i++){
+ assert(a('dart',{...bull,b:0}).ok);
+ assert(b('dart',{...bull,b:2}).ok);
+}
+assert.equal(latest.result.winner,null);
+for(let i=0;i<9;i++)assert(c('dart',{...bull,b:2}).ok);
+assert.deepEqual(latest.top.high.map(r=>r.total),[450,450]);
+const path=Array.from({length:120},(_,i)=>project({...bull,phase:16*i}));
+assert(path.some(p=>Math.hypot(p.x,p.y)>.05));
+assert(path.every(p=>Math.hypot(p.x,p.y)<.085));
+assert.equal(project({...bull,phase:Infinity}),null);
+assert(a('dartNew',{mode:'301',b:0}).ok);
+const packet={...bull,b:0,phase:348};
+assert(a('dart',packet).ok);
+assert.equal(latest.hit.x,project(packet).x);
+assert.equal(latest.hit.y,project(packet).y);
+console.log('PASS shared cabinets, concurrent modes, common scores, bounded sight and matching hits');

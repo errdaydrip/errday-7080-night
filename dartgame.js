@@ -48,20 +48,20 @@ function rank(rows,mode){
  return rows.filter(r=>key(r)===mode).sort((a,b)=>(mode==='301'?a.score-b.score:b.score-a.score)||a.t-b.t).slice(0,10);
 }
 function attach(io,players,records,save){
- const games=[0,1,2].map(()=>newGame());
- function state(b,extra){
+ const games=Object.keys(names).map(mode=>newGame(3,mode));
+ function state(g,b,extra){
   const all=records.flat();
   const top={};
   for(const m of Object.keys(names))top[m]=rank(all,m).slice(0,6).map(r=>({nick:r.nick,total:r.score}));
-  return {b,g:pub(games[b]),top,...extra};
+  return {b,g:pub(g),top,...extra};
  }
- const emit=(b,extra)=>io.emit('dartState',state(b,extra));
+ const emit=(g,b,extra)=>io.emit('dartState',state(g,b,extra));
  function leave(id,reason='상대가 나갔어요'){
-  games.forEach((g,b)=>{
-   if(!g.players.some(p=>p.id===id))return;
+  games.forEach(g=>{
+   const member=g.players.find(p=>p.id===id);if(!member)return;
    const cancel=g.mode==='battle'&&g.players.length===2;
    g.players=cancel?[]:g.players.filter(p=>p.id!==id);
-   emit(b,{reason:cancel?reason:'참가가 종료됐어요'});
+   emit(g,member.station,{reason:cancel?reason:'참가가 종료됐어요'});
   });
  }
  setInterval(()=>{
@@ -70,27 +70,28 @@ function attach(io,players,records,save){
   }
  },10000).unref();
  return s=>{
-  games.forEach((_,b)=>s.emit('dartState',state(b)));
+  games.forEach(g=>s.emit('dartState',state(g,0)));
   s.on('disconnect',()=>leave(s.id));
   s.on('dartLeave',()=>leave(s.id));
   function listen(event,fn){
    s.on(event,(d,ack)=>{
     if(typeof ack!=='function')return;
     const pl=players[s.id];
-    if(!pl||!Number.isInteger(d?.b)||!games[d.b])return ack({ok:false,err:'나이트에 다시 입장해 주세요'});
-    ack(fn(d,pl,games[d.b]));
+    if(!pl||!Number.isInteger(d?.b)||d.b<0||d.b>2)return ack({ok:false,err:'나이트에 다시 입장해 주세요'});
+    ack(fn(d,pl));
    });
   }
-  listen('dartNew',({b,mode},pl,g)=>{
-   if(!Object.hasOwn(names,mode))return {ok:false,err:'모드를 선택하세요'};
+  listen('dartNew',({b,mode},pl)=>{
+   const g=games.find(q=>q.mode===mode);
+   if(!g)return {ok:false,err:'모드를 선택하세요'};
    if(games.some(game=>game.players.some(p=>p.id===s.id)))return {ok:false,err:'진행 중인 게임을 종료해 주세요'};
-   if(g.players.length&&(g.mode!==mode||g.players.length>=(mode==='battle'?2:6)))return {ok:false,err:'사용 중인 기계예요'};
-   if(!g.players.length)g=games[b]=newGame(3,mode);
-   join(g,s.id,pl.nick);emit(b);return {ok:true,g:pub(g)};
+   if(mode==='battle'&&g.players.length>=2)return {ok:false,err:'사용 중인 기계예요'};
+   join(g,s.id,pl.nick).station=b;emit(g,b);return {ok:true,g:pub(g)};
   });
-  listen('dart',(d,pl,g)=>{
+  listen('dart',(d,pl)=>{
+   const g=games.find(q=>q.players.some(p=>p.id===s.id&&p.station===d.b));
    const b=d.b,xy=project(d);
-   if(!xy||!g.players.some(p=>p.id===s.id))return {ok:false,err:'다시 던져 주세요'};
+   if(!xy||!g)return {ok:false,err:'다시 던져 주세요'};
    if(Date.now()-(pl.dartT||0)<600)return {ok:false,err:'잠시만요'};
    const r=throwDart(g,s.id,xy.x,xy.y,pl.nick);
    if(!r.ok)return r;
@@ -100,7 +101,7 @@ function attach(io,players,records,save){
     const combined=records[b].concat(rows.map(p=>({nick:p.nick,score:g.mode==='301'?p.count:p.score,mode:g.mode,rounds:g.rounds===Infinity?null:g.rounds,t:Date.now()})));
     records[b]=[...Object.keys(names),'legacy'].flatMap(m=>rank(combined,m));save();
    }
-   emit(b,{hit:{...xy,...r.hit,id:s.id,nick:pl.nick,total:r.me.score},result:r.result});
+   emit(g,b,{hit:{...xy,...r.hit,id:s.id,nick:pl.nick,total:r.me.score},result:r.result});
    return r;
   });
  };
