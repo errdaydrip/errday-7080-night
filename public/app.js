@@ -1280,6 +1280,19 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
  sync();
 })();
+// Keep a single set of admin controls and move it between responsive toolbars.
+(function adminToolPlacement(){
+ const desktop=matchMedia('(min-width:701px) and (pointer:fine)');
+ const topbar=$('topbar'),hud=$('hud'),anchor=$('ytToggle');
+ const tools=[$('arcadeScoreReset'),$('motionRec')];
+ function place(){
+  if(desktop.matches){for(const button of tools)topbar.appendChild(button);}
+  else{for(const button of [...tools].reverse())hud.insertBefore(button,anchor);}
+ }
+ desktop.addEventListener?desktop.addEventListener('change',place):desktop.addListener(place);
+ place();
+})();
+
 // Mobile movement recorder
 (function mobileRecorder(){
  const btn=$('motionRec'),label=$('motionLabel');

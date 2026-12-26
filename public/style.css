@@ -484,3 +484,18 @@ body.chatStage #arcadeScoreReset,body.typing #arcadeScoreReset,body.adminOpen #h
 @media (max-width:700px),(pointer:coarse){
  #hud #music.fold,#hud #music:has(#adminCtl.hidden){display:none!important}
 }
+
+/* Desktop admin tools follow the volume slider, retaining mobile FAB positions. */
+@media (min-width:701px) and (pointer:fine){
+ #topbar #motionRec:not(.hidden),#hud #topbar #arcadeScoreReset:not(.hidden){
+  position:static;display:inline-flex;flex-direction:row;align-items:center;justify-content:center;
+  gap:6px;min-height:40px;height:40px;width:auto;padding:0 10px;border-radius:8px;
+  background:#351020;border:1px solid #d4a017;color:#fff;line-height:1;white-space:nowrap
+ }
+ #topbar #motionRec span{display:block;width:11px;height:11px;background:#ff4957;border-radius:50%;flex:none}
+ #topbar #motionRec[aria-pressed=true]{background:#ad152c;border-color:#fff}
+ #topbar #motionRec[aria-pressed=true] span{border-radius:2px;background:#fff}
+ #topbar #motionRec small,#topbar #arcadeScoreReset small{font:bold 12px/1 sans-serif}
+ #topbar #arcadeScoreReset br{display:none}
+ #topbar #motionRec:disabled,#topbar #arcadeScoreReset:disabled{opacity:.55}
+}
