@@ -61,16 +61,16 @@
   const texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;return t;};
   const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
   const sky=canvas(8,512),s=sky.getContext('2d'),g=s.createLinearGradient(0,0,0,512);
-  for(const [y,color] of [[0,'#030617'],[.31,'#0c1837'],[.45,'#302044'],[.5,'#512339'],[.58,'#130819'],[1,'#090416']])g.addColorStop(y,color);
+  for(const [y,color] of [[0,'#050b19'],[.35,'#050c19'],[.4,'#020610'],[.43,'#000000'],[1,'#000000']])g.addColorStop(y,color);
   s.fillStyle=g;s.fillRect(0,0,8,512);
   const dome=new THREE.Mesh(new THREE.SphereGeometry(195,48,32),new THREE.MeshBasicMaterial({map:texture(sky),side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
   dome.position.z=20;dome.renderOrder=-100;host.object3D.add(dome);
   // One batch for the stars, independent of the street fog.
   const pos=[],rgb=[];
   for(let i=0;i<1650;i++){
-   const a=Math.random()*Math.PI*2,h=.06+.94*Math.random(),r=158*Math.sqrt(1-h*h);
+   const a=Math.random()*Math.PI*2,h=.29+.71*Math.random(),r=158*Math.sqrt(1-h*h);
    const x=r*Math.cos(a),z=r*Math.sin(a);
-   if(Math.hypot(x+100,158*h-96,z-76)<17)continue;
+   if(Math.hypot(x+125,158*h-53,z-99)<17)continue;
    pos.push(x,h*158,20+z);
    const v=.17+.83*Math.random()**3;rgb.push(v*.91,v*.94,v);
   }
@@ -79,7 +79,7 @@
   host.object3D.add(new THREE.Points(geo,new THREE.PointsMaterial({size:1.65,sizeAttenuation:false,vertexColors:true,fog:false,toneMapped:false})));
   const cv=canvas(512,512),map=texture(cv);
   const lunar=new THREE.Sprite(new THREE.SpriteMaterial({map,fog:false,toneMapped:false,depthWrite:false}));
-  lunar.scale.set(37,37,1);lunar.position.set(-100,96,96);host.object3D.add(lunar);
+  lunar.scale.set(37,37,1);lunar.position.set(-125,53,119);host.object3D.add(lunar);
   let today;
   function refresh(){
    const day=dayAt(Date.now()+(root.SERVER_OFFSET||0));
