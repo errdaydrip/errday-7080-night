@@ -747,6 +747,8 @@ document.querySelector('a-scene').setAttribute('mixers','');
 // ---------- 출입문 + 바깥 야장 포장마차 (1980년대 골목) ----------
 const DOOR={x:-3.3,w:2,h:3,z:12};window.DOOR=DOOR;
 function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg:${o.bg||''};size:${o.s||64};width:${o.w||1.2};font:"Nanum Pen Script","Gaegu","Malgun Gothic",cursive`;}
+// The sedan faces +X. Align the arcade-side tarp edge with its rear bumper.
+const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
 (function buildOutside(){
  const W=document.getElementById('world');const dl=DOOR.x-DOOR.w/2,dr=DOOR.x+DOOR.w/2;
  // 앞벽을 문 구멍 있게 다시 만듦 (원래 앞벽 숨김)
@@ -779,11 +781,12 @@ function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg
  E('a-box',{position:'0 .06 29.2',width:40,height:.12,depth:1.6,material:'color:#8a8680;roughness:1'});
  for(let x=-16;x<=16;x+=3)E('a-plane',{rotation:'-90 0 0',position:`${x} .012 25.6`,width:1.4,height:.12,material:'shader:flat;color:#e8d070'});
  // 천막 (낡은 주황 방수포)
- const T={x0:-10,x1:4.2,z0:14,z1:22.3,e:4.5,r:5.6};window.TENT=T;const cx=(T.x0+T.x1)/2,cz=(T.z0+T.z1)/2,hw=(T.z1-T.z0)/2,sl=Math.hypot(hw,T.r-T.e);const ang=Math.atan2(T.r-T.e,hw)*57.3;
+ const midPost=-2.9; // Keep clear of the fridge and the existing seats.
+ const T={x0:arcadeSedan.x-arcadeSedan.length/2-arcadeSedan.bumper,x1:4.2,z0:14,z1:22.3,e:4.5,r:5.6};window.TENT=T;const cx=(T.x0+T.x1)/2,cz=(T.z0+T.z1)/2,hw=(T.z1-T.z0)/2,sl=Math.hypot(hw,T.r-T.e);const ang=Math.atan2(T.r-T.e,hw)*57.3;
  const tarp=()=>TEX.tarp();
- [-1,1].forEach(s=>texMesh(E('a-plane',{position:`${cx} ${(T.e+T.r)/2} ${cz+s*hw/2}`,rotation:`${-90+s*-ang*0+ (s<0?ang:-ang)} 0 0`,width:T.x1-T.x0+.4,height:sl+.2,material:'side:double;roughness:1'}),tarp()));
+ [-1,1].forEach(s=>texMesh(E('a-plane',{position:`${cx+.1} ${(T.e+T.r)/2} ${cz+s*hw/2}`,rotation:`${-90+s*-ang*0+ (s<0?ang:-ang)} 0 0`,width:T.x1-T.x0+.2,height:sl+.2,material:'side:double;roughness:1'}),tarp()));
  texMesh(E('a-plane',{position:`${cx} ${T.e/2+.4} ${T.z1}`,rotation:'0 180 0',width:T.x1-T.x0,height:T.e-.8,material:'side:double;roughness:1;opacity:.92;transparent:true'}),tarp());
- [[T.x0,T.z1],[T.x1,T.z1],[cx,T.z1]].forEach(([x,z])=>{E('a-cylinder',{position:`${x} ${T.e/2} ${z}`,radius:.04,height:T.e,'segments-radial':6,color:'#777'});OBSTACLES.push({x,z,r:.12});});
+ [[T.x0,T.z1],[T.x1,T.z1],[midPost,T.z1]].forEach(([x,z])=>{E('a-cylinder',{position:`${x} ${T.e/2} ${z}`,radius:.04,height:T.e,'segments-radial':6,color:'#777'});OBSTACLES.push({x,z,r:.12});});
  // 앞 처마 차양 + 천막에 칠한 글씨
  /* 앞 처마 차양·'포장마차' 글씨·앞 기둥 제거 (사용자 요청) */
  // 백열전구 줄 (비닐 전선)
@@ -791,7 +794,7 @@ function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg
   E('a-sphere',{position:`${x} ${y} ${z}`,radius:.09,'segments-width':8,'segments-height':6,material:'color:#ffe4a0;emissive:#ffb040;emissiveIntensity:1'});E('a-cylinder',{position:`${x} ${y+.12} ${z}`,radius:.005,height:.2,color:'#222'});bi++;}});
  E('a-entity',{position:`${cx} ${T.e-.2} ${cz}`,light:`type:point;color:#ffa040;intensity:${IS_MOBILE?1.5:2};distance:14;decay:1.2`});
  // 메뉴판 (손글씨)
- const menu=E('a-entity',{position:`-6.3 1.75 ${T.z1-.06}`,rotation:'0 180 0'});
+ const menu=E('a-entity',{position:`${(T.x0+midPost)/2} 1.75 ${T.z1-.06}`,rotation:'0 180 0'});
  E('a-plane',{width:2.6,height:1.5,material:'color:#efe2bf;roughness:1'},menu);
  E('a-entity',{position:'-.65 .52 .01',ktext:hand('안 주',{c:'#b01010',s:70,w:.7})},menu);
  ['닭발','꼼장어','생선구이','어묵탕'].forEach((v,i)=>E('a-entity',{position:`-.65 ${.2-i*.28} .01`,ktext:hand(v,{c:'#222',s:64,w:.5+v.length*.13})},menu));
@@ -923,7 +926,7 @@ window.WAITERS=[];
  E('a-box',{position:'-13.25 .9 13.2',width:.7,height:1.2,depth:1.4,material:'color:#5ac8ff;opacity:.45;transparent:true;metalness:.2;roughness:.05;emissive:#1060a0;emissiveIntensity:.4'});OBSTACLES.push({x0:-13.6,x1:-12.9,z0:12.5,z1:13.9});
  window.AQFISH=[];for(let k=0;k<5;k++){const f=E('a-entity',{position:`-13.25 ${.6+k*.13} 13.2`});E('a-sphere',{radius:.07,scale:'1.8 .7 .5',color:['#e86a40','#c0c8d0','#ff9a50','#8090a0','#d84a30'][k]},f);E('a-cone',{position:'-.14 0 0',rotation:'0 0 90','radius-bottom':.05,height:.08,scale:'1 1 .3',color:'#777'},f);window.AQFISH.push(f);}
  AFRAME.registerComponent('aq-swim',{tick(t){(window.AQFISH||[]).forEach((f,k)=>{const a=t/1000*(.6+k*.15)+k;f.object3D.position.z=13.2+Math.sin(a)*.5;f.object3D.rotation.y=Math.cos(a)>0?-Math.PI/2:Math.PI/2;});}});document.querySelector('a-scene').setAttribute('aq-swim','');
- const car=(x,z,ry,col,truck)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`}),L=truck?4.2:4.1,W=1.6;
+ const car=(x,z,ry,col,truck)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`}),L=truck?4.2:arcadeSedan.length,W=1.6;
   E('a-box',{position:'0 .55 0',width:W,height:.55,depth:L,material:`color:${col};metalness:.4;roughness:.45`},g);
   if(truck===true){E('a-box',{position:`0 1.15 ${L/2-.75}`,width:W,height:.75,depth:1.3,material:`color:${col};metalness:.4;roughness:.45`},g);
    E('a-box',{position:`0 1.2 ${L/2-.09}`,width:W*.86,height:.45,depth:.02,material:'color:#9ac;metalness:.9;roughness:.1'},g);
@@ -944,7 +947,7 @@ window.WAITERS=[];
   [-1,1].forEach(s=>{E('a-box',{position:`${s*.55} .6 ${L/2+.01}`,width:.32,height:.18,depth:.02,material:'color:#fff;emissive:#ffeebb;emissiveIntensity:.8'},g);
    E('a-box',{position:`${s*.6} .6 ${-L/2-.01}`,width:.25,height:.14,depth:.02,material:'color:#c00;emissive:#ff0000;emissiveIntensity:.6'},g);
    [-1,1].forEach(t=>E('a-cylinder',{position:`${s*W/2} .3 ${t*L*.32}`,radius:.3,height:.2,rotation:'0 0 90',color:'#111'},g));});
-  E('a-box',{position:`0 .35 ${L/2+.05}`,width:W+.05,height:.12,depth:.1,material:'color:#ccc;metalness:.9'},g);E('a-box',{position:`0 .35 ${-L/2-.05}`,width:W+.05,height:.12,depth:.1,material:'color:#ccc;metalness:.9'},g);
+  E('a-box',{position:`0 .35 ${L/2+.05}`,width:W+.05,height:.12,depth:.1,material:'color:#ccc;metalness:.9'},g);E('a-box',{position:`0 .35 ${-L/2-arcadeSedan.bumper/2}`,width:W+.05,height:.12,depth:arcadeSedan.bumper,material:'color:#ccc;metalness:.9'},g);
   E('a-box',{position:`0 .5 ${L/2+.07}`,width:.5,height:.12,depth:.01,color:'#e8e0a0'},g);
   const c=Math.cos(ry*Math.PI/180),sn=Math.sin(ry*Math.PI/180),hx=Math.abs(c)*W/2+Math.abs(sn)*L/2,hz=Math.abs(sn)*W/2+Math.abs(c)*L/2;OBSTACLES.push({x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz});};
  car(1.6,24.1,90,'#2f5fa8',true);car(6.6,24.1,90,'#f08a24','taxi'); /* 트럭과 자리 바꿈, 뒤 차는 택시 */
@@ -953,7 +956,7 @@ window.WAITERS=[];
    SEATS.push({id,table:'TAXI',x,z,y:.22,yaw:Math.PI/2,el:seatEl,stand:[x,TZ-1.6]});});
   E('a-entity',{position:`${TX-.6} 2.35 ${TZ-.9}`,billboard:'',ktext:'value:🚕 택시 타기;color:#fff;glow:#ffb020;size:34;width:.9'});
   (async()=>{/* 기사: 왼쪽 앞자리 + 핸들 */E('a-torus',{position:`${TX+.72} .98 ${TZ-.38}`,rotation:'0 90 -25',radius:.17,'radius-tubular':.022,color:'#222'});E('a-cylinder',{position:`${TX+.8} .9 ${TZ-.38}`,rotation:'0 0 65',radius:.025,height:.25,color:'#333'});const holder=E('a-entity',{position:`${TX+.35} .22 ${TZ-.38}`});const h=await makeHuman(holder,{...LOOKS.resolve({gender:'m',style:'suit',top:'#3a5a8a',bottom:'#2a2a2a',hair:'m2'}),gender:'m',style:'suit',skin:'#e8b890'});HUMANS.add(h);holder.object3D.rotation.y=Math.PI/2;h.play('Sitting_Idle_Loop');
-   E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();}car(-4.6,24.1,90,'#8a1e1e');
+   E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();}car(arcadeSedan.x,24.1,90,'#8a1e1e');
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------
 (async function imo(){const C=window.COOK;const holder=E('a-entity',{position:`${C.x+.4} 0 ${C.z-1.05}`});
