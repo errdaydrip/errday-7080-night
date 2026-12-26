@@ -218,3 +218,16 @@
  #arcadeOverlay:is(.gem-game,.snake-game) .arcade-cover{gap:4px;padding:4px}
  #arcadeOverlay:is(.gem-game,.snake-game) .arcade-cover p{line-height:1.25;font-size:11px}
 }
+#arcadeOverlay.orbit-game{background:radial-gradient(ellipse at top,#16325a,#040716 75%)}
+#arcadeOverlay.orbit-game .arcade-shell{background:#0a1228;border-color:#527398;width:min(100%,max(390px,61dvh))}
+#arcadeOverlay.orbit-game #arcadeCanvas{width:min(100cqw,60cqh);height:min(100cqh,166.667cqw);aspect-ratio:3/5}
+#arcadeOverlay.orbit-game .arcade-cover{background:linear-gradient(#08132b22,#030920ee 31%,#030920f2 67%,#06113244)}
+#arcadeOverlay.orbit-game .arcade-cover h3{letter-spacing:.14em;color:#fff3cf;text-shadow:0 3px #965323,0 0 26px #ff973b}
+#arcadeOverlay.orbit-game .arcade-start,#arcadeOverlay.orbit-game button[data-input=down]{background:linear-gradient(115deg,#ffed99,#ff994c);color:#2d1630;box-shadow:0 3px #af582b}
+#arcadeOverlay.orbit-game button[data-input=left]{background:#123457;border-color:#45e3ff}
+#arcadeOverlay.orbit-game button[data-input=right]{background:#521d42;border-color:#ff6899;color:#ffe4f2}
+@media(orientation:landscape) and (max-height:550px){
+ #arcadeOverlay.orbit-game .arcade-shell{width:min(100%,calc(60dvh + 280px))}
+ #arcadeOverlay.orbit-game .arcade-cover{gap:4px;padding:6px}
+ #arcadeOverlay.orbit-game .arcade-cover p{font-size:11px;line-height:1.3}
+}
