@@ -151,7 +151,13 @@
    art.src='hamsu.webp';
   }
   else{c.strokeStyle=g.colour;c.lineWidth=8;c.beginPath();c.arc(128,126,48,0,Math.PI*2);c.stroke();c.fillStyle='#fff';c.font='bold 46px sans-serif';c.fillText(kind==='racer'?'GO':kind==='pump'?'5 STEP':'★',128,144);}
-  c.fillStyle='#fff';c.font='bold 16px sans-serif';c.fillText('PRESS PLAY',128,236);
+  if(g.maintenance){ // 점검중 게임: 화면에 '점검중' 크게 표시
+   c.fillStyle='rgba(6,8,20,.72)';c.fillRect(10,46,236,196);
+   c.save();c.translate(128,140);c.rotate(-.12);c.fillStyle='#ffd23d';c.fillRect(-104,-40,208,80);c.strokeStyle='#1a1200';c.lineWidth=5;c.strokeRect(-104,-40,208,80);
+   for(let x=-104;x<104;x+=26){c.fillStyle='#1a1200';c.beginPath();c.moveTo(x,-40);c.lineTo(x+13,-40);c.lineTo(x+1,-28);c.lineTo(x-12,-28);c.closePath();c.fill();c.beginPath();c.moveTo(x,28);c.lineTo(x+13,28);c.lineTo(x+1,40);c.lineTo(x-12,40);c.closePath();c.fill();}
+   c.fillStyle='#1a1200';c.font='900 52px "Malgun Gothic",sans-serif';c.fillText('점검중',0,18);c.restore();
+   c.fillStyle='#ffd23d';c.font='bold 18px sans-serif';c.fillText('점검중 · 이용 불가',128,236);
+  }else c.fillStyle='#fff';c.font='bold 16px sans-serif';c.fillText('PRESS PLAY',128,236);
  },1,1);}
  const screenGeo=new THREE.PlaneGeometry(.98,.98);
  for(const m of A.machines){
@@ -177,7 +183,7 @@
   for(const dz of [-.68,.68])box(m.x+facing*.66,1.6,m.z+dz,.04,1.6,.04,'#ab8756',true);
   const panel=E('a-entity',{position:`${m.x+facing*.6} 1.72 ${m.z}`,rotation:`0 ${m.yaw*180/Math.PI} 0`},root);
   panel.setObject3D('mesh',new THREE.Mesh(screenGeo,new THREE.MeshBasicMaterial({map:screenTexture(m.game)})));
-  text(g.name,m.x+facing*.67,2.36,m.z,1.25,'#b99560',m.yaw*180/Math.PI);
+  text(g.maintenance?'점검중':g.name,m.x+facing*.67,2.36,m.z,1.25,g.maintenance?'#ffd23d':'#b99560',m.yaw*180/Math.PI);
  }
  // 오락기 줄 뒤쪽(벽 쪽)을 벽처럼 막아 화면 전환 때 오락기 뒷면이 보이지 않게
  for(const side of [-1,1]){

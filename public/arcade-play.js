@@ -317,6 +317,7 @@
  }
  function close(){if(!window.ARCADE_PLAYING)return;pinTouches.clear();overlay.classList.remove('canvas-touching');swipeStart=null;pointerId=null;pointerBounds=null;if(machine?.game==='hockey')socket.emit('hockeyCancelInvite');if(hockeyMatch)socket.emit('hockeyLeave',{id:hockeyMatch.id});save();hockeyMatch=null;hockeyJoining=false;window.ARCADE_HOCKEY_MATCH=null;openVersion++;startPending=false;cancelAnimationFrame(frame);frame=0;running=false;paused=false;input={};state=null;window.ARCADE_ACTIVE_STATE=null;window.ARCADE_PLAYING=false;overlay.classList.add('hidden');document.body.classList.remove('arcade-playing');scene.play();scene.renderer.setAnimationLoop(scene.render);window.ARCADE_DUCK=1;applyVolume();resetRollerMovement();if(focusBefore?.isConnected)focusBefore.focus();refreshAct(true);}
  function openGame(m,invited=false){
+  if(m&&A.GAMES[m.game]?.maintenance){if(typeof sys==='function')sys('🔧 '+A.GAMES[m.game].name+'은 현재 점검중입니다');return false;}
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
   if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';gemButton.style.display=m.game==='gems'?'':'none';
   if(m.game==='gems'){
