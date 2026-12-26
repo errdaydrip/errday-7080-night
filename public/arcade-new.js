@@ -945,8 +945,33 @@
   return false;
  }
  function gardenWake(f){f.asleep=false;f.quiet=0;}
+ // When a new layer settles, let gravity redistribute its weight through
+ // touching fruit once. Leave separate piles and settled contacts asleep.
+ function gardenLoad(pile){
+  const touching=(a,b)=>a!==b&&(a.x-b.x)**2+(a.y-b.y)**2<=(a.r+b.r+.5)**2;
+  const active=new Set();
+  const floor=pile.filter(f=>f.y+f.r>=gardenFloor-.25);
+  const loadDepth=4*Math.max(0,...floor.map(f=>f.r));
+  const leftOpen=floor.every(f=>f.x-f.r>24+fruitSize[0]);
+  const rightOpen=floor.every(f=>f.x+f.r<456-fruitSize[0]);
+  for(const a of pile){
+   if(!a.asleep||a.loadChecked)continue;
+   a.loadChecked=true;
+   // Limit the release to loads near the base. Reopening tall, packed
+   // columns can shake loose fruit wedged far below the new contact.
+   if(gardenFloor-a.y>loadDepth)continue;
+   if(a.y+a.r>=gardenFloor-.25||!(a.x>240?leftOpen:rightOpen))continue;
+   if(pile.some(b=>b.y>a.y+.15*(a.r+b.r)&&b.y+b.r<gardenFloor-.25&&touching(a,b)))active.add(a);
+  }
+  // Set iteration also visits newly added neighbours down to the floor.
+  for(const a of active){
+   for(const b of pile)if(b.y>=a.y-a.r&&!active.has(b)&&touching(a,b))active.add(b);
+   if(a.asleep)gardenWake(a);
+  }
+ }
  function gardenStep(s,h){
   const pile=s.pile;
+  if(pile.some(f=>f.asleep&&!f.loadChecked))gardenLoad(pile);
   for(const f of pile){
    f.age+=h;
    if(f.asleep){

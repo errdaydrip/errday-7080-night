@@ -89,3 +89,17 @@ for(const fps of [30,60,120])for(const dir of [-1,1])for(const kind of [3,4,5,6,
  const x=base.x;advance(trial,120);assert.equal(base.x,x);
 }
 console.log('PASS smallest fruit nudge, heavy fruit stability and re-settling');
+// Drop the last orange onto a loaded flank. Mirror the same board to check
+// that gravity spreads the base toward either open wall, then stops.
+for(const dir of [-1,1]){
+ const s=fresh(),mirror=x=>240+dir*(240-x);
+ s.pile=[[5,96,627],[2,171,652],[0,238,663],[6,302,615],[4,414,637],
+  [3,205,601],[0,239,565],[4,382,545],[1,435,578],[1,435,512]]
+  .map(([k,x,y])=>({...fruit(k,mirror(x),y),asleep:true,loadChecked:true,spin:0}));
+ const apple=s.pile[0],peach=s.pile[3];
+ s.held=2;N.gardenAim(s,mirror(401));N.action(s,'fire');advance(s,240);
+ assert(dir*(apple.x-mirror(96))>10&&dir*(peach.x-mirror(302))>10);
+ const positions=s.pile.map(f=>[f.x,f.y,f.angle]);advance(s,120);
+ assert.deepEqual(s.pile.map(f=>[f.x,f.y,f.angle]),positions);
+}
+console.log('PASS mirrored stack pressure and stable base');
