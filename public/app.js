@@ -360,7 +360,7 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
   const chatOn=hud.classList.contains('showChat')&&!hud.classList.contains('hidden');
   const was=document.body.classList.contains('chatStage');
   let on=false;
-  if(chatOn&&mobileQ.matches){
+  if(chatOn&&mobileQ.matches&&!document.body.classList.contains('photoMode')){
    if(was&&stageW&&(window.innerWidth||0)===stageW)on=true; /* 이미 16:9 고정 중이고 폭이 그대로면(자판만 열고 닫는 중) 유지 */
    else on=innerHeight>=innerWidth && !matchMedia('(orientation:landscape) and (max-height:500px)').matches;
   }
@@ -894,7 +894,7 @@ socket.on('chatCleared',()=>{$('msgs').innerHTML='';sys('🧹 채팅 기록이 �
 
 /* 🚕 택시 '집으로 돌아가기' = 게임 종료 (서버에서 바로 퇴장 처리, 유령 안 남음) */
 function goHome(){if(confirm('집으로 돌아갈까요? (게임에서 나가요)'))exitNight();}
-function exitNight(){if(window.BYE)return;window.BYE=true;
+function exitNight(){if(window.BYE)return;window.setPhotoMode?.(false);window.BYE=true;
  /* 다음 접속 땐 처음부터 (이름·캐릭터 창). 외형(profile)은 창에 미리 채워지도록 유지 */
  try{['lastState','joinedAt'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(e){}
  try{audio.pause();yt&&yt.pauseVideo&&yt.pauseVideo();}catch(e){}
@@ -1292,15 +1292,40 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
  if(isMark()&&!open()){try{history.replaceState(null,'',location.href);}catch(e){}}
  sync();
 })();
-// Keep a single set of admin controls and move it between responsive toolbars.
+// A single photo toggle and admin tools move between the responsive toolbars.
 (function adminToolPlacement(){
  const desktop=matchMedia('(min-width:701px) and (pointer:fine)');
- const topbar=$('topbar'),hud=$('hud'),anchor=$('ytToggle');
+ const topbar=$('topbar'),hud=$('hud'),anchor=$('ytToggle'),chatButton=$('chatToggle'),photo=$('photoModeBtn'),body=document.body;
  const tools=[$('arcadeScoreReset'),$('motionRec')];
  function place(){
-  if(desktop.matches){for(const button of tools)topbar.appendChild(button);}
-  else{for(const button of [...tools].reverse())hud.insertBefore(button,anchor);}
+  const active=body.classList.contains('photoMode');
+  if(desktop.matches){
+   if(!active)topbar.appendChild(photo);
+   for(const button of tools)topbar.appendChild(button);
+  }else{
+   if(!active)hud.insertBefore(photo,chatButton.nextElementSibling);
+   for(const button of [...tools].reverse())hud.insertBefore(button,anchor);
+  }
  }
+ function setPhotoMode(active){
+  active=!!active;
+  if(active===body.classList.contains('photoMode'))return;
+  if(active&&(!joined||hud.classList.contains('hidden')||window.ARCADE_PLAYING||rollerSelectOpen))return;
+  if(active){
+   document.activeElement?.blur?.();
+   // The same toggle stays outside the hidden HUD. Stop held touch movement.
+   body.appendChild(photo);
+   joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
+   window.RUN_HOLD=false;$('runBtn').classList.remove('on');
+  }
+  body.classList.toggle('photoMode',active);
+  hud.inert=active;
+  hud.classList.toggle('photoHidden',active);
+  photo.setAttribute('aria-pressed',String(active));
+  if(!active)place();
+ }
+ window.setPhotoMode=setPhotoMode;
+ photo.onclick=()=>setPhotoMode(!body.classList.contains('photoMode'));
  desktop.addEventListener?desktop.addEventListener('change',place):desktop.addListener(place);
  place();
 })();

@@ -24,7 +24,7 @@
 
 <script src="gl-guard.js?v=20261214f"></script><script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-<link rel="stylesheet" href="style.css?v=20261227bottom"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
+<link rel="stylesheet" href="style.css?v=20261227photo"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap">
 </head><body>
 <noscript><section><h1>얼데이 나이트 · ERRDAY 7080 클럽 · ERRDAY NIGHTCLUB</h1><p>얼데이 나이트는 브라우저에서 바로 입장하는 메타버스 나이트이자 온라인 나이트입니다. 7080 메타버스 클럽과 80년대 포차거리에서 음악, 당구, 다트, 채팅을 함께 즐길 수 있어요.</p></section></noscript>
 <a-scene renderer="antialias:true;colorManagement:true;maxCanvasWidth:2560;maxCanvasHeight:2560" fog="type:exponential;color:#12020c;density:0.03" vr-mode-ui="enabled:false" loading-screen="enabled:false" device-orientation-permission-ui="enabled:false">
@@ -63,7 +63,7 @@
 <div id="actBar" class="hidden"></div><div id="orderMenu" class="hidden"><div class="ohead">🛎 야장 주문 <button id="orderClose" type="button">✕</button></div><div class="otabs"><button class="otab" data-tab="anju" type="button">🍢 안주</button><button class="otab" data-tab="drink" type="button">🍶 주류</button></div><div class="olist"></div></div>
  <div id="topbar"><span id="where">🌐 로비</span><button id="setBtn">⚙</button><button id="adminBtn">🔑</button>
   <button id="fsBtn" title="전체화면">⛶</button><button id="muteBtn" title="내 소리 켜기/끄기">🔊</button><input id="vol" type="range" min="0" max="100" value="80" title="볼륨"></div>
- <button id="chatToggle" class="fab">💬</button><button id="adminMobBtn" class="fab hidden" type="button" title="관리자 설정">⚙️</button>
+ <button id="chatToggle" class="fab">💬</button><button id="photoModeBtn" class="fab" type="button" title="사진 모드" aria-label="사진 모드" aria-pressed="false">📷</button><button id="adminMobBtn" class="fab hidden" type="button" title="관리자 설정">⚙️</button>
  <button id="motionRec" class="fab hidden" type="button" aria-pressed="false" aria-label="동작 녹화" disabled><span aria-hidden="true"></span><small id="motionLabel">녹화</small></button>
  <button id="arcadeScoreReset" class="fab hidden" type="button" aria-label="스코어보드 점수 초기화"><span aria-hidden="true">🧹</span><small>점수<br>리셋</small></button>
  <button id="ytToggle" type="button" title="유튜브 화면 보기" aria-label="유튜브 화면 보기" aria-pressed="false"><svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4" fill="#FF0000"/><polygon points="9,4 9,13 17,8.5" fill="#fff"/></svg></button>
@@ -85,6 +85,6 @@
 </div>
 <audio id="audio" preload="auto"></audio>
 <div id="ytWrap"><div id="yt"></div></div>
-<link rel="stylesheet" href="arcade.css?v=20261226garden"><script src="arcade.js?v=20261226pinball"></script><script src="air-hockey.js?v=20261214c"></script><script src="air-hockey-view.js?v=20261214c"></script><script src="table-tennis.js?v=20261214c"></script><script src="table-tennis-view.js?v=20261214c"></script><script src="arcade-new.js?v=20261226load"></script><script src="arcade-core.js?v=20261224j"></script><script src="looks.js?v=20261214c"></script><script src="theater.js?v=20261214c"></script><script src="pool.js?v=20261214c"></script><script src="roller.js?v=20261216train3"></script><script src="dart-rules.js?v=20261227sky"></script><script src="dart-face.js?v=20261227duel"></script><script src="night-street.js?v=20261227wheel"></script><script src="world.js?v=20261227sky"></script><script src="roller-world.js?v=20261214c"></script><script src="arcade-world.js?v=20261226pinball"></script><link rel="stylesheet" href="darts.css?v=20261227duel"><script src="darts.js?v=20261227lock"></script><script src="app.js?v=20261227bottom"></script><script src="roller-social-ui.js?v=20261216train3"></script><script src="arcade-play.js?v=20261226pinball"></script>
+<link rel="stylesheet" href="arcade.css?v=20261226garden"><script src="arcade.js?v=20261226pinball"></script><script src="air-hockey.js?v=20261214c"></script><script src="air-hockey-view.js?v=20261214c"></script><script src="table-tennis.js?v=20261214c"></script><script src="table-tennis-view.js?v=20261214c"></script><script src="arcade-new.js?v=20261226load"></script><script src="arcade-core.js?v=20261224j"></script><script src="looks.js?v=20261214c"></script><script src="theater.js?v=20261214c"></script><script src="pool.js?v=20261214c"></script><script src="roller.js?v=20261216train3"></script><script src="dart-rules.js?v=20261227sky"></script><script src="dart-face.js?v=20261227duel"></script><script src="night-street.js?v=20261227wheel"></script><script src="world.js?v=20261227sky"></script><script src="roller-world.js?v=20261214c"></script><script src="arcade-world.js?v=20261226pinball"></script><link rel="stylesheet" href="darts.css?v=20261227duel"><script src="darts.js?v=20261227lock"></script><script src="app.js?v=20261227photo"></script><script src="roller-social-ui.js?v=20261216train3"></script><script src="arcade-play.js?v=20261226pinball"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>

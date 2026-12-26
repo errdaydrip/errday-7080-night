@@ -537,3 +537,31 @@ body.chatStage #arcadeScoreReset,body.typing #arcadeScoreReset,body.adminOpen #h
   bottom:calc(var(--move-bottom,8px) + var(--move-size,56px) + 6px)!important
  }
 }
+
+
+/* Photo mode: keep the world, name tags and projected theater screen visible. */
+#photoModeBtn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:40px;padding:0;border-radius:8px;font-size:21px;background:#5a0030;border:1px solid #d4a017;color:white;touch-action:manipulation}
+@media (max-width:700px),(pointer:coarse){
+ #hud #photoModeBtn{
+  display:flex;position:fixed;left:calc(60px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:46px;height:46px;border-radius:50%;z-index:9
+ }
+ #hud.showChat #photoModeBtn,body.typing #hud #photoModeBtn,body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #hud #photoModeBtn{display:none!important}
+ #hud #adminMobBtn:not(.hidden){left:calc(112px + env(safe-area-inset-left,0px))}
+ #hud:not(.showChat) :is(#motionRec,#arcadeScoreReset):not(.hidden){left:calc(164px + env(safe-area-inset-left,0px))}
+}
+@media (max-width:355px){
+ #hud:not(.showChat) :is(#motionRec,#arcadeScoreReset):not(.hidden){bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+}
+/* Keep the active camera button accessible without drawing any other interface.
+   Opacity keeps the existing media player playing and preserves open panel state. */
+body.photoMode > :not(a-scene,#photoModeBtn,#labelLayer,#ytWrap.theater){
+ opacity:0!important;pointer-events:none!important
+}
+body.photoMode > :not(a-scene,#photoModeBtn,#labelLayer,#ytWrap.theater) *{pointer-events:none!important}
+body.photoMode > #photoModeBtn{
+ position:fixed;left:calc(8px + env(safe-area-inset-left,0px));top:calc(8px + env(safe-area-inset-top,0px));right:auto;bottom:auto;
+ display:flex!important;width:42px;height:40px;margin:0;z-index:1000;pointer-events:auto!important
+}
+@media (max-width:700px),(pointer:coarse){
+ body.photoMode > #photoModeBtn{top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:46px;height:46px;border-radius:50%}
+}
