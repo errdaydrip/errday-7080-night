@@ -31,3 +31,18 @@ for(let i=1;i<=8;i++){
  assert(s.over&&s.danger>=2&&s.score>0);
 }
 console.log('PASS garden',drops,'turns, 8 rounds, harvest, chain, overflow');
+// Rolling resistance should be independent of display rate, with a natural stop.
+for(const fps of [30,60,120]){
+ const roll=fresh(),f=fruit(3,150,N.gardenFloor-N.fruitSize[3]);
+ f.vx=120;roll.pile=[f];
+ let angle=0;
+ for(let i=0;i<fps*4;i++){
+  N.update(roll,1/fps);angle=Math.max(angle,Math.abs(f.angle));
+ }
+ assert(f.x>195&&f.x<215&&angle>1&&Math.abs(f.vx)<.1);
+ const stack=fresh(),top=fruit(2,220,89);
+ stack.pile=[fruit(6,220,N.gardenFloor-N.fruitSize[6]),top];
+ for(let i=0;i<fps*4;i++)N.update(stack,1/fps);
+ assert(top.y>N.gardenFloor-top.r-1&&Math.abs(top.x-220)>70);
+}
+console.log('PASS rolling, settling and centered impacts at 30/60/120 fps');

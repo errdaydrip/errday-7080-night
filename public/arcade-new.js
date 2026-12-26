@@ -895,7 +895,7 @@
   Object.assign(s,{pile:[],held:0,next:gardenPick(s),aim:240,wait:0,combo:0,watermelons:0,danger:0,largest:0});
  }
  function gardenFruit(kind,x,y){
-  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,contact:false};
+  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,spin:0,prevX:x,grounded:false,supported:false,contact:false};
  }
  function gardenDrop(s){
   if(s.over||s.wait>0)return;
@@ -916,14 +916,15 @@
   if(k===9)s.watermelons++;
   if(k===fruitSize.length){s.score+=2000;pop(s,.5,.36,'수박 수확 +2000','#146244');return;}
   const f=gardenFruit(k,x,y);f.contact=true;
-  f.vx=(a.vx+b.vx)*.35;f.vy=-55;s.pile.push(f);
+  f.vx=(a.vx+b.vx)*.46;f.vy=-70;s.pile.push(f);
  }
  function gardenStep(s,h){
   const pile=s.pile;
   for(const f of pile){
+   f.prevX=f.x;f.grounded=false;f.supported=false;
    f.age+=h;f.vy+=1450*h;
    f.x+=f.vx*h;f.y+=f.vy*h;
-   f.angle=clamp(f.angle+f.vx*h/f.r*.35,-.55,.55)*Math.exp(-1.2*h);
+
   }
   for(let pass=0;pass<6;pass++){
    const count=pile.length;
@@ -937,30 +938,51 @@
      const d=Math.hypot(dx,dy),nx=d?dx/d:1,ny=d?dy/d:0;
      const wa=b.r*b.r/(a.r*a.r+b.r*b.r),wb=1-wa;
      a.contact=b.contact=true;
+     if(ny>.15)a.supported=true;
+     if(ny<-.15)b.supported=true;
      const push=(r-d)*.92;
      a.x-=nx*push*wa;a.y-=ny*push*wa;b.x+=nx*push*wb;b.y+=ny*push*wb;
      const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
      if(v<0){
-      const kick=-v*(v<-120?1.16:1);
+      // Break the perfectly vertical balance only on a fresh, centered impact.
+      if(Math.abs(nx)<.025&&v<-180){
+       const roll=(dx===0?(a.kind>b.kind?1:-1):Math.sign(dx))*Math.min(35,-v*.055);
+       a.vx-=roll*wa;b.vx+=roll*wb;
+      }
+      const kick=-v*(v<-120?1.2:1);
       a.vx-=nx*kick*wa;a.vy-=ny*kick*wa;b.vx+=nx*kick*wb;b.vy+=ny*kick*wb;
      }
     }
    }
    for(const a of pile){
     if(a.x<24+a.r||a.x>456-a.r){
-     a.x=clamp(a.x,24+a.r,456-a.r);a.vx*=-.25;
+     if((a.x<24+a.r&&a.vx<0)||(a.x>456-a.r&&a.vx>0))a.vx*=-.32;
+     a.x=clamp(a.x,24+a.r,456-a.r);
     }
     if(a.y>gardenFloor-a.r){
      a.contact=true;a.y=gardenFloor-a.r;
      if(a.vy>0)a.vy=a.vy>90?-a.vy*.14:0;
-     a.vx*=.95;
+     a.grounded=true;
     }
    }
   }
   s.pile=pile.filter(f=>!f.gone);
   let overLine=false;
   for(const a of s.pile){
-   if(a.contact)a.vx*=Math.exp(-2.4*h);
+   // Apply rolling resistance once per physical step, outside the contact solver.
+   const grounded=a.grounded||a.supported;
+   const drag=a.grounded?1.45:a.supported ? .65 : .10;
+   const braking=a.grounded?32:a.supported?9:0;
+   a.vx=Math.sign(a.vx)*Math.max(0,Math.abs(a.vx)*Math.exp(-drag*h)-braking*h);
+   const travel=a.x-(a.prevX??a.x);
+   const target=clamp(travel/(h*a.r),-10,10);
+   const spin=a.spin||0;
+   a.spin=grounded?spin+(target-spin)*(1-Math.exp(-24*h)):spin*Math.exp(-.8*h);
+   a.angle+=a.spin*h;
+   if(grounded&&Math.abs(a.vx)<4&&Math.abs(a.spin)<.35){
+    const offset=Math.atan2(Math.sin(a.angle),Math.cos(a.angle));
+    a.angle-=offset*(1-Math.exp(-3*h));
+   }
    if(a.contact&&a.age>.32&&a.y-a.r<gardenLine)overLine=true;
   }
   s.danger=overLine?s.danger+h:0;
