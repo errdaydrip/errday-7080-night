@@ -39,10 +39,22 @@ for(const fps of [30,60,120]){
  for(let i=0;i<fps*4;i++){
   N.update(roll,1/fps);angle=Math.max(angle,Math.abs(f.angle));
  }
- assert(f.x>195&&f.x<215&&angle>1&&Math.abs(f.vx)<.1);
+ assert(f.x>168&&f.x<176&&angle>.45&&Math.abs(f.vx)<.1);
+ let previous=Infinity;
+ for(let k=0;k<N.fruitSize.length;k++){
+  const trial=fresh(),ball=fruit(k,150,N.gardenFloor-N.fruitSize[k]);
+  ball.vx=120;trial.pile=[ball];
+  for(let i=0;i<fps*2;i++)N.update(trial,1/fps);
+  assert(ball.x<previous&&ball.x>150&&Math.abs(ball.vx)<.1);
+  previous=ball.x;
+ }
  const stack=fresh(),top=fruit(2,220,89);
  stack.pile=[fruit(6,220,N.gardenFloor-N.fruitSize[6]),top];
  for(let i=0;i<fps*4;i++)N.update(stack,1/fps);
  assert(top.y>N.gardenFloor-top.r-1&&Math.abs(top.x-220)>70);
 }
 console.log('PASS rolling, settling and centered impacts at 30/60/120 fps');
+
+const impact=fresh(),light=fruit(0,110,350),heavy=fruit(9,239,350);
+light.vx=150;impact.pile=[light,heavy];N.update(impact,1/120);
+assert(light.vx<0&&heavy.vx>0&&heavy.vx<1);

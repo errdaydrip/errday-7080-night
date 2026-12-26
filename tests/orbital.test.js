@@ -17,11 +17,15 @@ Object.assign(b,{x:56,y:436});N.update(s,.01);assert(b.warp);assert.equal(s.ener
 for(let i=0;i<52;i++)N.update(s,1/60);
 assert(b.x>385&&!b.warp&&b.gateLock>0);
 Object.assign(b,{x:424,y:436,gateLock:0});N.update(s,.01);
-assert.equal(s.balls.length,1);assert.equal(s.energy,4);
-for(let i=0;i<2;i++){Object.assign(b,{x:56,y:436,warp:0,gateLock:0});N.update(s,.01);}
+assert.equal(s.balls.length,1);assert.equal(s.energy,2); // rapid re-entry scores only
+for(let i=2;i<N.ORBIT_GOAL;i+=2){assert.equal(s.balls.length,1);s.clock+=1.51;Object.assign(b,{x:56,y:436,warp:0,gateLock:0});N.update(s,.01);}
 assert.equal(s.balls.length,3);assert.equal(s.wave,2);assert(s.score>=5000);
 s.guard=0;
-for(const ball of s.balls){ball.y=945;ball.warp=0;}
+for(const ball of s.balls.slice(1)){ball.y=945;ball.warp=0;}
+N.update(s,.02);assert.equal(s.balls.length,1);assert(s.chargeAt-s.clock>24);
+Object.assign(b,{x:56,y:436,warp:0,gateLock:0});N.update(s,.01);assert.equal(s.energy,0);
+s.clock+=25.1;Object.assign(b,{x:56,y:436,warp:0,gateLock:0});N.update(s,.01);assert.equal(s.energy,2);
+b.y=945;b.warp=0;
 N.update(s,.02);assert(s.over);
 let multiballs=0;
 for(let k=0;k<100;k++){
@@ -30,4 +34,4 @@ for(let k=0;k<100;k++){
  assert(game.over&&game.t>=5&&Number.isSafeInteger(game.score));
  if(game.wave>1)multiballs++;
 }
-assert(multiballs>0);console.log('PASS 100 orbital launches, warp, multiball, launch shield, gravity, drain');
+assert(multiballs<5);console.log('PASS 100 orbital launches, warp, multiball, launch shield, gravity, drain');

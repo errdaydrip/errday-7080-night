@@ -218,7 +218,7 @@
   if(state?.kind==='orbit'){
    if(title===gameMeta.name){
     title='ORBITAL';button='출격하기';
-    desc='범퍼 1칸 · 워프 2칸\n8칸을 채우면 공 3개로 득점 3배\n'+(IS_MOBILE?'양쪽 터치로 플리퍼 조작\n가운데 버튼으로 발사 · 위기엔 중력 반전':'← → 플리퍼 · Space 발사 / 중력 반전');
+    desc='범퍼 +1 · 워프 +2 · 충전 간격 1.5초\n'+C.NEW.ORBIT_GOAL+'칸을 채우면 공 3개로 득점 3배\n'+(IS_MOBILE?'양쪽 터치로 플리퍼 조작\n가운데 버튼으로 발사 · 위기엔 중력 반전':'← → 플리퍼 · Space 발사 / 중력 반전');
    }else if(title==='GAME OVER'){title=totalScore().toLocaleString('ko-KR')+'점';desc='워프 '+state.warps+'회  ·  멀티볼 '+(state.wave-1)+'회';}
    else if(title==='PAUSED'){title='일시정지';desc='중력 반전은 9초마다 다시 쓸 수 있어요';}
   }
@@ -846,7 +846,7 @@
    const s=state,btn=$('arcadeControls').querySelector('[data-input=down]');
    const label=s.ready?'발사':s.rescue>0?Math.ceil(s.rescue)+'초':'반전';
    if(btn&&btn.textContent!==label)btn.textContent=label;
-   return s.over?'종료':s.balls.length>1?'×3':s.energy+'/8';
+   return s.over?'종료':s.balls.length>1?'×3':!s.energy&&s.chargeAt>s.clock?'대기 '+Math.ceil(s.chargeAt-s.clock)+'초':s.energy+'/'+C.NEW.ORBIT_GOAL;
   }
   let orbitPlate;
   function drawOrbit(){
@@ -946,7 +946,8 @@
      ctx.save();ctx.translate(x,y);ctx.rotate(-.32);ctx.scale(1,.27);
      ring(0,0,54,'#ff9848',8,0,Math.PI);
      ring(0,0,58,'#fff3ad',3,0,Math.PI);ctx.restore();
-     for(let j=0;j<8;j++)ring(x,y,47,multi||j<s.energy?gold:'#937255',5,j*tau/8+.04,(j+1)*tau/8-.04);
+     const arc=tau/N.ORBIT_GOAL;
+     for(let j=0;j<N.ORBIT_GOAL;j++)ring(x,y,47,multi||j<s.energy?gold:'#937255',5,j*arc+.025,(j+1)*arc-.025);
     }else{
      ball(x,y,r*.56,'#0a1234');text(i<2?'250':'400',x,y+4,i<2?12:10,c);
     }
