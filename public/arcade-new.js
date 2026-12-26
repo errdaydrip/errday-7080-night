@@ -1,6 +1,6 @@
 // Five new arcade games (pac maze, bubble shooter, pinball, snake, fruit slice). Pure simulation, shared by browser and tests.
 (function(root){
- const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems'];
+ const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems','orbit','garden'];
  const isNew=kind=>KINDS.includes(kind);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
@@ -749,17 +749,353 @@
   s.phase='idle';s.idle=0;
  }
 
+ // Orbital: pixel world (480 x 920), substepped moving-capsule collisions.
+ const ORBIT_GOAL=20;
+ const ORails=[[26,747,108,824],[26,747,26,185],[26,185,55,86],[55,86,125,32],[125,32,240,17],
+  [91,664,147,738,1],[147,738,91,707,1],[91,707,91,664,1],[26,324,59,354],[26,548,61,516]];
+ const mirrorRail=([x,y,u,v,k])=>[480-x,y,480-u,v,k];
+ const OWalls=ORails.concat(ORails.map(mirrorRail));
+ const OPads=[[112,201,27],[368,201,27],[240,329,38]];
+ const orbitBall=(x,y,vx,vy)=>({x,y,vx,vy,trail:[],warp:0,cool:0});
+ function initOrbit(s){
+  Object.assign(s,{ready:true,balls:[orbitBall(240,780,0,0)],flips:[0,0],energy:0,chargeAt:0,wave:1,
+   rescue:0,guard:0,warps:0,clock:0,streak:0,lastHit:-10,flash:[],notice:'',noticeT:0});
+ }
+ function orbitTargets(t){
+  const a=Math.sin(t*1.85)*48;
+  return [...OPads,[157+a,535,19],[323-a,535,19]];
+ }
+ function orbitFlipper(side,f){
+  const x=side?372:108,d=side?-1:1,a=.4-f*.94;
+  return [x,824,x+d*114*Math.cos(a),824+114*Math.sin(a)];
+ }
+ function orbitPath(side,t){
+  const a=t*Math.PI;
+  return [240+(side?1:-1)*(184*Math.cos(a)+29*Math.sin(2*a)),436-361*Math.sin(a)];
+ }
+ function orbitMessage(s,msg,cue){
+  s.notice=msg;s.noticeT=1.05;s.cue=cue;
+ }
+ function orbitPress(s){
+  if(s.ready){
+   s.ready=false;s.guard=5;Object.assign(s.balls[0],{vx:105+(s.random()-.5)*110,vy:-1250});
+   orbitMessage(s,'발사  ·  5초 보호','launch');
+  }else if(s.rescue<=0&&s.balls.some(b=>!b.warp)){
+   for(const b of s.balls)if(!b.warp){b.vy=-Math.max(810,Math.abs(b.vy));b.vx+=(240-b.x)*.65;}
+   s.rescue=9;orbitMessage(s,'중력 반전','power');
+  }
+ }
+ function orbitScore(s,b,base,charge,cue){
+  const multi=s.balls.length>1;
+  s.streak=s.clock-s.lastHit<1.65?Math.min(5,s.streak+1):1;s.lastHit=s.clock;
+  const points=base*s.streak*(multi?3:1);
+  s.score+=points;s.cue=cue;
+  pop(s,b.x/480,b.y/920,'+'+points,multi?'#ffcd63':'#b0fbff');
+  burst(s,b.x/480,b.y/920,multi?'#ffbc56':'#63f6fc',10,.38);
+  // Rapid rebounds still score but cannot fill the meter in a single burst.
+  if(multi||!charge||s.clock<s.chargeAt)return;
+  s.chargeAt=s.clock+1.5;
+  s.energy+=charge;
+  if(s.energy>=ORBIT_GOAL){
+   s.energy=0;s.wave++;s.score+=5000;s.rescue=0;
+   s.balls.push(orbitBall(170,120,-270,90),orbitBall(310,120,270,90));
+   orbitMessage(s,'MULTIBALL   +5,000','multi');
+  }
+ }
+ function orbitRail(b,rail,side=-1,swing=0){
+  const [x,y,u,v,k]=rail,dx=u-x,dy=v-y;
+  const f=clamp(((b.x-x)*dx+(b.y-y)*dy)/(dx*dx+dy*dy),0,1);
+  const ax=b.x-x-f*dx,ay=b.y-y-f*dy,r=side<0?16:22-3*f;
+  if(ax*ax+ay*ay>=r*r)return false;
+  const dist=Math.hypot(ax,ay)||.001,nx=ax/dist,ny=ay/dist;
+  b.x+=nx*(r-dist+.02);b.y+=ny*(r-dist+.02);
+  const vn=b.vx*nx+b.vy*ny;
+  if(vn>=0&&!(swing>0&&ny<0))return false;
+  const kick=swing>0&&ny<-.12?Math.min(1120,(590+600*f)*swing):0;
+  const impulse=Math.max(-(k?1.05:1.82)*vn,(k?430:kick)-vn);
+  b.vx+=nx*impulse;b.vy+=ny*impulse;
+  if(kick){b.vy=Math.min(-635,b.vy);b.vx+=(side?-1:1)*(1-f)*150;}
+  return k&&vn<-80;
+ }
+ function orbitStep(s,h,input){
+  s.clock+=h;
+  const swings=[0,0];
+  for(let i=0;i<2;i++){
+   const was=s.flips[i];s.flips[i]=clamp(was+h*(input[i?'right':'left']?14:-9),0,1);
+   swings[i]=clamp((s.flips[i]-was)/(h*14),0,1);
+  }
+  if(s.ready)return;
+  s.guard=Math.max(0,s.guard-h);s.rescue=Math.max(0,s.rescue-h);
+  const targets=orbitTargets(s.clock);
+  for(const b of s.balls.slice()){
+   b.cool-=h;
+   if(b.warp){
+    b.warp=Math.max(0,b.warp-h);
+    [b.x,b.y]=orbitPath(b.side,1-b.warp/.85);
+    if(!b.warp){b.vx=(b.side?1:-1)*(360+s.random()*160);b.vy=100+s.random()*120;b.gateLock=2.5;b.cool=.12;}
+    continue;
+   }
+   b.vy+=1150*h;b.x+=b.vx*h;b.y+=b.vy*h;
+   if(b.gateLock>0)b.gateLock-=h;
+   if(!(b.gateLock>0)&&Math.hypot(Math.abs(b.x-240)-184,b.y-436)<29){
+    b.side=b.x>240;b.warp=.85;s.warps++;
+    orbitScore(s,b,750,2,'power');continue;
+   }
+   for(const rail of OWalls)if(orbitRail(b,rail)&&b.cool<=0){
+    orbitScore(s,b,75,0,'stick');b.cool=.08;
+   }
+   for(let i=0;i<2;i++)orbitRail(b,orbitFlipper(i,s.flips[i]),i,swings[i]);
+   targets.forEach(([x,y,r],i)=>{
+    const dx=b.x-x,dy=b.y-y,dist=Math.hypot(dx,dy)||.01;
+    if(dist>=r+11)return;
+    const nx=dx/dist,ny=dy/dist,dot=b.vx*nx+b.vy*ny;
+    b.x=x+nx*(r+11.1);b.y=y+ny*(r+11.1);
+    if(dot>=0)return;
+    const kick=Math.max(485,-dot*.88);
+    b.vx+=(kick-dot)*nx+(s.random()-.5)*64;b.vy+=(kick-dot)*ny;
+    if((s.flash[i]||0)<=s.clock){
+     s.flash[i]=s.clock+.13;orbitScore(s,b,i===2?550:i>2?400:250,1,'bump');
+    }
+   });
+   // Free a ball resting in a rail pocket, but allow a held flipper to cradle it.
+   if(b.y<760){
+    if(!b.anchor||Math.hypot(b.x-b.anchor.x,b.y-b.anchor.y)>12)b.anchor={x:b.x,y:b.y,t:s.clock};
+    if(s.clock-b.anchor.t>.85){
+     b.vx=b.x>240?-370:370;b.vy=-510;b.anchor=null;b.gateLock=0;
+    }
+   }else b.anchor=null;
+   const speed=Math.hypot(b.vx,b.vy);
+   if(speed>1320){b.vx*=1320/speed;b.vy*=1320/speed;}
+   if(b.y>900&&s.guard>0&&s.balls.length===1){
+    b.y=890;b.vy=-990;b.vx=(240-b.x)*2+(s.random()>.5?270:-270);orbitMessage(s,'BALL SAVE','bonus');
+   }
+   if(b.y>935){
+    s.balls.splice(s.balls.indexOf(b),1);
+    if(s.balls.length===1)s.chargeAt=s.clock+25;
+    if(!s.balls.length){s.over=true;s.cue='drain';return;}
+   }
+  }
+ }
+ function updateOrbit(s,dt,input){
+  s.noticeT=Math.max(0,s.noticeT-dt);
+  if(input.down&&!s.downHeld&&!s.pressed)orbitPress(s);
+  s.pressed=false;s.downHeld=!!input.down;
+  for(let i=0;i<2;i++)if(input[i?'right':'left']&&!s.flips[i])s.cue='stick';
+  for(const b of s.balls){
+   b.trail.push([b.x,b.y]);if(b.trail.length>10)b.trail.shift();
+  }
+  const n=Math.ceil(dt*240);
+  for(let i=0;i<n&&!s.over;i++)orbitStep(s,dt/n,input);
+ }
+
+ // Watermelon Garden. Resolve equal circles once per pair, then settle the pile.
+ const fruitSize=[16,21,27,34,42,52,64,78,95,114];
+ // Effective mass follows volume. Rolling drag and restitution are tuned
+ // separately so all sizes still fall with the same gravitational acceleration.
+ const fruitPhysics=fruitSize.map(r=>{
+  const size=(r-fruitSize[0])/(fruitSize[fruitSize.length-1]-fruitSize[0]);
+  return {mass:(r/16)**3,size,grip:1+size*1.2,maxRoll:255-143*size};
+ });
+ const gardenLine=151,gardenFloor=679;
+ const gardenPick=s=>Math.floor(s.random()*4);
+ function gardenAim(s,x){
+  const r=fruitSize[s.held];s.aim=clamp(x,24+r,456-r);
+ }
+ function initGarden(s){
+  Object.assign(s,{pile:[],held:0,next:gardenPick(s),aim:240,wait:0,combo:0,watermelons:0,danger:0,largest:0});
+ }
+ function gardenFruit(kind,x,y){
+  return {kind,x,y,r:fruitSize[kind],vx:0,vy:0,age:0,angle:0,spin:0,quiet:0,asleep:false,restX:x,restY:y,grounded:false,supported:false,contact:false};
+ }
+ function gardenDrop(s){
+  if(s.over||s.wait>0)return;
+  const f=gardenFruit(s.held,s.aim,89);
+  if(s.pile.some(p=>(p.x-f.x)**2+(p.y-f.y)**2<(p.r+f.r-1)**2))return;
+  s.pile.push(f);s.held=s.next;s.next=gardenPick(s);gardenAim(s,s.aim);
+  s.wait=.38;s.combo=0;s.cue='drop';
+ }
+ function gardenMerge(s,a,b){
+  const k=a.kind+1,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  a.gone=b.gone=true;s.combo++;
+  const score=5*k*(k+1)*Math.min(5,s.combo);
+  s.score+=score;
+  s.cue=k>=9?'multi':s.combo>1?'bonus':'pop';
+  pop(s,x/480,y/760,(s.combo>1?s.combo+'연쇄  ':'')+'+'+score,'#763448');
+  burst(s,x/480,y/760,k>=9?'#2fedab':'#ffb644',12,.32);
+  s.largest=Math.max(s.largest,Math.min(k,9));
+  if(k===9)s.watermelons++;
+  if(k===fruitSize.length){s.score+=2000;pop(s,.5,.36,'수박 수확 +2000','#146244');return;}
+  const f=gardenFruit(k,x,y);f.contact=true;
+  const weight=fruitPhysics[k];
+  f.vx=(a.vx+b.vx)*.38/weight.grip;f.vy=-50/weight.grip;s.pile.push(f);
+ }
+ // A resting fruit must still have a floor or two opposing supports.
+ // Recheck the geometry so a merge underneath releases the fruit immediately.
+ function gardenBraced(a,pile){
+  if(a.y+a.r>=gardenFloor-.25)return true;
+  let left=a.x-a.r<=24.2,right=a.x+a.r>=455.8;
+  for(const b of pile){
+   if(b===a||b.gone||b.y<a.y-.25)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,r=b.r+a.r+.35;
+   if(dx*dx+dy*dy>r*r)continue;
+   if(dx<0)left=true;
+   if(dx>0)right=true;
+   if(left&&right)return true;
+  }
+  return false;
+ }
+ function gardenWake(f){f.asleep=false;f.quiet=0;}
+ // When a new layer settles, let gravity redistribute its weight through
+ // touching fruit once. Leave separate piles and settled contacts asleep.
+ function gardenLoad(pile){
+  const touching=(a,b)=>a!==b&&(a.x-b.x)**2+(a.y-b.y)**2<=(a.r+b.r+.5)**2;
+  const active=new Set();
+  const floor=pile.filter(f=>f.y+f.r>=gardenFloor-.25);
+  const loadDepth=4*Math.max(0,...floor.map(f=>f.r));
+  const leftOpen=floor.every(f=>f.x-f.r>24+fruitSize[0]);
+  const rightOpen=floor.every(f=>f.x+f.r<456-fruitSize[0]);
+  for(const a of pile){
+   if(!a.asleep||a.loadChecked)continue;
+   a.loadChecked=true;
+   // Limit the release to loads near the base. Reopening tall, packed
+   // columns can shake loose fruit wedged far below the new contact.
+   if(gardenFloor-a.y>loadDepth)continue;
+   if(a.y+a.r>=gardenFloor-.25||!(a.x>240?leftOpen:rightOpen))continue;
+   if(pile.some(b=>b.y>a.y+.15*(a.r+b.r)&&b.y+b.r<gardenFloor-.25&&touching(a,b)))active.add(a);
+  }
+  // Set iteration also visits newly added neighbours down to the floor.
+  for(const a of active){
+   for(const b of pile)if(b.y>=a.y-a.r&&!active.has(b)&&touching(a,b))active.add(b);
+   if(a.asleep)gardenWake(a);
+  }
+ }
+ function gardenStep(s,h){
+  const pile=s.pile;
+  if(pile.some(f=>f.asleep&&!f.loadChecked))gardenLoad(pile);
+  for(const f of pile){
+   f.age+=h;
+   if(f.asleep){
+    if(gardenBraced(f,pile))continue;
+    gardenWake(f);
+   }
+   f.grounded=false;f.supported=false;
+   f.vy+=1450*h;f.x+=f.vx*h;f.y+=f.vy*h;
+  }
+  for(let pass=0;pass<6;pass++){
+   const count=pile.length;
+   for(let i=0;i<count;i++){
+    const a=pile[i];if(a.gone)continue;
+    for(let j=i+1;j<count;j++){
+     const b=pile[j];if(b.gone)continue;
+     const dx=b.x-a.x,dy=b.y-a.y,r=a.r+b.r;
+     if(Math.abs(dx)>r||Math.abs(dy)>r||dx*dx+dy*dy>r*r)continue;
+     if(a.kind===b.kind){gardenMerge(s,a,b);break;}
+     if(a.asleep&&b.asleep)continue;
+     const d=Math.hypot(dx,dy),nx=d?dx/d:1,ny=d?dy/d:0;
+     const pa=fruitPhysics[a.kind],pb=fruitPhysics[b.kind];
+     const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+     let wa=pb.mass/(pa.mass+pb.mass),wb=1-wa;
+     // Only a meaningful sideways impulse or expansion should shake the base.
+     const impact=Math.max(0,-v)*Math.abs(nx);
+     // A small striker can dislodge a medium fruit without softening
+     // the whole stack. Ignore resting pressure and glancing contacts.
+     const large=a.kind>b.kind?a:b,small=large===a?b:a;
+     const nudge=large.asleep&&!small.contact&&large.kind>=3&&large.kind<=5&&small.kind<=2&&-v>85&&impact>30
+      ? Math.min(68-large.kind*5,impact*.26):0;
+     if(nudge)gardenWake(large);
+     if(a.asleep&&(impact*wa>50||(b.age<.1&&r-d>2.5)))gardenWake(a);
+     if(b.asleep&&(impact*wb>50||(a.age<.1&&r-d>2.5)))gardenWake(b);
+     if(a.asleep){wa=0;wb=1;}
+     if(b.asleep){wa=1;wb=0;}
+     a.contact=b.contact=true;
+     if(ny>.15)a.supported=true;
+     if(ny<-.15)b.supported=true;
+     const push=Math.max(0,r-d-.025)*.92;
+     a.x-=nx*push*wa;a.y-=ny*push*wa;b.x+=nx*push*wb;b.y+=ny*push*wb;
+     if(v<0){
+      // Break the perfectly vertical balance only on a fresh, centered impact.
+      if(Math.abs(nx)<.025&&v<-180){
+       const roll=(dx===0?(a.kind>b.kind?1:-1):Math.sign(dx))*Math.min(12,-v*.022);
+       a.vx-=roll*wa;b.vx+=roll*wb;
+      }
+      const kick=-v*(v<-120?1.12-.07*Math.max(pa.size,pb.size):1);
+      a.vx-=nx*kick*wa;a.vy-=ny*kick*wa;b.vx+=nx*kick*wb;b.vy+=ny*kick*wb;
+      if(nudge){
+       const share=large===a?wa:wb;
+       const extra=Math.max(0,nudge-Math.abs(nx)*kick*share);
+       large.vx+=Math.sign(large.x-small.x)*extra;
+      }
+     }
+    }
+   }
+   for(const a of pile){
+    if(a.asleep)continue;
+    if(a.x<24+a.r||a.x>456-a.r){
+     if((a.x<24+a.r&&a.vx<0)||(a.x>456-a.r&&a.vx>0))a.vx*=-.18/fruitPhysics[a.kind].grip;
+     a.x=clamp(a.x,24+a.r,456-a.r);
+    }
+    if(a.y>gardenFloor-a.r){
+     a.contact=true;a.y=gardenFloor-a.r;
+     if(a.vy>0)a.vy=a.vy>90?-a.vy*.09/fruitPhysics[a.kind].grip:0;
+     a.grounded=true;
+    }
+   }
+  }
+  s.pile=pile.filter(f=>!f.gone);
+  let overLine=false;
+  for(const a of s.pile){
+   if(a.contact&&a.age>.32&&a.y-a.r<gardenLine)overLine=true;
+   if(a.asleep)continue;
+   // Apply rolling resistance once per physical step, outside the contact solver.
+   const grounded=a.grounded||a.supported;
+   const {grip,maxRoll}=fruitPhysics[a.kind];
+   const drag=(a.grounded?2.25:a.supported?1.23:.18)*grip;
+   const braking=(a.grounded?46:a.supported?8:0)*grip;
+   const speed=Math.min(maxRoll,Math.abs(a.vx));
+   a.vx=Math.sign(a.vx)*Math.max(0,speed*Math.exp(-drag*h)-braking*h);
+   // Ignore residual contact forces in a tightly packed pocket.
+   const still=a.quiet>.15;
+   const limit=Math.min(8,maxRoll/a.r);
+   const target=still?0:clamp(a.vx/a.r,-limit,limit);
+   const spin=a.spin||0;
+   a.spin=grounded?spin+(target-spin)*(1-Math.exp(-20*h/grip)):spin*Math.exp(-2*h*grip);
+   a.angle+=a.spin*h;
+   if(grounded&&!still&&Math.abs(a.vx)<4&&Math.abs(a.spin)<.35){
+    const offset=Math.atan2(Math.sin(a.angle),Math.cos(a.angle));
+    a.angle-=offset*(1-Math.exp(-3*h));
+   }
+   // Measure net drift across a time window, not the instantaneous
+   // solver velocity, which may oscillate under a heavy load.
+   if(!grounded||!a.quiet||Math.hypot(a.x-a.restX,a.y-a.restY)>.65){
+    a.restX=a.x;a.restY=a.y;a.quiet=0;
+   }
+   if(grounded)a.quiet+=h;
+   if(a.quiet>=.25&&gardenBraced(a,s.pile)){
+    a.asleep=true;a.vx=0;a.vy=0;a.spin=0;
+   }
+  }
+  s.danger=overLine?s.danger+h:0;
+  if(s.danger>=2)s.over=true;
+ }
+ function updateGarden(s,dt,input){
+  s.wait=Math.max(0,s.wait-dt);
+  const dir=(input.right?1:0)-(input.left?1:0);
+  if(dir)gardenAim(s,s.aim+320*dir*dt);
+  const n=Math.ceil(dt*120);
+  for(let i=0;i<n&&!s.over;i++)gardenStep(s,dt/n);
+ }
+
  function init(s){s.parts=[];s.pops=[];s.cue='';
-  if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
+  if(s.kind==='garden')initGarden(s);else if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
  function action(s,key){if(s.over)return;
-  if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
+  if(s.kind==='garden'&&key==='fire')gardenDrop(s);else if(s.kind==='orbit'&&key==='down'){orbitPress(s);s.pressed=true;}else if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
   else if(s.kind==='jump'&&(key==='jump'||key==='up'||key==='fire'))jumpDo(s);
  }
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
-  if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
+  if(s.kind==='garden')updateGarden(s,dt,input);else if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
   fx(s,dt);}
- const api={SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={ORBIT_GOAL,gardenAim,gardenLine,gardenFloor,fruitSize,OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);

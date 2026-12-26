@@ -183,7 +183,7 @@
   socket.timeout(5000).emit('arcadeFinish',{token,score:totalScore()},(error,result)=>{
    if(error||!result?.ok){sys(result?.error||'순위 저장 연결을 확인해 주세요');return;}
    if(window.ARCADE_PLAYING&&sessionToken===token&&state?.over&&result.rank>0&&result.rank<=3&&!['pingpong','hockey'].includes(state.kind)){
-    if(['snake','pinball','gems'].includes(state.kind)){$('arcadeCoverText').textContent+='  ·  현재 '+result.rank+'위';return;}
+    if(['snake','pinball','gems','orbit','garden'].includes(state.kind)){$('arcadeCoverText').textContent+='  ·  현재 '+result.rank+'위';return;}
     $('arcadeCoverText').textContent='점수 '+totalScore()+' · 현재 '+result.rank+'위'+(nextStage()?' · 다음 Lv.'+(stageLevel+1):'');
    }
   });
@@ -206,6 +206,21 @@
     title=(state.reason?state.reason+'  ':'')+totalScore().toLocaleString('ko-KR')+'점';
     desc=state.reason+'\n길이 '+state.me.mass+'  ·  '+state.kills+' KO  ·  종료 시 '+state.rank+'위';
    }else if(title==='PAUSED'){title='일시정지';desc='남은 시간 '+gemTime(state)+' · 부딪히면 바로 끝나요';}
+  }
+  if(state?.kind==='garden'){
+   if(title===gameMeta.name){
+    title='수박 정원';button='시작하기';
+    desc='같은 과일을 합쳐 수박을 키우세요\n수박 두 개를 합치면 수확 보너스 2,000점\n점선 위로 2초 동안 쌓이면 종료\n'+(IS_MOBILE?'드래그한 뒤 손을 떼면 떨어져요':'드래그 후 놓기 · 방향키와 Space');
+   }else if(title==='GAME OVER'){
+    title=totalScore().toLocaleString('ko-KR')+'점';desc='만든 수박 '+state.watermelons+'개';
+   }else if(title==='PAUSED'){title='일시정지';desc='만든 수박 '+state.watermelons+'개';}
+  }
+  if(state?.kind==='orbit'){
+   if(title===gameMeta.name){
+    title='ORBITAL';button='출격하기';
+    desc='범퍼 +1 · 워프 +2 · 충전 간격 1.5초\n'+C.NEW.ORBIT_GOAL+'칸을 채우면 공 3개로 득점 3배\n'+(IS_MOBILE?'양쪽 터치로 플리퍼 조작\n가운데 버튼으로 발사 · 위기엔 중력 반전':'← → 플리퍼 · Space 발사 / 중력 반전');
+   }else if(title==='GAME OVER'){title=totalScore().toLocaleString('ko-KR')+'점';desc='워프 '+state.warps+'회  ·  멀티볼 '+(state.wave-1)+'회';}
+   else if(title==='PAUSED'){title='일시정지';desc='중력 반전은 9초마다 다시 쓸 수 있어요';}
   }
   if(state?.kind==='pinball'){
    if(title===gameMeta.name){
@@ -258,7 +273,7 @@
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:state.kind==='racer'?[['left','←'],['boost','↑ 부스터'],['right','→']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
   const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
-  padSideUI(el);if(['fruit','gems'].includes(state.kind)){return;}if(state.kind==='jump')bs=[['jump','⬆ 점프']];else if(C.NEW.isNew(state.kind)){bs=state.kind==='snake'?[['boost','⚡  부스터']]:state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:state.kind==='pinball'?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
+  padSideUI(el);if(['fruit','gems','garden'].includes(state.kind)){return;}if(state.kind==='jump')bs=[['jump','⬆ 점프']];else if(C.NEW.isNew(state.kind)){bs=state.kind==='snake'?[['boost','⚡  부스터']]:state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:['pinball','orbit'].includes(state.kind)?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
   const cross=['pacman','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
   const mk=(key,label)=>{const b=document.createElement('button');b.type='button';b.dataset.input=key;b.textContent=label;b.setAttribute('aria-label',key==='boost'?'부스터':label==='←'?'왼쪽':label==='→'?'오른쪽':label==='↓'?'아래':label==='↑'?'위':label);b.onpointerdown=e=>{e.preventDefault();if(pointerId!==null&&state.kind!=='snake')return;b.setPointerCapture(e.pointerId);delete input.pointerX;delete input.pointerY;delete input.aimX;delete input.aimY;if(state.kind==='pacman')for(const d of ['left','right','up','down'])input[d]=false;press(key)};const release=()=>{input[key]=false;};b.onpointerup=release;b.onpointercancel=release;b.onlostpointercapture=release;return b;};
@@ -279,9 +294,9 @@
  const PAD_MODES=['left','right','center'],PAD_NAMES={left:'왼쪽',right:'오른쪽',center:'중앙'};
  function padSide(){try{const v=localStorage.getItem('errdayArcadePadSide');return PAD_MODES.includes(v)?v:'right';}catch(e){return 'right';}}
  function padSideUI(el){
-  const pin=state.kind==='pinball',on=PAD_SIDE_GAMES.includes(state.kind)&&!pin,side=pin?'center':padSide(); // 핀볼은 방향키 위치 선택 없이 항상 중앙
+  const pin=['orbit','pinball'].includes(state.kind),on=PAD_SIDE_GAMES.includes(state.kind)&&!pin,side=pin?'center':padSide(); // 핀볼은 방향키 위치 선택 없이 항상 중앙
   el.classList.toggle('pad-side-left',on&&side==='left');el.classList.toggle('pad-side-right',on&&side==='right');el.classList.toggle('pad-side-center',on&&side==='center');
-  el.classList.toggle('pad-pin',state.kind==='pinball');el.classList.toggle('pin-spread',state.kind==='pinball'&&(!on||side==='center'));
+  el.classList.toggle('pad-pin',pin);el.classList.toggle('pin-spread',pin&&(!on||side==='center'));
   document.getElementById('arcadePadSide')?.remove();
   let btn=document.getElementById('arcadePadSideBtn');
   if(!btn){btn=document.createElement('button');btn.type='button';btn.id='arcadePadSideBtn';btn.className='arcade-close arcade-pad-btn';
@@ -319,23 +334,24 @@
  function openGame(m,invited=false){
   if(m&&A.GAMES[m.game]?.maintenance){if(typeof sys==='function')sys('🔧 '+A.GAMES[m.game].name+'은 현재 점검중입니다');return false;}
   if(!joined||!m||!invited&&(!A.inside(rig.object3D.position.x,rig.object3D.position.z)||Math.hypot(rig.object3D.position.x-m.spot.x,rig.object3D.position.z-m.spot.z)>2.1))return false;
-  if(m.game==='jump'&&!runner.src)runner.src='hamsu-frames.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=m.game==='pinball';gemButton.style.display=m.game==='gems'?'':'none';
+  if(m.game==='jump'&&!runner.src)runner.src='hamsu-run8.webp';if(window.ARCADE_PLAYING)close();hockeyMode='practice';hockeyMatch=null;netFrom=null;netTo=null;openVersion++;sessionToken=null;startPending=false;$('arcadeStart').disabled=false;gameMeta=A.GAMES[m.game];machine=m;{const pin=['orbit','pinball'].includes(m.game);overlay.classList.toggle('orbit-game',m.game==='orbit');gemButton.style.display=m.game==='gems'?'':'none';
   if(m.game==='gems'){
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
-  overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
+  overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.machines.find(q=>q.id===id));
  window.closeArcadeGame=close;$('arcadePause').onclick=togglePause;$('arcadeClose').onclick=close;$('arcadeStart').onclick=start;
 
- function keyFor(e){if(state.kind==='gems')return {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Space:'fire',Enter:'fire'}[e.code];if(state.kind==='pump')return {KeyZ:'lane0',KeyQ:'lane1',KeyS:'lane2',KeyE:'lane3',KeyC:'lane4',Numpad1:'lane0',Numpad7:'lane1',Numpad5:'lane2',Numpad9:'lane3',Numpad3:'lane4'}[e.code];if(C.isRhythm(state.kind))return {ArrowLeft:'lane0',ArrowDown:'lane1',ArrowUp:'lane2',ArrowRight:'lane3',KeyD:'lane0',KeyF:'lane1',KeyJ:'lane2',KeyK:'lane3'}[e.code];if(state.kind==='mole'&&/^Digit[1-9]$/.test(e.code))return'tap'+(+e.code.slice(5)-1);if(state.kind==='snake'&&e.code==='Space')return 'boost';if(['pacman','snake'].includes(state.kind))return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down'}[e.code];if(state.kind==='pinball')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',Space:'down'}[e.code];if(state.kind==='bubble')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'fire',ArrowUp:'fire'}[e.code];if(state.kind==='fruit')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down'}[e.code];if(state.kind==='racer')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'boost',KeyW:'boost'}[e.code];if(state.kind==='jump')return{Space:'jump',ArrowUp:'jump',KeyW:'jump',Enter:'jump'}[e.code];return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',ArrowUp:['hockey','pingpong'].includes(state.kind)?'up':'rotate',KeyW:['hockey','pingpong'].includes(state.kind)?'up':'rotate',Space:'fire'}[e.code];}
+ function keyFor(e){if(state.kind==='garden')return {ArrowLeft:'left',ArrowRight:'right',KeyA:'left',KeyD:'right',Space:'fire',Enter:'fire'}[e.code];if(state.kind==='gems')return {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Space:'fire',Enter:'fire'}[e.code];if(state.kind==='pump')return {KeyZ:'lane0',KeyQ:'lane1',KeyS:'lane2',KeyE:'lane3',KeyC:'lane4',Numpad1:'lane0',Numpad7:'lane1',Numpad5:'lane2',Numpad9:'lane3',Numpad3:'lane4'}[e.code];if(C.isRhythm(state.kind))return {ArrowLeft:'lane0',ArrowDown:'lane1',ArrowUp:'lane2',ArrowRight:'lane3',KeyD:'lane0',KeyF:'lane1',KeyJ:'lane2',KeyK:'lane3'}[e.code];if(state.kind==='mole'&&/^Digit[1-9]$/.test(e.code))return'tap'+(+e.code.slice(5)-1);if(state.kind==='snake'&&e.code==='Space')return 'boost';if(['pacman','snake'].includes(state.kind))return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down'}[e.code];if(['orbit','pinball'].includes(state.kind))return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',Space:'down'}[e.code];if(state.kind==='bubble')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'fire',ArrowUp:'fire'}[e.code];if(state.kind==='fruit')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down'}[e.code];if(state.kind==='racer')return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'boost',KeyW:'boost'}[e.code];if(state.kind==='jump')return{Space:'jump',ArrowUp:'jump',KeyW:'jump',Enter:'jump'}[e.code];return{ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',ArrowUp:['hockey','pingpong'].includes(state.kind)?'up':'rotate',KeyW:['hockey','pingpong'].includes(state.kind)?'up':'rotate',Space:'fire'}[e.code];}
  window.addEventListener('keydown',e=>{if(!window.ARCADE_PLAYING)return;if(e.code==='Tab'||(document.activeElement?.tagName==='BUTTON'&&['Enter','Space'].includes(e.code)))return;e.preventDefault();e.stopImmediatePropagation();if(e.code==='Escape'){close();return;}if(e.code==='KeyP'){if(!e.repeat)togglePause();return;}if(e.code==='Enter'&&!running){start();return;}const key=keyFor(e);if(key&&!e.repeat){if(state.kind==='snake'&&key!=='boost')delete input.heading;delete input.pointerX;delete input.pointerY;delete input.aimX;delete input.aimY;press(key)}},true);
  window.addEventListener('keyup',e=>{if(!window.ARCADE_PLAYING)return;if(e.code==='Tab'||(document.activeElement?.tagName==='BUTTON'&&['Enter','Space'].includes(e.code)))return;e.preventDefault();e.stopImmediatePropagation();const key=keyFor(e);if(key)input[key]=false;},true);
  window.addEventListener('blur',()=>{if(window.ARCADE_PLAYING&&running&&!paused)togglePause()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&window.ARCADE_PLAYING&&running&&!paused)togglePause()});
  let pointerId=null,pointerBounds=null,pointerPad=false;
  let swipeStart=null,fruitCursor={x:.5,y:.55};
   function newPointer(e,x,y){const k=state.kind;
+   if(k==='garden'){C.NEW.gardenAim(state,x*W);return;}
    if(k==='fruit'){if(e.type==='pointerdown')state.trail=[];(input.swipes=input.swipes||[]).push([x,y*1.25>0?y:y]);return;}
    if(k==='bubble'){input.aimX=x;input.aimY=y;return;}
    
@@ -386,12 +402,14 @@
   if(!running||paused||state.over||e.target.closest('button')||(!tableGame()&&e.target!==canvas))return;
   e.preventDefault();
   if(state.kind==='gems'&&audio?.state!=='running')unlockAudio();
-  if(state.kind==='pinball'){
+  if(['orbit','pinball'].includes(state.kind)){
    const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-   const key=x>.78&&y>.82&&!state.balls[0].live?'down':x<.5?'left':'right';
+   const launch=state.kind==='orbit'?state.ready:x>.78&&y>.82&&!state.balls[0].live;
+   const key=launch?'down':x<.5?'left':'right';
+   if(state.kind==='orbit'&&launch)C.action(state,'down');
    pinTouches.set(e.pointerId,key);overlay.setPointerCapture(e.pointerId);input[key]=true;return;
   }
-  if(pointerId!==null&&['snake','gems'].includes(state.kind))return;
+  if(pointerId!==null&&['snake','gems','garden'].includes(state.kind))return;
   const pad=e.target.closest('.arcade-touch-pad');
   pointerPad=Boolean(pad);
   pointerBounds=(pad||(tableGame()&&e.target!==canvas?overlay:canvas)).getBoundingClientRect();
@@ -405,7 +423,11 @@
    if(![...pinTouches.values()].includes(key))input[key]=false;
    return;
   }
-  if(e.pointerId!==pointerId)return;if(state?.kind==='gems'&&swipeStart?.deselect)state.selected=-1;pointerId=null;pointerBounds=null;pointerPad=false;input.fire=false;overlay.classList.remove('canvas-touching');if(state&&state.kind==='bubble'&&e.type==='pointerup'&&running&&!paused&&!state.over)C.action(state,'fire');if(state&&state.kind==='pinball'){input.left=false;input.right=false;input.down=false;}if(state&&state.kind==='fruit')swipeStart=null;swipeStart=null;delete input.aimX;delete input.aimY;});
+  if(e.pointerId!==pointerId)return;
+  if(state?.kind==='garden'&&e.type==='pointerup'&&running&&!paused&&!state.over){
+   pointer(e);C.action(state,'fire');
+  }
+  if(state?.kind==='gems'&&swipeStart?.deselect)state.selected=-1;pointerId=null;pointerBounds=null;pointerPad=false;input.fire=false;overlay.classList.remove('canvas-touching');if(state&&state.kind==='bubble'&&e.type==='pointerup'&&running&&!paused&&!state.over)C.action(state,'fire');if(state&&state.kind==='pinball'){input.left=false;input.right=false;input.down=false;}if(state&&state.kind==='fruit')swipeStart=null;swipeStart=null;delete input.aimX;delete input.aimY;});
  // 터보 레이서: 엔진(자동차) 소리 + 좌우로 움직일 때 소리 — 소리가 작다는 요청으로 크게
  let racerEng=null,racerPrevX=null,racerMoveSnd=0,racerPrevHit=0;
  function racerAudioTick(){
@@ -426,7 +448,7 @@
   if(running&&!paused&&!state.over&&!hockeyMatch){repeat-=dt;if(state.kind==='blocks'&&repeat<=0){for(const k of ['left','right','down'])if(input[k])C.action(state,k);repeat=input.down?.06:.13;}if(state.kind==='fruit'){const dx=(input.right?1:0)-(input.left?1:0),dy=(input.down?1:0)-(input.up?1:0);if(dx||dy){fruitCursor.x=Math.max(.03,Math.min(.97,fruitCursor.x+dx*dt*.9));fruitCursor.y=Math.max(.03,Math.min(.97,fruitCursor.y+dy*dt*.9));(input.swipes=input.swipes||[]).push([fruitCursor.x,fruitCursor.y]);}state.cursor=fruitCursor;}
    C.update(state,dt,input);if(state.kind==='gems'&&state.gemSound)playGemSound(state);if(C.NEW.isNew(state.kind)&&state.cue&&state.cue!==lastCue)newSound(state.cue);lastCue=state.cue;if(C.isRhythm(state.kind)){const beat=Math.floor((state.t-C.FIRST_BEAT)*2/state.beat+1e-8);if(beat!==lastBeat){lastBeat=beat;rhythmBeat(beat);}}if(state.event!==lastEvent){lastEvent=state.event;if(tableGame())tableSound(state.kind,state.sound);else if(C.isRhythm(state.kind))rhythmEffect(state.judgement);else if(state.kind==='mole')moleSound();else sound();}if(state.over)finishRound();}
 
-  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='gems'?'최대 '+state.maxChain+'연쇄':state.kind==='pinball'?state.over?'종료':!state.balls[0].live?(state.charging?'발사력 '+Math.round(state.charge*100)+'%':IS_MOBILE?'발사 꾹 눌렀다 떼기':'↓ 꾹 눌렀다 떼기'):state.rush>0?'잭팟 ×2 · '+state.rush.toFixed(1)+'초':'범퍼 '+state.lit.size+' / 3':state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'⏱ '+(()=>{const n=Math.ceil(state.seconds);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');})()+' · '+state.rank+'위 · 길이 '+state.me.mass+' · '+state.kills+' KO':state.kind==='fruit'?'Lv. '+state.level+' / 5 · LIFE '+state.lives:state.kind==='jump'?'Lv. '+state.level+' · '+Math.floor(state.dist*10)+'m · 코인 '+state.got:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
+  draw();$('arcadeScore').textContent=totalScore();$('arcadeStatus').textContent=C.NEW.isNew(state.kind)?(state.kind==='garden'?'과일 '+(state.largest+1)+' / 10':state.kind==='orbit'?orbitStatus():state.kind==='gems'?'최대 '+state.maxChain+'연쇄':state.kind==='pinball'?state.over?'종료':!state.balls[0].live?(state.charging?'발사력 '+Math.round(state.charge*100)+'%':IS_MOBILE?'발사 꾹 눌렀다 떼기':'↓ 꾹 눌렀다 떼기'):state.rush>0?'잭팟 ×2 · '+state.rush.toFixed(1)+'초':'범퍼 '+state.lit.size+' / 3':state.kind==='pacman'?'Lv. '+state.level+' · LIFE '+state.lives+(state.power>0?' · POWER!':''):state.kind==='bubble'?'Lv. '+state.level+' · 천장까지 '+state.shotsLeft+'발':state.kind==='snake'?'⏱ '+(()=>{const n=Math.ceil(state.seconds);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');})()+' · '+state.rank+'위 · 길이 '+state.me.mass+' · '+state.kills+' KO':state.kind==='fruit'?'Lv. '+state.level+' / 5 · LIFE '+state.lives:state.kind==='jump'?'Lv. '+state.level+' · '+Math.floor(state.dist*10)+'m · 코인 '+state.got:'LIFE '+state.lives):state.health!==undefined?'Lv. '+state.level+' · '+state.track.name+' · '+state.bpm+' BPM · ENERGY '+state.health+'%':state.time!==undefined?'Lv. '+state.level+' · '+state.caught+'/'+state.goal+' · '+Math.ceil(state.time)+'초':state.opponent!==undefined?(hockeyMatch?((hockeyMatch.names[1-hockeyMatch.side]||'상대')+' '+state.opponent):(tableGame()?'CPU Lv.'+state.level+' · ':'AI ')+state.opponent)+' / 7점':state.kind==='blocks'?'LINE '+state.lines:(C.hasStages(state.kind)?'Lv. '+state.level+' · ':'')+'LIFE '+state.lives;
   frame=requestAnimationFrame(loop);
  }
  function pumpArrow(lane,x,y,active){
@@ -752,6 +774,205 @@
    glowText('BUBBLE POP  ·  LEVEL '+state.level,12,22,15,'#c9ffe4','#2fd68a','left');
    text('천장까지 '+state.shotsLeft,W-12,22,14,'#ffd6ef','right');
   }
+  const orchard=['#914eca','#ff4774','#ff9930','#f8c528','#87bd41','#ef5649','#ff96ac','#ff9848','#a7d949','#20b77d'];
+  function drawGardenFruit(k,x,y,r,angle=0){
+   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(r,r);
+   const c=orchard[k];
+   const g=ctx.createRadialGradient(-.38,-.54,.08,0,0,1);
+   g.addColorStop(0,'#fff1cc');g.addColorStop(.45,c);g.addColorStop(1,c);
+   ball(0,0,1,g);ctx.strokeStyle='#66322955';ctx.lineWidth=.055;ctx.stroke();
+   ctx.save();ctx.clip();
+   if(k===9||k===8){
+    ctx.lineWidth=.105;ctx.strokeStyle=k===9?'#00654899':'#efffc78c';
+    for(let j=-2;j<=2;j++){
+     ctx.beginPath();ctx.moveTo(j*.13,-1);ctx.quadraticCurveTo(j*.68,0,j*.13,1);ctx.stroke();
+    }
+   }else if(k===7){
+    ctx.strokeStyle='#9c462655';ctx.lineWidth=.035;
+    for(let i=-5;i<=5;i++)for(const d of [-1,1]){ctx.beginPath();ctx.moveTo(i*.46-1,d);ctx.lineTo(i*.46+1,-d);ctx.stroke();}
+   }else if(k===1||k===2){
+    for(let i=0;i<12;i++)ball(Math.cos(i*2.4)*.76,Math.sin(i*2.4)*.76,.045,'#fff2aa');
+   }else if(k===6){
+    ctx.beginPath();ctx.moveTo(.04,-1);ctx.quadraticCurveTo(.2,-.68,0,-.34);strokeGarden();
+   }
+   function strokeGarden(){ctx.strokeStyle='#b8345955';ctx.lineWidth=.045;ctx.stroke();}
+   ctx.beginPath();ctx.arc(-.18,-.26,1.08,.28,2.45);ctx.strokeStyle='#77204324';ctx.lineWidth=.28;ctx.stroke();
+   ctx.restore();
+   ctx.save();ctx.translate(-.45,-.57);ctx.rotate(-.6);
+   ctx.fillStyle='#ffffff9c';ctx.beginPath();ctx.ellipse(0,0,.22,.105,0,0,7);ctx.fill();ctx.restore();
+   if(k<8){
+    ctx.fillStyle='#247d49';ctx.beginPath();ctx.ellipse(.13,-.91,.24,.115,-.44,0,7);ctx.fill();
+    if(k===1||k===5){ctx.beginPath();ctx.ellipse(-.13,-.91,.24,.105,.4,0,7);ctx.fill();}
+   }
+   for(const d of [-1,1]){
+    ball(d*.47,.26,.118,'#ff7795a8');
+    ball(d*.31,.035,.092,'#372135');ball(d*.31-.02,.006,.029,'#fff');
+   }
+   ctx.beginPath();ctx.arc(0,.14,.14,.2,Math.PI-.2);ctx.lineWidth=.056;ctx.strokeStyle='#412438';ctx.stroke();
+   ctx.restore();
+  }
+  function drawGarden(){
+   const s=state,N=C.NEW,sz=N.fruitSize;
+   bgGrad('#96e7df','#ffeaad');
+   for(let i=0;i<8;i++)ball(17+i*68,30+Math.sin(i*3)*11,39,'#ffffff61');
+   box(13,126,454,568,'#488575',25);
+   box(19,130,442,555,'#ffe0a1',23);
+   box(24,134,432,545,'#fff6d9',18);
+   for(let i=0;i<11;i++)for(let j=0;j<13;j++)ball(40+i*40,162+j*41,2,'#c5844219');
+   const r=sz[s.held],x=s.aim;
+   let floor=N.gardenFloor-r;
+   for(const f of s.pile){
+    const dx=x-f.x,d=r+f.r;
+    if(Math.abs(dx)<d)floor=Math.min(floor,f.y-Math.sqrt(d*d-dx*dx));
+   }
+   ctx.save();ctx.setLineDash([5,8]);line(x,96,x,floor,'#4187758f',3);
+   line(26,N.gardenLine,454,N.gardenLine,s.danger?'#f63559':'#dd8267',3);ctx.restore();
+   for(const f of s.pile)drawGardenFruit(f.kind,f.x,f.y,f.r,f.angle);
+   if(!s.over){
+    ctx.save();ctx.globalAlpha=s.wait>0?.45:1;
+    drawGardenFruit(s.held,x,89,r);ctx.restore();
+    ctx.fillStyle='#156451';ctx.beginPath();ctx.moveTo(x-8,45);ctx.lineTo(x+8,45);ctx.lineTo(x,55);ctx.fill();
+   }
+   box(341,6,126,40,'#fffced',20);text('다음',380,33,18,'#215c50');
+   drawGardenFruit(s.next,433,26,16);
+   box(12,6,125,40,'#176357',20);text('수박  '+s.watermelons+'개',74,33,17,'#fff4c2');
+   if(s.danger>0){box(145,6,190,40,'#c53953',18);text('위험  '+(2-s.danger).toFixed(1)+'초',240,32,18);}
+   box(13,701,454,51,'#fffcdf',24);
+   for(let k=0;k<10;k++){
+    if(k===s.largest)ball(40+k*44,726,21,'#ffc947');
+    drawGardenFruit(k,40+k*44,726,10+k*.95);
+   }
+  }
+  function orbitStatus(){
+   const s=state,btn=$('arcadeControls').querySelector('[data-input=down]');
+   const label=s.ready?'발사':s.rescue>0?Math.ceil(s.rescue)+'초':'반전';
+   if(btn&&btn.textContent!==label)btn.textContent=label;
+   return s.over?'종료':s.balls.length>1?'×3':!s.energy&&s.chargeAt>s.clock?'대기 '+Math.ceil(s.chargeAt-s.clock)+'초':s.energy+'/'+C.NEW.ORBIT_GOAL;
+  }
+  let orbitPlate;
+  function drawOrbit(){
+   const s=state,N=C.NEW,t=s.clock,tau=Math.PI*2,multi=s.balls.length>1;
+   const ice='#54f8ff',gold='#ffd16a',pink='#ff527e',violet='#b78aff';
+   const stroke=(c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();};
+   function ring(x,y,r,c,w=2,a=0,b=tau){
+    ctx.beginPath();ctx.arc(x,y,r,a,b);stroke(c,w);
+   }
+   function sphere(x,y,r,colors){
+    const g=ctx.createRadialGradient(x-r*.36,y-r*.47,0,x,y,r);
+    colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));ball(x,y,r,g);
+   }
+   function rail(coords,c,w){
+    const [x,y,u,v]=coords;
+    line(x,y+5,u,v+5,'#030615',w+7);
+    line(x,y,u,v,'#8394b5',w+3);
+    line(x,y,u,v,'#172b4c',w);
+    line(x,y-2,u,v-2,c,w*.44);
+    line(x,y-w*.2-2,u,v-w*.2-2,'#fffadd',1.6);
+   }
+   ctx.save();ctx.lineCap='round';
+   if(!orbitPlate){
+    bgGrad('#070c20','#100722');
+    sphere(236,340,315,['#743372','#341846','#14214b','#071128','#060b1c']);
+    for(let i=1;i<430;i++){
+     const x=(i*167.51)%480,y=(i*i*73.32)%920;
+     ball(x,y,i%9===0?1.6:.7,i%5?'#bddeff88':'#fff3b7');
+    }
+    for(let i=0;i<9;i++)ring(240,329,50+29*i,'#698cdf32',1);
+    for(let i=0;i<48;i++){
+     const a=i*tau/48,x=Math.cos(a),y=Math.sin(a);
+     line(240+x*175,329+y*175,240+x*(i%4?180:188),329+y*(i%4?180:188),'#9ed9ff55',2);
+    }
+    ctx.save();ctx.translate(240,765);ctx.scale(1,.55);
+    sphere(0,170,277,['#070826','#0c1235','#14143b','#183373','#275fa3','#5ad6ff']);
+    for(let i=0;i<6;i++)ring(0,170,277+i*1.7,'#76cfff55',2,3.5,5.93);
+    for(let i=0;i<110;i++){
+     const a=3.85+i*.013,r=263-(i*13.1)%55;
+     ball(Math.cos(a)*r,170+Math.sin(a)*r,1.8,'#ffd26885');
+    }
+    ctx.restore();
+    // Two luminous tracks join the warp mouths above the reactor.
+    for(const [w,c] of [[25,'#03091d'],[21,'#5372a1'],[17,'#141945'],[10,'#5a2a8d'],[3,'#e2aaff']]){
+     ctx.beginPath();for(let i=0;i<=100;i++)ctx.lineTo(...N.orbitPath(true,i/100));stroke(c,w);
+    }
+    for(let i=0;i<=60;i++)ball(...N.orbitPath(true,i/60),2.3,'#fff3d9');
+    for(const r of N.OWalls)rail(r,r[4]?pink:'#90c5ec',10);
+    for(const d of [-1,1]){
+     for(let i=0;i<3;i++){
+      const x=240+d*(138-i*14),y=695+i*14;
+      line(x,y,x-5*d,y+9,gold,3);
+     }
+     for(let i=0;i<8;i++)ball(240+d*197,636+i*14,3,i%2?ice:'#486796');
+     for(const y of [200,320,555,748])sphere(240+d*214,y,5,['white','#a4bed9','#192943']);
+    }
+    // Cache the static star field and machined rails once.
+    orbitPlate=document.createElement('canvas');orbitPlate.width=480;orbitPlate.height=920;
+    orbitPlate.getContext('2d').drawImage(canvas,0,0);
+   }else ctx.drawImage(orbitPlate,0,0);
+   // Moving orbit lights and a radial pulse when gravity reverses.
+   for(let j=0;j<3;j++){
+    const a=(j===1?-1:1)*t*.55+j*2.1,r=79+j*29;
+    ring(240,329,r,multi?'#ffd36299':'#67bcfc70',1.6,a,a+.8);
+    ball(240+Math.cos(a+.8)*r,329+Math.sin(a+.8)*r,3,multi?gold:ice);
+   }
+   if(s.rescue>8.45){
+    ctx.save();ctx.globalAlpha=(s.rescue-8.45)/.55;
+    for(let k=0;k<3;k++)ring(240,866,30+(9-s.rescue)*1170+k*22,ice,4-k);
+    ctx.restore();
+   }
+   if(multi){
+    for(let i=0;i<32;i++){
+     const y=(i*93+t*(210+i%5*45))%700+60,x=14+(i*149)%450;
+     line(x,y,x,y+15,'#ffc36455',1.8);
+    }
+   }
+   for(let i=0;i<2;i++){
+    const x=i?424:56,c=i?pink:ice;
+    for(let k=0;k<6;k++)ball(...N.orbitPath(i,((t*.56+k*.009)%1)),1+k*.65,c);
+    sphere(x,436,29,[c,'#292167','#000619',c]);
+    for(let k=0;k<3;k++){
+     const a=t*(i?3:-3)+k*tau/3;
+     ring(x,436,31,c,4,a,a+1.4);ring(x,436,20,'#ffffffaa',2,-a,-a+1);
+    }
+    text('×2',x,442,15,'white');
+    const q=i?323:157;
+    line(q-48,535,q+48,535,'#020617',12);line(q-48,535,q+48,535,'#948aff',2);
+   }
+   N.orbitTargets(t).forEach(([x,y,r],i)=>{
+    const hot=s.flash[i]>t,c=hot?'#fff':i===2?gold:i>2?violet:i?pink:ice;
+    sphere(x,y+5,r+5,['#bacedf','#273248','#020518']);
+    ctx.save();ctx.shadowColor=c;ctx.shadowBlur=hot?28:11;
+    ring(x,y,r,c,4);ctx.restore();
+    sphere(x,y,r-3,['white',c,i===2?'#ed5b1e':'#384379','#080620']);
+    if(i===2){
+     ctx.save();ctx.translate(x,y);ctx.rotate(-.32);ctx.scale(1,.27);
+     ring(0,0,54,'#ff9848',8,0,Math.PI);
+     ring(0,0,58,'#fff3ad',3,0,Math.PI);ctx.restore();
+     const arc=tau/N.ORBIT_GOAL;
+     for(let j=0;j<N.ORBIT_GOAL;j++)ring(x,y,47,multi||j<s.energy?gold:'#937255',5,j*arc+.025,(j+1)*arc-.025);
+    }else{
+     ball(x,y,r*.56,'#0a1234');text(i<2?'250':'400',x,y+4,i<2?12:10,c);
+    }
+    if(hot)ring(x,y,r+6+(.13-s.flash[i]+t)*125,c,2);
+   });
+   for(let i=0;i<2;i++){
+    const arm=N.orbitFlipper(i,s.flips[i]);
+    rail(arm,i?pink:ice,19);sphere(arm[0],arm[1],11,['#fff','#7e96bd','#233252','#090a1e']);
+    ball(arm[0],arm[1],4,i?pink:ice);
+   }
+   if(s.guard>0&&!multi)line(186,900,294,900,ice,4);
+   if(s.noticeT>0&&s.notice!=='발사  ·  5초 보호'){
+    text(s.notice,240,612,18,gold);
+   }
+   for(const b of s.balls){
+    for(let j=0;j<b.trail.length;j++){
+     ctx.globalAlpha=j*.055;ball(...b.trail[j],j*.94,multi?gold:ice);
+    }
+    ctx.globalAlpha=1;ctx.save();ctx.shadowColor=multi?gold:ice;ctx.shadowBlur=14;
+    sphere(b.x,b.y,11,['#fff','#fff','#c8deff','#45649c','#142042','#fff']);ctx.restore();
+    ring(b.x,b.y,11,'#fff',1.5);
+   }
+   ctx.restore();
+  }
   function drawPinball(){
    const N=C.NEW,t=state.t||0,PA=N.PA||2;
    bgGrad(state.rush>0?'#512336':'#151336','#070820');
@@ -984,6 +1205,27 @@
    glowText('FRUIT SLICE',12,24,15,'#ffd9b8','#ff7a2a','left');
    for(let i=0;i<3;i++)text(i<state.lives?'❤':'♡',W-20-i*24,26,20,i<state.lives?'#ff5f7a':'#664455','right');
   }
+  // The white overlay uses the exact alpha of each frame, including airborne poses.
+  let runnerFlash;
+  function drawRunnerFrame(frame){
+   const size=runner.naturalWidth/8;
+   const rect=[frame*size,0,size,size,-50,-97,100,100];
+   ctx.drawImage(runner,...rect);
+   if(state.boost<=0||state.over)return;
+   if(!runnerFlash){
+    runnerFlash=document.createElement('canvas');
+    runnerFlash.width=runner.naturalWidth;runnerFlash.height=size;
+    const ink=runnerFlash.getContext('2d');
+    ink.drawImage(runner,0,0);
+    ink.globalCompositeOperation='source-in';
+    ink.fillStyle='#fff';ink.fillRect(0,0,runnerFlash.width,size);
+   }
+   const elapsed=C.NEW.JBOOST_T-state.boost;
+   ctx.save();
+   ctx.globalAlpha=.76*Math.pow(Math.cos(elapsed*(state.boost<=1?3:2)*Math.PI),4);
+   ctx.drawImage(runnerFlash,...rect);
+   ctx.restore();
+  }
   function drawJump(){
    const N=C.NEW,sc=state.dist||0,gy=JGY(),T=state.t;
    const pill=(x,y,w,h)=>box(x,y,w,h,'#292042ef',h/2);
@@ -1061,14 +1303,11 @@
    const air=!state.onGround;
    if(!state.falling){ctx.fillStyle='#54224544';ctx.beginPath();ctx.ellipse(px,gy+4,air?18:28,4,0,0,7);ctx.fill();}
    if(!blink){ctx.save();ctx.translate(px,fy);
-    const frame=air?(state.jumps>=2?1:0):Math.floor(state.run*.66)%4;
+    const frame=air?(state.jumps>=2?6:3):Math.floor(T/.08)%8;
     if(state.falling)ctx.rotate(-.35);
     else if(air)ctx.rotate(Math.min(.21,Math.max(-.2,state.jvy*.2)));
-    if(runner.naturalWidth){
-     const width=runner.naturalWidth/4;
-     const bottom=frame%2?234:227;
-     ctx.drawImage(runner,frame*width,8,width,bottom-8,-31,-94,62,94);
-    }else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
+    if(runner.naturalWidth)drawRunnerFrame(frame);
+    else{ball(0,-43,16,'#34203d');box(-10,-29,20,28,'#ff4085');box(-15,-48,30,5,'#bcf64f');}
     // 2단 점프 효과: 발밑 반짝 링
     if(state.dblFx>0){ctx.save();ctx.globalAlpha=state.dblFx/.35;ctx.strokeStyle='#fff6b0';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,2,18+(1-state.dblFx/.35)*26,6+(1-state.dblFx/.35)*8,0,0,7);ctx.stroke();ctx.restore();}
     ctx.restore();}
@@ -1098,7 +1337,7 @@
     eff('자석',state.magnet,N.JMAGNET_T,'#6fb6ff',(x,y)=>{ctx.lineWidth=3.5;ctx.strokeStyle='#e83a4a';ctx.beginPath();ctx.arc(x,y,5.5,Math.PI,Math.PI*1.5);ctx.stroke();ctx.strokeStyle='#3a7bff';ctx.beginPath();ctx.arc(x,y,5.5,Math.PI*1.5,Math.PI*2);ctx.stroke();});}
   }
   function JGY(){return C.NEW.JGROUND*H;}
-  function drawNew(){if(state.kind==='gems')drawGems();else if(state.kind==='pacman')drawPac();else if(state.kind==='bubble')drawBubble();else if(state.kind==='pinball')drawPinball();else if(state.kind==='snake')drawSnake();else if(state.kind==='jump')drawJump();else drawFruit();}
+  function drawNew(){if(state.kind==='garden')drawGarden();else if(state.kind==='orbit')drawOrbit();else if(state.kind==='gems')drawGems();else if(state.kind==='pacman')drawPac();else if(state.kind==='bubble')drawBubble();else if(state.kind==='pinball')drawPinball();else if(state.kind==='snake')drawSnake();else if(state.kind==='jump')drawJump();else drawFruit();}
  function draw(){if(state.kind==='jump'){drawJump();drawFx();return;}ctx.fillStyle='#080e20';ctx.fillRect(0,0,W,H);const g=gameMeta;
   ctx.strokeStyle='#1a2944';ctx.lineWidth=1;for(let x=0;x<W;x+=40)line(x,0,x,H,'#14243c',1);for(let y=0;y<H;y+=40)line(0,y,W,y,'#14243c',1);
   if(state.kind==='blocks'){
