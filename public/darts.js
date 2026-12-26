@@ -1,5 +1,5 @@
 window.ErrdayDarts=function(socket){
- const {names,order,project,score,power}=window.DartRules;
+ const {names,order,project,score,power,cycle,release}=window.DartRules;
  const colors=['#4dffdc','#ff8cb7','#ffda73','#b4a0ff'],modes=['high','301','hunter','battle'];
  const tips=['9발 합산 최고 점수','CPU보다 먼저 0점','빛나는 숫자 맞히기','둘이서 9발씩 대결'];
  const TAU=Math.PI*2,states={};
@@ -208,8 +208,10 @@ window.ErrdayDarts=function(socket){
   };
   function launch(){
    if(!lock||flight||pending||finished)return;
-   const gesture={...lock.gesture,charge:lock.elapsed};
+   const late=performance.now()-lock.t>=cycle||lock.elapsed>=cycle;
+   const gesture=release(lock.gesture,late?cycle:lock.elapsed);
    const xy=project(gesture);lock=aim=null;noticeEnd=0;
+   if(late)hint('시간 초과 · 자동 투척');
    const token=epoch;
    pending=true;readyAt=performance.now()+730;
    fx('fly');
@@ -293,13 +295,17 @@ window.ErrdayDarts=function(socket){
    if(!scale)return;
    ctx.clearRect(-ox/scale,-oy/scale,cv.clientWidth/scale,cv.clientHeight/scale);
    if(drag&&gestureNow){shown={...gestureNow,ms:Math.max(0,t-drag.t),phase:t};aim=project(shown);}
+   if(lock){
+    lock.elapsed=Math.max(0,t-lock.t);
+    if(lock.elapsed>=cycle)launch();
+    else aim=project({...lock.gesture,hold:lock.elapsed});
+   }
    board(t);
    if(mode&&!finished){
     if(lock){
-     lock.elapsed=Math.max(0,t-lock.t);
      const x=power(lock.elapsed)*324;
      ctx.save();ctx.translate(38,469);
-     label('POWER',35,-25,14,'#ffdc75');label('TAP  /  SPACE',266,-25,13,'#e1e5ea');
+     label(lock.elapsed>cycle/2?'LAST CHANCE':'POWER',52,-25,14,lock.elapsed>cycle/2?'#ff775d':'#ffdc75');label('TAP  /  SPACE',266,-25,13,'#e1e5ea');
      ctx.fillStyle='#272f43';ctx.fillRect(0,0,324,24);
      ctx.fillStyle='#1ee3a5';ctx.fillRect(324*.673,0,324*.094,24);
      ctx.fillStyle='#ffcf6788';ctx.fillRect(0,3,x,18);
@@ -332,7 +338,7 @@ window.ErrdayDarts=function(socket){
      ctx.restore();dart(200,402,.98,0,t*.0015);
      label('SWIPE',85,499,13,mint);label('UP',310,499,13,mint);
     }
-    if(t>noticeEnd){const line=lock?'초록 구간에서 탭 또는 스페이스바':waiting()?(me?.finished?'상대의 마지막 투척을 기다리는 중':'상대를 기다리는 중'):drag?'손을 떼면 조준 고정':'아래에서 위로 밀어 던지세요';if(info.textContent!==line)info.textContent=line;}
+    if(t>noticeEnd){const line=lock?(lock.elapsed>cycle/2?'게이지가 끝나면 자동 투척!':'초록 구간에서 탭 또는 스페이스바'):waiting()?(me?.finished?'상대의 마지막 투척을 기다리는 중':'상대를 기다리는 중'):drag?'손을 떼면 파워 게이지 시작':'아래에서 위로 밀어 던지세요';if(info.textContent!==line)info.textContent=line;}
    }
   }
   frame=requestAnimationFrame(draw);

@@ -95,3 +95,16 @@ try{
  assert(finish.done&&finish.me.cpu===0&&finish.me.score===251);
 }finally{Math.random=rand;}
 console.log('PASS CPU checkout, timed gauge, invitation rejection and acceptance');
+const {cycle,power,release}=require('../public/dart-rules');
+assert.deepEqual([0,cycle/2,cycle,cycle*1.5].map(power),[0,1,0,0]);
+const manual=release(bull,490,()=>assert.fail('unexpected random power'));
+assert.equal(manual.charge,490);
+const timedOut=release(bull,cycle+300,()=>.25);
+assert.equal(timedOut.hold,cycle);
+assert.equal(power(timedOut.charge),.25);
+const drift=ms=>Math.abs(project({...bull,phase:270,ms}).x);
+assert(drift(3000)>drift(1300)&&drift(1300)>drift(350));
+assert.equal(drift(3000),drift(30000));
+assert.notEqual(project({...bull,hold:1100}).x,project(bull).x);
+assert.equal(project({...bull,hold:NaN}),null);
+console.log('PASS one gauge cycle, timeout power, capped drift and gauge sway');

@@ -1180,7 +1180,7 @@ window.createAlba({home:[.2,18.4]});
   el.addEventListener('loaded',()=>{el.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tx,toneMapped:false});});
  }
  // Positive local X faces the viewer's right along the east wall.
- const modes=['hunter','301','high'],colors=['#f4c159','#ff6970','#55e9ce'];
+ const modes=['high','301','hunter'],colors=['#55e9ce','#ff6970','#f4c159'];
  const displays=G.map((host,i)=>{
   const trim=colors[i],mode=modes[i];
   const box=(position,width,height,depth,color,luminous=false)=>E('a-box',{position,width,height,depth,material:luminous?'shader:flat;color:'+color:'roughness:.48;metalness:.22;color:'+color},host);
