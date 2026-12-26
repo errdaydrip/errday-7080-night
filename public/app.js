@@ -546,9 +546,8 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🏠 집으로 돌아가기',()=>
  if(inBarZone()){A.push(['🍸 바텐더 서빙:',null,'lbl'],['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  const nt=nearTable();if(myCarry&&nt)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);
- {const DB=(window.DARTS||[]).findIndex(d=>near(d,1.2));if(DB>=0){const g=(window.DART_G||[])[DB],me=g&&g.players.findIndex(p=>p.id===myId);
-  A.push([`🎯 조준해서 던지기 (${DB+1}번)`,()=>dartAim(DB),'dart'+DB]);
-  A.push(['하이스코어 (3R)',()=>socket.emit('dartNew',{b:DB,mode:'high',rounds:3},r=>r&&!r.ok&&r.err&&sys(`🎯 ${(r.err)}`)),'dhi3'],['하이스코어 (8R)',()=>socket.emit('dartNew',{b:DB,mode:'high',rounds:8},r=>r&&!r.ok&&r.err&&sys(`🎯 ${(r.err)}`)),'dhi8']);}}
+ {const DB=(window.DARTS||[]).reduce((best,d,i)=>near(d,1.2)&&(best<0||Math.abs(d.z-rig.object3D.position.z)<Math.abs(window.DARTS[best].z-rig.object3D.position.z))?i:best,-1);
+ if(DB>=0)A.push([`🎯 ERRDAY 다트 · ${DB+1}번`,()=>window.dartAim(DB),'dart'+DB]);}
  {const TS=SEATS.filter(q=>q.table==='TAXI');if(TS.length&&TS.some(q=>near({x:q.x,z:q.z-.9},1.9))){const f=TS.find(q=>!seatTaken(q));if(f)A.push(['🚕 택시 타기',()=>{const g=TS.find(q=>!seatTaken(q));g&&sit(g);},'taxi']);else A.push(['🚕 만석',null,'lbl']);}}
  if(window.POOLT&&!mySeat){const pp=rig.object3D.position;let bi=-1,bd=2.6;POOLT.forEach((q,i)=>{const d=Math.hypot(q.x-pp.x,q.z-pp.z);if(d<bd){bd=d;bi=i;}});if(bi>=0)A.push([POOLT[bi].kind==='carom'?'🔴 4구 치기':'🎱 포켓볼 치기',()=>poolOpen(bi),'pool']);}
  if(near(window.FRIDGE,1.6))for(const k of ['soju','beer'])A.push([ITEM_SHORT[k]+' 꺼내기',()=>socket.emit('pickup',k),'p-'+k,0,k]);
@@ -752,17 +751,8 @@ function dartPose(root,id,c){if(!id)return;const G=window.DART_G||[],D=window.DA
  const yaw=Math.atan2(bx-wp.x,bz-wp.z);c.root.rotation.y=yaw-wy+(window.DART_YAWOFF||0);
  const a=c.arms[0],e=(performance.now()-(window.DART_THROW[id]||0))/1000;let x=-1.75;if(e<.5){x=e<.25?-1.75-(e/.25)*.9:-2.65+((e-.25)/.25)*1.9;}
  a.rotation.set(x,0,-.15);c.arms[1].rotation.set(-.2,0,.25);}
-window.DART_G=[];socket.on('dartState',d=>{if(d.hit&&d.hit.id)window.DART_THROW[d.hit.id]=performance.now();window.DART_G[d.b]=d.g;const h=d.hit&&d.hit.id===myId?d.hit:null; /* 다른 사람 다트는 점수판 숫자만 갱신, 꽂히는 다트·알림은 내 것만 */window.dartState&&window.dartState({...d,hit:h});if(h&&h.win)setTimeout(()=>window.dartAimClose(),1300);if(h&&(h.bust||h.win))sys(`🎯 ${h.label}${h.bust?' (버스트!)':''}${h.win?' 🏆 승리!':''}`);});
-/* 조준: 판 위를 드래그(또는 마우스 이동)해서 위치를 정하고 손을 떼면 던짐. 조준점은 살짝 흔들림 */
-function dartAim(b){if(document.getElementById('dartAim'))return;const o=document.createElement('div');o.id='dartAim';o.innerHTML='<div class="dah">🎯 판 위를 누르고 끌어 조준 → 손 떼면 던지기</div><canvas width="640" height="640"></canvas><button type="button">닫기</button>';document.body.appendChild(o);
- const cv=o.querySelector('canvas'),c=cv.getContext('2d'),img=window.DART_IMG;let ax=0,ay=0,down=false,raf=0;const S=320,R=S/2*0.86; /* 판(더블 바깥선)=R */
- const pos=e=>{const r=cv.getBoundingClientRect();ax=((e.clientX-r.left)/r.width*S-S/2)/R;ay=-((e.clientY-r.top)/r.height*S-S/2)/R;};
- const draw=t=>{c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,S,S);if(img)c.drawImage(img,S/2-R/200*256,S/2-R/200*256,R/200*512,R/200*512);o._sx=(o._sx??ax)+(ax-(o._sx??ax))*.12;o._sy=(o._sy??ay)+(ay-(o._sy??ay))*.12; /* 조준점이 손가락을 늦게 따라옴 */const w=down?.13:.07,wx=o._sx+(Math.sin(t/110)+Math.sin(t/47)*.5)*w,wy=o._sy+(Math.cos(t/150)+Math.cos(t/61)*.5)*w;o._w=[wx,wy];
-  const px=S/2+wx*R,py=S/2-wy*R;c.strokeStyle='#00ffcc';c.lineWidth=2;c.beginPath();c.arc(px,py,9,0,7);c.moveTo(px-15,py);c.lineTo(px+15,py);c.moveTo(px,py-15);c.lineTo(px,py+15);c.stroke();raf=requestAnimationFrame(draw);};raf=requestAnimationFrame(draw);
- const close=()=>{cancelAnimationFrame(raf);o.remove();};o._close=close;o.querySelector('button').onclick=close;
- cv.addEventListener('pointerdown',e=>{e.preventDefault();down=true;cv.setPointerCapture(e.pointerId);pos(e);});cv.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')pos(e);});
- cv.addEventListener('pointerup',e=>{if(!down)return;down=false;const [x,y]=o._w||[ax,ay];socket.emit('dart',{b,x,y},r=>{if(r&&r.ok&&r.done)setTimeout(()=>window.dartAimClose(),1300); /* 게임 끝나면 조준 화면 자동으로 닫힘 */if(r&&r.ok&&r.me)sys(r.done?`🏁 끝! 총 ${r.done.score}점`:(r.me.thrown?`R${r.me.round} · ${r.me.thrown}/3발`:`R${r.me.round-1} 끝 · 3/3발`)+` · 합계 ${r.me.score}점 (+${r.hit.pts} ${r.hit.label})`);if(r&&!r.ok&&r.err)sys(`🎯 ${(r.err)}`);});});}
-window.dartAim=dartAim;window.dartAimClose=()=>{const o=document.getElementById('dartAim');o&&o._close&&o._close();};
+window.DART_G=[];
+window.ErrdayDarts(socket);
 socket.on('clubDoor',d=>setClubDoor(!!(d&&d.open),!!(d&&d.by)));
 $('clubDoorBtn').onclick=()=>{if(!adminToken)return;const open=!window.CLUB_OPEN;if(!open&&!confirm('나이트 문을 닫을까요? 일반 이용자는 야장 포차로 나가고 관리자는 계속 이용할 수 있어요.'))return;socket.emit('setClubDoor',{token:adminToken,open},r=>{if(!(r&&r.ok))sys('실패: '+((r&&r.err)||'?'));});};
 $('cleanBtn').onclick=()=>{if(!adminToken)return;socket.emit('adminCleanup',adminToken,r=>{if(r&&r.ok)sys(`🔄 유령 정리 완료: ${r.removed}명 제거`);else{sys('정리 실패: '+((r&&r.error)||'오류'));}});};

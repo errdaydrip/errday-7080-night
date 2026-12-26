@@ -1189,25 +1189,32 @@ window.createAlba({home:[.2,18.4]});
    s.fillStyle='#ffd23c';s.font='bold 46px "Malgun Gothic","Noto Sans KR",sans-serif';s.textAlign='center';s.fillText(title,256,60);
    s.font='bold 36px "Malgun Gothic","Noto Sans KR",sans-serif';(top||[]).slice(0,6).forEach((t,i)=>{const y=135+i*58;s.fillStyle=i?'#fff':'#7cff5c';s.textAlign='left';s.fillText(`${i+1}. ${String(t.nick).slice(0,9)}`,30,y);s.textAlign='right';s.fillText(`${t.total}점`,482,y);});
    if(!(top||[]).length){s.fillStyle='#aaa';s.textAlign='center';s.fillText('아직 기록 없음',256,250);}stex.needsUpdate=true;};};
- const R3=mkRank(G[0],'1.35 .1 0','🎯 하이스코어 3R'),R8=mkRank(G[2],'-1.35 .1 0','🎯 하이스코어 8R');let last='';
- window.dartBoard=top=>{if(Array.isArray(top)||!top)top={r3:top||[],r8:[]};R3(top.r3);R8(top.r8);};window.dartBoard(null);
+ const R3=mkRank(G[0],'1.35 .1 0','클래식 · TOP 6'),RH=mkRank(G[2],'-1.35 .1 0','헌터 · TOP 6');
+ window.dartBoard=top=>{if(top){R3(top.high);RH(top.hunter);}};window.dartBoard({});
  /* 판마다 게임 상태판 (판 아래) */
  const ST=G.map(g=>{const c2=document.createElement('canvas');c2.width=1024;c2.height=600;c2.getContext('2d').scale(2,2);const tx=new THREE.CanvasTexture(c2);tx.colorSpace=THREE.SRGBColorSpace||tx.colorSpace;E('a-box',{position:'0 .97 -.03',width:1.32,height:.82,depth:.05,material:'color:#3cd8ff;emissive:#3cd8ff;emissiveIntensity:.6'},g);const pl=E('a-plane',{position:'0 .97 .002',width:1.24,height:.74},g); /* 다트판 바로 위 이 판 전용 점수판 */pl.addEventListener('loaded',()=>{pl.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tx,toneMapped:false});});return{c:c2.getContext('2d'),tx};});
  window.dartState=d=>{const S=ST[d.b];if(!S)return;const c=S.c,g=d.g;c.fillStyle='#14051c';c.fillRect(0,0,512,300);c.strokeStyle='#3cd8ff';c.lineWidth=8;c.strokeRect(4,4,504,292);const F='"Malgun Gothic","Noto Sans KR",sans-serif';
-  c.textBaseline='middle';c.textAlign='center';c.fillStyle='#ffd23c';c.font=`bold 36px ${F}`;c.fillText(true?`하이스코어 (${g.rounds||3}R)`:g.mode==='501'?'501 (더블 아웃)':'크리켓',256,36);
-  
-  if(g.mode==='high'){/* 끝난 게임 기록만 (점수 높은 순). 진행 중은 아래 한 줄 */const R=(d.recs||[]).slice(0,5);c.font=`bold 26px ${F}`;
-   if(!R.length){c.fillStyle='#aaa';c.fillText('아직 기록 없음',256,125);c.font=`22px ${F}`;c.fillText('혼자서도 바로! 던지면 시작',256,175);c.font=`bold 26px ${F}`;}
-   R.forEach((r,i)=>{const y=82+i*38;c.fillStyle=i?'#fff':'#7cff5c';c.textAlign='left';c.fillText(`${i+1}. ${String(r.nick).slice(0,8)}`,18,y);c.textAlign='center';c.fillStyle='#3cd8ff';c.fillText(`${r.rounds}R`,330,y);c.textAlign='right';c.fillStyle=i?'#fff':'#7cff5c';c.fillText(`${r.score}점`,494,y);});
-   c.textAlign='center';c.fillStyle='#ffd23c';c.font=`22px ${F}`;if(g.players.length)c.fillText(`진행 중 ${g.players.length}명`,256,280);S.tx.needsUpdate=true;if(d.hit)window.dartHit({...d.hit,b:d.b});window.dartBoard(d.top);return;}
-  g.players.forEach((p,i)=>{const y=86+i*(g.players.length>4?36:52),cur=g.mode!=='high'&&i===g.turn&&!g.winner;c.fillStyle=cur?'#7cff5c':'#fff';c.font=`bold 30px ${F}`;c.textAlign='left';c.fillText((cur?'▶ ':'  ')+String(p.nick).slice(0,7),14,y);c.textAlign='right';
-   if(g.mode==='high')c.fillText(`R${Math.min(g.rounds||8,p.round)} ${p.thrown||0}/3  ${p.score}점`,498,y);else if(g.mode==='501')c.fillText(p.score,498,y);else{const m=[20,19,18,17,16,15,25].map(n=>['·','/','X','Ⓧ'][Math.min(3,p.marks[n])]).join('');c.font=`24px ${F}`;c.fillText(m+'  '+p.pts,498,y);}});
-  if(g.winner){c.textAlign='center';c.fillStyle='#ff3cac';c.font=`bold 30px ${F}`;c.fillText('🏆 '+g.winner+' 승리!',256,272);}else if(g.players.length){c.textAlign='center';c.fillStyle='#3cd8ff';c.font=`22px ${F}`;if(g.mode!=='high')c.fillText(`다트 ${g.thrown}/3`,256,276);}
+  c.textBaseline='middle';c.textAlign='center';c.fillStyle='#ffd23c';c.font=`bold 36px ${F}`;
+  c.fillText('ERRDAY  /  '+(g.players.length||d.hit?DartRules.names[g.mode]:'DARTS'),256,38);
+  c.font=`bold 29px ${F}`;
+  const rows=g.players.length?g.players:(d.result?.players||d.top[g.mode].slice(0,3));
+  if(!rows.length)c.fillText('가까이 와서 시작하세요',256,148);
+  rows.slice(0,6).forEach((p,i)=>{
+   const x=rows.length>3?(i%2)*245+24:28,y=100+(rows.length>3?Math.floor(i/2):i)*48;
+   c.fillStyle='#fff';c.textAlign='left';c.fillText(p.nick,x,y,rows.length>3?132:300);
+   c.fillStyle='#45ffe2';c.textAlign='right';c.fillText(String(p.score??p.total)+(g.mode==='301'&&p.total!=null?'발':'점'),rows.length>3?x+218:478,y);
+  });
+  c.textAlign='center';c.fillStyle='#ff84c2';c.font=`bold 26px ${F}`;
+  const winner=d.result?.players.find(p=>p.id===d.result.winner);
+  c.fillText(d.result?(winner?winner.nick+' 승리':'무승부'):d.hit?d.hit.nick+'  '+d.hit.label+'  ·  '+d.hit.total+'점':g.mode==='battle'&&g.players.length===1?'배틀 상대 모집 중':'SWIPE  ▲  PLAY',256,262,462);
   S.tx.needsUpdate=true;window.dartBoard(d.top);if(d.hit)window.dartHit({...d.hit,b:d.b});};
- const stuck=[[],[],[]];window.dartHit=d=>{const bi=Math.max(0,Math.min(2,d.b|0)),g=G[bi];const el=E('a-entity',{position:`${d.x*.5*.98} ${d.y*.5*.98} .9`},g);
+ const stuck=[[],[],[]];window.dartHit=d=>{const bi=Math.max(0,Math.min(2,d.b|0)),g=G[bi];const el=E('a-entity',{position:`${d.x*200/512} ${d.y*200/512} .9`},g);
   E('a-cylinder',{position:'0 0 .13',rotation:'90 0 0',radius:.008,height:.14,color:'#ccc'},el);E('a-cone',{position:'0 0 .035',rotation:'-90 0 0','radius-bottom':.03,'radius-top':0,height:.07,color:'#ff3cac'},el);
-  const t0=performance.now(),fly=()=>{const k=Math.min(1,(performance.now()-t0)/350);el.object3D.position.z=.9*(1-k)+.0;if(k<1)requestAnimationFrame(fly);};requestAnimationFrame(fly);
-  stuck[bi].push(el);if(stuck[bi].length>3)stuck[bi].shift().remove();last=`${d.nick}(${bi+1}번): ${d.label} (+${d.pts})`;window.dartBoard(d.top);};
+  for(const angle of [0,90])E('a-box',{position:'0 0 .18',rotation:'0 0 '+angle,width:.065,height:.003,depth:.055,color:angle?'#35ffdf':'#ff4294'},el);
+  const t0=performance.now(),fly=()=>{const k=Math.min(1,(performance.now()-t0)/(d.label==='BULL'?680:320));
+  el.object3D.position.set(d.x*200/512*k,d.y*200/512*k+.14*Math.sin(k*Math.PI),.9*(1-k)+.003);
+  el.object3D.rotation.z=10*k;if(k<1)requestAnimationFrame(fly);};requestAnimationFrame(fly);
+  stuck[bi].push(el);if(stuck[bi].length>3)stuck[bi].shift().remove();};
 })();
 // ---------- 🎱 당구대 (무대 왼쪽, 왼쪽 벽 옆) ----------
 (function(){const PTS=[[-9,-7.6,'pool'],[-9,-10.4,'carom']];window.POOLT=PTS.map(([x,z,kind])=>({x,z,kind}));const RF={},RR={};

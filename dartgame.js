@@ -1,12 +1,108 @@
-// 🎯 다트 규칙: 판정(세그먼트) + 하이스코어(3R/8R, 3발씩 합계)
-const ORD=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
-// x,y: 판 반지름=1 (더블 바깥선). y 위쪽이 +
-function score(x,y){const r=Math.hypot(x,y);if(r<.05)return{n:25,m:2,pts:50,label:'BULL'};if(r<.11)return{n:25,m:1,pts:25,label:'25'};if(r>1)return{n:0,m:0,pts:0,label:'빗나감'};
- const deg=(90-Math.atan2(y,x)*180/Math.PI+9+360)%360,n=ORD[Math.floor(deg/18)%20];const m=r>.92?2:(r>.55&&r<.62)?3:1;return{n,m,pts:n*m,label:(m===2?'D':m===3?'T':'')+n};}
-function newGame(rounds){return{mode:'high',rounds:rounds===8?8:3,players:[],t:Date.now()};}
-// 혼자서도 바로, 차례 없이 각자 3발씩 rounds 라운드
-function throwDart(g,id,x,y,nick){let p=g.players.find(q=>q.id===id);if(!p){g.players.push(p={id,nick:nick||'손님',score:0,round:1,thrown:0});if(g.players.length>6)g.players.splice(0,g.players.length-6);}
- g.t=Date.now();const h=score(x,y);p.score+=h.pts;p.thrown++;let done=null;if(p.thrown>=3){p.thrown=0;p.round++;if(p.round>g.rounds){done={nick:p.nick,score:p.score};g.players.splice(g.players.indexOf(p),1);}}
- return{ok:true,hit:h,player:p.nick,done,me:done?{score:done.score,round:g.rounds+1,thrown:0}:{score:p.score,round:p.round,thrown:p.thrown}};}
-const pub=g=>({mode:'high',rounds:g.rounds,players:g.players.map(p=>({nick:p.nick,id:p.id,score:p.score,round:p.round,thrown:p.thrown}))});
-module.exports={score,newGame,throwDart,pub};
+const {score,order,names,project}=require('./public/dart-rules');
+const newGame=(rounds=3,mode='high')=>({mode,rounds:mode==='301'?Infinity:rounds===8?8:3,players:[],t:Date.now()});
+const target=prev=>{
+ const choices=order.filter(n=>n!==prev);
+ return choices[Math.floor(Math.random()*choices.length)];
+};
+function join(g,id,nick){
+ const p={id,nick,score:g.mode==='301'?301:0,round:1,thrown:0,count:0,t:Date.now()};
+ if(g.mode==='hunter')p.target=target();
+ g.players.push(p);g.t=p.t;return p;
+}
+function throwDart(g,id,x,y,nick){
+ let p=g.players.find(q=>q.id===id);
+ if(!p&&g.mode==='high'&&g.players.length<6)p=join(g,id,nick);
+ if(!p||p.finished||g.mode==='battle'&&g.players.length!==2)return {ok:false,err:'참가 상태를 확인해 주세요'};
+ g.t=p.t=Date.now();
+ const hit=score(x,y);
+ p.count++;p.thrown++;
+ if(g.mode==='301'){
+  if(hit.pts>p.score){hit.pts=0;hit.label='버스트';}
+  p.score-=hit.pts;
+ }else{
+  if(g.mode==='hunter'){
+   hit.pts=hit.n===p.target?25*hit.m:0;
+   hit.label=hit.pts?'명중 ×'+hit.m:'실패';
+   p.target=target(p.target);
+  }
+  p.score+=hit.pts;
+ }
+ if(p.thrown===3){p.thrown=0;p.round++;}
+ const end=g.mode==='301'?p.score===0:p.round>g.rounds;
+ let done=null,result=null;
+ if(end){
+  p.finished=true;done={nick:p.nick,score:p.score,count:p.count};
+  if(g.mode==='battle'){
+   if(g.players.every(q=>q.finished)){
+    const [a,b]=g.players;
+    result={players:pub(g).players,winner:a.score===b.score?null:(a.score>b.score?a:b).id};
+    g.players=[];
+   }
+  }else g.players.splice(g.players.indexOf(p),1);
+ }
+ return {ok:true,hit,done,result,me:{...p},player:p.nick};
+}
+function pub(g){return {mode:g.mode,rounds:g.rounds,players:g.players.map(({t,...p})=>p)};}
+const key=r=>r.mode|| (r.rounds===8?'legacy':'high');
+function rank(rows,mode){
+ return rows.filter(r=>key(r)===mode).sort((a,b)=>(mode==='301'?a.score-b.score:b.score-a.score)||a.t-b.t).slice(0,10);
+}
+function attach(io,players,records,save){
+ const games=[0,1,2].map(()=>newGame());
+ function state(b,extra){
+  const all=records.flat();
+  const top={};
+  for(const m of Object.keys(names))top[m]=rank(all,m).slice(0,6).map(r=>({nick:r.nick,total:r.score}));
+  return {b,g:pub(games[b]),top,...extra};
+ }
+ const emit=(b,extra)=>io.emit('dartState',state(b,extra));
+ function leave(id,reason='상대가 나갔어요'){
+  games.forEach((g,b)=>{
+   if(!g.players.some(p=>p.id===id))return;
+   const cancel=g.mode==='battle'&&g.players.length===2;
+   g.players=cancel?[]:g.players.filter(p=>p.id!==id);
+   emit(b,{reason:cancel?reason:'참가가 종료됐어요'});
+  });
+ }
+ setInterval(()=>{
+  for(const g of games)for(const p of g.players){
+   if(!p.finished&&Date.now()-p.t>180000)leave(p.id,'대기 시간이 끝났어요');
+  }
+ },10000).unref();
+ return s=>{
+  games.forEach((_,b)=>s.emit('dartState',state(b)));
+  s.on('disconnect',()=>leave(s.id));
+  s.on('dartLeave',()=>leave(s.id));
+  function listen(event,fn){
+   s.on(event,(d,ack)=>{
+    if(typeof ack!=='function')return;
+    const pl=players[s.id];
+    if(!pl||!Number.isInteger(d?.b)||!games[d.b])return ack({ok:false,err:'나이트에 다시 입장해 주세요'});
+    ack(fn(d,pl,games[d.b]));
+   });
+  }
+  listen('dartNew',({b,mode},pl,g)=>{
+   if(!Object.hasOwn(names,mode))return {ok:false,err:'모드를 선택하세요'};
+   if(games.some(game=>game.players.some(p=>p.id===s.id)))return {ok:false,err:'진행 중인 게임을 종료해 주세요'};
+   if(g.players.length&&(g.mode!==mode||g.players.length>=(mode==='battle'?2:6)))return {ok:false,err:'사용 중인 기계예요'};
+   if(!g.players.length)g=games[b]=newGame(3,mode);
+   join(g,s.id,pl.nick);emit(b);return {ok:true,g:pub(g)};
+  });
+  listen('dart',(d,pl,g)=>{
+   const b=d.b,xy=project(d);
+   if(!xy||!g.players.some(p=>p.id===s.id))return {ok:false,err:'다시 던져 주세요'};
+   if(Date.now()-(pl.dartT||0)<600)return {ok:false,err:'잠시만요'};
+   const r=throwDart(g,s.id,xy.x,xy.y,pl.nick);
+   if(!r.ok)return r;
+   pl.dartT=Date.now();
+   if(r.done&&(g.mode!=='battle'||r.result)){
+    const rows=r.result?r.result.players:[r.done];
+    const combined=records[b].concat(rows.map(p=>({nick:p.nick,score:g.mode==='301'?p.count:p.score,mode:g.mode,rounds:g.rounds===Infinity?null:g.rounds,t:Date.now()})));
+    records[b]=[...Object.keys(names),'legacy'].flatMap(m=>rank(combined,m));save();
+   }
+   emit(b,{hit:{...xy,...r.hit,id:s.id,nick:pl.nick,total:r.me.score},result:r.result});
+   return r;
+  });
+ };
+}
+module.exports={score,newGame,throwDart,pub,attach,rank,join};
