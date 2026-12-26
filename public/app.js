@@ -719,14 +719,24 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;if(f.size>3
 $('ytForm').onsubmit=async e=>{e.preventDefault();const url=$('ytUrl').value.trim();if(!url)return;$('upMsg').textContent='링크 확인 중...';
  const r=await fetch('/link',{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':adminToken},body:JSON.stringify({url,by:me.nick||'관리자'})});
  const j=await r.json();$('upMsg').textContent=r.ok?`✅ ${j.service} 인식 · ${j.added>1?j.added+'곡':'「'+(j.title||'')+'」'} 추가!`:(j.error||'실패');adminFail(r);if(r.ok)$('ytUrl').value='';};
-// 점프 버튼: 오른쪽 끝, 액션바 바로 위
-/* 모바일: 점프·달리기 버튼은 항상 같은 자리, 다른 버튼들은 달리기 버튼 위로 쌓임 */
-/* 화면 크기·HUD 상태가 그대로면 매 200ms 마다 레이아웃을 강제로 다시 계산하지 않음 (1초에 한 번은 무조건 확인) */
-let btnSig='',btnTick=0;
-setInterval(()=>{if(document.hidden)return;const j=document.getElementById('jumpBtn'),a=document.getElementById('actBar'),rb=document.getElementById('runBtn');if(!j)return;const sig=innerWidth+'x'+innerHeight+'|'+document.body.className+'|'+$('hud').className+'|'+(a?a.childElementCount+a.className:'')+'|'+(rb?rb.className:'');if(sig===btnSig&&++btnTick%5)return;btnSig=sig;j.style.bottom='';if(rb)rb.style.bottom='';
- const mob=getComputedStyle(j).display!=='none';if(!mob){if(a){a.style.bottom='';a.style.right='';}return;}const jr=j.getBoundingClientRect();let top=jr.top;
- if(rb){rb.style.bottom=(innerHeight-jr.top+10)+'px';if(getComputedStyle(rb).display!=='none')top=rb.getBoundingClientRect().top;}
- if(a){a.style.bottom=(innerHeight-top+10)+'px';a.style.right=getComputedStyle(j).right;}},200);
+/* 모바일 오른쪽 하단: 달리기·점프는 CSS로 고정, 상황 버튼은 보이는 조작 버튼들 위로 쌓기. */
+(function mobileActionLayout(){
+ const mobile=matchMedia('(max-width:700px),(pointer:coarse)');
+ const visibleRect=id=>{const el=$(id);if(!el||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?r:null;};
+ function place(){
+  if(document.hidden)return;
+  const bar=$('actBar');if(!bar)return;
+  const rects=mobile.matches?['jumpBtn','runBtn','rollerSocialControls','subsMob'].map(visibleRect).filter(Boolean):[];
+  if(!rects.length){bar.style.removeProperty('--action-bottom');bar.style.removeProperty('--action-height');return;}
+  const top=Math.min(...rects.map(r=>r.top)),bottom=Math.max(0,Math.round(innerHeight-top+8))+'px';
+  const ceiling=Math.max(0,$('topbar')?.getBoundingClientRect().bottom||0)+8;
+  const height=Math.max(36,Math.floor(top-ceiling-8))+'px';
+  if(bar.style.getPropertyValue('--action-bottom')!==bottom)bar.style.setProperty('--action-bottom',bottom);
+  if(bar.style.getPropertyValue('--action-height')!==height)bar.style.setProperty('--action-height',height);
+ }
+ setInterval(place,200);
+ window.addEventListener('resize',place);
+})();
 {const rb=$('runBtn');if(rb){const on=e=>{e.preventDefault();e.stopPropagation();window.RUN_HOLD=true;rb.classList.add('on');},off=e=>{window.RUN_HOLD=false;rb.classList.remove('on');};rb.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>rb.addEventListener(ev,off));window.addEventListener('blur',off);}}
 
 // ---------- 화면 비율별 시야각 / 전체화면 ----------

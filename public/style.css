@@ -499,3 +499,41 @@ body.chatStage #arcadeScoreReset,body.typing #arcadeScoreReset,body.adminOpen #h
  #topbar #arcadeScoreReset br{display:none}
  #topbar #motionRec:disabled,#topbar #arcadeScoreReset:disabled{opacity:.55}
 }
+
+
+/* Mobile movement controls: one row at the bottom, respecting the device safe area. */
+@media (max-width:700px),(pointer:coarse){
+ body{--move-size:64px;--move-bottom:calc(8px + env(safe-area-inset-bottom,0px));--move-right:calc(10px + env(safe-area-inset-right,0px))}
+ body:not(.chatStage) #hud :is(#jumpBtn,#runBtn){
+  top:auto!important;bottom:var(--move-bottom)!important;width:var(--move-size);height:var(--move-size)
+ }
+ body:not(.chatStage) #hud #jumpBtn{right:var(--move-right)!important}
+ body:not(.chatStage) #hud #runBtn{right:calc(var(--move-right) + var(--move-size) + 6px)!important}
+ body:not(.chatStage) #rollerSocialControls{
+  top:auto!important;bottom:calc(var(--move-bottom) + var(--move-size) + 8px)!important;
+  right:var(--move-right)!important;flex-direction:row;gap:4px
+ }
+ body:not(.chatStage) #hud #actBar{
+  top:auto!important;bottom:var(--action-bottom,calc(var(--move-bottom) + var(--move-size) + 8px))!important;
+  right:var(--move-right)!important;max-height:var(--action-height,55vh);overflow-y:auto
+ }
+ body.seated:not(.chatStage) #hud #actBar{bottom:var(--action-bottom,var(--move-bottom))!important}
+ body.chatStage #hud #actBar{
+  top:auto!important;bottom:var(--action-bottom,calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 66px))!important;
+  max-height:var(--action-height,55vh);overflow-y:auto
+ }
+ body.chatStage.seated #hud #actBar{
+  bottom:var(--action-bottom,calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 44px))!important
+ }
+ #actBar>*{flex-shrink:0}
+}
+@media (max-width:700px) and (orientation:landscape),(pointer:coarse) and (orientation:landscape){
+ body{--move-size:56px}
+ body:not(.chatStage) #hud :is(#jumpBtn,#runBtn){padding-top:7px;font-size:19px}
+}
+/* Landscape chat: keep the input bar above the bottom movement row. */
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
+ body:not(.chatStage):not(.typing):not(.seated) #hud.showChat #chat{
+  bottom:calc(var(--move-bottom,8px) + var(--move-size,56px) + 6px)!important
+ }
+}
