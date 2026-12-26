@@ -53,7 +53,28 @@ $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{con
  if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s')){me.style=b.dataset.v;resetCol();} /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
  if(b.classList.contains('sk'))me.skin=b.dataset.v;else if(b.classList.contains('tp')){me.top=b.dataset.v;delete me.outfit;}else if(b.classList.contains('bt')){me.bottom=b.dataset.v;delete me.outfit;}
  if(b.classList.contains('h'))me.hair=b.dataset.v;if(b.classList.contains('a'))me.acc=b.dataset.v;me.nick=$('nick').value;syncOpts();});
-$('enter').onclick=()=>{if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=$('nick').value.trim()||('손님'+Math.floor(Math.random()*1000));$('nick').value=me.nick;localStorage.setItem('profile',JSON.stringify(me));
+// Keep the club entry below mobile chat, admin and darts overlays.
+let nightMarked=false;
+function markNight(){
+ if(nightMarked||!matchMedia('(max-width:700px), (pointer:coarse)').matches)return;
+ try{
+  if(!history.state?.errdayNight)history.pushState({errdayNight:1},'',location.href);
+  nightMarked=true;
+ }catch{}
+}
+addEventListener('popstate',event=>{
+ if(!nightMarked||window.BYE)return;
+ const state=event.state;
+ if(state?.errdayNight||state?.errdayChat||state?.errdayAdmin||state?.errdayDarts)return;
+ nightMarked=false;
+ if(!joined)return;
+ if(!$('entry').classList.contains('hidden')){
+  $('entry').classList.add('hidden');markNight();return;
+ }
+ if(confirm('종료하시겠습니까?'))exitNight();
+ else markNight();
+});
+$('enter').onclick=()=>{markNight();if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=$('nick').value.trim()||('손님'+Math.floor(Math.random()*1000));$('nick').value=me.nick;localStorage.setItem('profile',JSON.stringify(me));
  $('entry').classList.add('hidden');$('hud').classList.remove('hidden');chatBottom();
  const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);});};
 // 앱(설치 모드)이 백그라운드에서 종료됐다 다시 열려도 이어서: 위치·자리·들고있는 것까지 localStorage 에 (6시간)
@@ -855,7 +876,8 @@ $('chatClear').addEventListener('click',e=>{e.stopPropagation();e.preventDefault
 socket.on('chatCleared',()=>{$('msgs').innerHTML='';sys('🧹 채팅 기록이 지워졌어요');});
 
 /* 🚕 택시 '집으로 돌아가기' = 게임 종료 (서버에서 바로 퇴장 처리, 유령 안 남음) */
-function goHome(){if(!confirm('집으로 돌아갈까요? (게임에서 나가요)'))return;window.BYE=true;
+function goHome(){if(confirm('집으로 돌아갈까요? (게임에서 나가요)'))exitNight();}
+function exitNight(){if(window.BYE)return;window.BYE=true;
  /* 다음 접속 땐 처음부터 (이름·캐릭터 창). 외형(profile)은 창에 미리 채워지도록 유지 */
  try{['lastState','joinedAt'].forEach(k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(e){}
  try{audio.pause();yt&&yt.pauseVideo&&yt.pauseVideo();}catch(e){}
@@ -1205,7 +1227,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
 
 
 /* 모바일: 채팅창이 열려 있을 때 휴대폰 뒤로가기를 누르면 앱이 닫히지 않고 채팅창만 닫힘.
-   채팅창이 닫혀 있을 때 뒤로가기는 원래대로(페이지 나가기). PC 는 그대로. */
+   채팅창 아래에는 모바일 종료 확인 기록이 남는다. */
 (function(){
  const hud=$('hud');const mob=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
  const open=()=>hud.classList.contains('showChat')&&!hud.classList.contains('hidden');

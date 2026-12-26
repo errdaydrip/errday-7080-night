@@ -30,3 +30,26 @@ for(const mobile of [true,false]){
  assert.equal(removed,3);assert.equal(stack.length,1);assert.equal(history.state.errdayChat,1);
 }
 console.log('PASS mobile back, X, immediate reopen, underlying chat and desktop');
+// Returning from inner layers must never show the exit question.
+const app=fs.readFileSync(require.resolve('../public/app.js'),'utf8');
+const guard=app.slice(app.indexOf('let nightMarked='),app.indexOf("$('enter').onclick=()=>"));
+assert(guard.includes('종료하시겠습니까?'));
+for(const mobile of [true,false]){
+ const stack=[null],questions=[];
+ let accept=false,exits=0,back;
+ const env={history:{get state(){return stack.at(-1)},pushState:s=>stack.push(s)},
+  matchMedia:()=>({matches:mobile}),location:{href:'/'},joined:true,window:{},
+  $:()=>({classList:{contains:()=>true}}),addEventListener:(n,f)=>back=f,
+  confirm:text=>{questions.push(text);return accept},exitNight:()=>exits++};
+ vm.runInNewContext(guard+';markNight();markNight()',env);
+ assert.equal(stack.length,mobile?2:1);
+ if(!mobile){back({state:null});assert.equal(questions.length,0);continue;}
+ const pop=()=>{stack.pop();back({state:stack.at(-1)});};
+ stack.push({errdayChat:1},{errdayDarts:1});pop();pop();
+ stack.push({errdayAdmin:1});pop();
+ assert.equal(questions.length,0);
+ pop();pop();assert.equal(exits,0);assert.equal(stack.length,2);
+ accept=true;pop();assert.equal(exits,1);assert.equal(stack.length,1);
+ assert.deepEqual(questions,Array(3).fill('종료하시겠습니까?'));
+}
+console.log('PASS club exit confirmation, repeated cancel and nested panels');
