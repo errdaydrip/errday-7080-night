@@ -159,6 +159,7 @@ const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();jump();}
  if(e.code==='KeyE'&&window.IN_ARCADE){const m=nearestArcadeMachine();if(m){window.openArcadeGame(m.id);return;}}
+ if(e.code==='KeyE'&&!mySeat&&joined&&nearestDart()>=0){e.preventDefault();if(!e.repeat)window.dartAim(nearestDart());return;}
  if(e.code==='KeyE'){mySeat?stand():(()=>{const s=nearestSeat(1.6);if(s)sit(s);})();}if(e.code==='Escape')stand();});
 window.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 // 포인터: 드래그=회전, 짧은 탭=이동, 두 손가락=줌
@@ -532,6 +533,7 @@ socket.on('pour',({id,kind})=>{const el=others[id]&&others[id].el;if(el&&el._h)e
 function serve(kind){if(!inBarZone())return;const n=Date.now();if(n-(window._lastServe||0)<3000)return;window._lastServe=n;const m=$('myAvatar');if(m._h)m._h.drink('pour');
  const p=rig.object3D.position;socket.emit('serve',{x:p.x,z:p.z,kind});}
 window.serve=serve;window.drink=drink;
+function nearestDart(){return (window.DARTS||[]).reduce((best,d,i)=>near(d,1.2)&&(best<0||Math.abs(d.z-rig.object3D.position.z)<Math.abs(window.DARTS[best].z-rig.object3D.position.z))?i:best,-1);}
 function nearestArcadeMachine(){const p=rig.object3D.position;return ARCADE.machines.filter(m=>Math.hypot(m.spot.x-p.x,m.spot.z-p.z)<2.1).sort((a,b)=>Math.hypot(a.spot.x-p.x,a.spot.z-p.z)-Math.hypot(b.spot.x-p.x,b.spot.z-p.z))[0];}
 function actions(){const A=[];
  if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return A;const m=nearestArcadeMachine();if(m)if(ARCADE.GAMES[m.game].maintenance)A.push(['🔧 '+ARCADE.GAMES[m.game].name+' · 점검중',()=>window.openArcadeGame(m.id),'arcade-play']);else A.push(['🎮 '+ARCADE.GAMES[m.game].name+' 플레이'+(IS_MOBILE?'':' · E'),()=>window.openArcadeGame(m.id),'arcade-play']);return A;}
@@ -546,8 +548,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🏠 집으로 돌아가기',()=>
  if(inBarZone()){A.push(['🍸 바텐더 서빙:',null,'lbl'],['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  const nt=nearTable();if(myCarry&&nt)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);
- {const DB=(window.DARTS||[]).reduce((best,d,i)=>near(d,1.2)&&(best<0||Math.abs(d.z-rig.object3D.position.z)<Math.abs(window.DARTS[best].z-rig.object3D.position.z))?i:best,-1);
- if(DB>=0)A.push([`🎯 ERRDAY 다트 · ${DB+1}번`,()=>window.dartAim(DB),'dart'+DB]);}
+ {const DB=nearestDart();if(DB>=0)A.push([IS_MOBILE?'🎯 다트게임':'🎯 다트게임 [E]',()=>window.dartAim(nearestDart()),'dart']);}
  {const TS=SEATS.filter(q=>q.table==='TAXI');if(TS.length&&TS.some(q=>near({x:q.x,z:q.z-.9},1.9))){const f=TS.find(q=>!seatTaken(q));if(f)A.push(['🚕 택시 타기',()=>{const g=TS.find(q=>!seatTaken(q));g&&sit(g);},'taxi']);else A.push(['🚕 만석',null,'lbl']);}}
  if(window.POOLT&&!mySeat){const pp=rig.object3D.position;let bi=-1,bd=2.6;POOLT.forEach((q,i)=>{const d=Math.hypot(q.x-pp.x,q.z-pp.z);if(d<bd){bd=d;bi=i;}});if(bi>=0)A.push([POOLT[bi].kind==='carom'?'🔴 4구 치기':'🎱 포켓볼 치기',()=>poolOpen(bi),'pool']);}
  if(near(window.FRIDGE,1.6))for(const k of ['soju','beer'])A.push([ITEM_SHORT[k]+' 꺼내기',()=>socket.emit('pickup',k),'p-'+k,0,k]);

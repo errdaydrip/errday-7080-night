@@ -23,3 +23,9 @@
 #edarts p{white-space:pre-line;margin:12px 0 22px;line-height:1.6}
 #edarts .primary{background:#50ffe1;color:#031d25}
 @media(max-height:560px){#edarts section{gap:4px;padding:4px 12px}#edarts .menu button{padding:5px;gap:0}#edarts .stats,#edarts button{padding:4px 10px}#edarts .result{padding:8px}#edarts p{margin:4px}#edarts .menu small{font-size:11px}}
+#edarts .result{max-height:96%;overflow-y:auto;touch-action:pan-y}
+#edarts .result p button{display:block;width:94%;margin:5px auto;overflow-wrap:anywhere}
+#dartRequest{position:fixed;z-index:2147483646;top:18%;left:50%;transform:translateX(-50%);width:min(88vw,340px);background:#101722;border:1px solid #dcb66c;border-radius:20px;padding:22px;box-shadow:0 20px 80px #000a;color:white;text-align:center;font:600 16px system-ui;overflow-wrap:anywhere}
+#dartRequest small{color:#ffe499}
+#dartRequest button{margin:16px 4px 0;background:#2c3542;border:none;border-radius:11px;color:white;padding:12px 28px;font-weight:700}
+#dartRequest .accept{background:#53e6bc;color:#091420}

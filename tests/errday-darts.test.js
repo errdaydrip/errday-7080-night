@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {project,score,order}=require('../public/dart-rules');
 const {newGame,join,throwDart,rank,attach}=require('../dartgame');
-const bull={dx:0,dy:.36,ms:240};
+const bull={dx:0,dy:.36,ms:240,phase:0,charge:490};
 assert.deepEqual(project(bull),{x:0,y:0});
 assert.equal(project({...bull,dy:-1}),null);
 assert.equal(project({...bull,ms:NaN}),null);
@@ -13,7 +13,7 @@ for(let i=0;i<20;i++){
   assert.equal(score(r*Math.sin(a),r*Math.cos(a)).pts,order[i]*m);
  }
 }
-const g=newGame(3,'301');join(g,'a','A');
+const g=newGame(3,'301');join(g,'a','A').cpu=1000;
 for(let i=0;i<6;i++)throwDart(g,'a',0,0);
 const bust=throwDart(g,'a',0,0);assert.equal(bust.me.score,1);
 assert.equal(throwDart(g,'a',.15,.45).done.count,8);
@@ -24,18 +24,30 @@ assert.notEqual(p.target,20);
 assert.equal(throwDart(h,'a',0,.59).hit.pts,0);
 let latest,saved=0;
 const players={},records=[[],[],[]];
-const connect=attach({emit:(name,state)=>latest=state},players,records,()=>saved++);
+const messages=[];
+const connect=attach({to:id=>({emit:(event,d)=>messages.push({id,event,d})}),emit:(name,state)=>latest=state},players,records,()=>saved++);
 function client(id){
- const events={};players[id]={nick:id};
+ const events={};players[id]={nick:id,pos:[10.2,0,-6.1]};
  connect({id,on:(name,f)=>events[name]=f,emit:()=>{}});
  return (name,d={})=>{
   let result;players[id].dartT=0;events[name]({b:1,...d},r=>result=r);return result;
  };
 }
 const a=client('A'),b=client('B'),c=client('C');
-assert(a('dartNew',{mode:'battle'}).ok);
+assert(!a('dartNew',{mode:'battle'}).ok);
+assert(a('dartChallenge',{to:'B'}).ok);
+assert.equal(messages.at(-1).event,'dartInvite');
 assert(!a('dart',bull).ok);
-assert(b('dartNew',{mode:'battle'}).ok);
+assert(!c('dartAnswer',{from:'A',accept:true}).ok);
+assert(b('dartAnswer',{from:'A',accept:false}).ok);
+assert(!a('dart',bull).ok);
+function duel(station=1){
+ players.A.challengeAt=0;
+ assert(a('dartChallenge',{to:'B',b:station}).ok);
+ assert(b('dartAnswer',{from:'A',accept:true}).ok);
+ assert.equal(messages.at(-1).event,'dartMatch');
+}
+duel();
 assert(!c('dartNew',{mode:'battle'}).ok);
 assert(!c('dart',bull).ok);
 for(let i=0;i<9;i++)assert(a('dart',bull).ok);
@@ -43,15 +55,14 @@ assert(!a('dart',bull).ok);
 for(let i=0;i<9;i++)assert(b('dart',{...bull,dx:.1}).ok);
 assert.equal(latest.result.winner,'A');assert.equal(saved,1);
 assert.equal(records[1].length,2);
-a('dartNew',{mode:'battle'});b('dartNew',{mode:'battle'});a('disconnect');
+duel();a('disconnect');
 assert.equal(latest.g.players.length,0);
 assert(c('dartNew',{mode:'high'}).ok);
 for(let i=0;i<9;i++)c('dart',bull);
 assert.equal(latest.top.high[0].total,450);
 console.log('PASS swipe, sectors, 301, hunter, battle, disconnect, classic and rankings');
 // Every cabinet can join the same match without locking the solo modes.
-assert(a('dartNew',{mode:'battle',b:0}).ok);
-assert(b('dartNew',{mode:'battle',b:2}).ok);
+players.B.pos[2]=-7.6;duel(0);
 assert.deepEqual(latest.g.players.map(p=>p.station),[0,2]);
 assert(c('dartNew',{mode:'high',b:2}).ok);
 for(let i=0;i<9;i++){
@@ -62,8 +73,8 @@ assert.equal(latest.result.winner,null);
 for(let i=0;i<9;i++)assert(c('dart',{...bull,b:2}).ok);
 assert.deepEqual(latest.top.high.map(r=>r.total),[450,450]);
 const path=Array.from({length:120},(_,i)=>project({...bull,phase:16*i}));
-assert(path.some(p=>Math.hypot(p.x,p.y)>.05));
-assert(path.every(p=>Math.hypot(p.x,p.y)<.085));
+assert(path.some(p=>Math.hypot(p.x,p.y)>.085));
+assert(path.every(p=>Math.hypot(p.x,p.y)<.135));
 assert.equal(project({...bull,phase:Infinity}),null);
 assert(a('dartNew',{mode:'301',b:0}).ok);
 const packet={...bull,b:0,phase:348};
@@ -71,3 +82,16 @@ assert(a('dart',packet).ok);
 assert.equal(latest.hit.x,project(packet).x);
 assert.equal(latest.hit.y,project(packet).y);
 console.log('PASS shared cabinets, concurrent modes, common scores, bounded sight and matching hits');
+
+assert(project({...bull,charge:50}).y<-.45);
+assert(project({...bull,charge:680}).y>.13);
+assert.equal(project({...bull,charge:Infinity}),null);
+const cpuGame=newGame(3,'301'),human=join(cpuGame,'q','Q');
+human.cpu=20;
+const rand=Math.random;
+try{
+ Math.random=()=>.5;
+ const finish=throwDart(cpuGame,'q',0,0);
+ assert(finish.done&&finish.me.cpu===0&&finish.me.score===251);
+}finally{Math.random=rand;}
+console.log('PASS CPU checkout, timed gauge, invitation rejection and acceptance');

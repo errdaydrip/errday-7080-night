@@ -3,14 +3,21 @@
  const names={high:'클래식','301':'301',hunter:'헌터',battle:'배틀'};
  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
  // Swipe lengths in board diameters. A measured upward stroke reaches the bull.
- function project({dx,dy,ms,phase=0}){
+ function power(elapsed){
+  const k=elapsed/680%2;
+  return 1-Math.abs(k-1);
+ }
+ function project({dx,dy,ms,phase=0,charge}){
   if(![dx,dy,ms,phase].every(Number.isFinite)||dy<.075||dy>3||Math.abs(dx)>3||ms<0)return null;
+  if(charge!==undefined&&(!Number.isFinite(charge)||charge<0))return null;
+  const delta=charge===undefined?0:power(charge)-.72;
+  const lift=Math.sign(delta)*Math.max(0,Math.abs(delta)-.047)*.84;
   const speed=dy*1000/Math.max(60,ms);
   // The same continuous drift is used in the sight and the server verdict.
   const t=phase/1000;
-  const sx=.046*Math.sin(4.6*t)+.018*Math.sin(8.3*t);
-  const sy=.039*Math.sin(5.1*t)+.016*Math.sin(9.7*t);
-  return {x:clamp(dx*3.8+sx,-1.24,1.24),y:clamp((dy-.36)*4+sy+clamp((speed-1.5)*.075,-.09,.13),-1.24,1.24)};
+  const sx=.072*Math.sin(5.2*t)+.028*Math.sin(9.3*t);
+  const sy=.062*Math.sin(5.7*t)+.024*Math.sin(10.2*t);
+  return {x:clamp(dx*3.8+sx,-1.24,1.24),y:clamp((dy-.36)*4+sy+lift+clamp((speed-1.5)*.075,-.09,.13),-1.24,1.24)};
  }
  function score(x,y){
   const r=Math.hypot(x,y);
@@ -21,6 +28,6 @@
   const m=r>.92?2:r>.55&&r<.62?3:1;
   return{n,m,pts:n*m,label:(m===2?'D':m===3?'T':'')+n};
  }
- const api={names,order,project,score};
+ const api={names,order,project,score,power};
  if(typeof module==='object')module.exports=api;else root.DartRules=api;
 })(globalThis);

@@ -7,18 +7,30 @@ const target=prev=>{
 function join(g,id,nick){
  const p={id,nick,score:g.mode==='301'?301:0,round:1,thrown:0,count:0,t:Date.now()};
  if(g.mode==='hunter')p.target=target();
+ if(g.mode==='301')p.cpu=301;
  g.players.push(p);g.t=p.t;return p;
+}
+// One CPU reply per player dart, aiming at a finish when available.
+function cpuShot(left,random=Math.random){
+ const single=left<=20?left:left<=40&&left%2===0?left/2:20;
+ const double=left>20&&left<=40&&left%2===0;
+ const a=order.indexOf(single)*Math.PI/10+(random()+random()-1)*.52;
+ const r=(double?.96:left>40?.59:.74)+(random()+random()-1)*.32;
+ const x=Math.sin(a)*r,y=Math.cos(a)*r,hit=score(x,y);
+ if(hit.pts>left){hit.pts=0;hit.label='버스트';}
+ return {...hit,x,y,left:left-hit.pts};
 }
 function throwDart(g,id,x,y,nick){
  let p=g.players.find(q=>q.id===id);
  if(!p&&g.mode==='high'&&g.players.length<6)p=join(g,id,nick);
  if(!p||p.finished||g.mode==='battle'&&g.players.length!==2)return {ok:false,err:'참가 상태를 확인해 주세요'};
  g.t=p.t=Date.now();
- const hit=score(x,y);
+ const hit=score(x,y);let cpu=null;
  p.count++;p.thrown++;
  if(g.mode==='301'){
   if(hit.pts>p.score){hit.pts=0;hit.label='버스트';}
   p.score-=hit.pts;
+  if(p.score){cpu=cpuShot(p.cpu);p.cpu=cpu.left;}
  }else{
   if(g.mode==='hunter'){
    hit.pts=hit.n===p.target?25*hit.m:0;
@@ -28,7 +40,7 @@ function throwDart(g,id,x,y,nick){
   p.score+=hit.pts;
  }
  if(p.thrown===3){p.thrown=0;p.round++;}
- const end=g.mode==='301'?p.score===0:p.round>g.rounds;
+ const end=g.mode==='301'?(p.score===0||p.cpu===0):p.round>g.rounds;
  let done=null,result=null;
  if(end){
   p.finished=true;done={nick:p.nick,score:p.score,count:p.count};
@@ -40,7 +52,7 @@ function throwDart(g,id,x,y,nick){
    }
   }else g.players.splice(g.players.indexOf(p),1);
  }
- return {ok:true,hit,done,result,me:{...p},player:p.nick};
+ return {ok:true,hit,cpu,done,result,me:{...p},player:p.nick};
 }
 function pub(g){return {mode:g.mode,rounds:g.rounds,players:g.players.map(({t,...p})=>p)};}
 const key=r=>r.mode|| (r.rounds===8?'legacy':'high');
@@ -56,7 +68,24 @@ function attach(io,players,records,save){
   return {b,g:pub(g),top,...extra};
  }
  const emit=(g,b,extra)=>io.emit('dartState',state(g,b,extra));
+ const invites=new Map(),battle=games.find(g=>g.mode==='battle');
+ const busy=id=>games.some(g=>g.players.some(p=>p.id===id));
+ function station(id){
+  const p=players[id];if(!p||p.gone||p.isNpc||!p.pos)return -1;
+  let best=-1,distance=3.01;
+  [-4.6,-6.1,-7.6].forEach((z,i)=>{
+   const d=Math.hypot(p.pos[0]-10.2,p.pos[2]-z);
+   if(d<distance){best=i;distance=d;}
+  });
+  return best;
+ }
+ function cancel(inv,msg){
+  if(!inv)return;
+  clearTimeout(inv.timer);invites.delete(inv.from);invites.delete(inv.to);
+  for(const id of [inv.from,inv.to])io.to(id).emit('dartInviteEnd',{msg});
+ }
  function leave(id,reason='상대가 나갔어요'){
+  cancel(invites.get(id),'신청이 취소됐어요');
   games.forEach(g=>{
    const member=g.players.find(p=>p.id===id);if(!member)return;
    const cancel=g.mode==='battle'&&g.players.length===2;
@@ -81,22 +110,48 @@ function attach(io,players,records,save){
     ack(fn(d,pl));
    });
   }
+  const available=id=>id!==s.id&&station(id)>=0&&!busy(id)&&!invites.has(id);
+  listen('dartList',()=>({ok:true,rows:Object.keys(players).filter(available).map(id=>({id,nick:players[id].nick}))}));
+  listen('dartChallenge',({to,b},pl)=>{
+   if(typeof to!=='string'||station(s.id)<0||!available(to)||busy(s.id)||invites.has(s.id)||battle.players.length)
+    return {ok:false,err:'지금은 대결을 신청할 수 없어요'};
+   if(Date.now()-(pl.challengeAt||0)<3000)return {ok:false,err:'잠시 후 다시 신청하세요'};
+   pl.challengeAt=Date.now();
+   const inv={to,from:s.id,b};
+   inv.timer=setTimeout(()=>cancel(inv,'응답 시간이 지났어요'),20000);
+   invites.set(to,inv);invites.set(s.id,inv);
+   io.to(to).emit('dartInvite',{from:s.id,nick:pl.nick});
+   return {ok:true};
+  });
+  listen('dartAnswer',({from,accept})=>{
+   const inv=invites.get(s.id);
+   if(!inv||inv.to!==s.id||from!==inv.from)return {ok:false,err:'만료된 신청이에요'};
+   if(accept!==true){cancel(inv,'대결 신청이 거절됐어요');return {ok:true};}
+   if(battle.players.length||[from,s.id].some(id=>busy(id)||station(id)<0)){
+    cancel(inv,'대결을 시작할 수 없어요');return {ok:false,err:'대결을 시작할 수 없어요'};
+   }
+   cancel(inv,'');
+   for(const id of [from,s.id])join(battle,id,players[id].nick).station=id===from?inv.b:station(id);
+   emit(battle,inv.b);
+   for(const p of battle.players)io.to(p.id).emit('dartMatch',{b:p.station,g:pub(battle)});
+   return {ok:true};
+  });
   listen('dartNew',({b,mode},pl)=>{
    const g=games.find(q=>q.mode===mode);
    if(!g)return {ok:false,err:'모드를 선택하세요'};
    if(games.some(game=>game.players.some(p=>p.id===s.id)))return {ok:false,err:'진행 중인 게임을 종료해 주세요'};
-   if(mode==='battle'&&g.players.length>=2)return {ok:false,err:'사용 중인 기계예요'};
+   if(mode==='battle'||invites.has(s.id))return {ok:false,err:'대결 신청을 먼저 확인하세요'};
    join(g,s.id,pl.nick).station=b;emit(g,b);return {ok:true,g:pub(g)};
   });
   listen('dart',(d,pl)=>{
    const g=games.find(q=>q.players.some(p=>p.id===s.id&&p.station===d.b));
    const b=d.b,xy=project(d);
-   if(!xy||!g)return {ok:false,err:'다시 던져 주세요'};
+   if(!xy||!g||d.charge===undefined||d.phase===undefined)return {ok:false,err:'다시 던져 주세요'};
    if(Date.now()-(pl.dartT||0)<600)return {ok:false,err:'잠시만요'};
    const r=throwDart(g,s.id,xy.x,xy.y,pl.nick);
    if(!r.ok)return r;
    pl.dartT=Date.now();
-   if(r.done&&(g.mode!=='battle'||r.result)){
+   if(r.done&&r.me.cpu!==0&&(g.mode!=='battle'||r.result)){
     const rows=r.result?r.result.players:[r.done];
     const combined=records[b].concat(rows.map(p=>({nick:p.nick,score:g.mode==='301'?p.count:p.score,mode:g.mode,rounds:g.rounds===Infinity?null:g.rounds,t:Date.now()})));
     records[b]=[...Object.keys(names),'legacy'].flatMap(m=>rank(combined,m));save();
