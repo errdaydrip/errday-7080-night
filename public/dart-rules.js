@@ -22,9 +22,9 @@
   // The same continuous drift is used in the sight and the server verdict.
   const t=phase/1000;
   const fatigue=1+1.2*clamp((ms-350)/2650,0,1);
-  const strain=clamp(hold/cycle,0,1);
-  const sx=fatigue*(.072*Math.sin(5.2*t)+.028*Math.sin(9.3*t))+.082*strain*Math.sin(t*5+strain*11);
-  const sy=fatigue*(.062*Math.sin(5.7*t)+.024*Math.sin(10.2*t))+.068*strain*Math.cos(t*6+strain*13);
+  // Aim is sampled at release. Only power affects the shot afterwards.
+  const sx=fatigue*(.072*Math.sin(5.2*t)+.028*Math.sin(9.3*t));
+  const sy=fatigue*(.062*Math.sin(5.7*t)+.024*Math.sin(10.2*t));
   return {x:clamp(dx*3.8+sx,-1.24,1.24),y:clamp((dy-.36)*4+sy+lift+clamp((speed-1.5)*.075,-.09,.13),-1.24,1.24)};
  }
  function score(x,y){

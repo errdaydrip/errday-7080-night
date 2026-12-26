@@ -61,6 +61,30 @@ window.ErrdayDarts=function(socket){
   ui?.match(d);
  });
  socket.on('disconnect',()=>{dismiss();ui?.close();});
+ // Keep a single mobile history entry above any open club panels.
+ // Consume its pop before the chat and admin listeners see it.
+ let marked=false,popping=false;
+ function markGame(){
+  if(marked||popping||!window.matchMedia?.('(max-width:700px), (pointer:coarse)').matches)return;
+  try{
+   if(!history.state?.errdayDarts)history.pushState({errdayDarts:1},'',location.href);
+   marked=true;
+  }catch{}
+ }
+ function unmarkGame(){
+  if(!marked)return;
+  marked=false;
+  try{
+   if(history.state?.errdayDarts){popping=true;history.back();}
+  }catch{popping=false;}
+ }
+ window.addEventListener?.('popstate',event=>{
+  if(!popping&&!marked)return;
+  event.stopImmediatePropagation();
+  if(popping){popping=false;if(ui)markGame();return;}
+  marked=false;
+  ui?.close();
+ },true);
  window.dartAimClose=()=>ui?.close();
  window.dartAim=b=>{
   if(ui||b<0)return;
@@ -90,7 +114,7 @@ window.ErrdayDarts=function(socket){
   function leave(){if(mode&&!finished||pending||inviting)socket.emit('dartLeave');clear();}
   function close(){
    if(!root.isConnected)return;
-   ui=null;leave();observer.disconnect();cancelAnimationFrame(frame);
+   ui=null;leave();unmarkGame();observer.disconnect();cancelAnimationFrame(frame);
    document.removeEventListener('keydown',keyboard,true);root.remove();
   }
   function keyboard(e){if(e.key==='Escape')close();if(e.code==='Space'&&lock){e.preventDefault();if(!e.repeat)launch();}e.stopPropagation();}
@@ -183,7 +207,7 @@ window.ErrdayDarts=function(socket){
     refresh();
    }
   }
-  ui={close,update,match,message:hint,cancelInvite(msg){if(inviting){clear();refresh();hint(msg);}}};top=states.high?.top||{};refresh();
+  ui={close,update,match,message:hint,cancelInvite(msg){if(inviting){clear();refresh();hint(msg);}}};top=states.high?.top||{};refresh();markGame();
   const point=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-ox)/scale,y:(e.clientY-r.top-oy)/scale};};
   cv.onpointerdown=e=>{
    if(!mode||drag||flight||pending||finished||waiting()||performance.now()<readyAt||e.button!==0)return;
@@ -298,7 +322,7 @@ window.ErrdayDarts=function(socket){
    if(lock){
     lock.elapsed=Math.max(0,t-lock.t);
     if(lock.elapsed>=cycle)launch();
-    else aim=project({...lock.gesture,hold:lock.elapsed});
+    // Keep the sight at the release point until the throw.
    }
    board(t);
    if(mode&&!finished){

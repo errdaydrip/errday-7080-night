@@ -105,6 +105,12 @@ assert.equal(power(timedOut.charge),.25);
 const drift=ms=>Math.abs(project({...bull,phase:270,ms}).x);
 assert(drift(3000)>drift(1300)&&drift(1300)>drift(350));
 assert.equal(drift(3000),drift(30000));
-assert.notEqual(project({...bull,hold:1100}).x,project(bull).x);
+const locked={dx:.04,dy:.39,ms:1650,phase:722};
+for(const hold of [0,300,490,680,870,1100,1359]){
+ assert.deepEqual(project({...locked,hold}),project(locked));
+ assert.equal(project(release(locked,hold)).x,project(locked).x);
+}
+assert.deepEqual(project(release(locked,490)),project(release(locked,870)));
+assert.notEqual(project(release(locked,50)).y,project(locked).y);
 assert.equal(project({...bull,hold:NaN}),null);
-console.log('PASS one gauge cycle, timeout power, capped drift and gauge sway');
+console.log('PASS one gauge cycle, timeout power, capped drift and fixed aim during gauge');
