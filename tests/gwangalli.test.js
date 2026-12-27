@@ -363,7 +363,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  const banks=calls.filter(([x,y,z,w,h,d])=>d===19.75&&h===1.8);
  assert.equal(banks.length,8);
  assert.equal(scope.points.length/48,144);
- assert(sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
+ assert(sea.includes('Share the nightclub sky geometry and material unchanged.') && !sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
  for(let layer=0;layer<3;layer++)assert(Math.abs(scope.ridge(-pi,layer)-scope.ridge(pi,layer))<.001);
  for(const dir of [-1,1]){
   const strips=banks.filter(([x])=>Math.sign(x-180)===dir);
@@ -405,13 +405,17 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
 }
 
 {
- const geometry=[],boards=[],extras={},scope={scene:{},ARCADE,C:Coast,seats:Coast.seats,extras,root:{},pi:Math.PI,
-  B:(...args)=>geometry.push(args),D(){},bar(){},bulb(){},sign(){},ink:0,cream:1,gold:2,red:3,
+ const geometry=[],boards=[],bulbs=[],cables=[],extras={},scope={scene:{},ARCADE,C:Coast,seats:Coast.seats,extras,root:{},pi:Math.PI,
+  B:(...args)=>geometry.push(args),D(){},bar:(...args)=>cables.push(args),bulb:(...args)=>bulbs.push(args),sign(){},ink:0,cream:1,gold:2,red:3,
   E:()=>({dataset:{}}),window:{BOARDS:{rank:false},makeRankBoard:(a,p)=>boards.push([a,p])}};
  vm.runInNewContext(sea.slice(sea.indexOf(' const canopy='),sea.indexOf(' function build()'))+
   sea.slice(sea.indexOf('// Keep the original outdoor'),sea.indexOf('// Beach Land. Each mount')),scope);
  const roof=geometry.filter(b=>b[1]===3.22);
  assert.equal(roof.length,24);
+ assert(!geometry.some(b=>b[2]===30.75), 'no string-light posts in outdoor seating');
+ assert(!bulbs.some(b=>b[2]===30.75), 'no overhead string bulbs in outdoor seating');
+ assert.equal(cables.length,0, 'no overhead cable in outdoor seating');
+ assert(!Coast.blocked(183,30.75)&&!Coast.blocked(197,30.75));
  for(const t of Coast.tables){
   const covered=roof.some(([x,y,z,w,h,d])=>Math.abs(t.x-x)<=w/2&&Math.abs(t.z-z)+1.45<d/2);
   assert.equal(covered,!!t.covered);

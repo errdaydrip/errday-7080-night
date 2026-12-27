@@ -799,13 +799,7 @@ window.Gwangalli=(()=>{
   sign('광안리   달빛포차',190,3.54,lip+.07,6,1.04,gold);
   sign('닭발 · 꼼장어 · 생선구이 · 어묵탕',186,2.73,lip+.09,4.5,.65,gold);
   sign('통닭 · 모듬회   |   소주 · 맥주',194,2.73,lip+.09,4.5,.65,gold);
-  // One string of bulbs spanning the open seating, supported at both ends.
-  for(const x of [183,197])B(x,1.51,30.75,.08,3.02,.08,ink);
-  for(let i=0;i<14;i++){
-   const y=k=>3.02-.39*Math.sin(pi*k/14);
-   bar(183+i,y(i),184+i,y(i+1),30.75,.035,ink,root,false);
-   if(i)bulb(183+i,y(i)-.06,30.75,.145,i%3?cream:gold);
-  }
+  // Leave the outdoor seating unobstructed by string-light posts or cables.
   for(const {x,z,covered} of C.tables){
    B(x,.68,z,1.12,.06,1.12,red);
    for(const dx of [-.48,.48])for(const dz of [-.48,.48])D(x+dx,.34,z+dz,.066,.68,'#a71e11');
