@@ -42,32 +42,35 @@ function get(p){return new Promise((ok,no)=>{
   const html=h.body.toString('utf8');
   a.match(html,/<html lang="ko">/);
   a.match(html,/name="referrer" content="strict-origin-when-cross-origin"/);
-  const T='얼데이 나이트 · ERRDAY 7080 클럽 · ERRDAY NIGHTCLUB';
+  const T='ERRDAY NIGHT · ERRDAY NIGHTCLUB · ERRDAY 7080';
+  const D='7080 나이트클럽, 광안리 해변 등 다양한 테마를 담은 메타버스입니다. (새로운 구역이 계속 추가됩니다.)';
   a.ok(html.includes('<title>'+T+'</title>'),'exact <title>');
   a.ok(html.includes('property="og:title" content="'+T+'"'),'exact og:title');
-  a.ok(html.includes('property="og:site_name" content="얼데이 나이트"'),'og:site_name is 얼데이 나이트');
+  a.ok(html.includes('property="og:site_name" content="얼데이나이트"'),'og:site_name is 얼데이나이트');
   a.ok(html.includes('name="twitter:title" content="'+T+'"'),'exact twitter:title');
-  a.ok(html.includes('"name":"얼데이 나이트"'),'JSON-LD name is 얼데이 나이트');
-  a.ok(html.includes('<noscript><section><h1>'+T+'</h1>'),'noscript h1 keeps SEO keywords');a.ok(html.includes('<div id="entry" class="panel center">\n <h1>얼데이 나이트클럽<span class="h1sub">ERRDAY 7080 클럽 · ERRDAY NIGHTCLUB</span></h1>'),'visible lobby h1: 얼데이 나이트클럽 + small English/7080 subtitle');
-  a.ok(!html.includes('<h1>ERRDAY NIGHTCLUB</h1>'),'old English-only h1 gone');
-  a.match(html,/"alternateName":\[[^\]]*ERRDAY 7080 클럽/);
-  a.match(html,/"alternateName":\[[^\]]*ERRDAY NIGHTCLUB/);
-  a.match(html,/"alternateName":\[[^\]]*온라인 나이트/);
-  a.match(html,/"alternateName":\[[^\]]*메타버스 나이트 클럽 7080/);
-  a.match(html,/meta name="description"/);
+  a.ok(html.includes('"name":"얼데이나이트"'),'JSON-LD name is 얼데이나이트');
+  a.ok(html.includes('apple-mobile-web-app-title" content="얼데이나이트"'),'home screen title');
+  a.ok(html.includes('<noscript><section><h1>'+T+'</h1><p>'+D+'</p>'),'noscript h1 and description');
+  a.ok(html.includes('<div id="entry" class="panel center">\n <h1>얼데이나이트<span class="h1sub">'+T+'</span></h1>'),'visible lobby h1');
+  a.ok(html.includes('<p class="seoIntro">'+D+'</p>'),'entry intro is new description');
+  a.ok(html.includes('name="description" content="'+D+'"'),'meta description');
+  a.ok(html.includes('property="og:description" content="'+D+'"'),'og:description');
+  a.ok(html.includes('name="twitter:description" content="'+D+'"'),'twitter:description');
+  a.ok(!html.includes('ERRDAY CITY'),'no ERRDAY CITY');
   a.match(html,/meta name="keywords"/);
-  for(const k of ['얼데이 나이트','온라인 나이트','메타버스 나이트','메타버스 클럽','7080','당구','다트']){
+  for(const k of ['얼데이나이트','ERRDAY NIGHT','ERRDAY NIGHTCLUB','ERRDAY 7080','광안리 해변']){
     a.ok(html.includes(k),'missing keyword: '+k);
   }
-  a.match(html,/name="keywords"[^>]*얼데이 나이트/);
-  a.match(html,/name="keywords"[^>]*온라인 나이트/);
-  a.match(html,/name="keywords"[^>]*메타버스 나이트/);
-  a.match(html,/name="keywords"[^>]*메타버스 클럽/);
-  a.match(html,/property="og:description"[^>]*메타버스 나이트/);
-  a.match(html,/name="twitter:description"[^>]*온라인 나이트/);
-  a.match(html,/class="seoIntro"/);
-  a.match(html,/<noscript>/);
-  a.match(html,/"keywords":"[^"]*얼데이 나이트[^"]*온라인 나이트[^"]*메타버스 나이트[^"]*메타버스 클럽/);
+  for(const p of ['/sea','/beach']){
+    const q=await get(p);
+    a.strictEqual(q.status,200,p);
+    a.ok(q.body.toString('utf8').includes('<title>'+T+'</title>'),p+' title');
+  }
+  const mf=await get('/manifest.webmanifest');
+  a.strictEqual(mf.status,200);
+  const man=JSON.parse(mf.body.toString('utf8'));
+  a.strictEqual(man.name,'얼데이나이트');
+  a.strictEqual(man.short_name,'얼데이나이트');
 
   a.match(html,/rel="canonical" href="https:\/\/errday-7080-night\.onrender\.com\/"/);
   a.match(html,/property="og:image" content="https:\/\/errday-7080-night\.onrender\.com\/og-image\.png"/);
