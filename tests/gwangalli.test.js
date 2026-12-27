@@ -26,7 +26,7 @@ assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
 for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);
 assert.equal(new Set(Coast.seats.map(s=>s.id)).size,Coast.seats.length);
 const noop=()=>{},pos={x:6.6,z:24.1,set(x,y,z){Object.assign(this,{x,y,z})}};
-const env={myCarry:null,rig:{object3D:{position:pos}},mySeat:'TAXI-2',Coast,ARCADE,Gwangalli:{unlock:noop},window:{},myYaw:0,camYaw:0,camPitch:0,stand(){env.mySeat=null},resetRollerMovement:noop,saveState:noop,refreshAct:noop,updateWhere:noop,socket:{emit:noop},goHome:noop,near:(a,r)=>Math.hypot(a.x-pos.x,a.z-pos.z)<r,nearestSeat:()=>null};
+const env={SEATS:Coast.seats,seatTaken:()=>false,myCarry:null,rig:{object3D:{position:pos}},mySeat:'TAXI-2',Coast,ARCADE,Gwangalli:{unlock:noop},window:{},myYaw:0,camYaw:0,camPitch:0,stand(){env.mySeat=null},resetRollerMovement:noop,saveState:noop,refreshAct:noop,updateWhere:noop,socket:{emit:noop},goHome:noop,near:(a,r)=>Math.hypot(a.x-pos.x,a.z-pos.z)<r,nearestSeat:()=>null};
 vm.runInNewContext(client.slice(client.indexOf('function taxiTrip'),client.indexOf('let jumpV='))+client.slice(client.indexOf('function actions()'),client.indexOf("let actKey=")),env);
 let buttons=env.actions();assert(buttons[0][0].includes('바다로'));assert(buttons[1][0].endsWith('집으로'));buttons[0][1]();
 assert(Coast.inside(pos.x));env.mySeat='CAB-0';buttons=env.actions();assert(buttons[0][0].includes('나이트클럽으로'));buttons[0][1]();assert(!Coast.inside(pos.x));
@@ -61,8 +61,8 @@ assert.equal(jumpContext.mySeat,null);assert.equal(jp.y,1);assert(jumpContext.ve
 console.log('PASS ride geometry, seats, jump release, arm phase and reverse');
 
 assert.equal(Coast.booths.length,1);
-assert(Coast.taxiDoor(172,37.5)&&Coast.taxiDoor(171.4,40.5));
-assert(!Coast.taxiDoor(176,39)&&!Coast.taxiDoor(172,40.9));
+assert(Coast.taxiDoor(Coast.taxi.x,Coast.taxi.z-1.5)&&Coast.taxiDoor(Coast.taxi.x-.6,Coast.taxi.z+1.5));
+assert(!Coast.taxiDoor(Coast.taxi.x+4,Coast.taxi.z)&&!Coast.taxiDoor(Coast.taxi.x,Coast.taxi.z+1.9));
 assert(Coast.blocked(210,31)&&!Coast.blocked(210,35));
 const vSeats=[{ride:0,x:163.5,z:23,y:.9},{ride:0,x:164.5,z:23,y:.9}];
 const airborne={x:164.4,z:25.3,y:1.1};

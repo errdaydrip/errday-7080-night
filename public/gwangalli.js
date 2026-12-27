@@ -101,16 +101,6 @@ window.Gwangalli=(()=>{
  }
  function auto(p){
   if(performance.now()<delay)return;
-  if(Math.abs(p.z-C.taxi.z)>2.25||Math.abs(p.x-C.taxi.x)>1.65)cabLock=false;
-  if(!cabLock&&C.taxiDoor(p.x,p.z)&&jumpV===null){
-   cabLock=true;
-   const cab=seats.find(s=>s.table==='CAB'&&!seatTaken(s));
-   if(!cab){sys('지금은 만석이에요');return;}
-   socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(cab);
-   for(const key in keys)keys[key]=false;
-   joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
-   return;
-  }
   const boatSeat=C.vikingSeat(p,jumpV,seats,seatTaken);
   if(boatSeat){
    socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(boatSeat);
@@ -124,11 +114,11 @@ window.Gwangalli=(()=>{
    }
   }
   for(const s of seats){
-   const bed=s.id.startsWith('BED-');
-   if(!bed&&!(ready&&s.ride===2&&p.x<151&&p.z<32))continue;
+   if(s.id.startsWith('BED-'))continue; /* 선베드: 의자처럼 그 위에 멈춰 있을 때만 눕기 */
+   if(!(ready&&s.ride===2&&p.x<151&&p.z<32))continue;
    const d=Math.hypot(s.x-p.x,s.z-p.z);
    if(s.id===lastExit){if(d<1.52)continue;lastExit='';}
-   if(d<(bed?.85:1.36)&&d<dist&&!seatTaken(s)){best=s;dist=d;}
+   if(d<1.36&&d<dist&&!seatTaken(s)){best=s;dist=d;}
   }
   if(best){
    socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});
@@ -369,8 +359,9 @@ window.Gwangalli=(()=>{
     HUMANS.add(h);h.play('Idle_Loop');
     const hand=h.chibi.arms[1].children[0],stick=new T.Group();hand.add(stick);
     stick.position.set(0,-.24,.04);
-    B(0,0,.067,.022,.022,.15,cream,stick);
-    const ember=B(0,0,.15,.027,.026,.024,'#ff582a',stick,true);
+    B(0,0,.083,.022,.022,.15,cream,stick);
+    B(0,0,.15,.023,.023,.02,'#d9a35a',stick);
+    const ember=B(0,0,0,.027,.026,.024,'#ff582a',stick,true);
     const wisps=Array.from({length:5},()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;

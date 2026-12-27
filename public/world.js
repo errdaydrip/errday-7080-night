@@ -962,7 +962,7 @@ window.WAITERS=[];
    E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();
   };
   createTaxiDriver(TX,TZ);
-  window.beachTaxi=parent=>{car(172,39,90,'#f08a24','taxi',parent);createTaxiDriver(172,39,parent);};
+  window.beachTaxi=parent=>{const {x,z}=Coast.taxi;car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);};
  }car(arcadeSedan.x,24.1,90,'#8a1e1e');
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------

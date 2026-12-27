@@ -15,6 +15,7 @@ app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cro
   next();});
 app.use(express.static(path.join(__dirname,'public'),{setHeaders:(res,fp)=>{if(/\.(html|js|css|webmanifest)$/.test(fp)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}}}));
 app.use(express.json());
+app.get(['/sea','/sea/','/beach','/beach/'],(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.get('/health',(req,res)=>res.json({ok:true,remote:REMOTE.status(),uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
 app.post('/admin/login',(req,res)=>{if(ADMIN_PW&&req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
 app.use('/uploads',express.static(UP));
@@ -151,7 +152,7 @@ let albaSeq=0;
 function albaPending(tb){const worker=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return worker.queue.filter(o=>o.table===tb).length+(worker.job&&worker.job.table===tb&&!worker.job.done?1:0);}
 function albaNext(venue='pocha'){
  const worker=albaWorkers[venue];if(worker.job||!worker.queue.length)return;
- const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,26.25]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
+ const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?(o.kind==='soju'||o.kind==='beer'?[Coast.fridge.x,Coast.fridge.z+1.45]:[190,26.25]):roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
  const home=venue==='beach'?[192,27.35]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
  const dx=src[0]-c[0],dz=src[1]-c[1],l=Math.hypot(dx,dz)||1;
  const to=roller?ROLLER.tables.find(t=>t.id===o.table).service:[+(c[0]+dx/l).toFixed(2),+(c[1]+dz/l).toFixed(2)];
@@ -327,8 +328,8 @@ setInterval(()=>{
  coastPopulated=occupied;
  for(const g of coastGuests){
   const id=g.id;
-  if(!occupied){delete players[id];dirty.delete(id);io.emit('leave',id);continue;}
-  g.index=0;g.dir=1;g.wait=0;g.hop=0;g.speed=1.65+Math.random();
+  if(!occupied){if(players[id]&&players[id].seat)io.emit('seat',{id,seat:null});delete players[id];dirty.delete(id);io.emit('leave',id);continue;}
+  g.index=0;g.dir=1;g.wait=0;g.hop=0;g.ride=null;g.route=null;g.cool=undefined;g.speed=1.65+Math.random();
   const [x,z]=g.path[0];
   const visitor={nick:g.nick,...look({gender:g.gender,style:g.style,top:g.top,bottom:'#273658',skin:'#ecba94'}),pos:[x,0,z],rot:0,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false};
   players[id]={...visitor,isNpc:true,cid:id,seen:Date.now(),joinedAt:Date.now()};
@@ -340,6 +341,7 @@ setInterval(()=>{
  if(!coastPopulated)return;
  for(const g of coastGuests){
   const p=players[g.id];if(!p)continue;
+  if(coastRideTick(g,p))continue;
   if(g.wait>0){g.wait--;continue;}
   const [x,z]=g.path[(g.index+g.dir+g.path.length)%g.path.length];
   const dx=x-p.pos[0],dz=z-p.pos[2],length=Math.hypot(dx,dz),step=Math.min(g.speed*.1,length);
@@ -358,6 +360,55 @@ setInterval(()=>{
   dirty.add(g.id);
  }
 },100).unref();
+// Beach visitors sometimes ride the Beach Land rides, then give the seat back.
+const coastRideSpots=[{prefix:'FUN0-',at:[164,28.3],leave:[164,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:3}];
+const coastSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
+function coastWalkTo(g,p,x,z){
+ const dx=x-p.pos[0],dz=z-p.pos[2],length=Math.hypot(dx,dz);
+ if(length<.25)return true;
+ const step=Math.min(g.speed*.1,length);p.dance=0;p.rot=Math.atan2(dx,dz);
+ p.pos[0]+=step*dx/length;p.pos[2]+=step*dz/length;p.pos[1]=0;dirty.add(g.id);return false;
+}
+function coastLeaveRide(g,p){
+ const spot=coastRideSpots.find(r=>p.seat&&p.seat.startsWith(r.prefix));
+ p.seat=null;io.emit('seat',{id:g.id,seat:null});
+ if(spot){p.pos=[spot.leave[0],0,spot.leave[1]];}
+ g.ride=null;g.route=null;g.wait=10;dirty.add(g.id);
+}
+function coastRideTick(g,p){
+ if(g.ride&&p.seat&&p.seat.startsWith('FUN')){
+  if(--g.rideLeft>0)return true;
+  coastLeaveRide(g,p);return true;
+ }
+ if(p.seat){p.seat=null;}
+ if(g.route){
+  const [x,z]=g.route[0];
+  if(coastWalkTo(g,p,x,z)){
+   g.route.shift();
+   if(!g.route.length){
+    const spot=coastRideSpots[g.rideSpot],free=Coast.seats.filter(q=>q.id.startsWith(spot.prefix)&&!coastSeatTaken(q.id));
+    g.route=null;
+    if(free.length>spot.keep){const seat=free[Math.floor(Math.random()*free.length)].id;p.seat=seat;io.emit('seat',{id:g.id,seat});g.ride=seat;g.rideLeft=140+Math.floor(Math.random()*160);}
+    else g.ride=null;
+    g.cool=250+Math.floor(Math.random()*300);
+   }
+  }
+  return true;
+ }
+ if(g.ride){g.ride=null;}
+ g.cool=g.cool??(200+Math.floor(Math.random()*400));
+ if(--g.cool>0)return false;
+ g.cool=300+Math.floor(Math.random()*400);
+ if(Math.random()>.55)return false;
+ const riders=coastGuests.filter(o=>players[o.id]&&players[o.id].seat&&String(players[o.id].seat).startsWith('FUN')).length;
+ if(riders>=2)return false;
+ const i=Math.floor(Math.random()*coastRideSpots.length),spot=coastRideSpots[i];
+ const inside=p.pos[2]<33;
+ g.rideSpot=i;g.ride='going';
+ g.route=inside?[spot.at]:(p.pos[0]>160&&p.pos[0]<168?[[164,34.2],[164,31.2],spot.at]:[[164,34.6],[164,31.2],spot.at]);
+ if(inside&&p.pos[0]<151.5)g.route=spot.prefix==='FUN2-'?[spot.at]:[[153,23],...g.route];
+ return true;
+}
 const bumperCars=Coast.cars.map(q=>({...q}));
 const driverInput=new Map();
 const carIndex=seat=>/^FUN2-[0-7]$/.test(seat)?Number(seat.at(-1)):-1;
@@ -379,6 +430,12 @@ setInterval(()=>{
 },50).unref();
 io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars));
+ s.on('beachHorn',()=>{
+  const pl=players[s.id];if(!pl||!/^FUN2-[0-7]$/.test(pl.seat||''))return;
+  const now=Date.now();if(now-(pl.lastHorn||0)<600)return;pl.lastHorn=now;
+  const car=bumperCars[carIndex(pl.seat)];
+  s.broadcast.emit('beachHorn',{id:s.id,x:car.x,z:car.z});
+ });
  s.on('beachDrive',d=>{
   if(carIndex(players[s.id]?.seat)<0||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;
   const len=Math.max(1,Math.hypot(d.x,d.z));driverInput.set(s.id,{reverse:d.reverse===true,x:d.x/len,z:d.z/len,at:Date.now()});

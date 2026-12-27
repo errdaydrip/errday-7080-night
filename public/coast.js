@@ -2,7 +2,7 @@
  const inside=x=>x>100,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:4},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
  const tables=[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z})));
- const taxi={x:172,z:39},arena={l:125,r:151,a:14,b:32};
+ const taxi={x:157.5,z:35.9},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
  const rails=[[125,151,14,14],[125,151,32,32],[125,125,14,32],[151,151,14,21],[151,151,25,32]];
  const booths=[[170,34.35]];
@@ -10,6 +10,7 @@
  const pickups={soju:fridge,beer:fridge,dakbal:cook,kkom:cook,fish:cook,squid:cook,
   chicken:{x:187.25,z:18.35,r:2.1},hoe:{x:192.75,z:18.35,r:2.1}};
  const taxiDoor=(x,z)=>Math.abs(x-taxi.x)<1.22&&Math.abs(z-taxi.z)<1.78&&Math.abs(z-taxi.z)>.9;
+ const taxiArrive=[taxi.x+4,taxi.z+1.2];
  function vikingSeat(p,vy,seats,taken){
   if(vy==null||p.y<.55||Math.abs(p.z-23)>2.68)return;
   let best,d=Infinity;
@@ -22,8 +23,14 @@
  }
  const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
- const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[169.8,174.2,38,40],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8]];
- function blocked(x,z){
+ const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8]];
+ const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
+ const RAIL_TOP=.72;
+ function blocked(x,z,y){
+  if(y>RAIL_TOP&&railHit(x,z)){
+   const rest=walls.filter(w=>!rails.includes(w));
+   return inAlley(x,z)||rest.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
+  }
   return inAlley(x,z)||walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
     tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
  }
@@ -35,7 +42,7 @@
  function seat(id,x,z,y,yaw,stand,ride){
   seats.push({id,x,z,y,yaw,stand,ride,table:id.split('-')[0],coast:true});
  }
- [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('CAB-'+i,172+dx,39+dz,.22,Math.PI/2,[172+dx,40.9]));
+ [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('CAB-'+i,taxi.x+dx,taxi.z+dz,.22,Math.PI/2,[taxi.x+dx,taxi.z+1.9]));
  tables.forEach(({x,z},j)=>{for(let i=0;i<4;i++){
   const a=i*Math.PI/2,s=Math.sin(a),c=Math.cos(a);
   seat('B'+(j+1)+'-'+i,x+s,z+c,0,a+Math.PI,[x+1.45*s,z+1.45*c]);
@@ -74,6 +81,6 @@
   if((x>211||z<13.5)&&!room.inside(x,z))return true;
   return room.obstacles.some(b=>x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22);
  }
- const api={vikingSeat,taxiDoor,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ const api={vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);
