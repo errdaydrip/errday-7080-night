@@ -294,9 +294,8 @@ function vikingSound(on){
  }catch(e){}
 }
 setInterval(()=>{if(joined)vikingSound(!!mySeat&&mySeat.startsWith('FUN0-'));},250);
-function hornSound(){if(muted)return;try{hornCtx=hornCtx||new (window.AudioContext||window.webkitAudioContext)();const A=hornCtx;if(A.state==='suspended')A.resume();const t=A.currentTime,g=A.createGain();
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.setValueAtTime(.22,t+.42);g.gain.linearRampToValueAtTime(0,t+.55);g.connect(A.destination);
- for(const f of [415,494]){const o=A.createOscillator();o.type='sawtooth';o.frequency.value=f;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;o.connect(lp).connect(g);o.start(t);o.stop(t+.56);}}catch(e){}}
+function hornSound(){if(muted)return;try{hornCtx=hornCtx||new (window.AudioContext||window.webkitAudioContext)();const A=hornCtx;if(A.state==='suspended')A.resume();const t=A.currentTime;
+ [[880,0],[1175,.11],[988,.22]].forEach(([f,d])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(f,t+d);o.frequency.exponentialRampToValueAtTime(f*1.12,t+d+.08);g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(.32,t+d+.015);g.gain.exponentialRampToValueAtTime(.0001,t+d+.16);o.connect(g).connect(A.destination);o.start(t+d);o.stop(t+d+.18);});}catch(e){}}
 function horn(){if(!mySeat?.startsWith('FUN2-'))return;const n=Date.now();if(n-lastHorn<700)return;lastHorn=n;hornSound();socket.emit('beachHorn');}
 socket.on('beachHorn',d=>{if(!d||d.id===myId)return;const p=rig.object3D.position;if(Coast.inside(p.x)&&Math.hypot(d.x-p.x,d.z-p.z)<45)hornSound();});
 function nearestSeat(maxD){const p=rig.object3D.position;let best=null,bd=maxD;for(const s of SEATS){if(s.ride!==undefined)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bd&&!seatTaken(s)){bd=d;best=s;}}return best;}
@@ -369,7 +368,7 @@ let joyX=0,joyY=0,joyId=null;{const J=$('mob'),K=$('joyKnob'),R=60;
  const end=e=>{if(e.pointerId!==joyId)return;joyId=null;joyX=joyY=0;K.style.transform='';};
  J.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(joyId!==null)return;joyId=e.pointerId;J.setPointerCapture(e.pointerId);goal=null;goalSeat=null;marker.setAttribute('visible',false);mv(e);});
  J.addEventListener('pointermove',e=>{if(e.pointerId===joyId){e.preventDefault();mv(e);}});
- J.addEventListener('pointerup',end);J.addEventListener('pointercancel',end);J.addEventListener('lostpointercapture',end);}
+ J.addEventListener('pointerup',end);J.addEventListener('pointercancel',end);addEventListener('pointerup',end);addEventListener('pointercancel',end);}
 // ---------- 채팅 (전체) ----------
 let chatHold=0,chatHoldT=null;
 function chatAtBottom(m){return m.scrollHeight-m.scrollTop-m.clientHeight<24;}
@@ -646,7 +645,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true
  if(myCarry&&!A.length)A.push(['들고 있음: '+ITEM_NAME[myCarry],null,'lbl']);
  return A;}
 let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);
- for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(f)b.addEventListener('click',e=>{e.stopPropagation();f();});else b.className='lbl';bar.appendChild(b);}}
+ for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);}}
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------
 let music={playlist:[],index:-1,playing:false},offset=0,userGesture=false;const audio=$('audio');

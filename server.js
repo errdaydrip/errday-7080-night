@@ -124,9 +124,45 @@ function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets
 let lastOnline=-1;function online(){let n=0;for(const id in players)if(!players[id].gone)n++;return n;}
 function bcOnline(force){const n=online();if(force||n!==lastOnline){lastOnline=n;io.emit('online',n);}}
 setInterval(()=>bcOnline(false),1000).unref();
-function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});}}bcOnline();}
+function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});}}bcOnline();}
 setInterval(sweep,15000).unref();
-const chatHist=[];const GRACE_MS=+process.env.GRACE_MS||30000;
+const chatHist=[];
+function chatSectionOf(pl){return pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
+function deliverChat(msg,section){
+ const out={...msg};delete out.section;
+ for(const [id,sock] of io.sockets.sockets){
+  const pl=players[id];
+  if(!pl||pl.isNpc||pl.gone)continue;
+  if(section!=='all'&&chatSectionOf(pl)!==section)continue;
+  sock.emit('chat',out);
+ }
+}
+function historyFor(section){return chatHist.filter(m=>(m.section||'night')===section).map(({section,...m})=>m);}
+const chatEmitBase=io.emit.bind(io);
+io.emit=(ev,msg,...rest)=>{
+ if(ev!=='chat')return chatEmitBase(ev,msg,...rest);
+ let section=msg&&msg.section;
+ if(!section){
+  if(msg&&msg.id&&players[msg.id])section=chatSectionOf(players[msg.id]);
+  else if(msg&&msg.sys)section='night';
+  else section='night';
+ }
+ deliverChat(msg||{},section);
+ return io;
+};
+const chatSectionSeen=new Map();
+setInterval(()=>{
+ for(const [id,sock] of io.sockets.sockets){
+  const pl=players[id];if(!pl||pl.isNpc||pl.gone)continue;
+  const sec=chatSectionOf(pl);
+  if(chatSectionSeen.get(id)===sec)continue;
+  const had=chatSectionSeen.has(id);
+  chatSectionSeen.set(id,sec);
+  if(had)sock.emit('chatHistory',historyFor(sec));
+ }
+ for(const id of [...chatSectionSeen.keys()])if(!io.sockets.sockets.get(id))chatSectionSeen.delete(id);
+},700).unref();
+const GRACE_MS=+process.env.GRACE_MS||30000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
 const glasses={};const glassPub=()=>{const o={};for(const k in glasses)o[k]=glasses[k].type||'whiskey';return o;};
 const DRINKS=['soju','beer','whiskey','cocktail','cola','cider'];
@@ -315,6 +351,60 @@ const motionStore=require('./npc-record-store').create(process.env,STATE,npc);
 motionStore.load();
 if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 // Beach visitors use the shared player snapshots, independent of the nightclub's route map.
+
+const NPCMOD=require('./npc');
+const seaAI=NPCMOD.createAI(process.env,m=>console.log(m));
+const seaBuiltin=NPCMOD.createBuiltin();
+const seaPersonas=['music','chic','social'];
+function seaGuests(){return coastGuests.map(g=>({g,p:players[g.id]})).filter(x=>x.p&&!x.p.gone);}
+function seaQuestion(text){return /[?？]/.test(text)||/(나요|까요|뭐해|뭐야|어디|누구|어때|있어|없어|알아)$/.test(text.trim());}
+function seaGroup(text){return /(다들|모두|여러분|누구|여기 사람|같이)/.test(text);}
+function seaSay(id,text,to){
+ const p=players[id];if(!p)return;
+ text=String(text||'').replace(/\s+/g,' ').trim();
+ if(!text)return;
+ if(text.length>20)text=text.slice(0,20);
+ if(seaQuestion(text)&&!/[?？]/.test(text))text=text.replace(/[.!~]+$/,'')+'?';
+ const t=Date.now();
+ chatHist.push({nick:p.nick,text,t,section:'sea',to:to||''});
+ if(chatHist.length>100)chatHist.shift();
+ io.emit('chat',{id,nick:p.nick,text,t,section:'sea'});
+}
+async function seaReplyLine(p,text,userNick){
+ let line='';
+ try{
+  const lines=await seaAI.reply({npc:p.nick,persona:p.seaPersona||'social',text,userNick,song:'',hour:new Date().getHours(),where:'바다',history:[],tier:'light'});
+  if(Array.isArray(lines)&&lines[0])line=lines[0];
+ }catch(e){}
+ if(!line){
+  try{const b=seaBuiltin({persona:p.seaPersona||'social',text,userNick,song:'',hour:new Date().getHours(),zone:'pocha'});line=b&&b.text||'';}catch(e){}
+ }
+ if(!line)line=seaQuestion(text)?'음 나도 잘 모르겠는데?':'그렇구나 ㅋㅋ';
+ return line;
+}
+function seaNpcChat(uid,text){
+ const u=players[uid];if(!u||!Coast.inside(u.pos[0]))return;
+ const guests=seaGuests();
+ if(!guests.length)return;
+ guests.sort((a,b)=>Math.hypot(a.p.pos[0]-u.pos[0],a.p.pos[2]-u.pos[2])-Math.hypot(b.p.pos[0]-u.pos[0],b.p.pos[2]-u.pos[2]));
+ const n=seaGroup(text)?Math.min(3,guests.length):1;
+ guests.slice(0,n).forEach((x,i)=>{
+  setTimeout(async()=>{
+   if(!players[x.g.id]||!players[uid])return;
+   const line=await seaReplyLine(x.p,text,u.nick);
+   seaSay(x.g.id,line,u.nick);
+  },700+i*900);
+ });
+}
+const seaBanter=[['여기 바다 좋다','그치 바람 시원해'],['놀이기구 탈래?','좋아 같이 가자'],['노래 괜찮다','응 듣기 좋다']];
+setInterval(()=>{
+ if(!coastPopulated)return;
+ const guests=seaGuests().filter(x=>!x.p.seat);
+ if(guests.length<2||Math.random()>.35)return;
+ const pair=seaBanter[Math.floor(Math.random()*seaBanter.length)];
+ seaSay(guests[0].g.id,pair[0]);
+ setTimeout(()=>{if(players[guests[1].g.id])seaSay(guests[1].g.id,pair[1]);},1200);
+},18000).unref();
 const coastGuests=[
  ['파도타기','m','basic','#287699',[[176,42],[187,43],[194,47],[180,47],[170,44],[171,42]]],
  ['광안리밤','f','disco','#e06592',[[182.2,35.7],[188,36.5],[196,35.6],[193,38],[182.2,37],[182.2,27.1],[187,27.1],[182.2,27.1]]],
@@ -331,7 +421,11 @@ setInterval(()=>{
   if(!occupied){if(players[id]&&players[id].seat)io.emit('seat',{id,seat:null});delete players[id];dirty.delete(id);io.emit('leave',id);continue;}
   g.index=0;g.dir=1;g.wait=0;g.hop=0;g.ride=null;g.route=null;g.cool=undefined;g.speed=1.65+Math.random();
   const [x,z]=g.path[0];
-  const visitor={nick:g.nick,...look({gender:g.gender,style:g.style,top:g.top,bottom:'#273658',skin:'#ecba94'}),pos:[x,0,z],rot:0,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false};
+  const used=new Set(Object.values(players).map(q=>String(q.nick||'')));
+  const pool=['도시의밤','가죽점퍼','은빛안경','밤도깨비','디스코킹','파도소리','별빛산책','모래성'].filter(n=>!used.has(n));
+  const nick=pool.length?pool[Math.floor(Math.random()*pool.length)]:g.nick;
+  g.persona=['music','chic','social'][coastGuests.indexOf(g)%3];
+  const visitor={nick,...look({gender:g.gender,style:g.style,top:g.top,bottom:'#273658',skin:'#ecba94'}),pos:[x,0,z],rot:0,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,seaPersona:g.persona};
   players[id]={...visitor,isNpc:true,cid:id,seen:Date.now(),joinedAt:Date.now()};
   io.emit('player',{...visitor,id});
  }
@@ -494,14 +588,14 @@ io.on('connection',s=>{
 
  connectDarts(s);
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
-  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();broadcastNpcIds();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
+  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();broadcastNpcIds();npc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
   bans.push({cid:pl.cid,ip:so?ipOf(so):pl.ip,nick:pl.nick,until:Date.now()+BAN_MS});clearTimeout(pl.timer);delete players[id];dirty.delete(id);
   for(const oid in players)if(players[oid].cid===pl.cid){delete players[oid];io.emit('leave',oid);const o=io.sockets.sockets.get(oid);if(o){o.emit('kicked',{min:Math.round(BAN_MS/60000)});o.disconnect(true);}}
   if(so){so.emit('kicked',{min:Math.round(BAN_MS/60000)});setTimeout(()=>so.disconnect(true),200);}
-  io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다'});bcOnline();ack({ok:true});});
+  io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();ack({ok:true});});
  s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':''),npc:!!p.isNpc}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
- s.emit('init',{id:s.id,players:pub(),music:state()});s.emit('chatHistory',chatHist);
+ s.emit('init',{id:s.id,players:pub(),music:state()});s.emit('chatHistory',historyFor(chatSectionOf(players[s.id])));
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
  s.on('adminCleanup',(tok,ack)=>{if(typeof ack!=='function')ack=()=>{};if(!isAdmin(tok))return ack({ok:false,error:'관리자만 가능'});
   const now=Date.now(),seenCid=new Map(),rm=[];
@@ -546,7 +640,7 @@ io.on('connection',s=>{
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
   if(prevId)io.emit('rekey',{old:prevId,id:s.id});io.emit('player',{id:s.id,...pub()[s.id]});
-  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!'});bcOnline(true);npc.sync();});
+  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */s.emit('chatHistory',historyFor(chatSectionOf(rp)));chatSectionSeen.set(s.id,chatSectionOf(rp));if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!',section:chatSectionOf(rp)});bcOnline(true);npc.sync();});
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
@@ -761,7 +855,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now();chatHist.push({nick:pl.nick,text,t});if(chatHist.length>50)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t});npc.onChat(s.id,text);});
+  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea')seaNpcChat(s.id,text);else npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
@@ -791,9 +885,9 @@ io.on('connection',s=>{
   else if(cmd.type==='delete'&&music.playlist[cmd.index]){const [t]=music.playlist.splice(cmd.index,1);if(t.type==='mp3')fs.unlink(path.join(UP,t.id),()=>{});
    if(cmd.index<music.index)music.index--;else if(cmd.index===music.index){if(!music.playlist.length){music.index=-1;music.playing=false;}else{music.index%=music.playlist.length;music.startedAt=now;music.pausedAt=0;}}}
   broadcastMusic();});
- s.on('bye',ack=>{poolLeave(s.id);const pl=players[s.id];if(pl){clearTimeout(pl.timer);delete players[s.id];dirty&&dirty.delete&&dirty.delete(s.id);io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});bcOnline();npc.sync();}s.data.kicked=true;if(typeof ack==='function')ack({ok:true});});
+ s.on('bye',ack=>{poolLeave(s.id);const pl=players[s.id];if(pl){clearTimeout(pl.timer);delete players[s.id];dirty&&dirty.delete&&dirty.delete(s.id);io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});bcOnline();npc.sync();}s.data.kicked=true;if(typeof ack==='function')ack({ok:true});});
  s.on('disconnect',()=>{poolLeave(s.id);const pl=players[s.id];if(!pl||s.data.kicked)return;pl.gone=Date.now();clearTimeout(pl.timer);
-  pl.timer=setTimeout(()=>{if(players[s.id]!==pl||!pl.gone)return;delete players[s.id];io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장'});bcOnline();},GRACE_MS);bcOnline();});
+  pl.timer=setTimeout(()=>{if(players[s.id]!==pl||!pl.gone)return;delete players[s.id];io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});bcOnline();},GRACE_MS);bcOnline();});
 });
 server.listen(PORT,'0.0.0.0',()=>{tick();restoreRemote().then(()=>{tick();ensureDefault();});
  const ext=process.env.RENDER_EXTERNAL_URL;if(ext)setInterval(()=>fetch(ext.replace(/\/$/,'')+'/health').catch(()=>{}),10*60*1000);console.log('ERRDAY 7080 나이트 서버: http://localhost:'+PORT);console.log('관리자 로그인: 사용 가능 (고정 비밀번호)');

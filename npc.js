@@ -2302,7 +2302,7 @@ function updateTone(key,recognized,utterance){
   if(!n.robot&&waitForRoom(out,startedAt)>0)return false; /* 얼봇은 즉시 응답: 사람 타이핑 최소 간격 적용하면 답이 버려짐 */
   if(laughOnly(out)&&saidRecent.slice(-5).some(laughOnly))return false;
   if(!n.robot&&!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>48)saidRecent.shift();
-  n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:''});if(chatHist.length>50)chatHist.shift();}
+  n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:'',section:p.pos&&p.pos[0]>100?'sea':'night'});if(chatHist.length>100)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
  function chatDistance(a,b){
