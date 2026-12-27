@@ -71,7 +71,7 @@ for(let i=0;i<9;i++){
 }
 assert.equal(latest.result.winner,null);
 for(let i=0;i<9;i++)assert(c('dart',{...bull,b:2}).ok);
-assert.deepEqual(latest.top.high.map(r=>r.total),[450,450]);
+assert.deepEqual(latest.top.high.map(r=>r.total),[450]); // 같은 사용자 C는 한 번만
 const path=Array.from({length:120},(_,i)=>project({...bull,phase:16*i}));
 assert(path.some(p=>Math.hypot(p.x,p.y)>.085));
 assert(path.every(p=>Math.hypot(p.x,p.y)<.135));
@@ -140,3 +140,14 @@ for(const [z,mode] of [[-4.6,'high'],[-7.6,'hunter']]){
  assert.equal(latest.top[mode].length,0);assert(latest.top.battle.length);
 }
 console.log('PASS selective score reset across cabinets');
+
+// 중복 사용자 제거: 닉네임(대소문자·공백 무시) 또는 같은 기기(cid)가 같으면 최고 기록 하나만.
+{
+ const hi=[{nick:'A',score:100,mode:'high',t:1},{nick:'a ',score:300,mode:'high',t:2},{nick:'B',score:200,mode:'high',t:3},{nick:'C',cid:'x',score:50,mode:'high',t:4},{nick:'D',cid:'x',score:250,mode:'high',t:5}];
+ assert.deepEqual(rank(hi,'high').map(r=>r.nick+':'+r.score),['a :300','D:250','B:200']);
+ const z=[{nick:'A',score:9,mode:'301',t:1},{nick:'A',score:5,mode:'301',t:2},{nick:'B',score:7,mode:'301',t:3}];
+ assert.deepEqual(rank(z,'301').map(r=>r.nick+':'+r.score),['A:5','B:7']);
+ const tie=[{nick:'A',score:80,mode:'hunter',t:5},{nick:'A',score:80,mode:'hunter',t:2}];
+ assert.equal(rank(tie,'hunter')[0].t,2);
+}
+console.log('PASS dart duplicate users removed');

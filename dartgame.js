@@ -43,7 +43,7 @@ function throwDart(g,id,x,y,nick){
  const end=g.mode==='301'?(p.score===0||p.cpu===0):p.round>g.rounds;
  let done=null,result=null;
  if(end){
-  p.finished=true;done={nick:p.nick,score:p.score,count:p.count};
+  p.finished=true;done={id:p.id,nick:p.nick,score:p.score,count:p.count};
   if(g.mode==='battle'){
    if(g.players.every(q=>q.finished)){
     const [a,b]=g.players;
@@ -56,8 +56,21 @@ function throwDart(g,id,x,y,nick){
 }
 function pub(g){return {mode:g.mode,rounds:g.rounds,players:g.players.map(({t,...p})=>p)};}
 const key=r=>r.mode|| (r.rounds===8?'legacy':'high');
+// 오락실 점수판처럼 한 사용자는 최고 기록 하나만 (같은 기기 cid 또는 같은 닉네임이면 같은 사용자).
 function rank(rows,mode){
- return rows.filter(r=>key(r)===mode).sort((a,b)=>(mode==='301'?a.score-b.score:b.score-a.score)||a.t-b.t).slice(0,10);
+ const sorted=rows.filter(r=>key(r)===mode).sort((a,b)=>(mode==='301'?a.score-b.score:b.score-a.score)||(a.t||0)-(b.t||0));
+ const owner=new Map(),parent=[];
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+ const out=[],kept=new Set();
+ sorted.forEach((r,i)=>{
+  parent[i]=i;
+  const ids=[];
+  if(typeof r.cid==='string'&&r.cid)ids.push('c:'+r.cid);
+  if(typeof r.nick==='string')ids.push('n:'+r.nick.trim().toLowerCase());
+  for(const id of ids){if(owner.has(id)){const a=find(owner.get(id));if(a!==i)parent[i]=a;}else owner.set(id,i);}
+ });
+ sorted.forEach((r,i)=>{const root=find(i);if(kept.has(root))return;kept.add(root);out.push(r);});
+ return out.slice(0,10);
 }
 function attach(io,players,records,save,isAdmin=()=>false){
  const games=Object.keys(names).map(mode=>newGame(3,mode));
@@ -166,7 +179,7 @@ function attach(io,players,records,save,isAdmin=()=>false){
    pl.dartT=Date.now();
    if(r.done&&r.me.cpu!==0&&(g.mode!=='battle'||r.result)){
     const rows=r.result?r.result.players:[r.done];
-    const combined=records[b].concat(rows.map(p=>({nick:p.nick,score:g.mode==='301'?p.count:p.score,mode:g.mode,rounds:g.rounds===Infinity?null:g.rounds,t:Date.now()})));
+    const combined=records[b].concat(rows.map(p=>{const q=players[p.id];return {nick:p.nick,score:g.mode==='301'?p.count:p.score,mode:g.mode,rounds:g.rounds===Infinity?null:g.rounds,t:Date.now(),...(q&&typeof q.cid==='string'?{cid:q.cid}:{})};}));
     records[b]=[...Object.keys(names),'legacy'].flatMap(m=>rank(combined,m));save();
    }
    emit(g,b,{hit:{...xy,...r.hit,id:s.id,nick:pl.nick,total:r.me.score},result:r.result});
