@@ -601,11 +601,10 @@ function plainHanbok(part,col,f){
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
- // White is a full set. Black replaces only the striped sleeves.
+ // White applies to the top only. Black replaces only the striped sleeves.
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
- const mono=silk&&['f5f5f5','ffffff'].includes(colKey(col));
- if(mono)bcol=col;
- const fabric=(part,color)=>mono?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f);
+ const whiteTop=silk&&['f5f5f5','ffffff'].includes(colKey(col));
+ const fabric=(part,color)=>whiteTop&&part!=='lower'?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f);
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
  torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
  const lower=fabric('lower',bcol);
@@ -620,9 +619,9 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},
   leg(l){l.add(mesh(streetShape(skirt?'tights':silk?'silk':suit?'jeans':'flare',true),skirt?M.skin:lower,[0,0,0],[1,1,1.09]))},
   foot(l){
-   const leather=mono?M.T(col):suit?M.T(f?'#272038':'#422525'):silk?(f?M.white:M.black):M.silver;
+   const leather=suit?M.T(f?'#272038':'#422525'):silk?(f?M.white:M.black):M.silver;
    l.add(mesh(G.sph(.077,18,12),leather,[0,-.366,.033],[1,.66,1.47]));
-   l.add(mesh(G.cyl(.079,.079,.025,18),M.T(mono?col:suit?'#201820':silk?'#aa7144':'#443656'),[0,-.407,.034],[1,1,1.44]));
+   l.add(mesh(G.cyl(.079,.079,.025,18),M.T(suit?'#201820':silk?'#aa7144':'#443656'),[0,-.407,.034],[1,1,1.44]));
   }
  };
 }
