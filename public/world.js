@@ -359,6 +359,58 @@ function makeBoxRobot(opts){const M=chibiMats(opts),R=robotMats();
  root.scale.setScalar(.85); /* 사람 캐릭터와 비슷한 키로 */
  shareGeos(root);
  return {root,hips,torso,head,arms,legs,M,robot:true,skatesOn:false,skateColours:ROLLER.colours(opts)};}
+// Basic streetwear. Each profile runs from hem to neckline, with its UV seam on the back.
+const streetProfiles={
+ body:[[.004,0],[.004,.178],[.013,.193],[.062,.195],[.072,.209],[.108,.217],[.22,.212],[.365,.2],[.423,.204],[.459,.174],[.485,.109],[.49,.1],[.51,.099],[.517,.083],[.517,0]],
+ sleeve:[[-.208,0],[-.208,.058],[-.2,.066],[-.168,.067],[-.156,.079],[-.125,.082],[-.04,.086],[.003,.085],[.04,.074],[.065,.05],[.075,0]],
+ jeans:[[-.324,0],[-.324,.074],[-.314,.08],[-.294,.08],[-.29,.077],[-.27,.078],[-.15,.081],[-.06,.085],[.035,.085],[.058,0]],
+ trainer:[[-.42,0],[-.42,.074],[-.414,.084],[-.393,.084],[-.389,.081],[-.375,.082],[-.357,.081],[-.337,.076],[-.31,.067],[-.306,0]]
+};
+function streetShape(part){
+ const key='street/'+part;
+ if(GEOCACHE.has(key))return GEOCACHE.get(key);
+ const rows=streetProfiles[part],n=sgN(part==='body'?32:20,12);
+ const geo=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),n,Math.PI);
+ const uv=geo.attributes.uv,pos=geo.attributes.position,colors=[];
+ for(let i=0;i<pos.count;i++){
+  const y=pos.getY(i);
+  if(part==='body')uv.setY(i,(y-.004)/.513*.75);
+  if(part==='sleeve')uv.setY(i,.75+(y+.208)/.283*.25);
+  if(part==='trainer'){
+   const lift=Math.max(0,(y+.375)/.069);
+   pos.setZ(i,pos.getZ(i)*(1.49-.42*lift)+.035*(1-lift));
+   const tint=y<-.415?'#b8a78e':y<-.39?'#fff8e9':y<-.38?'#34415a':y<-.35?'#fdfbf4':'#dae0e6';
+   colors.push(...new THREE.Color(tint).toArray());
+  }
+ }
+ if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();}
+ geo.userData.shared=true;GEOCACHE.set(key,geo);return geo;
+}
+function streetKnit(col){
+ return shareMat('street/'+colKey(col),()=>{
+  const base=new THREE.Color(col),light=base.r*.21+base.g*.72+base.b*.07>.55;
+  const ink=light?'#182b49':'#fff4da',accent=light?'#d34528':'#ffac52';
+  const map=canvasTex(512,256,x=>{
+   const band=(color,y,h)=>{x.fillStyle=color;x.fillRect(0,y,512,h);};
+   band('#'+base.getHexString(),0,256);
+   // Sleeve cuffs, neck and waist share the same knit atlas.
+   for(const [y,h] of [[55,9],[64,11],[234,22]]){
+    band(shade(col,.63),y,h);
+    x.fillStyle='rgba(255,255,255,.12)';
+    for(let i=0;i<512;i+=4)x.fillRect(i,y,1,h);
+   }
+   for(const y of [34,209]){band(ink,y,6);band(accent,y+9,3);}
+   band(ink,68,2);band(ink,238,3);
+   x.save();x.translate(256,155);x.rotate(-.065);
+   x.textAlign='center';x.font='italic 900 33px Arial, sans-serif';
+   x.fillStyle=shade(col,.38);x.fillText('ERRDAY',1,2,111);
+   x.fillStyle=ink;x.fillText('ERRDAY',0,0,111);
+   x.fillStyle=accent;x.beginPath();x.moveTo(-56,6);x.lineTo(53,4);x.lineTo(-57,11);x.fill();x.restore();
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
 function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||!opts.top; // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
@@ -374,8 +426,11 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(f&&st==='hanbok'){top=M.T(npc?'#b9e08a':col);sleeve=npc?M.T('#fff',{map:SAEKDONG}):top;cuff=npc?null:M.T('#fff',{map:SAEKDONG});pants=M.skin;shoe=M.T('#fff');} /* 소매 = 저고리 색, 끝동에 색동 */
  if(st==='aerobic'){top=M.T(col,{map:RAINBOW});sleeve=M.skin;pants=new THREE.MeshStandardMaterial({color:bcol,metalness:.2,roughness:.28,emissive:new THREE.Color(bcol).multiplyScalar(.25)});shoe=f?M.T('#fbfbf7'):M.skin;cuff=M.T(aeroAccent(bcol));}
  if(st==='basic')opts.tee=true;if(opts.tee){top=M.T(col);sleeve=M.skin;pants=M.T(bcol);shoe=M.T('#fbfbf7');cuff=null;} /* 알바: 흰 티 + 청바지 */
- // 몸통 (짧고 둥근 원통)
- torso.add(mesh(G.cap(.17,.22),top,[0,.27,0],[1.12,1,.8]));
+ const street=st==='basic'&&!opts.waiter&&!opts.dj;
+ if(street){
+  top=streetKnit(col);
+  torso.add(mesh(streetShape('body'),top,[0,0,0],[1,1,.77]));
+ }else torso.add(mesh(G.cap(.17,.22),top,[0,.27,0],[1.12,1,.8]));
  torso.add(mesh(G.cyl(.07,.08,.08),M.skin,[0,.53,0]));
  // 머리
  const head=new THREE.Group();head.position.y=.54;head.scale.setScalar(1.12);torso.add(head);
@@ -399,21 +454,24 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(BD)beard(head,M,BD);
  hair(head,M,opts,st);
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
- const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*.2,.43,0);torso.add(a);
+ const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(street?.177:.2),street?.401:.43,0);torso.add(a);
   const wide=st==='hanbok';
   const arm=new THREE.Group();arm.rotation.z=s*.55;a.add(arm);
-  arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
-  if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
+  if(street)arm.add(mesh(streetShape('sleeve'),top));
+  else arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
+  if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee&&!street){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
   if(!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));
   arm.add(mesh(G.sph(.07),M.skin,[0,-.24,0]));return a;});
  // 다리
  const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*.085,0,0);hips.add(l);
   if(!f&&st==='disco'||f&&st==='disco'){l.add(mesh(G.cyl(.07,.115,.34),f?M.shinyOf(SPARKLE,bcol):pants,[0,-.17,0]));if(f)l.add(mesh(G.cyl(.07,.08,.14),pants,[0,-.06,0]));}
   else if(!f&&st==='hanbok'){l.add(mesh(G.sph(.12),pants,[0,-.15,0],[1,1.45,1]));l.add(mesh(G.cyl(.055,.055,.08),M.white,[0,-.33,0]));}
+  else if(street)l.add(mesh(streetShape('jeans'),pants,[0,0,0],[1,1,1.13]));
   else l.add(mesh(G.cap(.065,.18),pants,[0,-.17,0]));
   if(st==='aerobic'&&cuff)l.add(mesh(G.cyl(.075,.075,.09),cuff,[0,-.2,0]));
   const shoeStart=l.children.length;
-  if(shoe===M.silver){l.add(mesh(G.box(.13,.07,.2),M.silver,[0,-.4,.03]));l.add(mesh(G.sph(.075),M.silver,[0,-.35,.04],[1,.6,1.3]));}
+  if(street)l.add(mesh(streetShape('trainer'),M.T('#ffffff',{vertexColors:true})));
+  else if(shoe===M.silver){l.add(mesh(G.box(.13,.07,.2),M.silver,[0,-.4,.03]));l.add(mesh(G.sph(.075),M.silver,[0,-.35,.04],[1,.6,1.3]));}
   else l.add(mesh(G.sph(.075),shoe,[0,-.37,.035],[1,.6,1.45]));
   const normalShoes=l.children.slice(shoeStart);
   const roller=opts.rollerSkates?makeRollerSkate(opts):null;
