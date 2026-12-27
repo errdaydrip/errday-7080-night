@@ -441,21 +441,175 @@ window.Gwangalli=(()=>{
       *(1.-smoothstep(${bridgeZ-2}.0,${bridgeZ+3}.0,p.y));
     float tower=1.-smoothstep(.0,2.6,abs(abs(x+wave*.8)-18.));
     sea+=vec3(.22,.36,.45)*tower*smoothstep(12.,54.,z)*smoothstep(-.1,1.2,wave)*(1.-smoothstep(${bridgeZ-1}.0,${bridgeZ}.0,p.y));
+    float coastLight=smoothstep(20.,47.,abs(x))*(1.-smoothstep(64.,100.,abs(x)));
+    float ripples=pow(max(0.,sin(x*.47+wave*.37)),12.)*smoothstep(-.15,1.4,wave);
+    sea+=mix(vec3(.17,.32,.52),vec3(.56,.36,.16),.5+.5*sin(x*.23))*coastLight*ripples*smoothstep(5.,62.,z);
+    sea=mix(sea,vec3(.028,.088,.16),smoothstep(62.,101.,z));
     float foam=1.-smoothstep(.02,.25,abs(edge-.18-.07*wave));
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
    }`});
-  const ocean=new T.Mesh(new T.PlaneGeometry(190,100),water);ocean.position.set(180,.015,98);ocean.rotation.x=-pi/2;root.add(ocean);
-  // Diamond Bridge: twin decks, paired towers, main cables and pendant lights.
-  for(const y of [3.1,3.8]){
-   B(180,y,bridgeZ,156,.4,2,'#41567b');B(180,y,bridgeZ-1.04,156,.105,.08,y>3.5?blue:pink,root,true);
+  const ocean=new T.Mesh(new T.PlaneGeometry(420,170),water);ocean.position.set(180,.015,133);ocean.rotation.x=-pi/2;root.add(ocean);
+  // Far shore. The open channel stays between the two bridge towers.
+  const bankZ=bridgeZ+10;
+  const moonWhite='#ddf5ff',ice='#87cfff',amber='#ffcb88';
+  // Soft horizon, two ridgelines and scattered lights baked into one backdrop.
+  const haze=document.createElement('canvas');haze.width=2048;haze.height=512;
+  const skyPen=haze.getContext('2d'),air=skyPen.createLinearGradient(0,0,0,512);
+  air.addColorStop(0,'rgba(9,27,62,0)');air.addColorStop(.48,'rgba(13,49,100,.35)');
+  air.addColorStop(.87,'rgba(20,65,115,.79)');air.addColorStop(1,'#0a203b');
+  skyPen.fillStyle=air;skyPen.fillRect(0,0,2048,512);
+  const ridge=(u,j)=>506-(j?53:89)*Math.pow(Math.min(1,Math.max(0,(Math.abs(u)-.12)*3.8)),1.3)*
+    (.79+.19*Math.sin(22*u+2*j)+.075*Math.sin(67*u)+.036*Math.sin(146*u+3*j));
+  for(let layer=0;layer<2;layer++){
+   skyPen.beginPath();skyPen.moveTo(0,512);
+   for(let px=0;px<=2048;px+=2)skyPen.lineTo(px,ridge(px/1024-1,layer));
+   skyPen.lineTo(2048,512);skyPen.closePath();
+   skyPen.fillStyle=layer?'#091831':'#112948';skyPen.fill();
   }
-  for(let i=-12;i<=12;i++){
+  let seed=7080;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<1550;i++){
+   const u=rand()*2-1;if(Math.abs(u)<.19)continue;
+   const y=510-37*rand()**2;if(y<ridge(u,1)+3)continue;
+   skyPen.fillStyle=rand()<.62?'#edba83':'#82a7d6';skyPen.fillRect((1+u)*1024,y,1.35,.86);
+  }
+  // Feather the ends so a sideways view never exposes a rectangular sky card.
+  const sides=skyPen.createLinearGradient(0,0,2048,0);
+  sides.addColorStop(0,'transparent');sides.addColorStop(.13,'white');
+  sides.addColorStop(.87,'white');sides.addColorStop(1,'transparent');
+  skyPen.globalCompositeOperation='destination-in';skyPen.fillStyle=sides;skyPen.fillRect(0,0,2048,512);
+  const hazeMap=new T.CanvasTexture(haze);hazeMap.colorSpace=T.SRGBColorSpace;
+  const hills=new T.Mesh(new T.PlaneGeometry(320,80),new T.MeshBasicMaterial({
+   map:hazeMap,transparent:true,fog:false,depthWrite:false,toneMapped:false
+  }));
+  hills.rotation.y=pi;hills.position.set(180,39.3,151);hills.renderOrder=-10;root.add(hills);
+  // A single facade atlas for all four sides of every distant apartment.
+  const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
+  const paint=atlas.getContext('2d');
+  paint.fillStyle='#112039';paint.fillRect(0,0,1024,1024);
+  for(let col=0;col<64;col++){
+   paint.fillStyle=col%5?'#1e3350':'#35506b';paint.fillRect(16*col,0,1.5,1024);
+   for(let row=0;row<64;row++){
+    const lit=rand();
+    paint.fillStyle=lit<.56?'#213754':lit<.72?'#ffc88c':lit<.89?'#85cffa':'#fff1d3';
+    paint.fillRect(col*16+3,row*16+4,10,8);
+    if(lit>.8){paint.fillStyle='#51718e';paint.fillRect(col*16+7,row*16+4,1.4,8);}
+   }
+  }
+  const facadeMap=new T.CanvasTexture(atlas);facadeMap.colorSpace=T.SRGBColorSpace;
+  const verts=[],uvs=[],faces=[];
+  function facade(x,z,x2,z2,y,h){
+   const n=verts.length/3,u=rand()*.65,v=rand()*.25;
+   const du=Math.max(3,Math.round(Math.hypot(x2-x,z2-z)*1.8))/64,dv=Math.round(h*1.35)/64;
+   verts.push(x,y,z,x2,y,z2,x2,y+h,z2,x,y+h,z);
+   uvs.push(u,v,u+du,v,u+du,v+dv,u,v+dv);
+   faces.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  function highrise(x,z,w,h,style){
+   const l=x-w/2,r=x+w/2,f=z-w*.43,b=z+w*.43,base=1.15;
+   facade(l,f,r,f,base,h);facade(r,f,r,b,base,h);
+   facade(r,b,l,b,base,h);facade(l,b,l,f,base,h);
+   const top=base+h,tint=[ice,amber,moonWhite,'#dcafff'][style%4];
+   B(x,top,z,w+.06,.22,w*.88,'#1d304c');
+   B(x,top+.15,z,w+.1,.076,w*.9,tint,root,true);
+   if(h>16){
+    for(const d of [-1,1])B(x+d*w*.47,top-h*.5,f-.025,.055,h,.055,tint,root,true);
+    const cap=h*.067;
+    B(x,top+cap/2,z,w*.71,cap,w*.65,'#273f60');
+    B(x,top+cap,z,w*.73,.11,w*.67,tint,root,true);
+    if(style%2===0){
+     B(x,top+cap+.66,z,.09,1.36,.09,moonWhite,root,true);
+     bulb(x,top+cap+1.38,z,.21,'#ff716b');
+    }
+   }
+  }
+  for(const dir of [-1,1]){
+   const east=dir>0,inner=east?25:32;
+   const width=112-inner,center=180+dir*(inner+width/2);
+   // Seawall, waterfront boulevard and stepped landing under the road.
+   B(center,.25,bankZ+17,width,1.8,34,'#14243b');
+   B(center,.68,bankZ,width,1.28,.4,'#31445b');
+   B(center,1.34,bankZ,width,.075,.48,amber,root,true);
+   B(center,1.18,bankZ+3,width,.06,5.4,'#283551');
+   for(let d=inner+1;d<111;d+=2.8){
+    const x=180+dir*d;
+    B(x,1.82,bankZ+.52,.07,1.32,.07,'#556882');
+    bulb(x,2.49,bankZ+.52,.19,d%4<2?amber:cream);
+   }
+   for(let i=0;i<14;i++){
+    const d=inner+3+i*5.55;
+    if(d>108||Math.abs(d-80)<6)continue;
+    highrise(180+dir*d,bankZ+8,4.1,2.3+rand()*3.5,i);
+   }
+   for(let j=0;j<2;j++)for(let i=0;i<12;i++){
+    const d=inner+4+i*6.1+j*2.55;
+    if(d>107||Math.abs(d-80)<6)continue;
+    const heights=east?[6,9,8,17,21,18,23,16,12,15,9,8]:[4,6,8,9,12,10,14,11,9,8,6,5];
+    highrise(180+dir*d,bankZ+14+j*7,4.1+rand()*1.4,heights[i]+j*2+rand()*1.3,i+j);
+   }
+  }
+  const blocks=new T.BufferGeometry();
+  blocks.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
+  root.add(new T.Mesh(blocks,new T.MeshBasicMaterial({map:facadeMap,side:T.DoubleSide})));
+  // Diamond Bridge. Curved approaches descend to both boulevards.
+  function deckPoint(dir,i){
+   const a=i*pi/32;
+   return [180+dir*(60+20*Math.sin(a)),4-2.77*(1-Math.cos(a)),bridgeZ+14*(1-Math.cos(a))];
+  }
+  function span(a,b,width,height,color,lit){
+   const start=new T.Vector3(...a),end=new T.Vector3(...b);
+   const diff=end.clone().sub(start),length=diff.length();
+   temp.position.copy(start).lerp(end,.5);
+   temp.quaternion.setFromUnitVectors(new T.Vector3(1,0,0),diff.normalize());
+   temp.scale.set(length+.10,height,width);temp.updateMatrix();
+   const key=box.uuid+lit;
+   if(!batches.has(key))batches.set(key,{geo:box,lit,list:[]});
+   batches.get(key).list.push([temp.matrix.clone(),new T.Color(color)]);
+  }
+  for(const dir of [-1,1]){
+   for(let i=0;i<16;i++){
+    const a=deckPoint(dir,i),b=deckPoint(dir,i+1);
+    span([a[0],a[1]-.32,a[2]],[b[0],b[1]-.32,b[2]],2.1,.64,'#455b78',false);
+    span(a,b,2.19,.075,cream,true);
+    span([a[0],a[1]-.61,a[2]],[b[0],b[1]-.61,b[2]],2.17,.065,ice,true);
+    if(i%2===0){
+     B(a[0],(a[1]-.6)/2,a[2],.58,a[1]-.3,1.22,'#8196ae');
+     B(a[0],a[1]+.4,a[2],.065,.8,.065,'#849ab2');
+     bulb(a[0],a[1]+.83,a[2],.18,amber);
+    }
+   }
+   const end=deckPoint(dir,16);
+   B(end[0],1.19,end[2]+9,2.1,.08,18,'#43516a');
+   for(const side of [-1,1])B(end[0]+side,1.24,end[2]+9,.055,.06,18,amber,root,true);
+   // A flared concrete cable anchorage at each end of the suspension span.
+   const x=180+dir*44;
+   for(let j=0;j<9;j++){
+    B(x,.2+j*.44,bridgeZ,3.2-j*.19,.46,3.45,'#667e9a');
+    B(x,.36+j*.44,bridgeZ-1.74,3.14-j*.19,.055,.06,j%2?ice:moonWhite,root,true);
+   }
+  }
+
+  for(const y of [3.02,3.87]){
+   B(180,y,bridgeZ,120,.25,2,'#41567b');B(180,y,bridgeZ-1.04,120,.085,.08,y>3.5?moonWhite:pink,root,true);
+  }
+  for(let i=0;i<120;i++){
+   const x=120+i;
+   bar(x,i%2?3.84:3.06,x+1,i%2?3.06:3.84,bridgeZ-1.07,.078,i%4<2?cream:'#ffb8cc');
+   if(i%3===0){
+    B(x,4.39,bridgeZ-.95,.046,.84,.046,'#bfc4db');
+    bulb(x,4.84,bridgeZ-.95,.15,amber);
+   }
+  }
+  for(let i=-10;i<10;i++){
    const x=180+i*6;
-   if(Math.abs(i)>=3)B(x,1.4,bridgeZ,.68,3.5,1.1,'#8d8fad');
+   if(Math.abs(i)>3&&Math.abs(i)!==7&&i!==-10)B(x,1.4,bridgeZ,.68,3.5,1.1,'#8d8fad');
    for(let k=0;k<6;k++)bulb(x+k,4.19,bridgeZ-1,.12,cream);
   }
   for(const x of [162,198]){
+   B(x,.15,bridgeZ,3.35,.74,4.15,'#576b87');
+   B(x,.56,bridgeZ,2.42,.14,3.48,moonWhite,root,true);
    for(const z of [bridgeZ-1,bridgeZ+1]){
     B(x,7.15,z,1,14.5,.8,'#b6dcff',root,true);B(x,7.15,z-.44,.19,14.6,.1,blue,root,true);
    }

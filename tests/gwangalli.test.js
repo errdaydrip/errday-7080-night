@@ -326,3 +326,47 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert(Coast.arcadeBlocked(ARCADE.beach,220,31.5));
  console.log('PASS both shoreline setbacks, building foundations and Moonlight Motel');
 }
+
+// Run the far-bank builder without a GPU and verify both landings and every facade.
+{
+ const calls=[],segments=[],root={add(){}},pi=Math.PI;
+ const pen={createLinearGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
+ class Vector {
+  constructor(x,y,z){Object.assign(this,{x,y,z});}
+  clone(){return new Vector(this.x,this.y,this.z);}
+  sub(q){return new Vector(this.x-q.x,this.y-q.y,this.z-q.z);}
+  length(){return Math.hypot(this.x,this.y,this.z);}
+  normalize(){return this;}
+ }
+ const scope={pi,root,bridgeZ:108,document:{createElement:()=>({getContext:()=>pen})},
+  T:{Vector3:Vector,CanvasTexture:class{},PlaneGeometry:class{},MeshBasicMaterial:class{},
+   BufferGeometry:class{setAttribute(){}setIndex(){}},Float32BufferAttribute:class{},
+   Mesh:class{rotation={};position={set(){}}},Color:class{}},
+  red:1,pink:2,cream:3,blue:4,gold:5,B:(...args)=>calls.push(args),bar(){},bulb(){},
+  batches:new Map(),box:{uuid:'box'},temp:{position:{copy(a){return {lerp(b){segments.push([a,b]);}}}},
+   scale:{set(){}},quaternion:{setFromUnitVectors(){}},updateMatrix(){},matrix:{clone(){}}}};
+ vm.runInNewContext(sea.slice(sea.indexOf('// Far shore.'),sea.indexOf('// Facing the sea,'))+
+  'this.points=verts;this.triangles=faces;',scope);
+ const shores=calls.filter(([x,y,z,w,h,d])=>z===135&&d===34);
+ assert.equal(shores.length,2);
+ assert.equal(segments.length,96);
+ for(const dir of [-1,1]){
+  const road=segments.filter(([a],i)=>i%3===1&&Math.sign(a.x-180)===dir);
+  assert.equal(road.length,16);
+  assert.equal(road[0][0].x,180+dir*60);
+  assert.equal(road[0][0].z,108);
+  for(let i=1;i<road.length;i++)assert.deepEqual(road[i][0],road[i-1][1]);
+  const end=road.at(-1)[1];
+  assert.equal(end.z,122);assert(Math.abs(end.y-1.23)<.001);
+  assert(calls.some(([x,y,z,w,h,d])=>x===end.x&&z-d/2===end.z&&Math.abs(y+h/2-end.y)<.001));
+ }
+ assert(scope.points.length>40*48&&scope.points.every(Number.isFinite));
+ for(let i=0;i<scope.points.length;i+=3){
+  const [x,y,z]=scope.points.slice(i,i+3);
+  assert(shores.some(([cx,cy,cz,w,h,d])=>Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2&&y>=cy+h/2-.001));
+  assert(Math.abs(x-180)>24);
+  if(i%12===0)assert.equal(y,1.15);
+ }
+ assert(scope.triangles.every(i=>i>=0&&i<scope.points.length/3));
+ console.log('PASS two bridge approaches, open channel and grounded waterfront towers',scope.points.length/48);
+}
