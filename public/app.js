@@ -166,14 +166,14 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
-AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat);
- if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y,ride.z);o.rot=ride.yaw;}
+AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+ if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else p.lerp(o.target,.15);
  let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
- else h.play(o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
+ else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
  b.setAttribute('cbubble',{value:text.slice(0,200)});b.setAttribute('visible',true);
@@ -191,10 +191,26 @@ function taxiTrip(sea){
  socket.emit('move',{pos:[p.x,0,p.z],rot:myYaw,dance:0});
  updateWhere();saveState(true);refreshAct(true);
 }
-let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-164,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
+let boatAction=null;
+function jumpOnBoat(){
+ const now=performance.now();if(Coast.boatPose(boatAction,now)?.airborne)return;
+ boatAction={start:now,sitAt:now+1540,next:now+540};
+ socket.emit('boatAction','jump');
+}
+function myBoatPose(){
+ if(!mySeat?.startsWith('FUN0-')){boatAction=null;return null;}
+ const now=performance.now(),pose=Coast.boatPose(boatAction,now);
+ if(!pose){boatAction=null;return null;}
+ if(!pose.airborne&&(joyX||joyY||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight)){
+  boatAction.sitAt=now+1000;
+  if(now>=boatAction.next){socket.emit('boatAction','hold');boatAction.next=now+200;}
+ }else if(!pose.airborne&&boatAction.next>now){socket.emit('boatAction','hold');boatAction.next=0;}
+ return pose;
+}
+let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-'))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-164,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
- if(e.code==='Space'){e.preventDefault();jump();}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat||!mySeat?.startsWith('FUN0-'))jump();}
  if(e.code==='KeyE'&&window.IN_ARCADE){const m=nearestArcadeMachine();if(m){window.openArcadeGame(m.id);return;}}
  if(e.code==='KeyE'&&!mySeat&&joined&&nearestDart()>=0){e.preventDefault();if(!e.repeat)window.dartAim(nearestDart());return;}
  if(e.code==='KeyE'){mySeat?stand():(()=>{const s=nearestSeat(1.6);if(s)sit(s);})();}if(e.code==='Escape')stand();});
@@ -294,17 +310,32 @@ function vikingSound(on){
  }catch(e){}
 }
 setInterval(()=>{if(joined)vikingSound(!!mySeat&&mySeat.startsWith('FUN0-'));},250);
-function hornSound(){if(muted)return;try{hornCtx=hornCtx||new (window.AudioContext||window.webkitAudioContext)();const A=hornCtx;if(A.state==='suspended')A.resume();const t=A.currentTime;
- [[880,0],[1175,.11],[988,.22]].forEach(([f,d])=>{const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.setValueAtTime(f,t+d);o.frequency.exponentialRampToValueAtTime(f*1.12,t+d+.08);g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(.32,t+d+.015);g.gain.exponentialRampToValueAtTime(.0001,t+d+.16);o.connect(g).connect(A.destination);o.start(t+d);o.stop(t+d+.18);});}catch(e){}}
+function hornSound(){
+ if(muted)return;
+ try{
+  const ctx=hornCtx||(hornCtx=new (window.AudioContext||window.webkitAudioContext)());
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  const now=ctx.currentTime;
+  for(const [offset,length] of [[0,.105],[.178,.26]]){
+   const start=now+offset,end=start+length;
+   const o=ctx.createOscillator(),g=ctx.createGain();
+   o.type='triangle';o.frequency.setValueAtTime(830,start);
+   o.frequency.setTargetAtTime(810,end-.033,.016);
+   g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(.205,start+.009);
+   g.gain.setValueAtTime(.175,end-.035);g.gain.linearRampToValueAtTime(0,end);
+   o.connect(g).connect(ctx.destination);o.start(start);o.stop(end+.01);
+  }
+ }catch{}
+}
 function horn(){if(!mySeat?.startsWith('FUN2-'))return;const n=Date.now();if(n-lastHorn<700)return;lastHorn=n;hornSound();socket.emit('beachHorn');}
 socket.on('beachHorn',d=>{if(!d||d.id===myId)return;const p=rig.object3D.position;if(Coast.inside(p.x)&&Math.hypot(d.x-p.x,d.z-p.z)<45)hornSound();});
 function nearestSeat(maxD){const p=rig.object3D.position;let best=null,bd=maxD;for(const s of SEATS){if(s.ride!==undefined)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bd&&!seatTaken(s)){bd=d;best=s;}}return best;}
 function tableCenter(t){const ss=SEATS.filter(s=>s.table===t);return{x:ss.reduce((a,s)=>a+s.x,0)/ss.length,z:ss.reduce((a,s)=>a+s.z,0)/ss.length};}
 function sit(s){if(!s||seatTaken(s))return;mySeat=s.id;goal=null;goalSeat=null;marker.setAttribute('visible',false);rig.object3D.position.set(s.x,s.y||0,s.z);myYaw=s.yaw;{const bar=s.table==='BAR';camGoal=s.table==='TH'?THEATER.aim(s):bar?{yaw:myYaw+Math.PI,pitch:.4}:{yaw:myYaw,pitch:.4};}
  socket.emit('seat',s.id);socket.emit('move',{pos:[s.x,s.y||0,s.z],rot:myYaw});updateWhere();}
-function stand(){if(!mySeat)return;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
+function stand(){if(!mySeat)return;boatAction=null;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
-function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!mySeat.startsWith('FUN1-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
+function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!/^FUN[01]-/.test(mySeat));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;let following=false;
  /* 좌표가 NaN/Infinity 가 되면 화면이 통째로 비므로 마지막 정상 위치로 되돌림 */
  if(Number.isFinite(p.x+p.y+p.z)){const g=window.__lastGoodPos||(window.__lastGoodPos=[0,0,6]);g[0]=p.x;g[1]=p.y;g[2]=p.z;}else{const g=window.__lastGoodPos||[0,0,6];p.set(g[0],g[1],g[2]);goal=null;goalSeat=null;route=[];jumpV=null;}
@@ -313,9 +344,9 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  Gwangalli.tick(p,dt);
  if(joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
  if(mySeat?.startsWith('FUN2-'))Gwangalli.drive(dt);
- const ride=Gwangalli.ride(mySeat);
+ const ride=Gwangalli.ride(mySeat),standing=myBoatPose();
  if(ride){
-  jumpV=null;p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
+  jumpV=null;p.set(ride.x,ride.y+(standing?.lift||0),ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
  }
  if(!ride&&!mySeat&&jumpV===null)Gwangalli.spin(p,dt);
  if(!ride&&joined&&!window.ARCADE_PLAYING&&!rollerSelectOpen&&$('entry').classList.contains('hidden')){let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
@@ -343,7 +374,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
   if(me.rollerSkates&&!mySeat)myAv._h.play(SKATE_ANIMATION[rollerMotion]);
-  else myAv._h.play(mySeat?.startsWith('BED-')?'Idle_Loop':mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
+  else myAv._h.play(standing||mySeat?.startsWith('BED-')?'Idle_Loop':mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
  }
  {
  const arcade=ARCADE.at(p.x).inside(p.x,p.z);if(arcade!==window.IN_ARCADE){window.IN_ARCADE=arcade;applyVolume();updateWhere();}
@@ -359,7 +390,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
  {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
  const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
- if(joined&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
+ if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
 let joyX=0,joyY=0,joyId=null;{const J=$('mob'),K=$('joyKnob'),R=60;
@@ -529,9 +560,17 @@ $('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(
 };
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
-let npcSet=new Set(),lastOnlineN=0;const npcSuffix=()=>adminToken&&npcSet.size?' (NPC '+npcSet.size+')':'';
-const paintOnline=()=>{const e=document.getElementById('onlineCnt');if(e)e.textContent='👥 '+lastOnlineN+'명'+npcSuffix();};
-socket.on('online',n=>{lastOnlineN=n;paintOnline();});
+let npcSet=new Set(),onlineRows=[];
+function chatRoster(){
+ return onlineRows.map(([id,nick])=>({n:id===myId?(nick||'손님')+' (나)':nick,npc:!!adminToken&&npcSet.has(id),self:id===myId}))
+  .sort((a,b)=>Number(b.self)-Number(a.self));
+}
+const paintOnline=()=>{
+ const rows=chatRoster(),count=rows.filter(r=>r.npc).length,e=document.getElementById('onlineCnt');
+ if(e)e.textContent='👥 '+rows.length+'명'+(count?' (NPC '+count+')':'');
+};
+socket.on('online',(n,rows)=>{if(Array.isArray(rows)){onlineRows=rows;paintOnline();}});
+socket.on('disconnect',()=>{onlineRows=[];paintOnline();});
 socket.on('npcIds',a=>{if(!adminToken)return;npcSet=new Set(Array.isArray(a)?a:[]);paintOnline();}); /* 관리자에게만 오는 NPC 목록 */
 // ---------- 네트워크 ----------
 socket.on('beachCars',Gwangalli.sync);
@@ -543,7 +582,13 @@ socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(
 socket.on('m',a=>{for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];}}}});
 socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);}}});
 socket.on('seatRejected',d=>{if(mySeat===d.seat)stand();sys(d.error);});
-socket.on('seat',({id,seat})=>{const o=others[id];if(o)applySeatPose(o,seat);});
+socket.on('seat',({id,seat})=>{const o=others[id];if(o){o.boatAction=null;applySeatPose(o,seat);}});
+socket.on('boatAction',({id,kind})=>{
+ const o=others[id];if(!o?.seat?.startsWith('FUN0-'))return;
+ const now=performance.now();
+ if(kind==='jump')o.boatAction={start:now,sitAt:now+1540};
+ else o.boatAction={start:o.boatAction?.start??now-540,sitAt:now+1000};
+});
 function removeOther(id){const o=others[id];if(o){try{if(o.el._h){HUMANS.delete(o.el._h);o.el._h.dispose();}}catch(e){}o.el.remove();delete others[id];}}
 function clearOthers(){for(const id in others)removeOther(id);}
 socket.on('leave',removeOther);
@@ -1099,7 +1144,7 @@ function poolDraw(){const cv=document.getElementById('poolCv');if(!cv)return;con
   if(!(mob()&&$('hud').classList.contains('showChat'))){p.style.removeProperty('--ul-top');p.style.removeProperty('--ul-bot');return;}
   p.style.setProperty('--ul-top',Math.max(0,Math.round(t.getBoundingClientRect().bottom-cr.top+4))+'px');
   p.style.setProperty('--ul-bot',Math.max(0,Math.round(cr.bottom-f.getBoundingClientRect().top+4))+'px');};
- const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=[{n:(me.nick||'손님')+' (나)'},...Object.entries(others).filter(([,o])=>o.data&&o.data.nick).map(([id,o])=>({n:o.data.nick,npc:!!adminToken&&npcSet.has(id)}))];
+ const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=chatRoster();
   p.querySelector('.ulb').innerHTML=L.map(x=>x.npc?`<div class="npcrow">• <small>🤖</small> ${esc(x.n)}</div>`:`<div>• ${esc(x.n)}</div>`).join('');const nc=L.filter(x=>x.npc).length;p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`+(adminToken&&nc?` (NPC ${nc})`:'');place();};
  const isOpen=()=>{const p=document.getElementById('userList');return !!(p&&p.classList.contains('open'));};
  const close=()=>{const p=document.getElementById('userList');if(p)p.classList.remove('open');clearInterval(tmr);tmr=null;oc.setAttribute('aria-expanded','false');};

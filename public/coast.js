@@ -1,6 +1,10 @@
 (function(root){
  const inside=x=>x>100,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
- const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:4},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
+ const vikingRows=Array.from({length:8},(_,i)=>{
+  const x=(i-3.5)*1.04;
+  return {x,y:-Math.sqrt(5.59**2-x*x)};
+ });
+ const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:vikingRows.length},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
  const tables=[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z})));
  const taxi={x:157.5,z:35.9},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
@@ -23,7 +27,7 @@
  }
  const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
- const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
+ const walls=[...fence,...rails,[157.85,170.15,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
  const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
  const RAIL_TOP=.72;
  function blocked(x,z,y){
@@ -53,14 +57,16 @@
  cars.forEach(({x,z,yaw},i)=>seat('FUN2-'+i,x,z,.34,yaw,[153,23],2));
  function step(list,controls,dt){
   list.forEach((q,i)=>{
-   const cmd=controls[i],drag=Math.exp(-dt*2.6);
-   q.vx*=drag;q.vz*=drag;
-   if(cmd){
-    q.vx+=cmd.x*20*dt;q.vz+=cmd.z*20*dt;
-    if(Math.hypot(cmd.x,cmd.z)>.08){
-     const d=Math.atan2(cmd.x,cmd.z)+(cmd.reverse?Math.PI:0)-q.yaw;
-     q.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*8);
-    }
+   const cmd=controls[i],power=cmd?Math.hypot(cmd.x,cmd.z):0;
+   if(power>.01){
+    // Reach cruising speed quickly without increasing top speed on faster devices.
+    const response=1-Math.exp(-6.4*dt),speed=8.3/Math.max(1,power);
+    q.vx+=(cmd.x*speed-q.vx)*response;
+    q.vz+=(cmd.z*speed-q.vz)*response;
+    const d=Math.atan2(cmd.x,cmd.z)+(cmd.reverse?Math.PI:0)-q.yaw;
+    q.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-13*dt));
+   }else{
+    const drag=Math.exp(-dt*2.6);q.vx*=drag;q.vz*=drag;
    }
    q.x+=q.vx*dt;q.z+=q.vz*dt;
   });
@@ -81,6 +87,12 @@
   if((x>211||z<13.5)&&!room.inside(x,z))return true;
   return room.obstacles.some(b=>x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22);
  }
- const api={vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ // A standing rider stays attached to the moving seat, including during the jump.
+ function boatPose(action,now){
+  if(!action||now>=action.sitAt)return null;
+  const t=clamp((now-action.start)/540,0,1);
+  return {lift:.43+3.12*t*(1-t),airborne:t<1};
+ }
+ const api={vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);

@@ -88,7 +88,7 @@ for(const [k,src] of Object.entries(Coast.pickups)){
 }
 const timers={},guests={human:{pos:[176,0,39]}};
 for(let i=0;i<3;i++)guests['seaNpc'+i]={isNpc:true,pos:[[176,0,42],[182.2,0,35.7],[164,0,31.4]][i]};
-const visitors={players:guests,Coast,seaNpc:{isNpc:id=>id.startsWith('seaNpc')},npc:{settings:()=>({enabled:true,target:10})},setInterval:(fn,ms)=>{timers[ms]=fn;return {unref:noop}},dirty:new Set(),bcOnline:noop,broadcastNpcIds:noop,look:o=>o,io:{emit:noop}};
+const visitors={players:guests,Coast,ARCADE,npcTable:{canOrder:()=>false,kinds:()=>[]},seaNpc:{isNpc:id=>id.startsWith('seaNpc')},npc:{settings:()=>({enabled:true,target:10})},setInterval:(fn,ms)=>{timers[ms]=fn;return {unref:noop}},dirty:new Set(),bcOnline:noop,broadcastNpcIds:noop,look:o=>o,io:{emit:noop}};
 vm.runInNewContext(server.slice(server.indexOf('const coastPaths='),server.indexOf('const bumperCars='))+'this.guests=coastGuests;',visitors);
 timers[1000]();assert.equal(visitors.guests.length,3);
 for(const {path} of visitors.guests)path.forEach(([x,z],i)=>{
@@ -101,3 +101,46 @@ for(const {path} of visitors.guests)path.forEach(([x,z],i)=>{
 for(let i=0;i<1000;i++)timers[100]();
 for(let i=0;i<3;i++)delete guests['seaNpc'+i];timers[1000]();assert.equal(visitors.guests.length,0);
 console.log('PASS taxi door, Viking jump, donations, food pickup, alley, guest paths and cleanup');
+assert.equal(Coast.seats.filter(s=>s.ride===0).length,8);
+for(const row of Coast.vikingRows)for(let a=-.92;a<.93;a+=.01){
+ const bottom=6.5+row.x*Math.sin(a)+row.y*Math.cos(a)-.54*Math.abs(Math.sin(a))-.3*Math.cos(a);
+ assert(bottom>.16,'hull crosses deck');
+}
+const jumper={...jumpContext,mySeat:'FUN0-7',Coast,performance:{now:()=>time},keys:{},joyX:0,joyY:0,socket:{emit:noop}};
+let time=0;
+vm.runInNewContext(client.slice(client.indexOf('let boatAction='),client.indexOf('window.jump=jump;')),jumper);
+jumper.jump();time=270;assert(jumper.myBoatPose().airborne);
+time=540;assert(!jumper.myBoatPose().airborne);
+time=1539;assert(jumper.myBoatPose());time=1540;assert.equal(jumper.myBoatPose(),null);
+jumper.jump();time=2200;jumper.keys.KeyW=true;jumper.myBoatPose();jumper.keys.KeyW=false;
+time=3199;assert(jumper.myBoatPose());time=3200;assert(!jumper.myBoatPose());
+assert.equal(jumper.mySeat,'FUN0-7');
+const rosterPlayers={a:{pos:[1],nick:'a'},b:{pos:[181],nick:'b'},c:{pos:[188],nick:'c',isNpc:true},d:{pos:[1],nick:'d',gone:true}};
+const seen={},listeners=new Map(['a','b'].map(id=>[id,{data:{},emit:(event,count,rows)=>{seen[id]=[count,...rows.map(([k])=>k)]}}]));
+const roster={players:rosterPlayers,io:{sockets:{sockets:listeners}},Coast};
+vm.runInNewContext(server.slice(server.indexOf('function bcOnline'),server.indexOf('setInterval(()=>bcOnline'))+server.slice(server.indexOf('function chatSectionOf'),server.indexOf('function deliverChat')),roster);
+roster.bcOnline();assert.deepEqual(seen.a,[1,'a']);assert.deepEqual(seen.b,[2,'b','c']);
+rosterPlayers.a.pos=[169];roster.bcOnline();assert.deepEqual(seen.b,[3,'a','b','c']);
+const testCar={x:134,z:19,yaw:0,vx:0,vz:0};
+for(let i=0;i<4;i++)Coast.step([testCar],[{x:0,z:1}],.05);
+assert(testCar.vz>5.8&&testCar.vz<8.4);
+for(let i=0;i<3;i++)Coast.step([testCar],[{x:0,z:-1,reverse:true}],.05);
+assert(testCar.vz<0);
+const hornPulses=[];
+const ctx={currentTime:0,state:'running',createOscillator:()=>({frequency:{setValueAtTime:noop,setTargetAtTime:noop},connect:()=>({connect:noop}),start:t=>hornPulses.push(t),stop:noop}),createGain:()=>({gain:{setValueAtTime:noop,linearRampToValueAtTime:noop}})};
+vm.runInNewContext(client.slice(client.indexOf('function hornSound'),client.indexOf('function horn()'))+'hornSound()', {muted:false,hornCtx:ctx});
+assert.deepEqual(hornPulses,[0,.178]);
+console.log('PASS 8 benches, standing jump, chat rosters, steering and double horn');
+const jobs=[],log=[];
+const mealEnv={...visitors,process:{env:{}},ROLLER:{tables:[]},io:{emit:(event,data)=>log.push([event,data])},setTimeout(fn,ms){jobs.push({fn,ms});return {unref:noop}}};
+function part(a,b){const start=server.indexOf(a);return server.slice(start,server.indexOf(b,start));}
+vm.runInNewContext(part('const TABLES=',"const {refill:")+part('const ALBA_HOME=',"if(!process.env.WAITER_OFF)")+part('const npcTable=',"npc=require('./npc')")+part('const coastPaths=','const bumperCars=')+'this.guests=coastGuests;',mealEnv);
+guests.seaNpc0={pos:[182,0,36],isNpc:true,nick:'test'};
+timers[1000]();const diner=mealEnv.guests[0];diner.mealNext=true;diner.cool=0;
+for(let i=0;i<350&&!jobs.length;i++)timers[100]();
+assert(log.some(([e])=>e==='beachAlbaJob'));assert(!log.some(([e])=>e==='drink'));
+jobs.sort((a,b)=>a.ms-b.ms).forEach(job=>job.fn());
+for(let i=0;i<270&&diner.meal;i++)timers[100]();
+assert.equal(log.filter(([e])=>e==='drink').length,2);
+assert(!guests.seaNpc0.seat);
+console.log('PASS NPC walks to table, orders, waits for service, drinks and vacates seat');

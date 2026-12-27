@@ -7,7 +7,9 @@ window.Gwangalli=(()=>{
  C.tables.forEach(({x,z},i)=>POCHA_TABLES['B'+(i+1)]=[x,z,.71,1.7]);
  const ride=id=>active&&id&&mounts.get(id)?.seat;
  function board(prefix){
-  const s=seats.find(q=>q.id.startsWith(prefix)&&!seatTaken(q));
+  const available=seats.filter(q=>q.id.startsWith(prefix)&&!seatTaken(q));
+  if(prefix==='FUN0-')available.sort((a,b)=>Math.abs(Number(a.id.slice(5))-3.5)-Math.abs(Number(b.id.slice(5))-3.5));
+  const s=available[0];
   if(!s){sys('지금은 만석이에요');return;}
   sit(s);
   if(s.ride!==undefined){camGoal=null;camYaw=0;camPitch=.3;}
@@ -37,10 +39,11 @@ window.Gwangalli=(()=>{
   else seaAudio.el.volume=v;
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);engine(0,0);}});
+ let sampleAge=0,lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
  function sync(list){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
-  targets=list;
+  targets=list;sampleAge=0;
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
  }
@@ -65,8 +68,8 @@ window.Gwangalli=(()=>{
   const base=(throttle<0?150:210)+velocity*28;
   motor.tone.frequency.setTargetAtTime(base,t,.12);
   if(motor.harm)motor.harm.frequency.setTargetAtTime(base*2,t,.12);
-  motor.gain.gain.setTargetAtTime(.55*level,t,.055);
-  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.5<.28?.42*level:0,t,.014);
+  motor.gain.gain.setTargetAtTime(.40*level,t,.055);
+  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.5<.28?.30*level:0,t,.014);
  }
  function deckHeight(x,z){
   if(!active||!deck||!C.onDisc(x,z))return null;
@@ -83,18 +86,27 @@ window.Gwangalli=(()=>{
   p.z=23+z*Math.cos(a)-x*Math.sin(a);
  }
  function drive(dt){
-  driveTime-=dt;if(driveTime>0)return;driveTime=.05;
+  driveTime-=dt;
   const f=-joyY||Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown));
   const r=joyX||Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft));
+  const cmd={reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r};
+  const changed=!lastDrive||cmd.reverse!==lastDrive.reverse||
+   Math.hypot(cmd.x-lastDrive.x,cmd.z-lastDrive.z)>.12||(!f&&!r&&(lastDrive.x||lastDrive.z));
+  if(!changed&&driveTime>0)return;
+  driveTime=.05;
   const car=targets[Number(mySeat.split('-')[1])];
   engine(f||Math.abs(r),Math.hypot(car.vx,car.vz));
-  socket.volatile.emit('beachDrive',{reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r});
+  if(socket.connected){
+   // Preserve changes even when a movement packet is already in flight.
+   (changed?socket:socket.volatile).emit('beachDrive',cmd);
+   lastDrive=cmd;
+  }
  }
  let cabLock=false;
  function leave(id){
   if(id.startsWith('CAB-'))cabLock=true;
   if(id.startsWith('FUN1-')){delay=performance.now()+950;return;}
-  if(id.startsWith('FUN2-'))engine(0,0);
+  if(id.startsWith('FUN2-')){engine(0,0);lastDrive=null;}
   if(!id.startsWith('BED-')&&!id.startsWith('FUN2-'))return;
   delay=performance.now()+1300;lastExit=id;
   if(id.startsWith('FUN2-')){
@@ -398,37 +410,16 @@ window.Gwangalli=(()=>{
    const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
    makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
     HUMANS.add(h);h.play('Idle_Loop');
-    const armJoint=h.chibi.arms[1];
-    const arm=armJoint.children[0];
-    const sleeveMesh=arm.children.find(o=>o.isMesh);
-    const sleeveMat=sleeveMesh?sleeveMesh.material:null;
-    arm.children.forEach(o=>{if(o.isMesh)o.visible=false;});
-    const L1=.25,L2=.25;
-    const limb=(len,parent)=>{
-     const m=new T.Mesh(new T.CapsuleGeometry(.058,Math.max(.02,len-.1),4,10),sleeveMat||new T.MeshLambertMaterial({color:'#e6b08b'}));
-     m.position.set(0,-len/2,0);parent.add(m);return m;
-    };
-    limb(L1,arm);
-    const fore=new T.Group();fore.position.set(0,-L1,0);arm.add(fore);
-    limb(L2,fore);
-    const elbow=new T.Mesh(new T.SphereGeometry(.06,12,10),sleeveMat||new T.MeshLambertMaterial({color:'#e6b08b'}));fore.add(elbow);
-    const handMesh=new T.Mesh(new T.SphereGeometry(.07,14,10),h.chibi.M.skin);handMesh.position.set(0,-L2,0);fore.add(handMesh);
-    const stick=new T.Group();fore.add(stick);
-    // Filter at the hand, white body and red tip outward along local +Z.
-    stick.position.set(0,-L2,.035);
-    B(0,0,.012,.034,.034,.028,'#8a5a32',stick);
-    B(0,0,.09,.03,.03,.13,cream,stick);
-    const ember=B(0,0,.175,.036,.034,.03,'#e23b22',stick,true);
-    const vS=new T.Vector3(),vT=new T.Vector3(),vD=new T.Vector3(),vP=new T.Vector3(),vE=new T.Vector3(),vLow=new T.Vector3(),vGoal=new T.Vector3(),vAxis=new T.Vector3(),vTmp=new T.Vector3();
-    const q=new T.Quaternion(),qP=new T.Quaternion(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion(),cigOut=new T.Vector3(),cigTip=new T.Vector3(),cigMouth=new T.Vector3();
-    const down=new T.Vector3(0,-1,0);
-    function pointBone(obj,from,to){
-     vTmp.copy(to).sub(from);if(vTmp.lengthSq()<1e-8)return;
-     vTmp.normalize();
-     q.setFromUnitVectors(down,vTmp);
-     obj.parent.getWorldQuaternion(qP);
-     obj.quaternion.copy(qP.invert().multiply(q));
-    }
+    // Preserve both original sleeves, cuffs and round hands.
+    const joint=h.chibi.arms[1],arm=joint.children[0];
+    const stick=new T.Group();arm.add(stick);
+    stick.position.set(0,-.24,0);
+    B(0,0,-.105,.022,.022,.055,'#ac7546',stick);
+    B(0,0,-.003,.021,.021,.155,cream,stick);
+    const ember=B(0,0,.082,.022,.022,.02,'#ff652c',stick,true);
+    const cigTip=new T.Vector3(),vTmp=new T.Vector3(),axis=new T.Vector3(0,0,1);
+    const aim=new T.Vector3(),tip=new T.Vector3(),hand=new T.Vector3();
+    const wrist=new T.Quaternion();
     const wisps=Array.from({length:5},()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;
@@ -445,40 +436,20 @@ window.Gwangalli=(()=>{
      else if(phase<2.5)draw=1;
      else if(phase<3.6)draw=1-(phase-2.5)/1.1;
      draw=draw*draw*(3-2*draw);
-     c.head.rotation.x=.05*draw;ember.scale.set(.036,.034,.03+.006*draw);
-     arm.rotation.set(0,0,0);
-     h.root.updateWorldMatrix(true,true);
-     c.head.localToWorld(cigMouth.set(0,.145,.29));
-     // Lowered hand rests in front of the chest, on the smoking side.
-     c.torso.localToWorld(vLow.set(.30,.20,.30));
-     vGoal.copy(vLow).lerp(cigMouth,draw);
-     armJoint.getWorldPosition(vS);
-     vD.copy(vGoal).sub(vS);
-     let dist=vD.length();
-     const maxD=L1+L2-.012,minD=Math.abs(L1-L2)+.02;
-     if(dist<1e-5){vD.set(0,-1,0);dist=minD;}else vD.multiplyScalar(1/dist);
-     dist=Math.max(minD,Math.min(maxD,dist));
-     vT.copy(vS).addScaledVector(vD,dist);
-     // Bend the elbow outward and a little down so the arm stays connected and bent.
-     c.torso.localToWorld(vP.set(1,-.2,.25));
-     vP.sub(vS);
-     vP.addScaledVector(vD,-vP.dot(vD));
-     if(vP.lengthSq()<1e-6)vP.set(0,-1,0);else vP.normalize();
-     const cosA=Math.max(-1,Math.min(1,(L1*L1+dist*dist-L2*L2)/(2*L1*dist)));
-     const sinA=Math.sqrt(Math.max(0,1-cosA*cosA));
-     vE.copy(vS).addScaledVector(vD,cosA*L1).addScaledVector(vP,sinA*L1);
-     pointBone(arm,vS,vE);
-     arm.updateWorldMatrix(true,true);
-     fore.getWorldPosition(vE);
-     pointBone(fore,vE,vT);
-     fore.updateWorldMatrix(true,true);
-     // Filter-to-tip points out of the face: head local +Z, slightly upward.
-     cigOut.set(0,Math.sin(.1),Math.cos(.1)).transformDirection(c.head.matrixWorld).normalize();
-     cigQ.setFromUnitVectors(new T.Vector3(0,0,1),cigOut);
-     fore.getWorldQuaternion(cigPQ);
-     stick.quaternion.copy(cigPQ.invert().multiply(cigQ));
-     ember.getWorldPosition(cigTip);
-     h.root.worldToLocal(cigTip);
+     // Mirror the relaxed pose, then lift the shoulder and turn the head slightly.
+     c.head.rotation.x=.22*draw;c.head.rotation.y=.29*draw;
+     joint.position.set(.2,.43+.108*draw,.086*draw);
+     const rest=c.arms[0].rotation;
+     joint.rotation.set(rest.x*(1-draw)-1.99*draw,0,-rest.z*(1-draw)-.50*draw);
+     c.head.localToWorld(tip.set(0,.15,.295));
+     arm.localToWorld(hand.set(0,-.24,0));
+     aim.copy(hand).sub(tip).normalize();
+     vTmp.set(.38,-.42,.82).transformDirection(c.torso.matrixWorld);
+     aim.lerp(vTmp,1-draw).normalize();
+     arm.getWorldQuaternion(wrist);
+     stick.quaternion.setFromUnitVectors(axis,aim).premultiply(wrist.invert());
+     ember.scale.set(.022,.022,.018+.009*draw);
+     ember.getWorldPosition(cigTip);h.root.worldToLocal(cigTip);
      wisps.forEach((w,i)=>{
       const a=(phase-1.3-i*.16)/1.4;
       w.visible=draw>.6&&a>=0&&a<1;if(!w.visible)return;
@@ -522,7 +493,7 @@ window.Gwangalli=(()=>{
    const m=new T.Mesh(new T.TorusGeometry(r,thick,7,48),lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,metalness:.42,roughness:.44}));
    m.rotation.x=pi/2;m.position.y=y;parent.add(m);
   }
-  B(164,.08,23,10,.16,4.3,'#193547');
+  B(164,.08,23,12.3,.16,4.3,'#193547');
   for(const z of [21.65,24.35]){
    for(const d of [-1,1]){
     bar(164,6.5,164+d*4,0,z,.43,'#92321e',root,false);
@@ -535,34 +506,35 @@ window.Gwangalli=(()=>{
    bar(164,6.5,164+d*3.9,0,z,.24,blue);
    bulb(164,6.5,z,.65,gold);
   }
+  // Raised ends keep all benches clear of the platform throughout the swing.
   boat=group(164,6.5,23);
-  for(const z of [-.88,.88]){
-   for(const d of [-1,1])bar(0,0,d*2.3,-5.4,z,.12,gold,boat);
-   B(0,-5.55,z,5.6,.69,.12,red,boat);
-   B(0,-5.2,z,5.7,.09,.14,gold,boat,true);
-   for(const d of [-1,1])bar(d*2.6,-5.6,d*3.46,-4.66,z,.55,red,boat,false);
+  const rows=C.vikingRows;
+  for(const z of [-.88,.88])for(const d of [-1,1]){
+   bar(0,0,d*3.7,-4.17,z,.13,gold,boat);
+   bar(0,0,d*1.35,-5.35,z,.085,'#825336',boat,false);
+   bar(d*3.98,-4.05,d*4.47,-3.05,z,.28,red,boat,false);
+   shape(orb,d*4.47,-3.04,z,.41,.45,.25,gold,boat,true);
   }
-  for(const s of [-1,1]){
-   B(0,-5.83,s*.9,5.35,.12,.1,gold,boat,true);
-   B(0,-4.93,s*.86,5.4,.052,.055,cream,boat);
-   for(let i=-3;i<=3;i++){
-    const x=i*.76;
-    B(x,-5.17,s*.86,.045,.52,.045,cream,boat);
-    shape(orb,x,-5.52,s*.96,.46,.46,.1,gold,boat,true);
-    shape(orb,x,-5.52,s*1.02,.34,.34,.08,'#153d60',boat);
+  rows.forEach(({x,y},i)=>{
+   const deck=group(x,y,0,boat);
+   B(0,-.15,0,1.08,.3,1.83,'#693525',deck);
+   B(0,.25,0,.9,.18,1.26,'#ffa637',deck);
+   B(Math.sign(x)*.42,.53,0,.13,.77,1.26,'#713125',deck);
+   for(const side of [-1,1]){
+    B(0,.06,side*.91,1.08,.68,.12,red,deck);
+    B(0,.4,side*.91,1.08,.066,.15,gold,deck,true);
+    B(0,.53,side*.87,.05,.4,.05,cream,deck);
+    shape(orb,0,.06,side*.99,.4,.4,.09,gold,deck,true);
+    shape(orb,0,.06,side*1.04,.29,.29,.06,'#153d60',deck);
+    if(i){
+     const prev=rows[i-1];
+     bar(prev.x,prev.y+.72,x,y+.72,side*.87,.055,cream,boat);
+     bar(prev.x,prev.y-.18,x,y-.18,side*.96,.095,gold,boat);
+     if(Math.abs(y-prev.y)>.08)B(-.525,(prev.y-y)/2,side*.875,.1,.67+Math.abs(y-prev.y),.1,red,deck);
+    }
    }
-   for(const end of [-1,1]){
-    bar(end*3.38,-4.8,end*3.61,-4.13,s*.87,.23,gold,boat);
-    shape(orb,end*3.57,-4.12,s*.87,.48,.49,.21,gold,boat,true);
-   }
-  }
-  B(0,-5.8,0,5.6,.32,1.83,'#6c302e',boat);
-  for(let i=0;i<4;i++){
-   const x=(i-1.5)*1.08;
-   B(x,-5.38,0,.94,.2,1.2,'#ffa637',boat);
-   B(x+Math.sign(x)*.42,-5.07,0,.16,.85,1.25,'#713125',boat);
-   mount('FUN0-'+i,boat,x,-5.63,0,x<0?pi/2:-pi/2);
-  }
+   mount('FUN0-'+i,deck,0,0,0,x<0?pi/2:-pi/2);
+  });
   disc=group(176,1,23);
   D(176,.16,23,8.85,.32,'#172537');
   D(0,0,0,8.64,.24,'#273552',disc);
@@ -643,8 +615,10 @@ window.Gwangalli=(()=>{
   const viking=C.phase(0,t);boat.rotation.z=viking.angle;hands=viking.raise;
   if(motor&&motor.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
-  cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*18);
-   g.position.x+=(q.x-g.position.x)*k;g.position.z+=(q.z-g.position.z)*k;
+  sampleAge=Math.min(.085,sampleAge+dt);
+  cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*32);
+   g.position.x+=(C.clamp(q.x+q.vx*sampleAge,126,150)-g.position.x)*k;
+   g.position.z+=(C.clamp(q.z+q.vz*sampleAge,15,31)-g.position.z)*k;
    const a=q.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;});
   for(const {a,seat} of mounts.values()){
    a.getWorldPosition(vec);a.getWorldDirection(facing);
