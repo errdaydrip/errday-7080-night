@@ -392,12 +392,14 @@ window.Gwangalli=(()=>{
    const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
    makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
     HUMANS.add(h);h.play('Idle_Loop');
-    const hand=h.chibi.arms[1].children[0],stick=new T.Group();hand.add(stick);
-    stick.position.set(0,-.24,.04);
-    B(0,0,.09,.022,.022,.16,cream,stick);
-    B(0,0,.185,.023,.023,.03,'#d9a35a',stick);
-    const ember=B(0,0,-.01,.03,.028,.028,'#ff582a',stick,true);
-    const cigMouth=new T.Vector3(),cigHand=new T.Vector3(),cigDir=new T.Vector3(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion();
+    const stick=new T.Group();h.chibi.head.add(stick);
+    // Held between the lips: brown filter at the mouth, white body outward, red ember at the far end.
+    stick.position.set(0,.145,.29);
+    stick.rotation.set(-.1,0,0);
+    B(0,0,.012,.034,.034,.028,'#8a5a32',stick);
+    B(0,0,.09,.03,.03,.13,cream,stick);
+    const ember=B(0,0,.175,.036,.034,.03,'#e23b22',stick,true);
+    const cigDir=new T.Vector3(),cigFwd=new T.Vector3(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion(),cigTip=new T.Vector3();
     const wisps=Array.from({length:5},()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;
@@ -405,23 +407,15 @@ window.Gwangalli=(()=>{
     h.after=(t,c)=>{
      const phase=(t+side*1.8+8)%6.7;
      const draw=C.clamp(Math.min(phase,2.8-phase)*2,0,1);
-     c.arms[1].rotation.set(-.32-draw*1.64,-.4*draw,-.31-.8*draw);
-     c.head.rotation.x=.13*draw;ember.scale.x=.024+.012*draw;
-     // Local +Z runs from the lit end, behind the fingers, to the filter at the lips.
+     c.arms[1].rotation.set(-.28-draw*1.05,0,-.22-.15*draw);
+     c.head.rotation.x=.06*draw;ember.scale.set(.036,.034,.03+.006*draw);
      h.root.updateWorldMatrix(true,true);
-     c.head.localToWorld(cigMouth.set(0,.15,.31));
-     hand.localToWorld(cigHand.set(0,-.24,0));
-     cigDir.copy(cigMouth).sub(cigHand);
-     if(cigDir.lengthSq()>1e-6){
-      cigDir.normalize();
-      cigQ.setFromUnitVectors(new T.Vector3(0,0,1),cigDir);
-      hand.getWorldQuaternion(cigPQ);
-      stick.quaternion.copy(cigPQ.invert().multiply(cigQ));
-     }
+     ember.getWorldPosition(cigTip);
+     h.root.worldToLocal(cigTip);
      wisps.forEach((w,i)=>{
       const a=(phase-2.2-i*.17)/2;
       w.visible=a>=0&&a<1;if(!w.visible)return;
-      w.position.set(.03+.26*a+.05*Math.sin(8*a+i),1.12+a*.73,.34+.26*a);
+      w.position.set(cigTip.x+.03*Math.sin(8*a+i),cigTip.y+.06+a*.38,cigTip.z);
       w.scale.setScalar(.054+.3*a);w.material.opacity=.27*(1-a);
      });
     };
