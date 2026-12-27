@@ -75,7 +75,7 @@ window.Gwangalli=(()=>{
    socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});
    sit(best);camGoal=null;
    if(best.ride===2){camPitch=.53;driveTime=0;}
-   else{camPitch=.42;camYaw=Math.PI;for(const k in keys)keys[k]=false;joyX=joyY=0;}
+   else{camPitch=.42;camYaw=Math.PI;for(const k in keys)keys[k]=false;joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';}
   }
  }
  function rest(h,id){
@@ -243,7 +243,7 @@ window.Gwangalli=(()=>{
    for(const dx of [-.48,.48])for(const dz of [-.48,.48])D(x+dx,.34,z+dz,.066,.68,'#a71e11');
    bulb(x,2.85,z,.24,cream);
   }
-  for(const s of seats)if(s.id.startsWith('B')){
+  for(const s of seats)if(/^B[0-9]-/.test(s.id)){
    D(s.x,.21,s.z,.58,.42,'#e83e33');
    s.el=E('a-box',{position:s.x+' .22 '+s.z,width:.58,height:.44,depth:.58,material:'opacity:0;transparent:true;depthWrite:false'},scene);
    s.el.dataset.seat=s.id;
