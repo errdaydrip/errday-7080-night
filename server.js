@@ -531,12 +531,22 @@ function coastRideCommand(pl,text){
  const last=lastBeachCall.get(pl);
  if(i<0&&last&&Date.now()-last.time<35000)i=last.i;
  if(i<0)return false;
- lastBeachCall.set(pl,{time:Date.now(),i});
+ // Keep the same party for repeated calls and the follow-up "타자".
+ const pool=coastGuests.filter(g=>coastIsSeaNpc(g.id)&&!players[g.id].gone);
+ const repeat=last?.i===i&&Date.now()-last.time<35000;
+ const count=repeat&&last.total===pool.length?last.ids.size:Coast.responseCount(pool.length);
+ const priority=g=>repeat&&last.ids.has(g.id)?2:g.rideSpot===i&&(g.ride||g.call)?1:0;
+ for(let k=pool.length-1;k>0;k--){
+  const j=Math.floor(Math.random()*(k+1));
+  [pool[k],pool[j]]=[pool[j],pool[k]];
+ }
+ const group=pool.sort((a,b)=>priority(b)-priority(a)).slice(0,count);
+ lastBeachCall.set(pl,{time:Date.now(),i,total:pool.length,ids:new Set(group.map(g=>g.id))});
  const board=/^(타|탈|탑)/.test(verb)||msg.includes('타러')||msg.includes('타고');
  const spot=coastRideSpots[i];
  let n=0;
- for(const g of coastGuests){
-  const p=players[g.id];if(!p||p.gone||!coastIsSeaNpc(g.id))continue;
+ for(const g of group){
+  const p=players[g.id];
   if(board&&p.seat?.startsWith(spot.prefix)){g.rideLeft=400;continue;}
   if(g.meal){g.meal.left=0;coastMealTick(g,p);}
   if(p.seat)coastLeaveRide(g,p);

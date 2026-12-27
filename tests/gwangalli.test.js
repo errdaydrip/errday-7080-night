@@ -143,15 +143,15 @@ for(let i=0;i<3;i++)Coast.step([testCar],[{x:0,z:-1,reverse:true}],.05);
 assert(testCar.vz<0);
 const freqs=[],peaks=[];
 const ctx={currentTime:0,state:'running',createOscillator:()=>({frequency:{},connect:lp=>lp,start(){freqs.push(this.frequency.value)},stop:noop}),createBiquadFilter:()=>({frequency:{},connect:noop}),createGain:()=>({gain:{setValueAtTime:noop,linearRampToValueAtTime:v=>peaks.push(v)},connect:noop})};
-vm.runInNewContext(client.slice(client.indexOf('function hornSound'),client.indexOf('function horn()'))+'hornSound();hornSound(.22);',{muted:false,document:{hidden:false},Gwangalli:{audioContext:()=>ctx}});
-assert.deepEqual(freqs,[415,494,415,494]);assert(peaks[0]>.35&&peaks[2]<peaks[0]*.25);
+vm.runInNewContext(client.slice(client.indexOf('function hornSound'),client.indexOf('function horn()'))+'hornSound();hornSound(.35);',{muted:false,document:{hidden:false},Gwangalli:{audioContext:()=>ctx}});
+assert.deepEqual(freqs,[415,494,415,494]);assert(peaks[0]>.35&&peaks[2]<peaks[0]*.36);
 assert(Coast.audibility(4,25)>Coast.audibility(21,25));
 const sea=read('public/gwangalli.js'),mixes=[];
 const mixer={performance:{now:()=>100},nextMix:0,lastSample:50,ready:true,C:Coast,mySeat:'FUN2-0',motors:new Map(),
  targets:[0,3,9,27].map(x=>({x,z:0,vx:1,vz:0,motor:x===3?-1:1})),engine:(...v)=>mixes.push(v)};
 vm.runInNewContext(sea.slice(sea.indexOf(' function mixCars'),sea.indexOf(' function engine(')),mixer);
 mixer.mixCars({x:0,z:0});
-assert.equal(mixes.length,2);assert.equal(mixes[0][0],-1);assert(mixes[0][3]<.23&&mixes[0][3]>mixes[1][3]);
+assert.equal(mixes.length,2);assert.equal(mixes[0][0],-1);assert(mixes[0][3]>.29&&mixes[0][3]<.37&&mixes[0][3]>mixes[1][3]);
 const seatEnv={seatTaken:()=>false,marker:{setAttribute:noop},rig:{object3D:{position:{set:noop}}},socket:{emit:noop},updateWhere:noop,camYaw:.6,camPitch:.22,camDist:5,camGoal:{}};
 vm.runInNewContext(client.slice(client.indexOf('function sit(s)'),client.indexOf('function stand()')),seatEnv);
 seatEnv.sit(Coast.seats.find(s=>s.table==='BED'));assert.equal(seatEnv.camGoal,null);
@@ -201,16 +201,28 @@ for(let i=1;i<3;i++)guests['seaNpc'+i]={pos:[176+i,0,42],isNpc:true};
 timers[1000]();
 const callRide=msg=>mealEnv.coastRideCommand(guests.human,msg);
 assert(!callRide('모여'));assert(!callRide('바이킹 타지마'));assert(!callRide('범퍼카 재밌어요?'));
+assert.deepEqual([0,1,2,3,4,5,6,7,8,9].map(Coast.responseCount),[0,1,1,2,3,3,4,5,5,6]);
+for(let n=10;n<=70;n++)for(let k=0;k<100;k++){
+ const take=Coast.responseCount(n);assert(take>=n*.6-1e-8&&take<=n*.7+1e-8);
+}
+let waitingParty;
 for(const [cmd,prefix] of [['범퍼카타자','FUN2-'],['다들 바이킹으로 집합!',''],['바이킹 타자','FUN0-'],['디스코팡팡 앞에 모여',''],['타자','FUN1-']]){
  if(cmd==='타자')guests.human.pos=[176,0,29];
+ const picked=()=>vm.runInNewContext('lastBeachCall.get(players.human).ids',mealEnv);
  assert(callRide(cmd),cmd);
+ const selected=mealEnv.guests.filter(g=>picked().has(g.id));
+ assert.equal(selected.length,2);
+ if(waitingParty)assert.deepEqual(selected,waitingParty);
+ waitingParty=prefix?null:selected;
+ assert(callRide(cmd),cmd);
+ assert.deepEqual(mealEnv.guests.filter(g=>picked().has(g.id)),selected);
  for(let k=0;k<230;k++)timers[100]();
- for(const g of mealEnv.guests){
+ for(const g of selected){
   const p=guests[g.id];assert(prefix?p.seat?.startsWith(prefix):!p.seat&&g.call==='waiting',cmd+JSON.stringify(p));
  }
- if(prefix)assert.equal(new Set(mealEnv.guests.map(g=>guests[g.id].seat)).size,3);
+ if(prefix)assert.equal(new Set(selected.map(g=>guests[g.id].seat)).size,2);
 }
-console.log('PASS all beach guests gather, switch rides and occupy unique seats');
+console.log('PASS selected beach guests gather, switch rides and occupy unique seats');
 
 const tray=Coast.ashtray;
 assert(Coast.blocked(tray.x,tray.z));
@@ -235,3 +247,13 @@ walked=.4;smoker._h.after();assert.equal(smoker._h.after,noop);
 walked=0;smokeEnv.smoke(smoker);elapsedSmoke=6500;smoker._h.after();
 assert(!smoker._h.smoking&&hiddenSmoke===2);
 console.log('PASS ashtray prompt, nearby action validation, broadcast, movement and pose reset');
+for(const mobile of [true,false]){
+ let order;
+ const note={before(){order='above'},after(){order='below'}};
+ const view={IS_MOBILE:mobile,$:id=>id==='adultNote'?note:{}};
+ vm.runInNewContext(client.slice(client.indexOf('function orderEntryButton'),client.indexOf('function autoJoinOk')),view);
+ assert.equal(order,mobile?'above':'below');
+ view.orderEntryButton(true);assert.equal(order,'above');
+ view.orderEntryButton(false);assert.equal(order,mobile?'above':'below');
+}
+console.log('PASS mobile entry and settings button order');

@@ -114,6 +114,11 @@
   const t=clamp((now-action.start)/540,0,1);
   return {lift:.43+3.12*t*(1-t),airborne:t<1};
  }
- const api={ashtray,nearAshtray,audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ // Nearest whole group for small crowds where no integer falls in the range.
+ function responseCount(n){
+  const lo=Math.ceil(n*.6),hi=Math.floor(n*.7);
+  return lo>hi?Math.round(n*.65):lo+Math.floor(Math.random()*(hi-lo+1));
+ }
+ const api={responseCount,ashtray,nearAshtray,audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);

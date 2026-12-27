@@ -62,7 +62,7 @@ window.Gwangalli=(()=>{
   }
   const ctx=seaAudio?.ctx||engine.ctx;
   if(muted||!ctx||ctx.state!=='running')return;
-  const t=ctx.currentTime,level=own ? .32+.68*own : .27*near;
+  const t=ctx.currentTime,level=own ? .32+.68*own : .43*near;
   // Low rubber thud plus a short higher knock for phone speakers.
   for(const [type,start,end,amp,duration] of [['sine',177,56,.48,.23],['triangle',465,148,.23,.095]]){
    const src=ctx.createOscillator(),gain=ctx.createGain();
@@ -94,7 +94,7 @@ window.Gwangalli=(()=>{
   const fresh=ready&&now-lastSample<500;
   targets.forEach((car,i)=>{
    const level=fresh&&mySeat!=='FUN2-'+i&&car.motor?
-    .23*C.audibility(Math.hypot(car.x-p.x,car.z-p.z),25):0;
+    .37*C.audibility(Math.hypot(car.x-p.x,car.z-p.z),25):0;
    if(level||motors.get(i)?.running)engine(level?car.motor:0,Math.hypot(car.vx,car.vz),i,level);
   });
  }

@@ -1,5 +1,6 @@
 // NPC 손님은 일일 명단에서 뽑고 조용할 때 가까운 두 명이 짧게 대화한다.
 'use strict';
+const {responseCount}=require('./public/coast.js');
 const DIALOG=require('./npc-dialogue');const ROBOT_QA=require('./npc-robot');
 const MAP=require('./npc-map');const ROLLER=require('./public/roller.js');const SPOTS=MAP.SPOTS,SEATS=MAP.SEATS; // 클럽·포차·롤라장만 (극장·오락실 제외)
 
@@ -2695,7 +2696,7 @@ function updateTone(key,recognized,utterance){
   const active=all.filter(n=>n.cmd?.group&&n.cmd.uid===uid&&n.cmd.key===key);
   const rank=n=>(n.zone===where?0:100)+(n.robot?8:0)+(transit(n)?6:0)+Math.hypot(players[n.id].pos[0]-user.pos[0],players[n.id].pos[2]-user.pos[2]);
   const list=named?[named].filter(eligible):all.filter(n=>eligible(n)&&!active.includes(n)).sort((a,b)=>rank(a)-rank(b));
-  const take=named?1:Math.max(0,Math.ceil(all.length*.7)-active.length);
+  const take=named?1:Math.max(0,responseCount(all.length)-active.length);
   const picked=list.slice(0,take);
   if(!picked.length)return;
   picked.forEach((n,i)=>{
