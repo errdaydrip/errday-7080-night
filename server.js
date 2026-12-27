@@ -672,14 +672,23 @@ setInterval(()=>{
 },50).unref();
 io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars));
+ function notifySmoke(event){
+  for(const [id,client] of io.sockets.sockets){
+   const pos=players[id]?.pos;
+   if(pos&&Coast.inside(pos[0]))client.emit(event,s.id);
+  }
+ }
+ function endSmokeIfMoved(pos){
+  const start=s.data.smokeOrigin;
+  if(!start||pos&&Math.hypot(pos[0]-start[0],pos[1]-start[1],pos[2]-start[2])<=.02)return;
+  s.data.smokeOrigin=null;
+  notifySmoke('beachSmokeEnd');
+ }
  s.on('beachSmoke',()=>{
   const pl=players[s.id],now=Date.now();
   if(!pl?.pos||pl.seat||!Coast.nearAshtray(...pl.pos)||now-(s.data.lastSmoke||0)<500)return;
-  s.data.lastSmoke=now;
-  for(const [id,client] of io.sockets.sockets){
-   const pos=players[id]?.pos;
-   if(pos&&Coast.inside(pos[0]))client.emit('beachSmoke',s.id);
-  }
+  s.data.lastSmoke=now;s.data.smokeOrigin=pl.pos.slice();
+  notifySmoke('beachSmoke');
  });
  s.on('beachHorn',()=>{
   const pl=players[s.id];if(!pl||!/^FUN2-[0-7]$/.test(pl.seat||''))return;
@@ -793,6 +802,7 @@ io.on('connection',s=>{
   }
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
+  endSmokeIfMoved(m.pos);
   pl.pos=m.pos;if(switching)bcOnline(false);pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('boatAction',kind=>{
@@ -821,6 +831,7 @@ io.on('connection',s=>{
    }
    pl.pos=[target.x,target.y,target.z];dirty.add(s.id);
   }
+  if(seat)endSmokeIfMoved();
   s.data.boatStart=0;driverInput.delete(s.id);pl.seat=seat;io.emit('seat',{id:s.id,seat});
  });
  s.emit('glasses',glassPub());

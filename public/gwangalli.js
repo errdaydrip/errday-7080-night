@@ -699,16 +699,19 @@ window.Gwangalli=(()=>{
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);
   }
  }
- function smoke(el){
+ function smoke(el,position){
   const h=el?._h;
   if(!active||!smokePose||!h?.chibi||h.smoking)return;
   const prev=h.after,pose=h.smokePose??=smokePose(h);
-  const start=performance.now(),origin=el.object3D.position.clone();
+  const start=performance.now(),origin=position.clone();
   h.smoking=true;
+  h.stopSmoke=()=>{
+   pose.hide();h.smoking=false;h.after=prev;h.stopSmoke=null;
+  };
   h.after=(t,c)=>{
    const phase=(performance.now()-start)/1000;
-   if(!active||origin.distanceTo(el.object3D.position)>.18){
-    pose.hide();h.smoking=false;h.after=prev;
+   if(!active||origin.distanceTo(position)>.02){
+    h.stopSmoke();
    }else if(h.dT>=0)pose.hide();
    else pose.draw(phase%7.2,c);
    prev?.(t,c);
