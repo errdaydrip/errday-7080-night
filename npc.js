@@ -1547,6 +1547,7 @@ function updateTone(key,recognized,utterance){
  }
  function canRotate(n){
   if(!n||n.robot||!players[n.id]||n.cmd||n.with||n.train||n.ready||typing(n)||transit(n)||players[n.id].carry)return false;
+  if(SEA&&players[n.id].seat?.startsWith('FUN'))return false;
   if(n.lastReply&&Date.now()-n.lastReply<90000)return false;
   for(const job of pending.values())if(job.npc===n.id||job.extra?.some(r=>r.n.id===n.id))return false;
   return true;

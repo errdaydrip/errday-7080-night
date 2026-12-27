@@ -238,14 +238,16 @@ vm.runInNewContext(part("s.on('beachSmoke'","s.on('beachHorn'"),{players:smokeUs
 smokeUsers.me.seat='BED-1';handlers.beachSmoke();assert.equal(sent.length,0);
 smokeUsers.me.seat=null;handlers.beachSmoke();handlers.beachSmoke();
 assert.deepEqual(sent,[['me','beachSmoke','me'],['other','beachSmoke','me']]);
-let elapsedSmoke=0,walked=0,hiddenSmoke=0;
+let elapsedSmoke=0,walked=0,hiddenSmoke=0,drawPhase=0;
 const smoker={_h:{chibi:{},after:noop,dT:-1},object3D:{position:{clone:()=>({distanceTo:()=>walked})}}};
-const smokeEnv={active:true,performance:{now:()=>elapsedSmoke},smokePose:()=>({draw:noop,hide(){hiddenSmoke++}})};
+const smokeEnv={active:true,performance:{now:()=>elapsedSmoke},smokePose:()=>({draw:t=>drawPhase=t,hide(){hiddenSmoke++}})};
 vm.runInNewContext(sea.slice(sea.indexOf(' function smoke(el)'),sea.indexOf(' return {smoke,audioContext:')),smokeEnv);
 smokeEnv.smoke(smoker);smoker._h.after();assert(smoker._h.smoking);
 walked=.4;smoker._h.after();assert.equal(smoker._h.after,noop);
 walked=0;smokeEnv.smoke(smoker);elapsedSmoke=6500;smoker._h.after();
-assert(!smoker._h.smoking&&hiddenSmoke===2);
+assert(smoker._h.smoking);
+elapsedSmoke=73900;smoker._h.after();assert(Math.abs(drawPhase-1.9)<.001);
+walked=.5;smoker._h.after();assert(!smoker._h.smoking&&hiddenSmoke===2);
 console.log('PASS ashtray prompt, nearby action validation, broadcast, movement and pose reset');
 for(const mobile of [true,false]){
  let order;
@@ -257,3 +259,30 @@ for(const mobile of [true,false]){
  view.orderEntryButton(false);assert.equal(order,mobile?'above':'below');
 }
 console.log('PASS mobile entry and settings button order');
+
+assert.equal(Coast.cars.length,8);
+assert(callRide('모두 해산'));
+guests.human.pos=[138,0,23];
+for(let i=0;i<7;i++)guests['driver'+i]={seat:'FUN2-'+i,pos:[130,0,23]};
+for(const g of mealEnv.guests){
+ const p=guests[g.id];p.pos=[153,0,23];p.seat=null;
+ Object.assign(g,{ride:null,meal:null,call:null,route:null,cool:5000});
+}
+assert(callRide('같이 놀자'));
+const invited=mealEnv.guests.filter(g=>g.invitedBy===guests.human);
+assert.equal(invited.length,2);
+const advance=n=>{for(let k=0;k<n;k++)for(const g of invited)mealEnv.coastRideTick(g,guests[g.id]);};
+advance(20);
+const queued=invited.find(g=>g.call==='queue');
+assert(queued);assert(invited.some(g=>guests[g.id].seat==='FUN2-7'));
+guests.driver4.seat=null;advance(2);assert.equal(guests[queued.id].seat,'FUN2-4');
+advance(610);assert(invited.every(g=>guests[g.id].seat?.startsWith('FUN2-')));
+assert(callRide('이제 그만 타자'));assert(invited.every(g=>!guests[g.id].seat));
+console.log('PASS eighth car, queue, one-minute minimum and explicit dismount');
+
+const cornerGuest={pos:[171.36644,0,35.24899]},walker={speed:3.7,id:'probe'};
+for(let i=0;i<110;i++){
+ if(mealEnv.coastWalkTo(walker,cornerGuest,153,23))break;
+ assert(!Coast.blocked(cornerGuest.pos[0],cornerGuest.pos[2]));
+}
+assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);

@@ -198,7 +198,7 @@ window.Gwangalli=(()=>{
    if(s.id.startsWith('BED-'))continue; /* 선베드: 의자처럼 그 위에 멈춰 있을 때만 눕기 */
    if(!(ready&&s.ride===2&&p.x<151&&p.z<32))continue;
    const d=Math.hypot(s.x-p.x,s.z-p.z);
-   if(s.id===lastExit){if(d<1.52)continue;lastExit='';}
+   if(s.id===lastExit){if(d<1.52&&performance.now()<delay+1000)continue;lastExit='';}
    if(d<1.36&&d<dist&&!seatTaken(s)){best=s;dist=d;}
   }
   if(best){
@@ -707,9 +707,10 @@ window.Gwangalli=(()=>{
   h.smoking=true;
   h.after=(t,c)=>{
    const phase=(performance.now()-start)/1000;
-   if(!active||phase>=6.4||origin.distanceTo(el.object3D.position)>.18||h.dT>=0){
+   if(!active||origin.distanceTo(el.object3D.position)>.18){
     pose.hide();h.smoking=false;h.after=prev;
-   }else pose.draw(phase,c);
+   }else if(h.dT>=0)pose.hide();
+   else pose.draw(phase%7.2,c);
    prev?.(t,c);
   };
  }

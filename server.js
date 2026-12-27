@@ -411,17 +411,19 @@ setInterval(()=>{
  }
 },100).unref();
 // Beach visitors sometimes ride the Beach Land rides, then give the seat back.
-const coastRideSpots=[{prefix:'FUN0-',at:[Coast.rides[0].x,28.3],leave:[Coast.rides[0].x,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:3}];
+const coastRideSpots=[{prefix:'FUN0-',at:[Coast.rides[0].x,28.3],leave:[Coast.rides[0].x,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:0}];
 const coastSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
 const coastSolid=(x,z)=>Coast.blocked(x,z)||Coast.onDisc(x,z)||ARCADE.beach.inside(x,z)||Coast.arcadeBlocked(ARCADE.beach,x,z);
 let coastGrid;
-function coastClear(ax,az,bx,bz){
- const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.2);
+function coastClear(ax,az,bx,bz,spacing=.2){
+ const n=Math.ceil(Math.hypot(bx-ax,bz-az)/spacing);
  for(let i=1;i<=n;i++)if(coastSolid(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;
  return true;
 }
 function coastPath(ax,az,bx,bz){
- if(coastClear(ax,az,bx,bz))return [[bx,bz]];
+ // Leave a small clearance at corners when smoothing a walking path.
+ const clear=(x,z,u,v)=>coastClear(x,z,u,v,.045);
+ if(clear(ax,az,bx,bz))return [[bx,bz]];
  const S=.5,x0=124,z0=13,W=Math.round((212-x0)/S)+1,H=Math.round((49-z0)/S)+1;
  const id=(i,j)=>j*W+i,cx=i=>x0+i*S,cz=j=>z0+j*S;
  const near=(x,z)=>[Math.max(0,Math.min(W-1,Math.round((x-x0)/S))),Math.max(0,Math.min(H-1,Math.round((z-z0)/S)))];
@@ -429,7 +431,7 @@ function coastPath(ax,az,bx,bz){
  if(!coastGrid)coastGrid=Uint8Array.from({length:W*H},(_,k)=>+!coastSolid(cx(k%W),cz(Math.floor(k/W))));
  const open=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&coastGrid[id(i,j)];
  let [si,sj]=near(ax,az),[ti,tj]=near(bx,bz);
- if(!open(si,sj)){let best=null;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++)if(open(si+di,sj+dj)&&coastClear(ax,az,cx(si+di),cz(sj+dj))){const d=di*di+dj*dj;if(!best||d<best[2])best=[si+di,sj+dj,d];}if(!best)return [[bx,bz]];[si,sj]=best;}
+ if(!open(si,sj)){let best=null;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++)if(open(si+di,sj+dj)&&clear(ax,az,cx(si+di),cz(sj+dj))){const d=di*di+dj*dj;if(!best||d<best[2])best=[si+di,sj+dj,d];}if(!best)return [[bx,bz]];[si,sj]=best;}
  if(!open(ti,tj)){let best=null;for(let di=-3;di<=3;di++)for(let dj=-3;dj<=3;dj++)if(open(ti+di,tj+dj)){const d=di*di+dj*dj;if(!best||d<best[2])best=[ti+di,tj+dj,d];}if(!best)return [[bx,bz]];[ti,tj]=best;}
  const prev=new Int32Array(W*H).fill(-1),seen=new Uint8Array(W*H),q=[id(si,sj)];seen[q[0]]=1;
  for(let h=0;h<q.length;h++){
@@ -444,10 +446,11 @@ function coastPath(ax,az,bx,bz){
  if(!seen[id(ti,tj)])return [[bx,bz]];
  const cells=[];for(let c=id(ti,tj);c!==-1&&c!==id(si,sj);c=prev[c]){const i=c%W;cells.push([cx(i),cz((c-i)/W)]);}
  cells.reverse();
+ if(clear(ax,az,cx(si),cz(sj)))cells.unshift([cx(si),cz(sj)]);
  if(!coastSolid(bx,bz))cells.push([bx,bz]);
  const out=[];let from=[ax,az];
  for(let i=0;i<cells.length;i++){
-  let k=i;while(k+1<cells.length&&coastClear(from[0],from[1],cells[k+1][0],cells[k+1][1]))k++;
+  let k=i;while(k+1<cells.length&&clear(from[0],from[1],cells[k+1][0],cells[k+1][1]))k++;
   out.push(cells[k]);from=cells[k];i=k;
  }
  return out.length?out:[[bx,bz]];
@@ -456,7 +459,7 @@ function coastWalkTo(g,p,x,z){
  if(!g.leg||g.leg[0]!==x||g.leg[1]!==z){g.leg=[x,z];g.legs=coastPath(p.pos[0],p.pos[2],x,z);}
  const [tx,tz]=g.legs[0]||[x,z];
  const dx=tx-p.pos[0],dz=tz-p.pos[2],length=Math.hypot(dx,dz);
- if(length<.25){g.legs.shift();if(!g.legs.length){g.leg=null;return true;}return false;}
+ if(length<(g.legs.length>1 ? .001 : .25)){g.legs.shift();if(!g.legs.length){g.leg=null;return true;}return false;}
  const step=Math.min(g.speed*.1,length),nx=p.pos[0]+step*dx/length,nz=p.pos[2]+step*dz/length;
  p.dance=0;p.rot=Math.atan2(dx,dz);
  if(!coastSolid(nx,nz)||coastSolid(p.pos[0],p.pos[2])){p.pos[0]=nx;p.pos[2]=nz;}
@@ -504,17 +507,28 @@ function coastLeaveRide(g,p){
  const spot=coastRideSpots.find(r=>p.seat&&p.seat.startsWith(r.prefix));
  p.seat=null;io.emit('seat',{id:g.id,seat:null});
  if(spot){p.pos=[spot.leave[0],0,spot.leave[1]];}
- g.ride=null;g.route=null;g.wait=10;dirty.add(g.id);
+ g.invitedBy=null;g.call=null;g.ride=null;g.route=null;g.wait=10;dirty.add(g.id);
 }
 const lastBeachCall=new WeakMap();
+// 100 ms simulation steps, counted from actual boarding.
+const invitedRideTicks=()=>750+Math.floor(Math.random()*151);
 function coastRideCommand(pl,text){
  if(!pl||pl.isNpc||!Coast.inside(pl.pos[0])||ARCADE.beach.inside(pl.pos[0],pl.pos[2]))return false;
  const msg=text.normalize('NFC').replace(/[\s!?~.,ㅋㅎ。！?？]/gu,'');
  if(/안타|말자|말고|말아|마세요|타지마|모이지마|오지마|싫어/.test(msg))return false;
  const name=msg.match(/바이킹|디스코팡팡|디스코팡|디팡|범퍼카|범버카/)?.[0];
- const verb=msg.match(/(?:타자고?|타봐요?|타세요|타라|타줘요?|타실래요?|탈래요?|탈까요?|타볼까요?|탑시다|타요?|타보자|타러가자|탑승(?:해|하자|하세요)?|가자|모여(?:라|요|봐요?|주세요|줘요?|보세요)?|모이(?:자|세요|자고)|집합(?:해|하자|하세요|해라)?|와(?:라|봐요?|줘요?|요|주세요|보세요)?|오세요|오자)$/)?.[0];
+ if(/^(?:다들|모두|전부|다|이제|그만)*(?:내려|내려라|내리자|해산|각자할거해|그만타자|그만놀자|끝)$/.test(msg)){
+  let released=false;
+  for(const g of coastGuests){
+   if(g.invitedBy!==pl||!players[g.id])continue;
+   coastLeaveRide(g,players[g.id]);g.leg=null;g.speed=2;g.cool=180;released=true;
+  }
+  lastBeachCall.delete(pl);
+  return released;
+ }
+ const verb=msg.match(/(?:놀자고?|놀아줘요?|놉시다|놀까요?|놀래요?|타자고?|타봐요?|타세요|타라|타줘요?|타실래요?|탈래요?|탈까요?|타볼까요?|탑시다|타요?|타보자|타러가자|탑승(?:해|하자|하세요)?|가자|모여(?:라|요|봐요?|주세요|줘요?|보세요)?|모이(?:자|세요|자고)|집합(?:해|하자|하세요|해라)?|와(?:라|봐요?|줘요?|요|주세요|보세요)?|오세요|오자)$/)?.[0];
  if(!verb)return false;
- const rest=msg.slice(0,-verb.length).replace(name||'','').replace(/얘들아|애들아|친구들|여러분|다같이|다들|모두|우리|전부|같이|이제|빨리|얼른|여기|이쪽|좀|가서|앞에서|앞으로|앞에|앞|쪽으로|쪽에|으로|에서|에|로|를|한번|타러|타고|함께|비치랜드|엔피씨|npc|들|한판|모여서|모여|집합해서|다시|하러|다|자/gi,'');
+ const rest=msg.slice(0,-verb.length).replace(name||'','').replace(/얘들아|애들아|친구들|여러분|다같이|다들|모두|우리|전부|같이|이제|빨리|얼른|여기|이쪽|좀|가서|앞에서|앞으로|앞에|앞|쪽으로|쪽에|으로|에서|에|로|를|한번|타러|타고|놀러|함께|비치랜드|엔피씨|npc|들|한판|모여서|모여|집합해서|다시|하러|다|자/gi,'');
  if(rest)return false;
  let i=name?(name.startsWith('바')?0:name.startsWith('디')?1:2):coastRideSpots.findIndex(s=>pl.seat?.startsWith(s.prefix));
  if(i<0){
@@ -542,25 +556,30 @@ function coastRideCommand(pl,text){
  }
  const group=pool.sort((a,b)=>priority(b)-priority(a)).slice(0,count);
  lastBeachCall.set(pl,{time:Date.now(),i,total:pool.length,ids:new Set(group.map(g=>g.id))});
- const board=/^(타|탈|탑)/.test(verb)||msg.includes('타러')||msg.includes('타고');
+ const board=/^(타|탈|탑|놀|놉)/.test(verb)||msg.includes('타러')||msg.includes('타고');
  const spot=coastRideSpots[i];
  let n=0;
  for(const g of group){
   const p=players[g.id];
-  if(board&&p.seat?.startsWith(spot.prefix)){g.rideLeft=400;continue;}
+  if(board&&p.seat?.startsWith(spot.prefix)){g.invitedBy=pl;g.rideLeft=invitedRideTicks();continue;}
   if(g.meal){g.meal.left=0;coastMealTick(g,p);}
   if(p.seat)coastLeaveRide(g,p);
   const lane=([0,-1,1,-2,2][n++%5])*.85;
   const dest=i===2?[spot.at[0],spot.at[1]+lane]:[spot.at[0]+lane,spot.at[1]];
-  Object.assign(g,{rideSpot:i,ride:'going',call:board?'board':'meet',leg:null,route:[dest],wait:0,hop:0,speed:3.7,cool:0});
+  Object.assign(g,{invitedBy:pl,rideSpot:i,ride:'going',call:board?'board':'meet',leg:null,route:[dest],wait:0,hop:0,speed:3.7,cool:0});
   p.dance=0;
  }
  return true;
 }
 function coastRideTick(g,p){
+ if(g.call==='queue'){
+  if(--g.wait<=0){g.call=null;g.invitedBy=null;g.cool=120;return true;}
+  if(!Coast.seats.some(q=>q.ride===2&&!coastSeatTaken(q.id)))return true;
+  g.call='board';g.route=[[p.pos[0],p.pos[2]]];g.wait=0;
+ }
  if(g.call==='waiting'){
   if(--g.wait>0)return true;
-  g.call=null;g.cool=120;g.wait=0;
+  g.invitedBy=null;g.call=null;g.cool=120;g.wait=0;
  }
  if(g.ride&&p.seat&&p.seat.startsWith('FUN')){
   if(--g.rideLeft>0)return true;
@@ -578,10 +597,11 @@ function coastRideTick(g,p){
     if(call){
      g.speed=2;
      if(call==='meet'||free.length<=spot.keep){
-      g.ride=null;g.call='waiting';g.wait=350;p.rot=g.rideSpot===2?-Math.PI/2:Math.PI;dirty.add(g.id);return true;
+      const queue=call==='board'&&g.rideSpot===2;
+      g.ride=null;g.call=queue?'queue':'waiting';g.wait=queue?900:350;p.rot=g.rideSpot===2?-Math.PI/2:Math.PI;dirty.add(g.id);return true;
      }
     }
-    if(free.length>spot.keep){const seat=free[Math.floor(Math.random()*free.length)].id;p.seat=seat;io.emit('seat',{id:g.id,seat});g.ride=seat;g.rideLeft=call?400:170+Math.floor(Math.random()*140);
+    if(free.length>spot.keep){const seat=free[Math.floor(Math.random()*free.length)].id;p.seat=seat;io.emit('seat',{id:g.id,seat});g.ride=seat;g.rideLeft=call?invitedRideTicks():170+Math.floor(Math.random()*140);
      g.mealNext=true;g.lastRide=g.rideSpot;p.dance=0;
      const q=Coast.seats.find(s=>s.id===seat);p.pos=[q.x,q.y,q.z];dirty.add(g.id);}
     else g.ride=null;
@@ -654,7 +674,7 @@ io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars));
  s.on('beachSmoke',()=>{
   const pl=players[s.id],now=Date.now();
-  if(!pl?.pos||pl.seat||!Coast.nearAshtray(...pl.pos)||now-(s.data.lastSmoke||0)<6400)return;
+  if(!pl?.pos||pl.seat||!Coast.nearAshtray(...pl.pos)||now-(s.data.lastSmoke||0)<500)return;
   s.data.lastSmoke=now;
   for(const [id,client] of io.sockets.sockets){
    const pos=players[id]?.pos;
