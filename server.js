@@ -688,13 +688,12 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   if(hits.length)client.emit('beachCars',bumperCars,hits);
-   else (car?client:client.volatile).emit('beachCars',bumperCars);
+   (car||hits.length?client:client.volatile).emit('beachCars',bumperCars,hits.length?hits:null,now);
   }
  }
 },50).unref();
 io.on('connection',s=>{
- s.on('beachSync',()=>s.emit('beachCars',bumperCars));
+ s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
  function notifySmoke(event){
   for(const [id,client] of io.sockets.sockets){
    const pos=players[id]?.pos;

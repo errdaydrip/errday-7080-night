@@ -40,7 +40,7 @@ window.Gwangalli=(()=>{
   else seaAudio.el.volume=v;
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
- let sampleAge=0,lastDrive=null;
+ let lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
  let nextHit=0,nextNearby=0;
  function impact(hits){
@@ -75,9 +75,40 @@ window.Gwangalli=(()=>{
    src.start(t);src.stop(t+duration+.01);
   }
  }
- function sync(list,hits){
+ // Keep the car clock separate from avatar delivery. Late packets should
+ // advance along the same timeline instead of resetting the car to age zero.
+ let carOffset=0,carTime=0;
+ function carStamp(sent,arrival,reset){
+  if(!Number.isFinite(sent))sent=arrival;
+  const offset=arrival-sent;
+  if(reset||sent<carTime||sent-carTime>1500)carOffset=offset;
+  else carOffset+=C.clamp(offset-carOffset,-4,.025);
+  carTime=sent;
+ }
+ function renderCars(now,dt){
+  if(!ready)return;
+  const age=Math.max(0,now-carOffset-carTime)*.001;
+  // Glide to a stop on longer outages, never reverse back to an old packet.
+  const coast=Math.min(age,.12)+.16*(1-Math.exp(-Math.max(0,age-.12)/.16));
+  const powered=Math.min(age,.32)+.26*(1-Math.exp(-Math.max(0,age-.32)/.26));
+  const blend=1-Math.exp(-32*dt);
+  for(let i=0;i<cars.length;i++){
+   const g=cars[i],q=targets[i],p=g.position;
+   const lead=q.motor&&!q.recoil?powered:coast;
+   const x=C.clamp(q.x+q.vx*lead,126,150),z=C.clamp(q.z+q.vz*lead,15,31);
+   const dx=x-p.x,dz=z-p.z;
+   // Bound catch-up speed even when a burst contains several physics ticks.
+   const speed=q.recoil>0?18:11;
+   const gain=Math.min(blend,speed*dt/Math.max(.0001,Math.hypot(dx,dz)));
+   p.x+=dx*gain;p.z+=dz*gain;
+   const a=q.yaw-g.rotation.y;
+   g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*blend;
+  }
+ }
+ function sync(list,hits,stamp){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
-  targets=list;sampleAge=0;lastSample=performance.now();
+  targets=list;lastSample=performance.now();
+  carStamp(stamp,lastSample,!ready);
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
   impact(hits);
@@ -144,8 +175,8 @@ window.Gwangalli=(()=>{
   const cmd={reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r};
   const changed=!lastDrive||cmd.reverse!==lastDrive.reverse||
    Math.hypot(cmd.x-lastDrive.x,cmd.z-lastDrive.z)>.12||(!f&&!r&&(lastDrive.x||lastDrive.z));
-  if(!changed&&driveTime>0)return;
-  driveTime=.05;
+  if(!changed&&driveTime>.0001)return;
+  driveTime=changed ? .05 : Math.max(.001,.05+driveTime);
   const car=targets[Number(mySeat.split('-')[1])];
   engine(f||Math.abs(r),Math.hypot(car.vx,car.vz));
   if(socket.connected){
@@ -689,11 +720,7 @@ window.Gwangalli=(()=>{
   if(motors.get(-1)?.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   mixCars(p);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
-  sampleAge=Math.min(.085,sampleAge+dt);
-  cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*32);
-   g.position.x+=(C.clamp(q.x+q.vx*sampleAge,126,150)-g.position.x)*k;
-   g.position.z+=(C.clamp(q.z+q.vz*sampleAge,15,31)-g.position.z)*k;
-   const a=q.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;});
+  renderCars(performance.now(),dt);
   for(const {a,seat} of mounts.values()){
    a.getWorldPosition(vec);a.getWorldDirection(facing);
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);
