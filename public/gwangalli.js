@@ -389,30 +389,7 @@ window.Gwangalli=(()=>{
   const sky=$('nightStreet').object3D;
   for(const obj of sky.children)if(obj.isSprite||obj.isPoints||obj.renderOrder===-100){
    const copy=obj.clone();copy.position.x+=180;copy.position.z+=20;
-   // A beach-only sky. Elevation, not azimuth or distance to a flat panel,
-   // sets the colour. The club keeps its original dome material.
-   if(obj.renderOrder===-100){
-    copy.material=new T.ShaderMaterial({
-     side:T.BackSide,depthWrite:false,fog:false,toneMapped:false,
-     vertexShader:`varying vec3 ray;
-     void main(){
-      vec4 world=modelMatrix*vec4(position,1.);
-      ray=world.xyz-cameraPosition;
-      gl_Position=projectionMatrix*viewMatrix*world;
-     }`,
-     fragmentShader:`varying vec3 ray;
-     void main(){
-      float h=max(0.,normalize(ray).y);
-      // Neutral charcoal at the horizon, smoothly fading to black overhead.
-      float tone=1.-smoothstep(0.,.52,h);
-      float grey=.00155*(1.-smoothstep(.25,.77,h))+.0106*tone*tone;
-      gl_FragColor=vec4(vec3(grey),1.);
-      #include <${T.ShaderChunk.colorspace_fragment?'colorspace_fragment':'encodings_fragment'}>
-      float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
-      gl_FragColor.rgb=max(vec3(0.),gl_FragColor.rgb+vec3(grain/255.)*tone);
-     }`
-    });
-   }
+   // Share the nightclub sky geometry and material unchanged.
    root.add(copy);
   }
   root.add(new T.HemisphereLight(0xffeaff,0x8f7594,.78));
