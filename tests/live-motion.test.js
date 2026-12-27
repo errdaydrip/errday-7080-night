@@ -65,3 +65,25 @@ for(const fps of [30,60,120]){
  for(const gap of [0,250,400,450,650])console.log(fps,gap,renderReplay(fps,gap,'forward'));
  renderReplay(fps,0,'turn');renderReplay(fps,0,'impact');
 }
+const probeText=beach.slice(beach.indexOf(' const carProbe='),beach.indexOf(' let nextHit='));
+function probe(search){
+ const logs=[],ctx={URLSearchParams,location:{search},mySeat:'FUN2-0',ready:true,document:{hidden:false,addEventListener(){}},
+  cars:[{position:{x:129,z:21}}],targets:[{vx:3,vz:0,motor:1}],lastDrive:{x:1,z:0},sys(){},
+  socket:{connected:true,emit:(k,v)=>logs.push([k,v])}};
+ vm.runInNewContext(probeText+'this.probe=carProbe;',ctx);
+ if(!ctx.probe)return [];
+ for(let i=0;i<4200;i++){
+  const now=i*10;
+  if(i%5===0)ctx.probe.packet(100000+now,now+(i===40?95:0));
+  ctx.probe.frame(now);
+ }
+ return logs;
+}
+assert.equal(probe('').length,0);
+const checks=probe('?carcheck=1');
+assert.equal(checks.length,3);assert.equal(checks[0][0],'carTiming');
+assert.deepEqual(Array.from(checks[0][1]),[100,10,0,200,145,1,50,0,1,10000,10000,0,0,0]);
+const reports=[],handler={},context={s:{id:'rider',on:(k,f)=>handler[k]=f},players:{rider:{seat:'FUN2-0'}},carIndex:()=>0,console:{log:(k,v)=>reports.push(JSON.parse(v))}};
+vm.runInNewContext(server.slice(server.indexOf(' let lastTiming='),server.indexOf(" s.on('beachDrive'")),context);
+handler.carTiming(['bad']);handler.carTiming(checks[0][1]);handler.carTiming(checks[0][1]);
+assert.equal(reports.length,1);assert.equal(reports[0].jitter,1);

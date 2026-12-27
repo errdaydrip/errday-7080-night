@@ -42,6 +42,53 @@ window.Gwangalli=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
  let lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
+ // Opt-in only. Count timing gaps without sending positions or input data.
+ const carProbe=new URLSearchParams(location.search).get('carcheck')==='1'?makeCarProbe():null;
+ function makeCarProbe(){
+  let w=null,reports=0;
+  function packet(sent,arrival){
+   if(!w||!Number.isFinite(sent))return;
+   if(w.rx){
+    const rx=arrival-w.rx,tick=sent-w.sent;
+    w.rxMax=Math.max(w.rxMax,rx);w.tickMax=Math.max(w.tickMax,tick);
+    if(rx>120)w.late++;
+    if(tick>100)w.slow++;
+    if(rx-tick>65)w.jitter++;
+   }
+   w.rx=arrival;w.sent=sent;w.packets++;
+  }
+  function frame(now){
+   if(reports>=3)return;
+   if(document.hidden||!mySeat?.startsWith('FUN2-')||!ready||!socket.connected){w=null;return;}
+   const i=Number(mySeat.slice(5)),p=cars[i].position,q=targets[i];
+   if(!w||w.i!==i){
+    w={i,start:now,prev:now,x:p.x,z:p.z,frames:0,long:0,frameMax:0,rxMax:0,tickMax:0,
+     packets:0,late:0,slow:0,jitter:0,driving:0,stall:0,coasting:0,recoil:0,reverseStep:0};
+    return;
+   }
+   const dt=now-w.prev,dx=p.x-w.x,dz=p.z-w.z;
+   w.frames++;w.frameMax=Math.max(w.frameMax,dt);if(dt>50)w.long++;
+   if(q.recoil>0)w.recoil+=dt;
+   else if(lastDrive&&Math.hypot(lastDrive.x,lastDrive.z)>.35){
+    w.driving+=dt;
+    if(!q.motor)w.coasting+=dt;
+    if(Math.hypot(q.vx,q.vz)>2){
+     if(Math.hypot(dx,dz)*1000<dt*.5)w.stall+=dt;
+     if(dx*q.vx+dz*q.vz<-.001)w.reverseStep++;
+    }
+   }
+   w.x=p.x;w.z=p.z;w.prev=now;
+   const span=now-w.start;
+   if(span<10000)return;
+   const values=[w.frames*1000/span,w.frameMax,w.long,w.packets,w.rxMax,w.late,w.tickMax,
+    w.slow,w.jitter,w.driving,w.stall,w.coasting,w.recoil,w.reverseStep].map(Math.round);
+   socket.emit('carTiming',values);
+   sys('범퍼카 측정 '+(++reports)+'/3 · '+values[0]+' FPS · 최장 간격  화면 '+values[1]+' / 수신 '+values[4]+' / 서버 '+values[6]+' ms');
+   w=null;
+  }
+  return {packet,frame,reset(){w=null;}};
+ }
+ if(carProbe)document.addEventListener('visibilitychange',carProbe.reset);
  let nextHit=0,nextNearby=0;
  function impact(hits){
   if(document.hidden||!active||!hits?.length)return;
@@ -108,6 +155,7 @@ window.Gwangalli=(()=>{
  function sync(list,hits,stamp){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
   targets=list;lastSample=performance.now();
+  carProbe?.packet(stamp,lastSample);
   carStamp(stamp,lastSample,!ready);
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
@@ -721,6 +769,7 @@ window.Gwangalli=(()=>{
   mixCars(p);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
   renderCars(performance.now(),dt);
+  carProbe?.frame(performance.now());
   for(const {a,seat} of mounts.values()){
    a.getWorldPosition(vec);a.getWorldDirection(facing);
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);

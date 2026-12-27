@@ -718,6 +718,14 @@ io.on('connection',s=>{
   const car=bumperCars[carIndex(pl.seat)];
   s.broadcast.emit('beachHorn',{id:s.id,x:car.x,z:car.z});
  });
+ let lastTiming=0,timingCount=0;
+ s.on('carTiming',v=>{
+  if(carIndex(players[s.id]?.seat)<0||timingCount>=3||Date.now()-lastTiming<9000)return;
+  if(!Array.isArray(v)||v.length!==14||!v.every(n=>Number.isInteger(n)&&n>=0&&n<=60000))return;
+  lastTiming=Date.now();timingCount++;
+  const keys=['fps','frameMax','longFrames','packets','rxMax','late','tickMax','slowTicks','jitter','driveMs','stallMs','noMotorMs','recoilMs','reverseSteps'];
+  console.log('carTiming',JSON.stringify(Object.fromEntries(keys.map((k,i)=>[k,v[i]]))));
+ });
  s.on('beachDrive',d=>{
   if(carIndex(players[s.id]?.seat)<0||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;
   const len=Math.max(1,Math.hypot(d.x,d.z));driverInput.set(s.id,{reverse:d.reverse===true,x:d.x/len,z:d.z/len,at:Date.now()});
