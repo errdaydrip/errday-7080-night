@@ -312,6 +312,8 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
   part('for(let i=0;i<7;i++){\n   const z=10+i*4.2','// Promenade.'),ctx);
  const [[lx,ly,lz,lw,lh,ld],[,,sz,,,sd],...city]=boxes;
  const shore=sz-sd/2;
+ assert(sz+sd/2>50+6.5+.32*1.45+.69+.23);
+ assert(sea.includes('smoothstep(56.,86.,abs(x))'));
  assert(lz+ld/2>=shore);
  const blocks=city.filter(([x,y,z,w,h,d])=>w>=2.9&&h>=3&&d>2&&y<h/2);
  assert.equal(blocks.filter(b=>b[0]<120).length,13);
@@ -339,16 +341,38 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
   normalize(){return this;}
  }
  const scope={pi,root,bridgeZ:108,document:{createElement:()=>({getContext:()=>pen})},
-  T:{Vector3:Vector,CanvasTexture:class{},PlaneGeometry:class{},MeshBasicMaterial:class{},
+  T:{Vector3:Vector,CanvasTexture:class{},PlaneGeometry:class{},CylinderGeometry:class{},MeshBasicMaterial:class{},
    BufferGeometry:class{setAttribute(){}setIndex(){}},Float32BufferAttribute:class{},
    Mesh:class{rotation={};position={set(){}}},Color:class{}},
   red:1,pink:2,cream:3,blue:4,gold:5,B:(...args)=>calls.push(args),bar(){},bulb(){},
   batches:new Map(),box:{uuid:'box'},temp:{position:{copy(a){return {lerp(b){segments.push([a,b]);}}}},
    scale:{set(){}},quaternion:{setFromUnitVectors(){}},updateMatrix(){},matrix:{clone(){}}}};
  vm.runInNewContext(sea.slice(sea.indexOf('// Far shore.'),sea.indexOf('// Facing the sea,'))+
-  'this.points=verts;this.triangles=faces;',scope);
+  'this.points=verts;this.triangles=faces;this.ridge=ridge;',scope);
  const shores=calls.filter(([x,y,z,w,h,d])=>z===135&&d===34);
  assert.equal(shores.length,2);
+ const banks=calls.filter(([x,y,z,w,h,d])=>d===19.75&&h===1.8);
+ assert.equal(banks.length,8);
+ assert.equal(scope.points.length/48,144);
+ assert(sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
+ for(let layer=0;layer<3;layer++)assert(Math.abs(scope.ridge(-pi,layer)-scope.ridge(pi,layer))<.001);
+ for(const dir of [-1,1]){
+  const strips=banks.filter(([x])=>Math.sign(x-180)===dir);
+  for(let i=0;i<4;i++){
+   const [x,y,z,w,h,d]=strips[i];
+   assert.equal(z-d/2,39+i*19.75);
+   assert(Math.abs(x-180)-w/2>80);
+   assert.equal(y+h/2,1.15);
+   const local=[];
+   for(let j=0;j<scope.points.length;j+=48){
+    const px=scope.points[j],pz=scope.points[j+2];
+    if(Math.abs(px-x)<=w/2&&Math.abs(pz-z)<=d/2)local.push(px);
+   }
+   assert.equal(local.length,10);
+  }
+  assert(scope.ridge(dir*pi/2,0)<300);
+ }
+
  assert.equal(segments.length,96);
  for(const dir of [-1,1]){
   const road=segments.filter(([a],i)=>i%3===1&&Math.sign(a.x-180)===dir);
@@ -363,7 +387,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert(scope.points.length>40*48&&scope.points.every(Number.isFinite));
  for(let i=0;i<scope.points.length;i+=3){
   const [x,y,z]=scope.points.slice(i,i+3);
-  assert(shores.some(([cx,cy,cz,w,h,d])=>Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2&&y>=cy+h/2-.001));
+  assert([...shores,...banks].some(([cx,cy,cz,w,h,d])=>Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2&&y>=cy+h/2-.001));
   assert(Math.abs(x-180)>24);
   if(i%12===0)assert.equal(y,1.15);
  }

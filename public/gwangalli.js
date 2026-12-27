@@ -386,18 +386,34 @@ window.Gwangalli=(()=>{
   arcade.rotation.y=pi;arcade.position.set(ARCADE.beach.DOOR.x+ARCADE.DOOR.x,0,ARCADE.beach.DOOR.z+ARCADE.DOOR.z);
   root.add(arcade);
   const sky=$('nightStreet').object3D;
-  for(const obj of sky.children)if(obj.isSprite||obj.isPoints){
-   const copy=obj.clone();copy.position.x+=180;copy.position.z+=20;root.add(copy);
+  for(const obj of sky.children)if(obj.isSprite||obj.isPoints||obj.renderOrder===-100){
+   const copy=obj.clone();copy.position.x+=180;copy.position.z+=20;
+   // A beach-only sky. Elevation, not azimuth or distance to a flat panel,
+   // sets the colour. The club keeps its original dome material.
+   if(obj.renderOrder===-100){
+    copy.material=new T.ShaderMaterial({
+     side:T.BackSide,depthWrite:false,fog:false,toneMapped:false,
+     vertexShader:`varying vec3 ray;
+     void main(){
+      vec4 world=modelMatrix*vec4(position,1.);
+      ray=world.xyz-cameraPosition;
+      gl_Position=projectionMatrix*viewMatrix*world;
+     }`,
+     fragmentShader:`varying vec3 ray;
+     void main(){
+      float h=max(0.,normalize(ray).y);
+      // Neutral charcoal at the horizon, smoothly fading to black overhead.
+      float tone=1.-smoothstep(0.,.52,h);
+      float grey=.00155*(1.-smoothstep(.25,.77,h))+.0106*tone*tone;
+      gl_FragColor=vec4(vec3(grey),1.);
+      #include <${T.ShaderChunk.colorspace_fragment?'colorspace_fragment':'encodings_fragment'}>
+      float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+      gl_FragColor.rgb=max(vec3(0.),gl_FragColor.rgb+vec3(grain/255.)*tone);
+     }`
+    });
+   }
+   root.add(copy);
   }
-  // A camera-centred, azimuth-independent charcoal sky.
-  const coastSky=new T.Mesh(new T.SphereGeometry(70,32,16),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,depthTest:false,fog:false,
-   vertexShader:'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'varying vec3 direction;void main(){float h=clamp(normalize(direction).y,0.,1.);gl_FragColor=vec4(vec3(mix(.105,.008,smoothstep(0.,.85,h))),1.);}'
-  }));
-  coastSky.renderOrder=-100;coastSky.frustumCulled=false;
-  coastSky.onBeforeRender=(renderer,sc,camera)=>{camera.getWorldPosition(coastSky.position);coastSky.updateMatrixWorld(true);};
-  root.add(coastSky);
   root.add(new T.HemisphereLight(0xffeaff,0x8f7594,.78));
   const key=new T.DirectionalLight(0xffdeb0,.63);key.position.set(4,9,4);root.add(key);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,24),orb=new T.SphereGeometry(.5,10,7);
@@ -431,8 +447,8 @@ window.Gwangalli=(()=>{
   const paving=new T.Mesh(new T.PlaneGeometry(110,30),new T.MeshStandardMaterial({map:street,roughness:1}));
   paving.rotation.x=-pi/2;paving.position.set(175,-.014,24);root.add(paving);
   // Continuous land under both ends of the city, ending at the promenade.
-  B(180,-.33,12,190,.60,54,'#282833');
-  B(180,-.22,45.1,190,.42,12.3,'#956e52');
+  B(180,-.33,12,264,.60,54,'#282833');
+  B(180,-.22,49,264,.42,20.1,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
   const bridgeZ=108;
   water=new T.ShaderMaterial({uniforms:{t:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
@@ -440,6 +456,8 @@ window.Gwangalli=(()=>{
    fragmentShader:`varying vec2 p;uniform float t;
    void main(){
     float x=p.x-180.,z=p.y-50.,w=sin(x*.6+t*.9)+.45*sin(x*1.7-t*.7);
+    // Curve the bay outside the walkable beach. Sand continues under the surf.
+    z-=6.5*smoothstep(56.,86.,abs(x));
     float edge=z+.32*w+.69*sin(t*1.12+x*.14);
     if(edge<0.)discard;
     float wave=sin(z*5.+1.7*t+w)+.48*sin(z*13.+x*2.+t*2.)+.26*sin(z*29.-t*3.+x*3.);
@@ -453,7 +471,7 @@ window.Gwangalli=(()=>{
     float coastLight=smoothstep(20.,47.,abs(x))*(1.-smoothstep(64.,100.,abs(x)));
     float ripples=pow(max(0.,sin(x*.47+wave*.37)),12.)*smoothstep(-.15,1.4,wave);
     sea+=mix(vec3(.17,.32,.52),vec3(.56,.36,.16),.5+.5*sin(x*.23))*coastLight*ripples*smoothstep(5.,62.,z);
-    sea=mix(sea,vec3(.028,.088,.16),smoothstep(62.,101.,z));
+    sea=mix(sea,vec3(.032,.04,.05),smoothstep(62.,101.,z));
     float foam=1.-smoothstep(.02,.25,abs(edge-.18-.07*wave));
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
@@ -462,72 +480,34 @@ window.Gwangalli=(()=>{
   // Far shore. The open channel stays between the two bridge towers.
   const bankZ=bridgeZ+10;
   const moonWhite='#ddf5ff',ice='#87cfff',amber='#ffcb88';
-  // Soft horizon, two ridgelines and scattered lights baked into one backdrop.
-  const haze=document.createElement('canvas');haze.width=2048;haze.height=512;
-  const skyPen=haze.getContext('2d'),air=skyPen.createLinearGradient(0,0,0,512);
-  air.addColorStop(0,'rgba(0,0,0,0)');air.addColorStop(1,'rgba(0,0,0,0)');
-  skyPen.fillStyle=air;skyPen.fillRect(0,0,2048,512);
-  const ridge=(u,j)=>506-(j?53:89)*Math.pow(Math.min(1,Math.max(0,(Math.abs(u)-.12)*3.8)),1.3)*
-    (.79+.19*Math.sin(22*u+2*j)+.075*Math.sin(67*u)+.036*Math.sin(146*u+3*j));
-  for(let layer=0;layer<2;layer++){
+  // Continuous 360-degree hills. Cylinder theta=0 looks out across the bridge.
+  const haze=document.createElement('canvas');haze.width=4096;haze.height=512;
+  const skyPen=haze.getContext('2d');
+  const ridge=(angle,j)=>{
+   const channel=Math.min(1,Math.max(0,(1-Math.cos(angle)-.009)*6));
+   const peaks=.77+.14*Math.cos(7*angle+j)+.09*Math.sin(15*angle+2*j)
+    +.045*Math.cos(32*angle)+.023*Math.sin(75*angle+j)+.012*Math.cos(177*angle);
+   return 477-(1-j*.23)*(11+channel*(230+67*Math.sin(angle)**2))*peaks;
+  };
+  for(let layer=0;layer<3;layer++){
    skyPen.beginPath();skyPen.moveTo(0,512);
-   for(let px=0;px<=2048;px+=2)skyPen.lineTo(px,ridge(px/1024-1,layer));
-   skyPen.lineTo(2048,512);skyPen.closePath();
-   skyPen.fillStyle=layer?'#191919':'#292929';skyPen.fill();
+   for(let px=0;px<=4096;px+=2)skyPen.lineTo(px,ridge((px/2048-1)*pi,layer));
+   skyPen.lineTo(4096,512);skyPen.closePath();
+   skyPen.fillStyle=['#171717','#101010','#090909'][layer];skyPen.fill();
   }
   let seed=7080;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<1550;i++){
-   const u=rand()*2-1;if(Math.abs(u)<.19)continue;
-   const y=510-37*rand()**2;if(y<ridge(u,1)+3)continue;
-   skyPen.fillStyle=rand()<.62?'#edba83':'#82a7d6';skyPen.fillRect((1+u)*1024,y,1.35,.86);
+  for(let i=0;i<3400;i++){
+   const u=rand()*2-1;if(Math.abs(u)<.065)continue;
+   const y=478-110*rand()**2;if(y<ridge(u*pi,2)+6)continue;
+   skyPen.fillStyle=rand()<.62?'#edba83':'#82a7d6';skyPen.fillRect((1+u)*2048,y,1.35,1.25);
   }
-  // Feather the ends so a sideways view never exposes a rectangular sky card.
-  const sides=skyPen.createLinearGradient(0,0,2048,0);
-  sides.addColorStop(0,'transparent');sides.addColorStop(.13,'white');
-  sides.addColorStop(.87,'white');sides.addColorStop(1,'transparent');
-  skyPen.globalCompositeOperation='destination-in';skyPen.fillStyle=sides;skyPen.fillRect(0,0,2048,512);
   const hazeMap=new T.CanvasTexture(haze);hazeMap.colorSpace=T.SRGBColorSpace;
-  const hills=new T.Mesh(new T.PlaneGeometry(320,80),new T.MeshBasicMaterial({
-   map:hazeMap,transparent:true,fog:false,depthWrite:false,toneMapped:false
+  hazeMap.wrapS=T.RepeatWrapping;
+  const hills=new T.Mesh(new T.CylinderGeometry(162,162,72,160,1,true,-pi,2*pi),new T.MeshBasicMaterial({
+   map:hazeMap,side:T.BackSide,alphaTest:.4,fog:false,toneMapped:false
   }));
-  hills.rotation.y=pi;hills.position.set(180,39.3,151);hills.renderOrder=-10;root.add(hills);
-  // Distant side-city panoramas: one texture, two inward-facing cards.
-  // Buildings stand on the painted ridge/shore, never on the playable beach.
-  const sideCanvas=document.createElement('canvas');sideCanvas.width=2048;sideCanvas.height=512;
-  const sp=sideCanvas.getContext('2d');
-  const groundY=505;
-  for(let layer=0;layer<2;layer++){
-   sp.beginPath();sp.moveTo(0,512);
-   for(let x=0;x<=2048;x+=4){
-    const y=groundY-(layer?72:128)*( .68+.19*Math.sin(x*.009+layer*2)+.10*Math.sin(x*.021)+.04*Math.sin(x*.057));
-    sp.lineTo(x,y);
-   }
-   sp.lineTo(2048,512);sp.closePath();sp.fillStyle=layer?'#202020':'#303030';sp.fill();
-  }
-  let sideSeed=1227;
-  const sr=()=>((sideSeed=(Math.imul(sideSeed,1664525)+1013904223)>>>0)/4294967296);
-  for(let row=0;row<2;row++){
-   for(let x=8;x<2040;){
-    const w=22+sr()*36,h=32+sr()*(row?78:118),base=groundY-(row?0:20);
-    sp.fillStyle=row?'#24252a':'#303136';sp.fillRect(x,base-h,w,h);
-    for(let yy=base-h+7;yy<base-5;yy+=8)for(let xx=x+5;xx<x+w-4;xx+=7){
-     sp.fillStyle=sr()<.32?(sr()<.7?'#b9a27b':'#8395a5'):'#393b40';sp.fillRect(xx,yy,3,3);
-    }
-    x+=w+7+sr()*12;
-   }
-  }
-  sp.globalCompositeOperation='destination-in';
-  const edgeFade=sp.createLinearGradient(0,0,2048,0);
-  edgeFade.addColorStop(0,'transparent');edgeFade.addColorStop(.07,'white');edgeFade.addColorStop(.93,'white');edgeFade.addColorStop(1,'transparent');
-  sp.fillStyle=edgeFade;sp.fillRect(0,0,2048,512);
-  const sideMap=new T.CanvasTexture(sideCanvas);sideMap.colorSpace=T.SRGBColorSpace;
-  const sideMat=new T.MeshBasicMaterial({map:sideMap,transparent:true,depthWrite:false,fog:false,toneMapped:false});
-  for(const dir of [-1,1]){
-   const sideCity=new T.Mesh(new T.PlaneGeometry(210,52),sideMat);
-   sideCity.rotation.y=-dir*pi/2;sideCity.position.set(180+dir*110,25.5,45);
-   sideCity.renderOrder=-9;root.add(sideCity);
-  }
+  hills.position.set(180,32,40);root.add(hills);
   // A single facade atlas for all four sides of every distant apartment.
   const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
   const paint=atlas.getContext('2d');
@@ -591,6 +571,38 @@ window.Gwangalli=(()=>{
     if(d>107||Math.abs(d-80)<6)continue;
     const heights=east?[6,9,8,17,21,18,23,16,12,15,9,8]:[4,6,8,9,12,10,14,11,9,8,6,5];
     highrise(180+dir*d,bankZ+14+j*7,4.1+rand()*1.4,heights[i]+j*2+rand()*1.3,i+j);
+   }
+  }
+  // Wrap the distant banks around both sides. Each tier sits on dry ground
+  // all the way from the ends of the sand to the opposite boulevard.
+  for(const dir of [-1,1]){
+   const coastline=dir>0?[84,90,96,93]:[86,92,99,95];
+   for(let strip=0;strip<4;strip++){
+    const front=39+strip*19.75,depth=19.75;
+    const edge=coastline[strip];
+    const wall=180+dir*edge,mid=front+depth/2;
+    B(180+dir*(edge+128)/2,.25,mid,128-edge,1.8,depth,'#162941');
+    B(wall,.65,mid,.42,1.34,depth,'#304359');
+    B(wall,1.34,mid,.46,.065,depth,amber,root,true);
+    B(wall+dir*2.65,1.17,mid,4.9,.04,depth,'#263650');
+    if(strip){
+     const prev=coastline[strip-1];
+     B(180+dir*(prev+edge)/2,1.34,front,Math.abs(prev-edge),.065,.43,amber,root,true);
+    }
+    for(let k=0;k<7;k++){
+     const z=front+(k+.5)*depth/7;
+     B(wall+dir*.6,1.94,z,.075,1.58,.075,'#556882');
+     bulb(wall+dir*.6,2.76,z,.19,k%3?amber:ice);
+    }
+    for(let k=0;k<4;k++){
+     const z=front+2.5+k*4.9;
+     highrise(wall+dir*(7.7+rand()),z,3.85,2.6+rand()*3.5,k+strip);
+    }
+    for(let row=0;row<2;row++)for(let k=0;k<3;k++){
+     const z=front+3.25+6.55*k;
+     const h=6+rand()*6+row*3+4*Math.sin((strip*3+k)*.83+dir);
+     highrise(wall+dir*(15+row*7+rand()),z,4.45+rand()*.95,h,k+3*row+strip);
+    }
    }
   }
   const blocks=new T.BufferGeometry();
@@ -678,8 +690,8 @@ window.Gwangalli=(()=>{
    B(215,1.55,z,.09,3.1,.09,ink);bulb(215,3.15,z,.38,cream);
   }
   for(let i=0;i<24;i++){
-   const row=Math.floor(i/8),far=row>0,z=-3+i%8*5.45+row*.3,x=234+row*12+Math.sin(i*2.7)*2;
-   const h=(far?15:7)+(i*7%11),w=4.4+(i%3)*.35;
+   const row=Math.floor(i/8),far=row>0,z=-3+i%8*5.45+row*.3,x=245+row*12+Math.sin(i*2.7)*2;
+   const h=(far?13:6)+(i*7%11),w=4.4+(i%3)*.35;
    B(x,h/2-.025,z,5,h+.05,w,['#172439','#263245','#202741'][i%3]);
    B(x,h+.52,z,2,1,2,'#1a2132');
    for(let y=1;y<h-.45;y+=1.25)for(const dx of [-1.48,-.52,.52,1.48]){
@@ -786,7 +798,7 @@ window.Gwangalli=(()=>{
    else B(x,h+.2,z,7.1,.3,4,i%2?blue:pink,root,true);
   }
   for(let i=0;i<6;i++){
-   const z=11+i*4.8,h=16+(i*7%5)*2.5,x=104-(i%2)*3;
+   const z=11+i*4.8,h=13+(i*7%5)*2.1,x=91-(i%2)*3;
    B(x,h/2-.025,z,8,h+.05,4.4,['#1c2438','#232a40','#1a2233'][i%3]);
    for(let y=1.5;y<h-1;y+=1.6)for(const dz of [-1.3,0,1.3])if((i+Math.round(y)+dz)%3)B(x+4.03,y,z+dz,.06,.7,.8,Math.random()<.35?cream:'#2c3550',root,true);
   }
@@ -1068,7 +1080,7 @@ window.Gwangalli=(()=>{
    localCar=null;lastDrive=null;
    if(here){ready=false;socket.emit('beachSync');}
    else{seaAudio?.el.pause();}$('world').object3D.visible=!here;
-   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x191919,66,149);unlock();}
+   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x101010,62,169);unlock();}
    else{scene.object3D.fog=previousFog;volume(0);}
    cullOthers();
   }
