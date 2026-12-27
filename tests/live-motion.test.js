@@ -185,3 +185,32 @@ const spin=ROLLER.playback();
 spin.push(0,0,5,0,40,3.1,'skate');spin.push(200,200,6,1,40,-3.1,'jump');
 const mid=spin.sample(780);assert(Math.abs(mid.rot)>3.13);assert.equal(mid.y,.5);
 assert.equal(spin.sample(1000).x,6);assert.equal(spin.sample(1600),null);
+// Same-rink NPC poses should run once per presented frame, even at the far wall.
+const worldSource=read('public/world.js');
+for(const fps of [60,120]){
+ let updates=0,animate;
+ const h={mixer:{update(){updates++}}},avatar={el:{object3D:{visible:true},_h:h},skating:{}};
+ const scope={window:{IN_ROLLER:true,HUMANS:new Set([h])},CULL:{farAnim:12,animMs:50},
+  AFRAME:{registerComponent(key,impl){animate=impl.tick;}}};
+ vm.runInNewContext(app.slice(app.indexOf('function setAvatarVisible('),app.indexOf('function cullOthers('))+
+ worldSource.slice(worldSource.indexOf("AFRAME.registerComponent('mixers'"),worldSource.indexOf('window.HUMANS=new Set()')),scope);
+ scope.setAvatarVisible(avatar,true,24);
+ for(let i=0;i<fps;i++)animate(i*1000/fps,1000/fps);
+ assert.equal(updates,fps);
+ scope.setAvatarVisible(avatar,false,24);animate(1100,16);assert.equal(updates,fps);
+ scope.window.IN_ROLLER=false;scope.setAvatarVisible(avatar,true,24);assert.equal(h.animInterval,50);
+}
+const bend=ROLLER.playback();
+for(const [i,[x,y,z,a]] of [[3,0,34,3],[4,1,34.5,3.1],[4.5,0,35.5,-3.05],[4,0,36,-2.8]].entries())
+ bend.push(i*200,i*200,x,y,z,a,'skate');
+const points=[];
+for(let t=0;t<=600;t++){
+ const q=bend.sample(680+t);
+ assert(q.y>=0&&q.y<=1&&q.z>=34&&q.z<=36&&q.x<=4.5);
+ points.push({...q});
+}
+for(const t of [200,400])for(const key of ['x','y','z']){
+ const accel=points[t+1][key]-2*points[t][key]+points[t-1][key];
+ assert(Math.abs(accel)<.0002);
+}
+console.log('PASS distant rink limb cadence and smooth corner tangents');

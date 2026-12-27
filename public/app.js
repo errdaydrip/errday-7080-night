@@ -199,7 +199,8 @@ function setAvatarVisible(o,vis,d){
  const root=o.el.object3D;
  if(root.visible!==vis)root.visible=vis;
  // Keep translation/interpolation smooth; reduce only distant pose updates.
- const interval=vis&&d>CULL.farAnim?CULL.animMs:0;
+ const skating=vis&&o.skating&&window.IN_ROLLER;
+ const interval=vis&&!skating&&d>CULL.farAnim?CULL.animMs:0;
  o.el._avatarAnimMs=interval;
  if(o.el._h){o.el._h.culled=!vis;o.el._h.animInterval=interval;}
 }

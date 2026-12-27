@@ -65,14 +65,35 @@
   // NPCs every 200ms, but several steps can arrive together over the network.
   function playback(){
     const frames=[],out={};
-    let offset=0,shown=-Infinity,received=0;
+    let offset=0,shown=-Infinity,received=0,prior=null,frameTime=null;
+    const turn=a=>Math.atan2(Math.sin(a),Math.cos(a));
+    // Monotone Hermite tangents preserve extrema at turns and jump landings.
+    function tangent(left,right){
+      return left*right<=0?0:2*left*right/(left+right);
+    }
+    function curve(prev,a,b,next,key,k){
+      const angle=key==='rot',span=b.t-a.t;
+      if(span<=0||k<=0)return a[key];
+      const delta=angle?turn(b[key]-a[key]):b[key]-a[key];
+      const slope=delta/span;
+      let first=slope,last=slope;
+      if(prev&&prev.t<a.t){
+        const d=a[key]-prev[key];
+        first=tangent((angle?turn(d):d)/(a.t-prev.t),slope);
+      }
+      if(next&&next.t>b.t){
+        const d=next[key]-b[key];
+        last=tangent(slope,(angle?turn(d):d)/(next.t-b.t));
+      }
+      return a[key]+delta*k*k*(3-2*k)+span*k*(1-k)*((1-k)*first-k*last);
+    }
     function push(t,now,x,y,z,rot,motion,previous,heading){
       if(!Number.isFinite(t))return;
       const last=frames[frames.length-1];
       if(last&&t<last.t)return;
       const jump=last&&Math.hypot(last.x-x,last.z-z)>4;
       if(!last||jump||t-last.t>650){
-        frames.length=0;offset=now-t;shown=-Infinity;
+        frames.length=0;offset=now-t;shown=-Infinity;prior=null;frameTime=null;
         if(!jump&&previous&&inside(previous.x,previous.z)&&Math.hypot(previous.x-x,previous.z-z)<2.5)
           frames.push({t:t-200,x:previous.x,y:previous.y,z:previous.z,rot:heading,motion});
       }else{
@@ -86,13 +107,19 @@
     function sample(now){
       if(!frames.length||now-received>1200)return null;
       // One 200ms movement step plus up to 480ms of arrival jitter.
-      shown=Math.max(shown,now-offset-680);
-      while(frames.length>2&&frames[1].t<=shown)frames.shift();
-      const a=frames[0],b=frames[1]||a;
+      const desired=now-offset-680;
+      // Spread clock corrections across frames instead of jumping on arrival.
+      if(frameTime==null||now-frameTime>250)shown=desired;
+      else{
+        const dt=Math.max(0,now-frameTime);
+        shown+=dt+Math.max(-dt*.025,Math.min(dt*.025,desired-shown-dt));
+      }
+      frameTime=now;
+      while(frames.length>2&&frames[1].t<=shown)prior=frames.shift();
+      const a=frames[0],b=frames[1]||a,c=frames[2];
       const k=Math.max(0,Math.min(1,(shown-a.t)/Math.max(1,b.t-a.t)));
-      out.x=a.x+(b.x-a.x)*k;out.y=a.y+(b.y-a.y)*k;out.z=a.z+(b.z-a.z)*k;
-      const turn=b.rot-a.rot;
-      out.rot=a.rot+Math.atan2(Math.sin(turn),Math.cos(turn))*k;
+      out.x=curve(prior,a,b,c,'x',k);out.y=curve(prior,a,b,c,'y',k);
+      out.z=curve(prior,a,b,c,'z',k);out.rot=curve(prior,a,b,c,'rot',k);
       out.motion=k<.5?a.motion:b.motion;
       return out;
     }
