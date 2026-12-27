@@ -601,8 +601,9 @@ function plainHanbok(part,col,f){
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
- // The top palette selection controls the entire monochrome hanbok.
- const mono=silk&&['1a1a1a','000000','f5f5f5','ffffff'].includes(colKey(col));
+ // White is a full set. Black replaces only the striped sleeves.
+ const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
+ const mono=silk&&['f5f5f5','ffffff'].includes(colKey(col));
  if(mono)bcol=col;
  const fabric=(part,color)=>mono?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f);
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
@@ -614,7 +615,7 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
  }
  else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
- const armMat=fabric('arm',col);
+ const armMat=blackSleeves?M.T(col):fabric('arm',col);
  return {
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},
   leg(l){l.add(mesh(streetShape(skirt?'tights':silk?'silk':suit?'jeans':'flare',true),skirt?M.skin:lower,[0,0,0],[1,1,1.09]))},
@@ -799,8 +800,8 @@ function hairPick(head,M,H0,k){const H=H0.clone();H.side=THREE.DoubleSide;H.roug
   const tf=(f,a)=>{const fr=P*.4+P*.04*Math.max(-1,Math.min(1,a/.6));return f<P*.18?fr:f<P*.4?fr+(P*.66-fr)*sstep(P*.18,P*.4,f):P*.66+P*.06*sstep(P*.55,P*.9,f);};
   add(hairShell(tf,{flare:.18,drop:.6,bump:(ph,th,f)=>{const w=Math.sin(ph*9+th*6)*Math.sin(th*10),w2=Math.sin(ph*5+1.1)*Math.sin(th*7+.4);const top=Math.max(0,1-th/(P*.55));return .1+.03*w+.02*w2+.09*top;}}));return;}
  if(k==='m0'){
-  const line=line3(P*.305,P*.43,P*.62);
-  add(hairShell((f,a)=>line(f)+.022*Math.sin(17*a),{rx:.348,rz:.335,ry:.321}));
+  const line=line3(P*.305,P*.425,P*.475);
+  add(hairShell((f,a)=>line(f)+.022*Math.sin(17*a)*(1-sstep(P*.4,P*.65,f)),{rx:.348,rz:.335,ry:.321}));
   const mat=shareMat('sportLocks',()=>new THREE.MeshLambertMaterial({color:H0.color,vertexColors:true}));
   head.add(mesh(sportLocks(),mat));return;
  }
