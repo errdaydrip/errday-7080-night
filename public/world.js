@@ -386,6 +386,28 @@ function streetShape(part){
  if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();}
  geo.userData.shared=true;GEOCACHE.set(key,geo);return geo;
 }
+// Trace the supplied two-line wordmark directly into the knit atlas, including its counters.
+function printErrdayDrip(ctx,ink){
+ ctx.save();
+ ctx.translate(256,150);
+ ctx.scale(119/920,65/512);
+ ctx.translate(-637,-648);
+ ctx.fillStyle=ink;
+ const glyphs=[
+  'M177 392H307V435H231V460H300V503H231V530H309V574H177Z',
+  'M322 392H401C479 392 484 484 431 505L472 574H419L384 510H371V574H322Z M371 433V473H394C422 473 422 433 394 433Z',
+  'M478 392H557C635 392 640 484 588 505L629 574H576L541 510H528V574H478Z M528 433V473H551C579 473 579 433 551 433Z',
+  'M638 392H710C823 392 823 574 710 574H638Z M687 434V531H702C759 531 759 434 702 434Z',
+  'M781 574L847 392H899L965 574H912L902 542H842L832 574Z M854 503H890L872 449Z',
+  'M922 392H978L1010 454L1042 392H1097L1035 505V602C1035 629 1041 632 1041 644C1041 658 1020 658 1024 640C1032 615 1031 583 1023 583C1014 583 1016 615 1016 653C1016 696 1028 704 1028 725C1028 750 995 750 995 726C995 709 1009 694 1009 651V597C1009 557 988 561 992 592C993 609 998 612 998 621C998 635 979 635 980 620C980 611 986 605 986 583V505Z',
+  'M277 593H404C508 593 523 713 481 767Q459 795 472 827C481 854 445 855 454 827C475 773 423 778 423 819Q421 845 432 871C449 915 386 915 404 870C420 836 416 793 399 794Q380 794 390 827C395 844 371 845 376 827C393 778 329 777 346 839C366 880 313 879 328 845Q342 812 326 784C319 764 336 731 299 720Q291 715 300 712Q325 706 325 680V657Q325 641 309 634Q305 632 309 625Q316 599 277 598Z M378 639V747H398C461 747 461 639 398 639Z',
+  'M519 593H618C704 593 711 699 652 718L700 793H636L596 726H579V793H519Z M579 639V683H608C639 683 639 639 608 639Z',
+  'M714 593H774V793H714Z',
+  'M797 593H895C992 593 992 732 895 732H856V793H797Z M856 639V687H886C916 687 916 639 886 639Z'
+ ];
+ for(const path of glyphs)ctx.fill(new Path2D(path),'evenodd');
+ ctx.restore();
+}
 function streetKnit(col){
  return shareMat('street/'+colKey(col),()=>{
   const base=new THREE.Color(col),light=base.r*.21+base.g*.72+base.b*.07>.55;
@@ -401,11 +423,7 @@ function streetKnit(col){
    }
    for(const y of [34,209]){band(ink,y,6);band(accent,y+9,3);}
    band(ink,68,2);band(ink,238,3);
-   x.save();x.translate(256,155);x.rotate(-.065);
-   x.textAlign='center';x.font='italic 900 33px Arial, sans-serif';
-   x.fillStyle=shade(col,.38);x.fillText('ERRDAY',1,2,111);
-   x.fillStyle=ink;x.fillText('ERRDAY',0,0,111);
-   x.fillStyle=accent;x.beginPath();x.moveTo(-56,6);x.lineTo(53,4);x.lineTo(-57,11);x.fill();x.restore();
+   printErrdayDrip(x,light?'#171717':'#fffdf7');
   },1,1);
   map.wrapT=THREE.ClampToEdgeWrapping;
   return new THREE.MeshLambertMaterial({map});
