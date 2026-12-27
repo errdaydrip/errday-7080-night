@@ -710,19 +710,26 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   [-1,1].forEach(s=>head.add(mesh(G.cyl(.09,.09,.07,20),new THREE.MeshStandardMaterial({color:'#ff3cac',emissive:'#ff3cac',emissiveIntensity:.5}),[s*.37,.25,0],null,[0,0,Math.PI/2])));}
  shareGeos(root);return {root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)};}
 function T2(M,c){return M.T(c);}
-function hair(head,M,o,st){
- const H=M.hair,f=o.gender==='f';
- if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);
- if(o.dj||st==='disco')return styledHair(head,M,f?'disco':'afro');
- if(st==='suit'||st==='basic')return hairPick(head,M,H,f?(st==='suit'?'wave':'fp'):'m0');
- styledHair(head,M,st==='aerobic'?'sweat':f?'bun':'gat');
+function curls(head,H,pts,r){pts.forEach(([x,y,z,k=1])=>head.add(mesh(G.sph(r*k,18,14),H,[x,y,z])));}
+function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&(st==='suit'||st==='basic'))return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
+ if(o.dj||(!f&&st==='disco')){ // 큰 아프로
+  head.add(mesh(G.sph(.45,32,24),H,[0,.47,-.17],[1.05,.92,.85]));head.add(mesh(new THREE.SphereGeometry(.335,32,24,0,Math.PI*2,0,Math.PI*.42),H,[0,.33,0]));return;}
+ const cap=mesh(new THREE.SphereGeometry(.335,36,22,0,Math.PI*2,0,Math.PI*.42),H,[0,.33,0],[1.04,.97,1.02]);head.add(mesh(new THREE.SphereGeometry(.33,32,24,Math.PI,Math.PI),H,[0,.26,-.005],[1.05,.97,1]));head.add(cap);
+ if(!f&&st==='suit'){ // 짧은 옆가르마
+  head.add(mesh(G.sph(.14),H,[.05,.55,.15],[1.9,.6,1]));head.add(mesh(G.sph(.1),H,[-.19,.5,.13],[1,.6,.9]));return;}
  if(!f&&st==='hanbok'){ // 갓 (차양 넓은 검은 갓 + 높은 모자 + 끈)
   const gat=new THREE.MeshStandardMaterial({color:'#151515',roughness:.6,transparent:true,opacity:.95});
   head.add(mesh(G.cyl(.62,.62,.012,40),gat,[0,.53,0]));head.add(mesh(G.cyl(.16,.18,.3,28),gat,[0,.69,0]));head.add(mesh(G.sph(.16,20,10),gat,[0,.84,0],[1,.25,1]));
   head.add(mesh(G.cyl(.36,.36,.06,32,1),gat,[0,.5,0]));
   [-1,1].forEach(s=>head.add(mesh(G.cyl(.006,.006,.42,6),M.black,[s*.25,.29,.12],null,[0,0,s*.25])));return;}
- if(st==='aerobic'){
-  if(f)head.add(mesh(G.sph(.139),H,[0,.522,-.25],[1,1.08,.94]));
+ if(f&&st==='suit'){ // 풍성한 웨이브
+  curls(head,H,[[-.3,.3,-.05],[.3,.3,-.05],[-.33,.1,-.08],[.33,.1,-.08],[-.3,-.08,-.1,.9],[.3,-.08,-.1,.9],[0,.15,-.28,1.3],[-.18,0,-.25],[.18,0,-.25],[0,.5,-.05,1.3],[-.2,.48,.1],[.2,.48,.1]],.16);return;}
+ if(f&&st==='disco'){ // 곱슬곱슬 큰 머리
+  const pts=[];for(let i=0;i<34;i++){const th=Math.random()*Math.PI*2,ph=Math.acos(1-Math.random()*1.25),r=.36;const x=r*Math.sin(ph)*Math.cos(th),y=r*Math.cos(ph),z=r*Math.sin(ph)*Math.sin(th);if(z>.18&&y<.25)continue;pts.push([x*1.15,.28+y,z*1.05-.04]);}
+  [[-.36,.05,-.05],[.36,.05,-.05],[-.3,-.12,-.1],[.3,-.12,-.1],[0,.0,-.32]].forEach(p=>pts.push(p));curls(head,H,pts,.12);return;}
+ if(st==='aerobic'&&!o.hair){
+  if(f){head.add(mesh(G.sph(.14),H,[0,.55,-.22]));head.add(mesh(G.cap(.08,.22),H,[0,.4,-.4],null,[.5,0,0]));curls(head,H,[[-.3,.28,0],[.3,.28,0]],.1);}
+  else curls(head,H,[[-.22,.5,.1],[0,.56,.1],[.22,.5,.1],[-.3,.35,-.05],[.3,.35,-.05],[0,.45,-.25,1.2]],.13);
   const band=shareMat('aerobic/headband',()=>{
    const map=canvasTex(8,48,c=>{
     ['#afff34','#ff299d','#009fff'].forEach((v,i)=>{c.fillStyle=v;c.fillRect(0,i*16,8,16)});
@@ -735,94 +742,8 @@ function hair(head,M,o,st){
   head.add(mesh(G.sph(.12),H,[0,.1,-.33],[1.25,.85,.9]));
   const pin=T2(M,'#4f8f4a');head.add(mesh(G.cyl(.012,.012,.62,10),pin,[0,.1,-.36],null,[0,0,Math.PI/2]));head.add(mesh(G.sph(.03),pin,[-.32,.1,-.36]));return;}
 }
-// Build each cut once. Vertex shading follows the ridges from the crown to the tips.
-function styledHair(head,M,k){
- const key='cut/'+k,pi=Math.PI;
- const mat=shareMat('cut/material',()=>new THREE.MeshStandardMaterial({color:'#492c21',roughness:.69,vertexColors:true,side:THREE.DoubleSide}));
- if(!GEOCACHE.has(key)){
-  const pos=[],idx=[],colors=[];
-  function ringGrid(u,v,point){
-   const offset=pos.length/3;
-   for(let i=0;i<u;i++)for(let j=0;j<=v;j++){
-    const [x,y,z,tone]=point(i/u*2*pi,j/v);
-    pos.push(x,y,z);colors.push(tone,tone,tone);
-    if(j<v){
-     const a=offset+i*(v+1)+j,b=offset+((i+1)%u)*(v+1)+j;
-     idx.push(a,a+1,b,a+1,b+1,b);
-    }
-   }
-  }
-  const bob=k==='f1',long=k==='f3'||k==='wave',perm=k==='m4',part=k==='m2',pom=k==='m1',
-   afro=k==='afro'||k==='disco',curl=afro||k==='sweat',tied=k==='f2'||k==='fp',bald=k==='m5';
-  ringGrid(IS_MOBILE?64:96,IS_MOBILE?20:32,(p,t)=>{
-   const a=Math.atan2(Math.sin(p),Math.cos(p)),f=Math.abs(a),side=sstep(.83,1.38,f);
-   let end=line3(.98,1.33,1.88)(f),start=0;
-   if(bald){end=1.47+.48*sstep(1.4,2.7,f);start=end-(.43+.17*side)*sstep(.99,1.68,f)}
-   if(pom)end=line3(.88,1.36,1.82)(f);
-   if(part)end-=.2*Math.exp(-(((a-.48)/.14)**2));
-   if(bob||long||perm||k==='disco'){
-    const fringe=perm?1.12+.09*Math.sin(4*a):.94+.17*Math.abs(Math.sin(2*a));
-    const back=bob?2.57:perm?2.07:k==='wave'?2.76:k==='disco'?2.46:3.04;
-    end=fringe+(back-fringe)*side+.05*Math.cos(13*p);
-   }
-   const th=start+t*(end-start),d=Math.max(0,th-pi/2),sn=Math.sin(Math.min(th,pi/2));
-   const flow=p*(curl?18:perm?14:long?13:20)+(long||perm?1.32*Math.sin(8*th):2.2*th);
-   const ridge=Math.cos(flow),volume=sstep(0,.6,th);
-   let b=1+volume*(.014+.016*ridge);
-   if(bob)b+=.067*sn-.18*sstep(.65,1.08,d);
-   if(long||perm)b+=.07+.068*volume*ridge+.062*Math.sin(12*th+Math.cos(p)*3)*volume+.1*d;
-   if(curl)b+=(afro?.26:.07)+volume*(.059*ridge+.06*Math.cos(16*th+Math.sin(p*12)))*(afro?1:sstep(1.06,.65,th));
-   if(pom)b+=.16*(1-sstep(.58,1.38,th))+.15*Math.max(0,Math.cos(p))*sn;
-   if(part)b+=.095-.085*Math.exp(-(((a-.48)/.12)**2));
-   if(tied)b-=.005;
-   if(!bald)b=Math.max(1.015,b);
-   if(bald)b=(.99+.008*ridge)*sstep(.99,1.32,f);
-   const x=.35*sn*Math.sin(p)*b,z=.337*sn*Math.cos(p)*b;
-   let y=.27+.328*(d?-d:Math.cos(th)*b);
-   if(k==='afro')y+=.16*(1-t);
-   if(k==='gat'&&th<1)y=Math.min(y,.517);
-   if(bald&&f<.99)y=.27;
-   const shine=.34*Math.exp(-(((th-.79)/.19)**2));
-   const tone=.74+.23*ridge*volume+shine+.14*Math.sin(flow*2)*volume-.18*t;
-   return [x,y,z,tone];
-  });
-  // Curved, tapered locks are batched into the same mesh as the scalp.
-  function lock(points,r,tip=.04){
-   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-   const n=IS_MOBILE?10:16,frame=curve.computeFrenetFrames(n,false);
-   const centers=curve.getSpacedPoints(n);
-   ringGrid(IS_MOBILE?8:12,n,(p,t)=>{
-    const j=Math.round(t*n),rr=r*(.46+.54*Math.sin(pi*t)**.6)*(1-(1-tip)*sstep(.52,1,t));
-    const q=centers[j].clone().addScaledVector(frame.normals[j],rr*Math.cos(p)).addScaledVector(frame.binormals[j],rr*Math.sin(p));
-    return [q.x,q.y,q.z,.86+.23*Math.cos(3*p+t*3)+.25*Math.sin(pi*t)];
-   });
-  }
-  if(part||pom){
-   for(let i=0;i<5;i++){
-    const h=i*.031;
-    if(part)lock([[.145,.5+h*.55,.225-h],[.018,.483+h,.278-h],[-.174,.435+h,.245-h],[-.296,.346+h*.75,.144-h]],.052);
-    else lock([[(i-2)*.084,.516,.196],[.04+(i-2)*.092,.59-.011*Math.abs(i-2),.174],[.055+(i-2)*.081,.637-.013*Math.abs(i-2),-.012],[(i-2)*.074,.523,-.21]],.074);
-   }
-   if(part)lock([[.145,.516,.192],[.216,.466,.214],[.299,.348,.124]],.056);
-  }
-  if((long||bob||perm||tied||k==='bun')&&!bald)for(const s of [-1,1]){
-   lock([[.012*s,.546,.183],[.117*s,.492,.26],[.245*s,.416,.219],[.313*s,.291,.142]],.044);
-   if(long||bob||perm)lock([[.265*s,.424,.169],[.328*s,.303,.158],[.31*s,.17,.173],[.352*s,.072,.123],[.295*s,bob?-.015:perm?.03:-.186,.103]],bob?.055:.066);
-  }
-  if(k==='fp'||k==='f2'){
-   for(const s of k==='fp'?[-1,1]:[0])for(let j=-1;j<=1;j++){
-    const w=j*.047;
-    lock(s?[[s*.29,.374,-.123],[s*.405,.325,-.12+w],[s*(.424+w*.35),.16,-.123+w],[s*.39,-.004,-.09+w],[s*(.424+w*.62),-.118+w*.49,.005+w]]:[[0,.451,-.276],[w,.558,-.417],[w*1.5,.49,-.53],[w*1.6,.23,-.526],[w*1.3,.05,-.457],[w*1.18+.067,-.025+w*.42,-.53]],s?.06:.086);
-   }
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  g.setIndex(idx);g.computeVertexNormals();g.userData.shared=true;GEOCACHE.set(key,g);
- }
- head.add(mesh(GEOCACHE.get(key),mat));
- if(k==='fp')for(const s of [-1,1])head.add(mesh(new THREE.TorusGeometry(.066,.014,8,20),M.T('#f64f80'),[s*.356,.347,-.12],null,[0,pi/2,s*-.4]));
- if(k==='f2')head.add(mesh(new THREE.TorusGeometry(.088,.015,8,24),M.T('#f64f80'),[0,.502,-.331],null,[.66,0,0]));
-}
+// 고른 헤어스타일 (남 3 / 여 3)
+// 헤어 6종 (참고 이미지 스타일): 머리에 딱 붙는 하나로 이어진 매끈한 껍질 + 스타일별 볼륨. 틈/뜬 조각 없음
 const HC={rx:.355,ry:.325,rz:.34,cy:.27};
 function hairShell(tf,o={}){const U=72,V=30,pos=[],idx=[],rx=o.rx||HC.rx,ry=o.ry||HC.ry,rz=o.rz||HC.rz,cy=HC.cy,bump=o.bump||(()=>0),flare=o.flare||0,drop=o.drop||1;
  for(let i=0;i<=U;i++){const ph=Math.PI+i/U*Math.PI*2,sa=Math.atan2(Math.sin(ph),Math.cos(ph)),f=Math.abs(sa),tm=tf(f,sa);
@@ -835,49 +756,50 @@ function hairShell(tf,o={}){const U=72,V=30,pos=[],idx=[],rx=o.rx||HC.rx,ry=o.ry
 const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 // 앞(0)→옆(π/2)→뒤(π) 경계선 높이(θ, 정수리에서 각도)를 부드럽게
 const line3=(fr,sd,bk)=>f=>{const P=Math.PI;return f<P*.45?fr+(sd-fr)*sstep(P*.12,P*.36,f):sd+(bk-sd)*sstep(P*.56,P*.78,f);}; /* 옆은 귀 위로 수평, 뒤는 목덜미까지 */
-// One shared mesh of tapered locks with a slight forward sweep.
-function sportLocks(){
- const key='hair/sportLocks';
- if(GEOCACHE.has(key))return GEOCACHE.get(key);
- const xyz=[],idx=[],colors=[],n=IS_MOBILE?6:9;
- for(let row=-2;row<=2;row++){
-  const count=[5,7,8,7,6][row+2],z=row*.102;
-  for(let j=0;j<count;j++){
-   const x=(j-(count-1)/2)*.079,phase=row*7+j*4.2;
-   const y=.27+.321*Math.sqrt(1-(x/.355)**2-(z/.344)**2);
-   const h=.094+.026*Math.cos(phase)+.009*row-.045*(x/.28)**2;
-   const start=xyz.length/3;
-   for(const [t,r] of [[0,.073],[.32,.058],[.62,.029],[1,.001]]){
-    for(let i=0;i<n;i++){
-     const a=i*2*Math.PI/n,dx=r*Math.cos(a),dz=r*Math.sin(a);
-     xyz.push(x+dx+t*(x*.21+.029*Math.sin(phase)),y-.037+t*(h+.037)-(x*dx+z*dz)*3.3,z+dz+t*(z*.2+.024));
-     const tone=.66+t*.72+.1*Math.cos(a+phase);
-     colors.push(tone,tone,tone);
-     if(t){
-      const p=xyz.length/3-1,q=p-i+(i+1)%n;
-      idx.push(p-n,p,q,q,q-n,p-n);
-     }
-    }
-   }
-   for(let j=1;j<n-1;j++)idx.push(start+3*n,start+3*n+j+1,start+3*n+j);
-  }
- }
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
- g.setIndex(idx);g.computeVertexNormals();g.userData.shared=true;GEOCACHE.set(key,g);
- return g;
-}
-function hairPick(head,M,H0,k){
- if(k!=='m0')return styledHair(head,M,k==='f4'?'fp':k==='m3'?'m1':k);
- const P=Math.PI,H=shareMat('sportsBase',()=>new THREE.MeshLambertMaterial({color:H0.color,side:THREE.DoubleSide}));
- const add=g=>head.add(mesh(g,H));
- if(k==='m0'){
-  const line=line3(P*.305,P*.425,P*.475);
-  add(hairShell((f,a)=>line(f)+.022*Math.sin(17*a)*(1-sstep(P*.4,P*.65,f)),{rx:.348,rz:.335,ry:.321}));
-  const mat=shareMat('sportLocks',()=>new THREE.MeshLambertMaterial({color:H0.color,vertexColors:true}));
-  head.add(mesh(sportLocks(),mat));return;
- }
+const partGroove=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.4?-.035*Math.exp(-((a/.07)**2))*(1-th/(Math.PI*.4)):0;}; // 가운데 가르마
+function hairPick(head,M,H0,k){const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
+ const sidePart=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.38?-.05*Math.exp(-(((a-1.0)/.08)**2))*(1-th/(Math.PI*.38)):0;}; // 옆 가르마
+ if(k==='m5'){ // 대머리: 이마·정수리는 민머리, 귀 위 옆머리와 뒷머리 둘레만 짧게 남음
+  const end=f=>P*.5+P*.12*sstep(P*.5,P*.85,f),w=f=>sstep(P*.3,P*.5,f);
+  add(hairShell(end,{t0:f=>end(f)-(P*.13+P*.06*sstep(P*.5,P*.85,f))*w(f)-.001,rx:.352,rz:.338,bump:(ph,th,f)=>.012-.9*(1-sstep(P*.3,P*.4,f))}));return;}
+ if(k==='m4'){ // 장발 파마 (80년대 남자 샤기/파마): 눈썹 위까지 덮는 두꺼운 앞머리(한쪽으로 쓸림), 귀 덮고 턱선 근처까지, 뒤는 목덜미까지 둥글게
+  const tf=(f,a)=>{const fr=P*.4+P*.04*Math.max(-1,Math.min(1,a/.6));return f<P*.18?fr:f<P*.4?fr+(P*.66-fr)*sstep(P*.18,P*.4,f):P*.66+P*.06*sstep(P*.55,P*.9,f);};
+  add(hairShell(tf,{flare:.18,drop:.6,bump:(ph,th,f)=>{const w=Math.sin(ph*9+th*6)*Math.sin(th*10),w2=Math.sin(ph*5+1.1)*Math.sin(th*7+.4);const top=Math.max(0,1-th/(P*.55));return .1+.03*w+.02*w2+.09*top;}}));return;}
+ if(k==='m0'){ // 남자 기본: 짧고 단정한 머리, 위쪽 살짝 볼륨
+  add(hairShell(line3(P*.31,P*.42,P*.6),{bump:(ph,th)=>.018+.04*Math.max(0,1-th/(P*.4))}));return;}
+ if(k==='m1'){ // 포마드: 위·뒤로 넘긴 높은 올림머리 + 옆·관자놀이는 쉐이브처럼 희미하게 짧게 친 페이드
+  add(hairShell(line3(P*.3,P*.43,P*.6),{rx:.348,bump:(ph,th,f)=>{const fr=Math.max(0,Math.cos(f));return .008+.3*fr*Math.exp(-(((th-P*.17)/(P*.16))**2))+.09*Math.max(0,1-th/(P*.36));}}));
+  const F=H.clone();F.transparent=true;F.opacity=.45;head.add(mesh(hairShell(line3(P*.2,P*.47,P*.63),{rx:.343,rz:.33,ry:.32}),F));return;}
+ if(k==='m2'){ // 가르마 (스케치): 오른쪽 깊은 옆가르마, 큰 쪽은 이마 위로 둥글게 넘기고 왼쪽 관자놀이로 살짝 내려옴, 귀는 보임
+  const pa=.72,base=line3(P*.3,P*.42,P*.6);
+  const tf=(f,a)=>{if(f>P*.5)return base(f);const big=a<pa;let t=big?P*.33+P*.1*sstep(-.2,-1.0,a):P*.4;t-=P*.08*Math.exp(-(((a-pa)/.06)**2)); /* 가르마 자리 V 홈 */const w=sstep(P*.32,P*.5,f);return t*(1-w)+base(f)*w;};
+  add(hairShell(tf,{bump:(ph,th,f)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));const pg=th<P*.4?-.07*Math.exp(-(((a-pa)/.06)**2))*(1-th/(P*.4)):0;
+   const vol=f<P*.55?(a<pa?.07:.05)*Math.max(0,1-th/(P*.45))*Math.min(1,Math.abs(a-pa)/.25+.2):0;return .015+vol+pg;}}));return;}
+ if(k==='m3'){ // 쉐이브: 옆은 짧게 밀고(페이드) 앞머리를 위로 쓸어올린 볼륨
+  add(hairShell(line3(P*.3,P*.43,P*.6),{rx:.348,bump:(ph,th,f)=>{const fr=Math.max(0,Math.cos(f));return .005+.24*fr*fr*Math.exp(-(((th-P*.22)/(P*.12))**2))+.05*Math.max(0,1-th/(P*.3));}}));
+  const F=H.clone();F.transparent=true;F.opacity=.45;head.add(mesh(hairShell(line3(P*.2,P*.47,P*.63),{rx:.343,rz:.33,ry:.32}),F));return;}
+ if(k==='f4')k='fp'; // 양갈래 (선택 가능)
+ if(k==='fp'){ // 양갈래: 가운데 가르마, 양옆으로 묶어 내린 두 갈래
+  add(hairShell(line3(P*.3,P*.45,P*.62),{bump:(ph,th)=>.02+partGroove(ph,th)}));
+  [-1,1].forEach(sd=>{head.add(mesh(new THREE.TorusGeometry(.045,.018,8,18),M.T('#ff3cac'),[sd*.33,.35,-.12],null,[0,P/2,0]));
+   const c=new THREE.CatmullRomCurve3([[sd*.31,.36,-.12],[sd*.38,.3,-.15],[sd*.4,.14,-.15],[sd*.38,-.02,-.13],[sd*.35,-.14,-.11]].map(q=>new THREE.Vector3(...q)));
+   const tg=new THREE.TubeGeometry(c,32,1,14,false),pa=tg.attributes.position,v=new THREE.Vector3();for(let i=0;i<=32;i++){const t=i/32,q=c.getPoint(t),r=.085*(t<.12?.75+t*2:1-(t-.12)*.65);for(let j=0;j<=14;j++){const n=i*15+j;v.fromBufferAttribute(pa,n).sub(q).multiplyScalar(r).add(q);pa.setXYZ(n,v.x,v.y,v.z);}}
+   tg.computeVertexNormals();add(tg);add(G.sph(.032,12,10),[sd*.35,-.14,-.11]);add(G.sph(.06,14,10),[sd*.31,.36,-.12]);});
+  return;}
+ if(k==='f1'){ // 단발: 턱선 길이, 앞 얼굴만 열린 닫힌 형태
+  add(hairShell(f=>f<P*.27?P*.31+P*.06*f/(P*.27):f<P*.42?P*.37+(P*.86-P*.37)*sstep(P*.27,P*.42,f):P*.86,{rx:.375,rz:.36,flare:.18,drop:.95,bump:(ph,th)=>.05*Math.min(1,th*2)+(Math.atan2(Math.sin(ph),Math.cos(ph))>0&&th<P*.3?.015:0)}));
+  return;}
+ if(k==='f2'){ // 포니테일: 뒤로 당겨 묶음, 얼굴 깨끗
+  add(hairShell(line3(P*.3,P*.43,P*.62),{bump:(ph,th)=>.02}));
+  add(G.sph(.075,16,12),[0,.47,-.33],[1,1,.8]);head.add(mesh(new THREE.TorusGeometry(.06,.02,8,20),M.T('#ff3cac'),[0,.47,-.37],null,[.4,0,0]));
+  const c=new THREE.CatmullRomCurve3([[0,.47,-.36],[.02,.6,-.46],[.06,.6,-.56],[.08,.44,-.61],[.09,.24,-.62],[.09,.04,-.61]].map(q=>new THREE.Vector3(...q)));
+  const tg=new THREE.TubeGeometry(c,40,1,14,false),pa=tg.attributes.position,v=new THREE.Vector3();for(let i=0;i<=40;i++){const t=i/40,q=c.getPoint(t),r=.08*(t<.1?.75+t*2.5:1-(t-.1)*.75);for(let j=0;j<=14;j++){const n=i*15+j;v.fromBufferAttribute(pa,n).sub(q).multiplyScalar(r).add(q);pa.setXYZ(n,v.x,v.y,v.z);}}
+  tg.computeVertexNormals();add(tg);add(G.sph(.034,12,10),[.09,.04,-.61]);
+  return;}
+ if(k==='f3'){ // 긴 파마: 가운데 가르마, 어깨 아래까지 굵은 웨이브
+  add(hairShell(f=>f<P*.25?P*.32+P*.06*f/(P*.25):f<P*.4?P*.38+(P*.95-P*.38)*sstep(P*.25,P*.4,f):P*.95,{rx:.38,rz:.365,flare:.16,drop:1,bump:(ph,th)=>.05*Math.min(1,th*2)+(th>P*.3?.055*Math.sin(ph*12+th*6)*Math.min(1,(th-P*.3)*2)+.03*Math.sin(th*9):0)+partGroove(ph,th)}));
+  for(const [y,k,n] of [[-.15,1.2,15],[-.02,1.13,14],[.1,1.06,12]])for(let q=0;q<n;q++){const ph=P*.42+q/(n-1)*P*1.16;const rr=.38*k;add(G.sph(.075,14,10),[Math.sin(ph)*rr,y+(q%2)*.03,Math.cos(ph)*rr*.96]);} // 파마 컬
+  return;}
 }
 // 남자 수염: 까칠/염소/짧은 턱수염/콧수염 (구레나룻 없음)
 function beard(head,M,k){const P=Math.PI,B=M.hair.clone();B.side=THREE.DoubleSide;const jaw=(t0,tl,op,r=.322)=>{const m=B.clone();if(op<1){m.transparent=true;m.opacity=op;}head.add(mesh(new THREE.SphereGeometry(r,36,14,P/2-.95,1.9,P*t0,P*tl),m,[0,.26,0],[1.06,.96,.98]));};

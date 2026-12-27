@@ -810,10 +810,10 @@ window.Gwangalli=(()=>{
    s.el=E('a-box',{position:s.x+' .22 '+s.z,width:.58,height:.44,depth:.58,material:'opacity:0;transparent:true;depthWrite:false'},scene);
    s.el.dataset.seat=s.id;
   }
-  // Face the promenade between the bumper car roof and Viking uprights.
-  B(154,4.74,12.87,7.9,9.55,.25,'#1c2030');
-  window.makeRankBoard({id:'beachRanking',position:'154 5.72 13.19',
-   scale:'2.1 2.1 1',visible:window.BOARDS?.rank!==false},extras);
+  // Smaller board, attached to the back wall between the Viking and Disco Pang Pang.
+  B(169.25,3.64,12.87,6.02,7.28,.25,'#1c2030');
+  window.makeRankBoard({id:'beachRanking',position:'169.25 4.36 13.19',
+   scale:'1.6 1.6 1',visible:window.BOARDS?.rank!==false},extras);
   // Beach Land. Each mount follows the ride's transform on every client.
   const group=(x,y,z,parent=root)=>{
    const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;
