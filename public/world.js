@@ -366,16 +366,17 @@ const streetProfiles={
  jeans:[[-.324,0],[-.324,.074],[-.314,.08],[-.294,.08],[-.29,.077],[-.27,.078],[-.15,.081],[-.06,.085],[.035,.085],[.058,0]],
  trainer:[[-.42,0],[-.42,.074],[-.414,.084],[-.393,.084],[-.389,.081],[-.375,.082],[-.357,.081],[-.337,.076],[-.31,.067],[-.306,0]]
 };
-function streetShape(part){
- const key='street/'+part;
+function streetShape(part,full=false){
+ const key='street/'+part+(full?'/full':'');
  if(GEOCACHE.has(key))return GEOCACHE.get(key);
  const rows=streetProfiles[part],n=sgN(part==='body'?32:20,12);
  const geo=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),n,Math.PI);
  const uv=geo.attributes.uv,pos=geo.attributes.position,colors=[];
  for(let i=0;i<pos.count;i++){
   const y=pos.getY(i);
+  if(full)uv.setY(i,(y-rows[0][0])/(rows[rows.length-1][0]-rows[0][0]));
   if(part==='body')uv.setY(i,(y-.004)/.513*.75);
-  if(part==='sleeve')uv.setY(i,.75+(y+.208)/.283*.25);
+  if(!full&&part==='sleeve')uv.setY(i,.75+(y+.208)/.283*.25);
   if(part==='trainer'){
    const lift=Math.max(0,(y+.375)/.069);
    pos.setZ(i,pos.getZ(i)*(1.49-.42*lift)+.035*(1-lift));
@@ -384,6 +385,16 @@ function streetShape(part){
   }
  }
  if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();}
+ // Lift the front panel over seated knees while keeping the waistband anchored.
+ if(part==='chima'||part==='skirt'){
+  const seated=pos.clone(),long=part==='chima';
+  for(let i=0;i<pos.count;i++){
+   const y=pos.getY(i),z=pos.getZ(i),t=Math.max(0,Math.min(1,((long?.21:.07)-y)/(long?.583:.256)));
+   seated.setY(i,y+t*((long?.26:.1)+z*(long?.48:.55)));
+   seated.setZ(i,z*(1-.29*t)+t*(long?.175:.128));
+  }
+  geo.morphAttributes.position=[seated];
+ }
  geo.userData.shared=true;GEOCACHE.set(key,geo);return geo;
 }
 // Trace the supplied two-line wordmark directly into the knit atlas, including its counters.
@@ -429,6 +440,133 @@ function streetKnit(col){
   return new THREE.MeshLambertMaterial({map});
  });
 }
+// Shared radial garment cuts, in local coordinates of the existing dance rig.
+Object.assign(streetProfiles,{
+ blazer:[[-.038,0],[-.038,.2],[-.023,.21],[.09,.193],[.19,.179],[.34,.197],[.414,.204],[.451,.177],[.487,.108],[.51,.085],[.51,0]],
+ blouse:[[.012,0],[.012,.184],[.023,.196],[.17,.174],[.33,.195],[.415,.201],[.46,.173],[.504,.089],[.504,0]],
+ tunic:[[.012,0],[.012,.217],[.035,.222],[.28,.203],[.42,.201],[.47,.158],[.51,.088],[.51,0]],
+ jacket:[[.25,0],[.25,.215],[.265,.218],[.41,.203],[.46,.176],[.51,.094],[.51,0]],
+ wideSleeve:[[-.207,0],[-.207,.093],[-.19,.096],[-.1,.095],[.005,.086],[.045,.072],[.069,.047],[.078,0]],
+ flare:[[-.34,0],[-.34,.097],[-.329,.101],[-.29,.096],[-.15,.068],[-.06,.079],[.084,.086],[.09,0]],
+ silk:[[-.326,0],[-.326,.059],[-.272,.061],[-.248,.085],[-.19,.102],[-.1,.103],[.03,.079],[.05,0]],
+ skirt:[[-.186,0],[-.186,.226],[-.17,.23],[.02,.204],[.11,.18],[.12,0]],
+ chima:[[-.373,0],[-.373,.332],[-.36,.35],[-.24,.341],[-.08,.307],[.1,.263],[.234,.205],[.292,.18],[.292,0]],
+ tights:[[-.335,0],[-.335,.058],[-.19,.063],[-.065,.076],[.084,.082],[.09,0]]
+});
+function wardrobeFabric(style,part,col,f){
+ const key=['tailored',style,part,colKey(col),f].join('/');
+ return shareMat(key,()=>{
+  const suit=style==='suit',disco=style==='disco',silk=style==='hanbok';
+  const base='#'+colKey(col),dark=shade(base,.45),edge=shade(base,1.23);
+  const cream='#fff7e6',gold='#ffcc69',navy='#202039',rose='#ac2047';
+  const contrast=new THREE.Color(base).getHSL({}).l>.72?navy:cream;
+  const w=part==='body'||(silk&&f&&part==='lower')?512:256;
+  const map=canvasTex(w,256,c=>{
+   const band=(y,h,color)=>{c.fillStyle=color;c.fillRect(0,y,w,h)};
+   const poly=(color,...pts)=>{c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath();c.fillStyle=color;c.fill()};
+   const dot=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()};
+   const flower=(x,y,r)=>{for(let k=0;k<5;k++)dot(x+r*Math.sin(k*1.257),y+r*Math.cos(k*1.257),r*.66,'#fff1dc');dot(x,y,r*.6,gold)};
+   band(0,256,base);
+   if(suit)for(let i=0;i<w;i+=f?12:9){c.fillStyle=f?'#ffffff20':'#ffffff32';c.fillRect(i,0,1,256);if(f)band(i,1,'#ffffff19')}
+   if(disco){
+    for(let i=0;i<w;i+=16)for(let j=0;j<256;j+=16){
+     const x=i+(j%32?8:0),y=j+8;
+     poly(((i*3+j*7)/16)%5?'#ffffff34':'#ffffffaa',x-4,y,x,y-7,x+4,y,x,y+7);
+    }
+   }
+   if(part==='body'){
+    if(suit){
+     poly(cream,205,0,307,0,256,131);
+     if(!f){poly(rose,242,6,270,6,262,31,269,106,256,132,243,106,250,31);poly('#ec6270',242,6,270,6,263,18,249,18)}
+     for(const s of [-1,1]){
+      c.save();c.translate(256,0);c.scale(s,1);
+      poly(dark,27,0,73,36,52,50,69,58,-2,152);
+      poly(f?edge:shade(base,.72),26,0,67,34,46,48,61,58,0,138);
+      poly(f?cream:edge,26,0,30,0,2,140,-1,144);
+      c.fillStyle=dark;c.fillRect(36,169,39,11);c.fillStyle=f?cream:edge;c.fillRect(36,169,39,4);
+      for(const y of [147,190]){dot(19,y,7,dark);dot(19,y-2,5.6,gold)}
+      c.restore();
+     }
+     if(f)flower(311,81,8);else poly(cream,299,99,312,84,318,91,330,86,332,99);
+     band(246,5,dark);
+    }else if(disco){
+     const trim=f?'#ff89cb':gold;
+     poly(navy,207,0,305,0,256,119);
+     for(const s of [-1,1]){
+      c.save();c.translate(256,0);c.scale(s,1);
+      poly(trim,0,114,42,0,90,57,42,42,0,128);
+      poly(cream,33,0,78,48,41,34,0,112);
+      poly(trim,0,171,124,95,124,111,0,187);
+      poly(cream,0,191,124,115,124,122,0,198);
+      c.restore();
+     }
+     dot(256,64,12,trim);dot(256,64,6,cream);
+     band(214,42,navy);band(218,4,trim);band(248,4,trim);
+     c.fillStyle=gold;c.fillRect(231,217,50,36);c.fillStyle=navy;c.fillRect(238,224,36,22);dot(256,235,7,gold);
+    }else if(silk){
+     const ribbon=f?rose:navy,sy=f?1.65:1;
+     c.save();c.scale(1,sy);
+     poly(dark,187,0,216,0,298,98,280,117);
+     poly(cream,191,0,212,0,298,92,281,108);
+     poly(dark,295,0,325,0,227,120,207,103);
+     poly(cream,299,0,319,0,226,112,212,101);
+     poly(ribbon,208,99,236,89,294,107,293,127);
+     poly(ribbon,268,108,288,113,296,215,278,205);
+     if(!f)poly(ribbon,269,112,285,109,258,185,244,176);
+     poly(ribbon,272,104,311,85,315,112,275,118);dot(275,109,9,gold);
+     flower(199,126,7);c.restore();band(237,14,dark);band(237,3,gold);
+    }else{
+     const hot=f?'#ff479c':'#ff6443';
+     band(0,21,navy);
+     for(const s of [-1,1]){
+      c.save();c.translate(256,0);c.scale(s,1);
+      for(const [y,color] of [[0,navy],[13,'#23dccc'],[37,hot],[61,'#ffdc51'],[75,navy]])
+       poly(color,0,y+76,131,y+10,131,y+36,0,y+102);
+      c.restore();
+     }
+     band(211,45,navy);band(220,24,hot);band(230,5,cream);
+    }
+   }else if(part==='arm'){
+    if(silk){[rose,gold,'#2fa187','#285d9b',cream].forEach((v,i)=>band(146+i*22,22,v))}
+    else if(suit){band(204,11,dark);band(232,24,cream);band(216,4,gold)}
+    else if(disco){band(188,51,navy);band(191,8,gold);band(221,8,cream)}
+    else{band(183,73,navy);band(191,19,'#16e3ce');band(216,19,'#ff588c')}
+   }else if(silk&&f){
+    for(let x=0;x<w;x+=16){c.fillStyle='#0000001f';c.fillRect(x,0,4,256);c.fillStyle='#ffffff29';c.fillRect(x+5,0,3,256);if(x%32===0){c.save();c.translate(x+8,207);c.scale(.69,1);flower(0,0,6);c.restore()}}
+    band(231,13,dark);band(232,3,gold);band(247,3,gold);
+   }else if(silk){band(211,45,cream);band(206,9,dark)}
+   else if(suit&&f){band(218,10,contrast);band(234,5,contrast)}
+   else if(disco){band(225,7,gold);band(239,6,cream)}
+   else if(!suit){band(171,85,cream);band(175,10,'#16cabe');band(194,10,'#ff5381');for(let i=210;i<256;i+=8)band(i,3,'#30305238')}
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return disco?new THREE.MeshStandardMaterial({map,metalness:.26,roughness:.34,emissiveMap:map,emissive:0x333333}):new THREE.MeshLambertMaterial({map});
+ });
+}
+function dressChibi(st,f,col,bcol,M,torso,hips){
+ const suit=st==='suit',silk=st==='hanbok',sport=st==='aerobic',skirt=f&&(silk||suit);
+ const fabric=(part,color)=>wardrobeFabric(st,part,color,f);
+ const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
+ torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
+ const lower=fabric('lower',bcol);
+ if(skirt){
+  const panel=mesh(streetShape(silk?'chima':'skirt',true),lower,[0,0,0],[1,1,silk?.92:.82]);
+  hips.add(panel);hips.skirtPanel=panel;
+  if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
+ }
+ else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
+ const armMat=fabric('arm',col);
+ return {
+  arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat,[0,0,0],sport?[.82,1,.82]:null))},
+  leg(l){l.add(mesh(streetShape(skirt||sport?'tights':silk?'silk':suit?'jeans':'flare',true),skirt?M.skin:lower,[0,0,0],[1,1,1.09]))},
+  foot(l){
+   if(sport){l.add(mesh(streetShape('trainer'),M.T('#ffffff',{vertexColors:true})));return}
+   const leather=suit?M.T(f?'#272038':'#422525'):silk?(f?M.white:M.black):M.silver;
+   l.add(mesh(G.sph(.077,18,12),leather,[0,-.366,.033],[1,.66,1.47]));
+   l.add(mesh(G.cyl(.079,.079,.025,18),M.T(suit?'#201820':silk?'#aa7144':'#443656'),[0,-.407,.034],[1,1,1.44]));
+  }
+ };
+}
 function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||!opts.top; // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
@@ -436,6 +574,9 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  const torso=new THREE.Group();hips.add(torso);
  // 의상별 재질
  let top,sleeve,pants,shoe,cuff=null;
+ const tailored=st!=='basic'&&!opts.tee&&!opts.waiter&&!opts.dj;
+ const kit=tailored?dressChibi(st,f,col,bcol,M,torso,hips):null;
+ if(!kit){
  if(!f&&st==='suit'){top=M.T(col,{map:PIN_BASE});sleeve=top;pants=M.T(bcol,{map:PIN_BASE});shoe=M.T('#5b2a1a');}
  if(!f&&st==='disco'){top=M.shinyOf(SPARKLE,npc?'#f4f4f8':col);sleeve=top;pants=M.shinyOf(IRIDESCENT,npc?col:bcol);shoe=M.silver;}
  if(!f&&st==='hanbok'){top=M.T(col);sleeve=top;pants=M.T(bcol);shoe=M.black;}
@@ -444,11 +585,12 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(f&&st==='hanbok'){top=M.T(npc?'#b9e08a':col);sleeve=npc?M.T('#fff',{map:SAEKDONG}):top;cuff=npc?null:M.T('#fff',{map:SAEKDONG});pants=M.skin;shoe=M.T('#fff');} /* 소매 = 저고리 색, 끝동에 색동 */
  if(st==='aerobic'){top=M.T(col,{map:RAINBOW});sleeve=M.skin;pants=new THREE.MeshStandardMaterial({color:bcol,metalness:.2,roughness:.28,emissive:new THREE.Color(bcol).multiplyScalar(.25)});shoe=f?M.T('#fbfbf7'):M.skin;cuff=M.T(aeroAccent(bcol));}
  if(st==='basic')opts.tee=true;if(opts.tee){top=M.T(col);sleeve=M.skin;pants=M.T(bcol);shoe=M.T('#fbfbf7');cuff=null;} /* 알바: 흰 티 + 청바지 */
+ }
  const street=st==='basic'&&!opts.waiter&&!opts.dj;
  if(street){
   top=streetKnit(col);
   torso.add(mesh(streetShape('body'),top,[0,0,0],[1,1,.77]));
- }else torso.add(mesh(G.cap(.17,.22),top,[0,.27,0],[1.12,1,.8]));
+ }else if(!kit)torso.add(mesh(G.cap(.17,.22),top,[0,.27,0],[1.12,1,.8]));
  torso.add(mesh(G.cyl(.07,.08,.08),M.skin,[0,.53,0]));
  // 머리
  const head=new THREE.Group();head.position.y=.54;head.scale.setScalar(1.12);torso.add(head);
@@ -472,23 +614,26 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(BD)beard(head,M,BD);
  hair(head,M,opts,st);
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
- const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(street?.177:.2),street?.401:.43,0);torso.add(a);
+ const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*((street||kit)?.177:.2),(street||kit)?.401:.43,0);torso.add(a);
   const wide=st==='hanbok';
   const arm=new THREE.Group();arm.rotation.z=s*.55;a.add(arm);
-  if(street)arm.add(mesh(streetShape('sleeve'),top));
+  if(kit)kit.arm(arm);
+  else if(street)arm.add(mesh(streetShape('sleeve'),top));
   else arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
   if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee&&!street){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
-  if(!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));
+  if(!kit&&!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));
   arm.add(mesh(G.sph(.07),M.skin,[0,-.24,0]));return a;});
  // 다리
  const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*.085,0,0);hips.add(l);
-  if(!f&&st==='disco'||f&&st==='disco'){l.add(mesh(G.cyl(.07,.115,.34),f?M.shinyOf(SPARKLE,bcol):pants,[0,-.17,0]));if(f)l.add(mesh(G.cyl(.07,.08,.14),pants,[0,-.06,0]));}
+  if(kit)kit.leg(l);
+  else if(st==='disco'){l.add(mesh(G.cyl(.07,.115,.34),f?M.shinyOf(SPARKLE,bcol):pants,[0,-.17,0]));if(f)l.add(mesh(G.cyl(.07,.08,.14),pants,[0,-.06,0]));}
   else if(!f&&st==='hanbok'){l.add(mesh(G.sph(.12),pants,[0,-.15,0],[1,1.45,1]));l.add(mesh(G.cyl(.055,.055,.08),M.white,[0,-.33,0]));}
   else if(street)l.add(mesh(streetShape('jeans'),pants,[0,0,0],[1,1,1.13]));
   else l.add(mesh(G.cap(.065,.18),pants,[0,-.17,0]));
   if(st==='aerobic'&&cuff)l.add(mesh(G.cyl(.075,.075,.09),cuff,[0,-.2,0]));
   const shoeStart=l.children.length;
-  if(street)l.add(mesh(streetShape('trainer'),M.T('#ffffff',{vertexColors:true})));
+  if(kit)kit.foot(l);
+  else if(street)l.add(mesh(streetShape('trainer'),M.T('#ffffff',{vertexColors:true})));
   else if(shoe===M.silver){l.add(mesh(G.box(.13,.07,.2),M.silver,[0,-.4,.03]));l.add(mesh(G.sph(.075),M.silver,[0,-.35,.04],[1,.6,1.3]));}
   else l.add(mesh(G.sph(.075),shoe,[0,-.37,.035],[1,.6,1.45]));
   const normalShoes=l.children.slice(shoeStart);
@@ -497,7 +642,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   normalShoes.forEach(o=>o.visible=!opts.rollerSkates);
   l.userData.skates={roller,normalShoes};
   return l;});
- outfit(torso,hips,M,{...opts,style:st,col,bcol});accessory(head,opts.acc);
+ if(!kit)outfit(torso,hips,M,{...opts,style:st,col,bcol});accessory(head,opts.acc);
  if(opts.waiter){torso.add(mesh(G.box(.16,.26,.02),M.white,[0,.3,.142]));torso.add(mesh(G.box(.05,.035,.03),M.T('#c8102e'),[0,.47,.15]));[-1,1].forEach(s=>torso.add(mesh(G.cone?G.cone:new THREE.ConeGeometry(.03,.06,8),M.T('#c8102e'),[s*.04,.47,.15],null,[0,0,s*Math.PI/2])));
   torso.add(mesh(G.box(.09,.03,.01),new THREE.MeshBasicMaterial({color:'#ffd84a'}),[.1,.38,.15]));
   const tr=new THREE.Group();tr.position.set(0,-.26,.12);tr.add(mesh(G.cyl(.17,.17,.015,24),M.silver,[0,0,0]));tr.add(mesh(G.cyl(.03,.025,.1,12),new THREE.MeshStandardMaterial({color:'#f2b632',transparent:true,opacity:.85}),[.05,.06,0]));tr.add(mesh(G.cyl(.02,.02,.06,10),new THREE.MeshStandardMaterial({color:'#2e9a4a'}),[-.06,.04,.03]));arms[1].children[0].add(tr);}
@@ -644,6 +789,8 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
   ph0=p;}
  else if(state==='sit'){sit=1;tilt=Math.sin(k*.4)*.05;}
  else{bob=Math.sin(k*.5)*.012;tilt=Math.sin(k*.35)*.05;armA=Math.sin(k*.5)*.06;}
+ const panel=c.hips.skirtPanel;
+ if(panel)panel.morphTargetInfluences[0]=sit;
  c.hips.position.y=.42+(c.skatesOn?.07:0)+bob+(sit?.04:0);c.hips.position.z=sit?-.08:0;c.torso.rotation.x=lean-(sit?.08:0);c.torso.rotation.z=sway;c.head.rotation.z=tilt;c.head.rotation.x=armUp?Math.abs(Math.sin(ph0))*.15:0;c.hips.rotation.y=twist;c.torso.rotation.y=-twist*.6;
  c.arms.forEach((a,i)=>{const s=i?1:-1;if(armUp===1){const ph=Math.sin(ph0+(i?Math.PI:0));a.rotation.set(-.4,0,s*(1.9+ph*.6));}
   else if(armUp===2){const up=Math.sin(ph0/2)>0;a.rotation.set(0,0,(i===(up?1:0))?s*2.6:s*-.3);}
