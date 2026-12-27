@@ -504,8 +504,6 @@ function wardrobeFabric(style,part,col,f){
       c.save();c.translate(256,0);c.scale(s,1);
       poly(trim,0,114,42,0,90,57,42,42,0,128);
       poly(cream,33,0,78,48,41,34,0,112);
-      poly(trim,0,171,124,95,124,111,0,187);
-      poly(cream,0,191,124,115,124,122,0,198);
       c.restore();
      }
      dot(256,64,12,trim);dot(256,64,6,cream);
@@ -577,10 +575,36 @@ function aerobicKit(col,bcol,M,torso){
   foot(l){l.add(mesh(G.sph(.07,18,12),M.skin,[0,-.377,.03],[1,.6,1.42]))}
  };
 }
+function plainHanbok(part,col,f){
+ return shareMat('plainHanbok/'+colKey(col)+'/'+part+'/'+f,()=>{
+  const white=new THREE.Color(col).r>.5;
+  const map=canvasTex(512,256,c=>{
+   c.fillStyle=col;c.fillRect(0,0,512,256);
+   const trim=white?'#dadada':'#303030';
+   c.fillStyle=trim;
+   if(part==='body'){
+    c.save();c.scale(1,f?1.65:1);
+    c.strokeStyle=trim;c.lineWidth=18;
+    c.beginPath();c.moveTo(199,0);c.lineTo(289,104);c.moveTo(311,0);c.lineTo(219,106);c.stroke();
+    c.fillRect(214,100,84,13);c.fillRect(270,105,15,106);
+    c.translate(276,103);c.rotate(.32);c.fillRect(-6,0,12,77);c.restore();
+    c.fillRect(0,240,512,7);
+   }else if(part==='arm')c.fillRect(0,214,512,7);
+   else if(f){
+    c.globalAlpha=.45;for(let i=0;i<512;i+=16)c.fillRect(i,0,4,256);
+    c.globalAlpha=1;c.fillRect(0,236,512,5);
+   }
+  },1,1);
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
- const fabric=(part,color)=>wardrobeFabric(st,part,color,f);
+ // The top palette selection controls the entire monochrome hanbok.
+ const mono=silk&&['1a1a1a','000000','f5f5f5','ffffff'].includes(colKey(col));
+ if(mono)bcol=col;
+ const fabric=(part,color)=>mono?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f);
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
  torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
  const lower=fabric('lower',bcol);
@@ -595,9 +619,9 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},
   leg(l){l.add(mesh(streetShape(skirt?'tights':silk?'silk':suit?'jeans':'flare',true),skirt?M.skin:lower,[0,0,0],[1,1,1.09]))},
   foot(l){
-   const leather=suit?M.T(f?'#272038':'#422525'):silk?(f?M.white:M.black):M.silver;
+   const leather=mono?M.T(col):suit?M.T(f?'#272038':'#422525'):silk?(f?M.white:M.black):M.silver;
    l.add(mesh(G.sph(.077,18,12),leather,[0,-.366,.033],[1,.66,1.47]));
-   l.add(mesh(G.cyl(.079,.079,.025,18),M.T(suit?'#201820':silk?'#aa7144':'#443656'),[0,-.407,.034],[1,1,1.44]));
+   l.add(mesh(G.cyl(.079,.079,.025,18),M.T(mono?col:suit?'#201820':silk?'#aa7144':'#443656'),[0,-.407,.034],[1,1,1.44]));
   }
  };
 }
@@ -733,6 +757,39 @@ const sstep=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-
 // 앞(0)→옆(π/2)→뒤(π) 경계선 높이(θ, 정수리에서 각도)를 부드럽게
 const line3=(fr,sd,bk)=>f=>{const P=Math.PI;return f<P*.45?fr+(sd-fr)*sstep(P*.12,P*.36,f):sd+(bk-sd)*sstep(P*.56,P*.78,f);}; /* 옆은 귀 위로 수평, 뒤는 목덜미까지 */
 const partGroove=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.4?-.035*Math.exp(-((a/.07)**2))*(1-th/(Math.PI*.4)):0;}; // 가운데 가르마
+// One shared mesh of tapered locks with a slight forward sweep.
+function sportLocks(){
+ const key='hair/sportLocks';
+ if(GEOCACHE.has(key))return GEOCACHE.get(key);
+ const xyz=[],idx=[],colors=[],n=IS_MOBILE?6:9;
+ for(let row=-2;row<=2;row++){
+  const count=[5,7,8,7,6][row+2],z=row*.102;
+  for(let j=0;j<count;j++){
+   const x=(j-(count-1)/2)*.079,phase=row*7+j*4.2;
+   const y=.27+.321*Math.sqrt(1-(x/.355)**2-(z/.344)**2);
+   const h=.094+.026*Math.cos(phase)+.009*row-.045*(x/.28)**2;
+   const start=xyz.length/3;
+   for(const [t,r] of [[0,.073],[.32,.058],[.62,.029],[1,.001]]){
+    for(let i=0;i<n;i++){
+     const a=i*2*Math.PI/n,dx=r*Math.cos(a),dz=r*Math.sin(a);
+     xyz.push(x+dx+t*(x*.21+.029*Math.sin(phase)),y-.037+t*(h+.037)-(x*dx+z*dz)*3.3,z+dz+t*(z*.2+.024));
+     const tone=.66+t*.72+.1*Math.cos(a+phase);
+     colors.push(tone,tone,tone);
+     if(t){
+      const p=xyz.length/3-1,q=p-i+(i+1)%n;
+      idx.push(p-n,p,q,q,q-n,p-n);
+     }
+    }
+   }
+   for(let j=1;j<n-1;j++)idx.push(start+3*n,start+3*n+j+1,start+3*n+j);
+  }
+ }
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ g.setIndex(idx);g.computeVertexNormals();g.userData.shared=true;GEOCACHE.set(key,g);
+ return g;
+}
 function hairPick(head,M,H0,k){const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
  const sidePart=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.38?-.05*Math.exp(-(((a-1.0)/.08)**2))*(1-th/(Math.PI*.38)):0;}; // 옆 가르마
  if(k==='m5'){ // 대머리: 이마·정수리는 민머리, 귀 위 옆머리와 뒷머리 둘레만 짧게 남음
@@ -741,8 +798,12 @@ function hairPick(head,M,H0,k){const H=H0.clone();H.side=THREE.DoubleSide;H.roug
  if(k==='m4'){ // 장발 파마 (80년대 남자 샤기/파마): 눈썹 위까지 덮는 두꺼운 앞머리(한쪽으로 쓸림), 귀 덮고 턱선 근처까지, 뒤는 목덜미까지 둥글게
   const tf=(f,a)=>{const fr=P*.4+P*.04*Math.max(-1,Math.min(1,a/.6));return f<P*.18?fr:f<P*.4?fr+(P*.66-fr)*sstep(P*.18,P*.4,f):P*.66+P*.06*sstep(P*.55,P*.9,f);};
   add(hairShell(tf,{flare:.18,drop:.6,bump:(ph,th,f)=>{const w=Math.sin(ph*9+th*6)*Math.sin(th*10),w2=Math.sin(ph*5+1.1)*Math.sin(th*7+.4);const top=Math.max(0,1-th/(P*.55));return .1+.03*w+.02*w2+.09*top;}}));return;}
- if(k==='m0'){ // 남자 기본: 짧고 단정한 머리, 위쪽 살짝 볼륨
-  add(hairShell(line3(P*.31,P*.42,P*.6),{bump:(ph,th)=>.018+.04*Math.max(0,1-th/(P*.4))}));return;}
+ if(k==='m0'){
+  const line=line3(P*.305,P*.43,P*.62);
+  add(hairShell((f,a)=>line(f)+.022*Math.sin(17*a),{rx:.348,rz:.335,ry:.321}));
+  const mat=shareMat('sportLocks',()=>new THREE.MeshLambertMaterial({color:H0.color,vertexColors:true}));
+  head.add(mesh(sportLocks(),mat));return;
+ }
  if(k==='m1'){ // 포마드: 위·뒤로 넘긴 높은 올림머리 + 옆·관자놀이는 쉐이브처럼 희미하게 짧게 친 페이드
   add(hairShell(line3(P*.3,P*.43,P*.6),{rx:.348,bump:(ph,th,f)=>{const fr=Math.max(0,Math.cos(f));return .008+.3*fr*Math.exp(-(((th-P*.17)/(P*.16))**2))+.09*Math.max(0,1-th/(P*.36));}}));
   const F=H.clone();F.transparent=true;F.opacity=.45;head.add(mesh(hairShell(line3(P*.2,P*.47,P*.63),{rx:.343,rz:.33,ry:.32}),F));return;}
