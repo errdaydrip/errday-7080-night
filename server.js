@@ -670,7 +670,11 @@ setInterval(()=>{
   const i=carIndex(p.seat);if(i<0||p.gone)continue;
   const input=driverInput.get(id);moving=true;
   if(p.isNpc)controls[i]=npcDrive(i,now);
-  else if(input&&now-input.at<450)controls[i]=input;
+  else if(input&&now-input.at<450){
+   controls[i]=input;
+   // Echo only the driver's own input clock. It never sets server physics.
+   if(input.firstTick==null)input.firstTick=now;
+  }
  }
  let stopped=false;
  bumperCars.forEach((car,i)=>{
@@ -688,7 +692,9 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   (car||hits.length?client:client.volatile).emit('beachCars',bumperCars,hits.length?hits:null,now);
+   const applied=car&&controls[carIndex(p.seat)];
+   const ack=applied?.clock==null?null:applied.clock+(now-applied.firstTick);
+   (car||hits.length?client:client.volatile).emit('beachCars',bumperCars,hits.length?hits:null,now,ack);
   }
  }
 },50).unref();
@@ -728,7 +734,8 @@ io.on('connection',s=>{
  });
  s.on('beachDrive',d=>{
   if(carIndex(players[s.id]?.seat)<0||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;
-  const len=Math.max(1,Math.hypot(d.x,d.z));driverInput.set(s.id,{reverse:d.reverse===true,x:d.x/len,z:d.z/len,at:Date.now()});
+  const len=Math.max(1,Math.hypot(d.x,d.z));const clock=Number.isFinite(d.clock)&&d.clock>=0&&d.clock<1e12?d.clock:null;
+  driverInput.set(s.id,{reverse:d.reverse===true,x:d.x/len,z:d.z/len,at:Date.now(),clock});
  });
  s.on('disconnect',()=>driverInput.delete(s.id));
  rollerSocial.attach(s);

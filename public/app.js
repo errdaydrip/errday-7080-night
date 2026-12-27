@@ -434,7 +434,6 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  Gwangalli.tick(p,dt);
  const onBoat=walkOnBoat(p,dt);
  if(!onBoat&&joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
- if(mySeat?.startsWith('FUN2-'))Gwangalli.drive(dt);
  const ride=Gwangalli.ride(mySeat);
  if(ride){
   jumpV=null;p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;

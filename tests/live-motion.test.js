@@ -87,3 +87,56 @@ const reports=[],handler={},context={s:{id:'rider',on:(k,f)=>handler[k]=f},playe
 vm.runInNewContext(server.slice(server.indexOf(' let lastTiming='),server.indexOf(" s.on('beachDrive'")),context);
 handler.carTiming(['bad']);handler.carTiming(checks[0][1]);handler.carTiming(checks[0][1]);
 assert.equal(reports.length,1);assert.equal(reports[0].jitter,1);
+
+// Driver path: run the real server tick and input handler. Delay downstream
+// snapshots, including an exact 463 ms reception gap, while steering locally.
+function drivingTest(fps,mode){
+ let now=0,step,drive,tick=0,lastArrival=0,largestGap=0;
+ const queue=[],drivers={me:{pos:[129,0,18],seat:'FUN2-0'}};
+ const emit=(event,list,hits,stamp,ack)=>{
+  const at=stamp>800&&stamp<=1250?1263:stamp+([0,30,8,15][(stamp/50)%4]);
+  queue.push({list:JSON.parse(JSON.stringify(list)),at,stamp,hits,ack});
+ };
+ const world={Coast:C,players:drivers,io:{sockets:{sockets:new Map([['me',{emit}]])}},
+  Date:{now:()=>now},setInterval(f){step=f;return {unref(){}}},s:{id:'me',on:(k,f)=>drive=f}};
+ vm.runInNewContext(server.slice(server.indexOf('const bumperCars='),server.indexOf("io.on('connection'"))+
+  server.slice(server.indexOf(" s.on('beachDrive'"),server.indexOf(" s.on('disconnect',()=>driverInput"))+
+  'this.list=bumperCars;',world);
+ const list=world.list;
+ Object.assign(list[0],{x:127,z:22,vx:8.3,yaw:Math.PI/2});
+ if(mode==='impact')Object.assign(list[1],{x:142,z:22});
+ const cars=list.map(q=>({position:{x:q.x,z:q.z},rotation:{y:q.yaw}}));
+ const ctx={C,cars,ready:true,targets:JSON.parse(JSON.stringify(list))};
+ vm.runInNewContext(beach.slice(beach.indexOf(' let carOffset='),beach.indexOf(' function sync(list'))+
+  'this.command=c=>{localCommand=c};this.driver=()=>localCar;',ctx);
+ let min=100,max=-100,prev=127,turned=false,slowed=false,contact=false,kicked=false;
+ let lastCmd=-100;
+ for(let i=0;i<fps*2.5;i++){
+  const frame=1000*i/fps;
+  while(tick+50<=frame+.001){now=tick+=50;step();}
+  now=frame;
+  const cmd={x:frame>=900&&mode==='turn'?-1:frame>=900&&mode==='release'?0:1,z:0};
+  if(now-lastCmd>=49.999){drive({...cmd,clock:now});lastCmd=now;}
+  ctx.command(cmd);
+  while(queue.length&&queue[0].at<=now+.001){
+   const e=queue.shift();
+   largestGap=Math.max(largestGap,e.at-lastArrival);lastArrival=e.at;
+   contact ||= !!e.hits;
+   ctx.targets=e.list;ctx.carStamp(e.stamp,e.at,false);ctx.acceptDriver(e.list,e.ack,e.at);
+   assert(Number.isFinite(e.ack));
+  }
+  ctx.renderCars(now,1/fps,0);
+  const x=cars[0].position.x,speed=(x-prev)*fps;prev=x;
+  if(frame>500){min=Math.min(min,speed);max=Math.max(max,speed);}
+  if(frame>1000&&frame<1250){turned ||= speed< -2;slowed ||= speed<5;}
+  if(contact&&speed<0)kicked=true;
+  assert(x>=126&&x<=150&&Math.abs(speed)<24);
+ }
+ assert.equal(largestGap,463);
+ if(mode==='straight'){console.log('driver 463ms',fps,min,max);assert(min>7.7&&max<8.9);}
+ if(mode==='turn')assert(turned);
+ if(mode==='release')assert(slowed);
+ if(mode==='impact')assert(contact&&kicked);
+ ctx.renderCars(2600,1/fps,-1);assert.equal(ctx.driver(),null);
+}
+for(const fps of [30,60,120])for(const mode of ['straight','turn','release','impact'])drivingTest(fps,mode);
