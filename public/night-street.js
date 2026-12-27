@@ -60,9 +60,25 @@
   const host=E('a-entity',{id:'nightStreet'});
   const texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;return t;};
   const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
-  const sky=canvas(8,512),s=sky.getContext('2d'),g=s.createLinearGradient(0,0,0,512);
-  for(const [y,color] of [[0,'#050b19'],[.35,'#050c19'],[.4,'#020610'],[.43,'#000000'],[1,'#000000']])g.addColorStop(y,color);
-  s.fillStyle=g;s.fillRect(0,0,8,512);
+  // Shared sky dome for the nightclub and beach. Keep the horizon black.
+  const sky=canvas(512,512),s=sky.getContext('2d');
+  const stops=[[0,5,11,25],[.32,12,25,49],[.49,0,0,0],[1,0,0,0]];
+  const pixels=s.createImageData(sky.width,sky.height);
+  if(pixels){
+   // Bake sub-level noise once to soften banding in very dark blues.
+   let segment=0;
+   for(let y=0;y<sky.height;y++){
+    const v=y/(sky.height-1);
+    while(v>stops[segment+1][0])segment++;
+    const a=stops[segment],b=stops[segment+1],t=(v-a[0])/(b[0]-a[0]),mix=t*t*(3-2*t);
+    for(let x=0;x<sky.width;x++){
+     const k=4*(y*sky.width+x),noise=Math.random();
+     for(let c=0;c<3;c++)pixels.data[k+c]=Math.floor(a[c+1]*(1-mix)+b[c+1]*mix+noise);
+     pixels.data[k+3]=255;
+    }
+   }
+   s.putImageData(pixels,0,0);
+  }
   const dome=new THREE.Mesh(new THREE.SphereGeometry(195,48,32),new THREE.MeshBasicMaterial({map:texture(sky),side:THREE.BackSide,fog:false,toneMapped:false,depthWrite:false}));
   dome.position.z=20;dome.renderOrder=-100;host.object3D.add(dome);
   // One batch for the stars, independent of the street fog.

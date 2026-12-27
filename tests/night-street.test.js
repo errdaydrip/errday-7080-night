@@ -10,7 +10,8 @@ for(let i=day;i<day+90;i++){
 }
 assert.deepEqual([...shapes].sort(),[0,1,2]);
 const noop=()=>{},gradient={addColorStop:noop};
-const ctx=new Proxy({createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]||noop});
+let sky;
+const ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:img=>{sky=img.data},createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]||noop});
 global.document={createElement:()=>({getContext:()=>ctx})};
 class Item{constructor(){this.scale=this.position={set:noop};this.rotation={};}setAttribute(){}}
 global.THREE=new Proxy({},{get:()=>Item});
@@ -21,5 +22,9 @@ try{
  build(()=>({object3D:{add:item=>objects.push(item)}}),obstacles,T);
 }finally{global.setInterval=timer;}
 assert.equal(objects.length,4);
+const blue=y=>sky[y*512*4+2];
+assert(blue(164)>blue(200)&&blue(200)>blue(225)&&blue(225)>blue(245));
+assert.equal(blue(256),0);
+for(let y=165;y<=256;y++)assert(Math.abs(blue(y)-blue(y-1))<=2);
 assert(obstacles[0].x1<T.x0&&obstacles[0].z0<T.z0);
 console.log('PASS KST rollover, shared daily phases, sky and motel footprint');
