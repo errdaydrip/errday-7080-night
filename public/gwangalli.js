@@ -386,9 +386,18 @@ window.Gwangalli=(()=>{
   arcade.rotation.y=pi;arcade.position.set(ARCADE.beach.DOOR.x+ARCADE.DOOR.x,0,ARCADE.beach.DOOR.z+ARCADE.DOOR.z);
   root.add(arcade);
   const sky=$('nightStreet').object3D;
-  for(const obj of sky.children)if(obj.isSprite||obj.isPoints||obj.renderOrder===-100){
+  for(const obj of sky.children)if(obj.isSprite||obj.isPoints){
    const copy=obj.clone();copy.position.x+=180;copy.position.z+=20;root.add(copy);
   }
+  // A camera-centred, azimuth-independent charcoal sky.
+  const coastSky=new T.Mesh(new T.SphereGeometry(70,32,16),new T.ShaderMaterial({
+   side:T.BackSide,depthWrite:false,depthTest:false,fog:false,
+   vertexShader:'varying vec3 direction;void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'varying vec3 direction;void main(){float h=clamp(normalize(direction).y,0.,1.);gl_FragColor=vec4(vec3(mix(.105,.008,smoothstep(0.,.85,h))),1.);}'
+  }));
+  coastSky.renderOrder=-100;coastSky.frustumCulled=false;
+  coastSky.onBeforeRender=(renderer,sc,camera)=>{camera.getWorldPosition(coastSky.position);coastSky.updateMatrixWorld(true);};
+  root.add(coastSky);
   root.add(new T.HemisphereLight(0xffeaff,0x8f7594,.78));
   const key=new T.DirectionalLight(0xffdeb0,.63);key.position.set(4,9,4);root.add(key);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,24),orb=new T.SphereGeometry(.5,10,7);
@@ -456,8 +465,7 @@ window.Gwangalli=(()=>{
   // Soft horizon, two ridgelines and scattered lights baked into one backdrop.
   const haze=document.createElement('canvas');haze.width=2048;haze.height=512;
   const skyPen=haze.getContext('2d'),air=skyPen.createLinearGradient(0,0,0,512);
-  air.addColorStop(0,'rgba(9,27,62,0)');air.addColorStop(.48,'rgba(13,49,100,.35)');
-  air.addColorStop(.87,'rgba(20,65,115,.79)');air.addColorStop(1,'#0a203b');
+  air.addColorStop(0,'rgba(0,0,0,0)');air.addColorStop(1,'rgba(0,0,0,0)');
   skyPen.fillStyle=air;skyPen.fillRect(0,0,2048,512);
   const ridge=(u,j)=>506-(j?53:89)*Math.pow(Math.min(1,Math.max(0,(Math.abs(u)-.12)*3.8)),1.3)*
     (.79+.19*Math.sin(22*u+2*j)+.075*Math.sin(67*u)+.036*Math.sin(146*u+3*j));
@@ -465,7 +473,7 @@ window.Gwangalli=(()=>{
    skyPen.beginPath();skyPen.moveTo(0,512);
    for(let px=0;px<=2048;px+=2)skyPen.lineTo(px,ridge(px/1024-1,layer));
    skyPen.lineTo(2048,512);skyPen.closePath();
-   skyPen.fillStyle=layer?'#091831':'#112948';skyPen.fill();
+   skyPen.fillStyle=layer?'#191919':'#292929';skyPen.fill();
   }
   let seed=7080;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -484,6 +492,42 @@ window.Gwangalli=(()=>{
    map:hazeMap,transparent:true,fog:false,depthWrite:false,toneMapped:false
   }));
   hills.rotation.y=pi;hills.position.set(180,39.3,151);hills.renderOrder=-10;root.add(hills);
+  // Distant side-city panoramas: one texture, two inward-facing cards.
+  // Buildings stand on the painted ridge/shore, never on the playable beach.
+  const sideCanvas=document.createElement('canvas');sideCanvas.width=2048;sideCanvas.height=512;
+  const sp=sideCanvas.getContext('2d');
+  const groundY=505;
+  for(let layer=0;layer<2;layer++){
+   sp.beginPath();sp.moveTo(0,512);
+   for(let x=0;x<=2048;x+=4){
+    const y=groundY-(layer?72:128)*( .68+.19*Math.sin(x*.009+layer*2)+.10*Math.sin(x*.021)+.04*Math.sin(x*.057));
+    sp.lineTo(x,y);
+   }
+   sp.lineTo(2048,512);sp.closePath();sp.fillStyle=layer?'#202020':'#303030';sp.fill();
+  }
+  let sideSeed=1227;
+  const sr=()=>((sideSeed=(Math.imul(sideSeed,1664525)+1013904223)>>>0)/4294967296);
+  for(let row=0;row<2;row++){
+   for(let x=8;x<2040;){
+    const w=22+sr()*36,h=32+sr()*(row?78:118),base=groundY-(row?0:20);
+    sp.fillStyle=row?'#24252a':'#303136';sp.fillRect(x,base-h,w,h);
+    for(let yy=base-h+7;yy<base-5;yy+=8)for(let xx=x+5;xx<x+w-4;xx+=7){
+     sp.fillStyle=sr()<.32?(sr()<.7?'#b9a27b':'#8395a5'):'#393b40';sp.fillRect(xx,yy,3,3);
+    }
+    x+=w+7+sr()*12;
+   }
+  }
+  sp.globalCompositeOperation='destination-in';
+  const edgeFade=sp.createLinearGradient(0,0,2048,0);
+  edgeFade.addColorStop(0,'transparent');edgeFade.addColorStop(.07,'white');edgeFade.addColorStop(.93,'white');edgeFade.addColorStop(1,'transparent');
+  sp.fillStyle=edgeFade;sp.fillRect(0,0,2048,512);
+  const sideMap=new T.CanvasTexture(sideCanvas);sideMap.colorSpace=T.SRGBColorSpace;
+  const sideMat=new T.MeshBasicMaterial({map:sideMap,transparent:true,depthWrite:false,fog:false,toneMapped:false});
+  for(const dir of [-1,1]){
+   const sideCity=new T.Mesh(new T.PlaneGeometry(210,52),sideMat);
+   sideCity.rotation.y=-dir*pi/2;sideCity.position.set(180+dir*110,25.5,45);
+   sideCity.renderOrder=-9;root.add(sideCity);
+  }
   // A single facade atlas for all four sides of every distant apartment.
   const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
   const paint=atlas.getContext('2d');
@@ -1024,7 +1068,7 @@ window.Gwangalli=(()=>{
    localCar=null;lastDrive=null;
    if(here){ready=false;socket.emit('beachSync');}
    else{seaAudio?.el.pause();}$('world').object3D.visible=!here;
-   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x081329,66,149);unlock();}
+   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x191919,66,149);unlock();}
    else{scene.object3D.fog=previousFog;volume(0);}
    cullOthers();
   }
