@@ -1,40 +1,62 @@
-// Coordinates in the shared multiplayer world. The beach faces positive Z.
 (function(root){
- const X=180,inside=x=>x>120;
- const rides=[
-  {name:'바이킹',x:164,z:24,gate:28,seats:4},
-  {name:'디스코팡팡',x:176,z:24,gate:28,seats:6},
-  {name:'범퍼카',x:188,z:24,gate:28,seats:3}
- ];
- const arcade={x:200,z:26},taxi={x:172,z:39};
- const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
- const walls=[[160,168,22,26],[172.8,179.2,20.8,27.2],[183,193,20.7,27.3],[195,205,17,25],[169.8,174.2,38,40],[184,196,32,33.3]];
- const tables=[185,190,195];
+ const inside=x=>x>100,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:4},{name:'디스코팡팡',x:176,z:23,gate:27,seats:6}];
+ const tables=[185,190,195].flatMap(x=>[34,37.5].map(z=>({x,z})));
+ const taxi={x:172,z:39},arena={l:125,r:151,a:14,b:32};
+ const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
+ const rails=[[125,151,14,14],[125,151,32,32],[125,125,14,32],[151,151,14,21],[151,151,25,32]];
+ const walls=[...fence,...rails,[160,168,21,25],[172.8,179.2,19.8,26.2],[169.8,174.2,38,40],[184,196,30.4,31.6]];
  function blocked(x,z){
-  return walls.some(([l,r,a,b])=>x>l-.22&&x<r+.22&&z>a-.22&&z<b+.22)||
-   tables.some(cx=>Math.hypot(cx-x,z-36)<.79);
+  return walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
+    tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
  }
  function phase(i,t){
   if(i===0)return {angle:.92*Math.sin(t*1.35)};
-  if(i===1)return {angle:t*1.18+.34*Math.sin(2*t),tilt:.2*Math.sin(3*t),lift:.86+.35*Math.pow(Math.sin(t*2.9),8)};
- }
- function car(i,t){
-  // Two cars meet nose to nose, rebound, and swing out past the third.
-  const a=t*1.25,side=i===0?-1:1;
-  if(i===2)return {x:3.45*Math.sin(a*.72),z:1.65,yaw:Math.atan2(Math.cos(a*.72),.06)};
-  return {x:side*(.94+2.45*Math.abs(Math.sin(a))),z:-1.05+.64*Math.sin(a*2)*side,
-   yaw:Math.atan2(side*Math.cos(a)*Math.sign(Math.sin(a)),.42*Math.cos(a*2)*side)};
+  return {angle:t*1.18+.34*Math.sin(2*t),tilt:.2*Math.sin(3*t),lift:.86+.35*Math.pow(Math.sin(t*2.9),8)};
  }
  const seats=[];
  function seat(id,x,z,y,yaw,stand,ride){
   seats.push({id,x,z,y,yaw,stand,ride,table:id.split('-')[0],coast:true});
  }
- for(const d of [-1,1])seat('CAB-'+(d+1),172+d*.54,39,.24,Math.PI/2,[172+d*.54,40.9]);
- tables.forEach((x,j)=>{for(let i=0;i<4;i++){
+ [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('CAB-'+i,172+dx,39+dz,.22,Math.PI/2,[172+dx,40.9]));
+ tables.forEach(({x,z},j)=>{for(let i=0;i<4;i++){
   const a=i*Math.PI/2,s=Math.sin(a),c=Math.cos(a);
-  seat('B'+(j+1)+'-'+i,x+s,36+c,0,a+Math.PI,[x+1.5*s,36+1.5*c]);
+  seat('B'+(j+1)+'-'+i,x+s,z+c,0,a+Math.PI,[x+1.45*s,z+1.45*c]);
  }});
  rides.forEach((r,j)=>{for(let i=0;i<r.seats;i++)seat('FUN'+j+'-'+i,r.x,r.z,0,0,[r.x,r.gate+.7],j)});
- const api={X,inside,rides,arcade,taxi,tables,seats,blocked,phase,car,clamp};
+ for(const x of [161,166,199,203])for(const d of [-1,1])seat('BED-'+seats.length,x+d*.9,44.7,.44,0,[x+d*1.7,45.6]);
+ const cars=Array.from({length:8},(_,i)=>({x:129+i%4*6,z:i<4?18:28,yaw:i<4?0:Math.PI,vx:0,vz:0}));
+ cars.forEach(({x,z,yaw},i)=>seat('FUN2-'+i,x,z,.34,yaw,[153,23],2));
+ function step(list,controls,dt){
+  list.forEach((q,i)=>{
+   const cmd=controls[i],drag=Math.exp(-dt*2.6);
+   q.vx*=drag;q.vz*=drag;
+   if(cmd){
+    q.vx+=cmd.x*20*dt;q.vz+=cmd.z*20*dt;
+    if(Math.hypot(cmd.x,cmd.z)>.08){
+     const d=Math.atan2(cmd.x,cmd.z)-q.yaw;
+     q.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*8);
+    }
+   }
+   q.x+=q.vx*dt;q.z+=q.vz*dt;
+  });
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+   const a=list[i],b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
+   if(d>=1.9)continue;
+   const x=d?dx/d:1,z=d?dz/d:0,p=(1.9-d)/2;
+   a.x-=p*x;a.z-=p*z;b.x+=p*x;b.z+=p*z;
+   const impulse=.91*Math.max(0,(a.vx-b.vx)*x+(a.vz-b.vz)*z);
+   a.vx-=x*impulse;a.vz-=z*impulse;b.vx+=x*impulse;b.vz+=z*impulse;
+  }
+  for(const q of list)for(const [k,min,max] of [['x',126,150],['z',15,31]]){
+   const v='v'+k;
+   if(q[k]<min||q[k]>max){q[k]=clamp(q[k],min,max);q[v]=(q[k]===min?1:-1)*Math.abs(q[v])*.8;}
+  }
+ }
+ function arcadeBlocked(room,x,z){
+  if(x>205&&!room.inside(x,z))return true;
+  return room.obstacles.some(b=>x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22);
+ }
+ const api={arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);

@@ -8,9 +8,17 @@ vm.runInNewContext(server.slice(server.indexOf("s.on('arcadeTravel'"),server.ind
  s:{id:'u',on:(n,f)=>handlers[n]=f},players,Coast,ARCADE,io:{emit(){}},pub:()=>players,dirty:new Set()
 });
 function travel(direction){let answer;handlers.arcadeTravel(direction,r=>answer=r);return answer.ok;}
-assert(!travel('beachExit'));assert(travel('beachEnter'));
-assert(ARCADE.inside(players.u.pos[0],players.u.pos[2]));
-assert(!travel('beachEnter'));assert(travel('beachExit'));assert.equal(players.u.pos[0],200);
+assert(!travel('beachEnter'));
+const beach=ARCADE.beach;
+for(const m of beach.machines){
+ const {x,z}=m.spot;
+ assert(beach.inside(x,z)&&!ARCADE.inside(x,z));
+ assert(!Coast.arcadeBlocked(beach,x,z)&&!Coast.blocked(x,z),m.id);
+ assert.equal(ARCADE.machines.find(v=>v.id===m.id).game,m.game);
+}
+for(let x=198;x<203;x+=.1)assert(!Coast.arcadeBlocked(beach,x,25));
+assert(Coast.arcadeBlocked(beach,200,21.5));
+assert.equal(Coast.tables.length,6);
 assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
 for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);
 assert.equal(new Set(Coast.seats.map(s=>s.id)).size,Coast.seats.length);
@@ -24,6 +32,10 @@ for(let i=0;i<1000;i++){
  const t=1800000000+i*.05;
  assert(Math.abs(Coast.phase(0,t).angle)<=.92);
  assert(Coast.phase(1,t).lift>.8);
- for(let k=0;k<3;k++){const car=Coast.car(k,t);assert(Math.abs(car.x)<4&&Math.abs(car.z)<2&&Number.isFinite(car.yaw));}
+ Coast.step(Coast.cars,Coast.cars.map((_,k)=>({x:Math.sin(i/17+k),z:Math.cos(i/17+k)})),.05);
+ for(const q of Coast.cars)assert(q.x>=126&&q.x<=150&&q.z>=15&&q.z<=31&&Number.isFinite(q.yaw));
 }
-console.log('PASS round-trip taxis, shared arcade, ride gates, safe exits, animated rides');
+const pair=[{x:130,z:21,vx:6,vz:0},{x:132,z:21,vx:0,vz:0}];
+Coast.step(pair,[],.05);
+assert(pair[1].vx>pair[0].vx);
+console.log('PASS taxis, beach arcade, ride gates, safe exits, car bounds and impact');

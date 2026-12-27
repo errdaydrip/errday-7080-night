@@ -138,7 +138,7 @@ function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if
    distance or crowd size. Budget only adjacent-room avatars near entrances. */
 const CULL=IS_MOBILE?{max:4,dist:10,farAnim:12,animMs:50,at:0}:{max:8,dist:16,farAnim:20,animMs:40,at:0};window.CULL=CULL;
 function avatarSection(p){
- if(Coast.inside(p.x))return "beach";
+ if(Coast.inside(p.x))return ARCADE.beach.inside(p.x,p.z)?"beachArcade":"beach";
  if(ROLLER.inside(p.x,p.z))return 'roller';
  if(ARCADE.inside(p.x,p.z))return 'arcade';
  if(THEATER.inside(p.x,p.z))return 'theater';
@@ -169,8 +169,9 @@ AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CUL
  else if(d>50)p.copy(o.target);else p.lerp(o.target,.15);
  let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
  const h=o.el._h;if(!h||h.culled)continue;
+ Gwangalli.rest(h,o.seat);
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
- else h.play(o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
+ else h.play(o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
  b.setAttribute('cbubble',{value:text.slice(0,200)});b.setAttribute('visible',true);
@@ -209,7 +210,7 @@ scene.addEventListener('loaded',()=>{const c=scene.canvas;
  c.addEventListener('wheel',e=>{e.preventDefault();if(inThSeat()){thZoom=Math.max(.6,Math.min(1.8,thZoom*(1+e.deltaY*.001)));return;}camDist=Math.max(2,Math.min(10,camDist+e.deltaY*.004));},{passive:false});});
 const ray=new THREE.Raycaster(),v2=new THREE.Vector2(),floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function tapAt(x,y){if(mySeat?.startsWith('FUN')||window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden'))return;const r=scene.canvas.getBoundingClientRect();v2.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(v2,scene.camera);
- if(window.IN_ARCADE){let target=null,dist=Infinity;for(const m of ARCADE.machines){const b=m.box,hit=ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(b.x0,0,b.z0),new THREE.Vector3(b.x1,2.6,b.z1)),new THREE.Vector3());if(hit){const d=ray.ray.origin.distanceTo(hit);if(d<dist){dist=d;target=m;}}}if(target){const p=rig.object3D.position;if(Math.hypot(p.x-target.spot.x,p.z-target.spot.z)<2.1)window.openArcadeGame(target.id);else setRoute(target.spot.x,target.spot.z);return;}}
+ if(window.IN_ARCADE){let target=null,dist=Infinity;for(const m of ARCADE.at(rig.object3D.position.x).machines){const b=m.box,hit=ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(b.x0,0,b.z0),new THREE.Vector3(b.x1,2.6,b.z1)),new THREE.Vector3());if(hit){const d=ray.ray.origin.distanceTo(hit);if(d<dist){dist=d;target=m;}}}if(target){const p=rig.object3D.position;if(Math.hypot(p.x-target.spot.x,p.z-target.spot.z)<2.1)window.openArcadeGame(target.id);else setRoute(target.spot.x,target.spot.z);return;}}
  // 의자/소파를 눌렀나?
  const hits=ray.intersectObjects(SEATS.filter(s=>!!s.coast===Coast.inside(rig.object3D.position.x)&&s.el).map(s=>s.el.object3D),true);
  if(hits.length){let o=hits[0].object;while(o&&!(o.el&&o.el.dataset&&o.el.dataset.seat))o=o.parent;const s=o&&SEATS.find(q=>q.id===o.el.dataset.seat);
@@ -225,6 +226,14 @@ function setRoute(x,z){
  if(window.rollerSocial?.isFollowing())return;
  window.rollerSocial?.manual();
  const rp=rig.object3D.position;
+ if(Coast.inside(rig.object3D.position.x)){
+  const room=ARCADE.beach;route=[];
+  if(room.inside(x,z)!==window.IN_ARCADE){
+   const a=room.ENTRY,b=room.ARRIVE;
+   for(const q of window.IN_ARCADE?[b,a]:[a,b])route.push(new THREE.Vector3(q.x,0,q.z));
+  }
+  route.push(new THREE.Vector3(x,0,z));goal=route.shift();showMarker(x,z);return;
+ }
  if(window.IN_ARCADE||ARCADE.inside(x,z)){
   route=[];const dest=ARCADE.inside(x,z);
   if(dest&&!window.IN_ARCADE)route.push(new THREE.Vector3(ARCADE.ENTRY.x,0,ARCADE.ENTRY.z),new THREE.Vector3(ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z));
@@ -266,19 +275,19 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
  const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
   if(Math.abs(D[i])<1e-6){if(O[i]<lo||O[i]>hi)ok=false;}else{let a=(lo-O[i])/D[i],b=(hi-O[i])/D[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)ok=false;}}
   if(ok&&t0>0)t=Math.min(t,t0);}return t;}
-const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,157,205):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,18,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
+const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,124.5,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,13.5,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
- if(Coast.inside(x))return Coast.blocked(x,z);
+ if(Coast.inside(x))return Coast.blocked(x,z)||Coast.arcadeBlocked(ARCADE.beach,x,z);
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
 const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
  else if(x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25&&!(o.jumpTop!==undefined&&p0.y>=o.jumpTop-.03))return true;}return false;}
 function seatTaken(s){return Object.values(others).some(o=>o.seat===s.id);}
-function nearestSeat(maxD){const p=rig.object3D.position;let best=null,bd=maxD;for(const s of SEATS){if(s.ride!==undefined)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bd&&!seatTaken(s)){bd=d;best=s;}}return best;}
+function nearestSeat(maxD){const p=rig.object3D.position;let best=null,bd=maxD;for(const s of SEATS){if(s.ride!==undefined||s.id?.startsWith?.('BED-'))continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<bd&&!seatTaken(s)){bd=d;best=s;}}return best;}
 function tableCenter(t){const ss=SEATS.filter(s=>s.table===t);return{x:ss.reduce((a,s)=>a+s.x,0)/ss.length,z:ss.reduce((a,s)=>a+s.z,0)/ss.length};}
 function sit(s){if(!s||seatTaken(s))return;mySeat=s.id;goal=null;goalSeat=null;marker.setAttribute('visible',false);rig.object3D.position.set(s.x,s.y||0,s.z);myYaw=s.yaw;{const bar=s.table==='BAR';camGoal=s.table==='TH'?THEATER.aim(s):bar?{yaw:myYaw+Math.PI,pitch:.4}:{yaw:myYaw,pitch:.4};}
  socket.emit('seat',s.id);socket.emit('move',{pos:[s.x,s.y||0,s.z],rot:myYaw});updateWhere();}
-function stand(){if(!mySeat)return;camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
+function stand(){if(!mySeat)return;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
 function updateWhere(){document.body.classList.toggle('seated',!!mySeat);document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;let following=false;
@@ -287,6 +296,8 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(!Number.isFinite(camYaw+camPitch+camDist+myYaw)){camYaw=0;camPitch=.4;camDist=IS_MOBILE?5.5:4.5;myYaw=Math.PI;}
 
  Gwangalli.tick(p,dt);
+ if(joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
+ if(mySeat?.startsWith('FUN2-'))Gwangalli.drive(dt);
  const ride=Gwangalli.ride(mySeat);
  if(ride){
   p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
@@ -314,11 +325,12 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(following)rollerMotion=window.rollerSocial.motion();
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
+  Gwangalli.rest(myAv._h,mySeat);
   if(me.rollerSkates&&!mySeat)myAv._h.play(SKATE_ANIMATION[rollerMotion]);
-  else myAv._h.play(mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
+  else myAv._h.play(mySeat?.startsWith('BED-')?'Idle_Loop':mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
  }
  {
- const arcade=ARCADE.inside(p.x,p.z);if(arcade!==window.IN_ARCADE){window.IN_ARCADE=arcade;applyVolume();updateWhere();}
+ const arcade=ARCADE.at(p.x).inside(p.x,p.z);if(arcade!==window.IN_ARCADE){window.IN_ARCADE=arcade;applyVolume();updateWhere();}
  const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();}
  if(roller&&joined&&!me.rollerSkates&&!rollerSelectOpen&&!rollerTravelPending)ensureRollerEntry();
  if(me.rollerSkates&&rollerMotion!==lastRollerMotion){lastRollerMotion=rollerMotion;if(!following)socket.emit('rollerMotion',rollerMotion);}
@@ -505,7 +517,8 @@ const paintOnline=()=>{const e=document.getElementById('onlineCnt');if(e)e.textC
 socket.on('online',n=>{lastOnlineN=n;paintOnline();});
 socket.on('npcIds',a=>{if(!adminToken)return;npcSet=new Set(Array.isArray(a)?a:[]);paintOnline();}); /* 관리자에게만 오는 NPC 목록 */
 // ---------- 네트워크 ----------
-socket.on('init',d=>{myId=d.id;clearOthers();for(const id in d.players)upsertOther({id,...d.players[id]});setMusic(d.music);if(joined){saveState();socket.emit('join',{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){joined=false;nickErr(r.error);}});}});
+socket.on('beachCars',Gwangalli.sync);
+socket.on('init',d=>{myId=d.id;if(Coast.inside(rig.object3D.position.x))socket.emit('beachSync');clearOthers();for(const id in d.players)upsertOther({id,...d.players[id]});setMusic(d.music);if(joined){saveState();socket.emit('join',{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){joined=false;nickErr(r.error);}});}});
 socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);return;}if(!others[old])return;others[id]=others[old];delete others[old];});
 socket.on('disconnect',clearOthers);
 socket.on('player',upsertOther);
@@ -576,21 +589,20 @@ function serve(kind){if(!inBarZone())return;const n=Date.now();if(n-(window._las
  const p=rig.object3D.position;socket.emit('serve',{x:p.x,z:p.z,kind});}
 window.serve=serve;window.drink=drink;
 function nearestDart(){return (window.DARTS||[]).reduce((best,d,i)=>near(d,1.2)&&(best<0||Math.abs(d.z-rig.object3D.position.z)<Math.abs(window.DARTS[best].z-rig.object3D.position.z))?i:best,-1);}
-function nearestArcadeMachine(){const p=rig.object3D.position;return ARCADE.machines.filter(m=>Math.hypot(m.spot.x-p.x,m.spot.z-p.z)<2.1).sort((a,b)=>Math.hypot(a.spot.x-p.x,a.spot.z-p.z)-Math.hypot(b.spot.x-p.x,b.spot.z-p.z))[0];}
+function nearestArcadeMachine(){const p=rig.object3D.position;return ARCADE.at(p.x).machines.filter(m=>Math.hypot(m.spot.x-p.x,m.spot.z-p.z)<2.1).sort((a,b)=>Math.hypot(a.spot.x-p.x,a.spot.z-p.z)-Math.hypot(b.spot.x-p.x,b.spot.z-p.z))[0];}
 function actions(){const A=[];
  if(mySeat?.startsWith('CAB-'))return [['🌃 나이트클럽으로',()=>taxiTrip(false),'night'],['🏠 집으로',goHome,'home'],['내리기',stand,'getoff']];
+ if(mySeat?.startsWith('BED-'))return [['일어나기',stand,'stand']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
- if(Coast.inside(rig.object3D.position.x)&&!mySeat){
+ if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
   if(near(Coast.taxi,4.3))A.push(['🚕 택시 타기',()=>Gwangalli.board('CAB-'),'taxi']);
-  if(near(Coast.arcade,3))A.push(['🎮 게임랜드',()=>arcadeTravel('beachEnter'),'beachEnter']);
   Coast.rides.forEach((r,i)=>{
    if(near({x:r.x,z:r.gate},3.7)||near(r,5.6))A.push([r.name+' 타기',()=>Gwangalli.board('FUN'+i+'-'),'ride'+i]);
   });
   const seat=nearestSeat(1.65);
-  if(seat?.id.startsWith('B'))A.push(['🏮 포차 앉기',()=>sit(seat),'sit']);
+  if(seat?.id.startsWith('B'))A.push(['🏮 포차 앉기',()=>sit(seat),'sit-'+seat.id]);
   return A;
  }
- if(window.IN_ARCADE&&!window.ARCADE_PLAYING&&near(ARCADE.ARRIVE,2.8))A.push(['🌊 광안리로',()=>arcadeTravel('beachExit'),'beachExit']);
  if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return A;const m=nearestArcadeMachine();if(m)if(ARCADE.GAMES[m.game].maintenance)A.push(['🔧 '+ARCADE.GAMES[m.game].name+' · 점검중',()=>window.openArcadeGame(m.id),'arcade-play']);else A.push(['🎮 '+ARCADE.GAMES[m.game].name+' 플레이'+(IS_MOBILE?'':' · E'),()=>window.openArcadeGame(m.id),'arcade-play']);return A;}
  if(window.IN_ROLLER&&window.ROLLER_ALBA&&near(window.ROLLER_ALBA,2))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  if(window.IN_ROLLER&&!mySeat){
@@ -598,7 +610,7 @@ function actions(){const A=[];
   return A;
  }
 if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true),'sea'],['🏠 집으로',()=>goHome(),'home'],['🚪 내리기',()=>stand(),'getoff']);return A;}if(mySeat){if(mySeat.match(/^B\d-/))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
-  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R'].includes(t[0])){A.push(['🛎 주문',()=>openOrder(),'order']);if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);}}
+  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){A.push(['🛎 주문',()=>openOrder(),'order']);if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);}}
   return A;}
  if(inBarZone()){A.push(['🍸 바텐더 서빙:',null,'lbl'],['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
@@ -898,9 +910,9 @@ function renderOrder(){const m=$('orderMenu');m.querySelectorAll('.otab').forEac
 function openOrder(){const m=$('orderMenu');if(!m.classList.contains('hidden')){m.classList.add('hidden');return;}renderOrder();m.classList.remove('hidden');}
 function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:r.id,kind:k});$('orderMenu').classList.add('hidden');refreshAct(true);}else orderNote('주문 실패: '+((r&&r.err)||'?'));});}
 document.querySelectorAll('#orderMenu .otab').forEach(b=>b.onclick=e=>{e.stopPropagation();orderTab=b.dataset.tab;renderOrder();});$('orderClose').onclick=e=>{e.stopPropagation();$('orderMenu').classList.add('hidden');};
-socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
+socket.on('beachAlbaJob',j=>{window.BEACH_ALBA_JOB=j;});socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
 socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);orderNote(d.ok?`✅ ${ITEM_NAME[d.kind]} 나왔어요`:'자리가 꽉 차서 못 놨어요');refreshAct(true);}});
-setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
+setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
 
 // ---------- 재생목록 프리셋 3개 (관리자) : 모바일=버튼만, PC=버튼+이름/주소 편집 ----------
 let PRESETS=[];
@@ -1194,7 +1206,7 @@ socket.on('rollerMotion',d=>{const o=others[d.id];if(o&&o.data)o.data.rollerMoti
 
 // Arcade travel uses the same doorway for walking and action-button entry.
 let arcadeTravelPending=false;
-function applyArcadePosition(d){if(window.ARCADE_PLAYING)window.closeArcadeGame();applyRollerPosition(d);window.IN_ARCADE=ARCADE.inside(d.pos[0],d.pos[2]);camYaw=(window.IN_ARCADE||Coast.inside(d.pos[0]))?Math.PI:0;camPitch=.35;updateWhere();applyVolume();}
+function applyArcadePosition(d){if(window.ARCADE_PLAYING)window.closeArcadeGame();applyRollerPosition(d);window.IN_ARCADE=ARCADE.at(d.pos[0]).inside(d.pos[0],d.pos[2]);camYaw=(window.IN_ARCADE||Coast.inside(d.pos[0]))?Math.PI:0;camPitch=.35;updateWhere();applyVolume();}
 function arcadeTravel(direction){if(arcadeTravelPending||window.ARCADE_PLAYING)return;arcadeTravelPending=true;const p=rig.object3D.position;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});socket.timeout(5000).emit('arcadeTravel',direction,(err,r)=>{arcadeTravelPending=false;if(err||!r?.ok){sys(r?.err||'잠시 후 다시 시도해 주세요');return;}applyArcadePosition(r);});}
 socket.on('arcadePosition',applyArcadePosition);
 socket.on('disconnect',()=>{if(window.ARCADE_PLAYING)window.closeArcadeGame();});
@@ -1411,7 +1423,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   const p=rig.object3D?.position;
   if(!p||!joined||mySeat||window.ARCADE_PLAYING||document.getElementById('edarts'))return null;
   const station=nearestDart();if(station>=0)return {game:'dart',mode:DartRules.boards[station]};
-  if(!ARCADE.inside(p.x,p.z))return null;
+  if(!ARCADE.inside(p.x,p.z)&&!ARCADE.beach?.inside(p.x,p.z))return null;
   const m=nearestArcadeMachine();
   return m&&m.game!=='pingpong'&&m.game!=='hockey'?m:null; // 탁구·하키는 스코어보드가 없음
  }

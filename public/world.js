@@ -924,7 +924,7 @@ window.WAITERS=[];
  E('a-box',{position:'-13.25 .9 13.2',width:.7,height:1.2,depth:1.4,material:'color:#5ac8ff;opacity:.45;transparent:true;metalness:.2;roughness:.05;emissive:#1060a0;emissiveIntensity:.4'});OBSTACLES.push({x0:-13.6,x1:-12.9,z0:12.5,z1:13.9});
  window.AQFISH=[];for(let k=0;k<5;k++){const f=E('a-entity',{position:`-13.25 ${.6+k*.13} 13.2`});E('a-sphere',{radius:.07,scale:'1.8 .7 .5',color:['#e86a40','#c0c8d0','#ff9a50','#8090a0','#d84a30'][k]},f);E('a-cone',{position:'-.14 0 0',rotation:'0 0 90','radius-bottom':.05,height:.08,scale:'1 1 .3',color:'#777'},f);window.AQFISH.push(f);}
  AFRAME.registerComponent('aq-swim',{tick(t){(window.AQFISH||[]).forEach((f,k)=>{const a=t/1000*(.6+k*.15)+k;f.object3D.position.z=13.2+Math.sin(a)*.5;f.object3D.rotation.y=Math.cos(a)>0?-Math.PI/2:Math.PI/2;});}});document.querySelector('a-scene').setAttribute('aq-swim','');
- const car=(x,z,ry,col,truck)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`}),L=truck?4.2:arcadeSedan.length,W=1.6;
+ const car=(x,z,ry,col,truck,parent)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`},parent),L=truck?4.2:arcadeSedan.length,W=1.6;
   E('a-box',{position:'0 .55 0',width:W,height:.55,depth:L,material:`color:${col};metalness:.4;roughness:.45`},g);
   if(truck===true){E('a-box',{position:`0 1.15 ${L/2-.75}`,width:W,height:.75,depth:1.3,material:`color:${col};metalness:.4;roughness:.45`},g);
    E('a-box',{position:`0 1.2 ${L/2-.09}`,width:W*.86,height:.45,depth:.02,material:'color:#9ac;metalness:.9;roughness:.1'},g);
@@ -952,12 +952,17 @@ window.WAITERS=[];
  {const TX=6.6,TZ=24.1;window.TAXI={x:TX,z:TZ};
   /* 손님 3명: 조수석 + 뒷좌석 2 */[['TAXI-1',TX+.35,TZ+.38],['TAXI-2',TX-.6,TZ-.38],['TAXI-3',TX-.6,TZ+.38]].forEach(([id,x,z])=>{const seatEl=E('a-box',{position:`${x} .75 ${z}`,width:.6,height:.6,depth:.6,material:'opacity:0;transparent:true;depthWrite:false'});seatEl.dataset.seat=id;seatEl.classList.add('seat');
    SEATS.push({id,table:'TAXI',x,z,y:.22,yaw:Math.PI/2,el:seatEl,stand:[x,TZ-1.6]});});
-  E('a-entity',{position:`${TX-.6} 2.35 ${TZ-.9}`,billboard:'',ktext:'value:🚕 택시 타기;color:#fff;glow:#ffb020;size:34;width:.9'});
-  (async()=>{/* 기사: 왼쪽 앞자리 + 핸들 */E('a-torus',{position:`${TX+.72} .98 ${TZ-.38}`,rotation:'0 90 -25',radius:.17,'radius-tubular':.022,color:'#222'});E('a-cylinder',{position:`${TX+.8} .9 ${TZ-.38}`,rotation:'0 0 65',radius:.025,height:.25,color:'#333'});const holder=E('a-entity',{position:`${TX+.35} .22 ${TZ-.38}`});const h=await makeHuman(holder,{...LOOKS.resolve({gender:'m',style:'suit',top:'#3a5a8a',bottom:'#2a2a2a',hair:'m2'}),gender:'m',style:'suit',skin:'#e8b890'});HUMANS.add(h);holder.object3D.rotation.y=Math.PI/2;h.play('Sitting_Idle_Loop');
-   E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();}car(arcadeSedan.x,24.1,90,'#8a1e1e');
+  window.createTaxiDriver=(TX,TZ,parent)=>{
+  E('a-entity',{position:`${TX-.6} 2.35 ${TZ-.9}`,billboard:'',ktext:'value:🚕 택시 타기;color:#fff;glow:#ffb020;size:34;width:.9'},parent);
+  (async()=>{/* 기사: 왼쪽 앞자리 + 핸들 */E('a-torus',{position:`${TX+.72} .98 ${TZ-.38}`,rotation:'0 90 -25',radius:.17,'radius-tubular':.022,color:'#222'},parent);E('a-cylinder',{position:`${TX+.8} .9 ${TZ-.38}`,rotation:'0 0 65',radius:.025,height:.25,color:'#333'},parent);const holder=E('a-entity',{position:`${TX+.35} .22 ${TZ-.38}`},parent);const h=await makeHuman(holder,{...LOOKS.resolve({gender:'m',style:'suit',top:'#3a5a8a',bottom:'#2a2a2a',hair:'m2'}),gender:'m',style:'suit',skin:'#e8b890'});HUMANS.add(h);holder.object3D.rotation.y=Math.PI/2;h.play('Sitting_Idle_Loop');
+   E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();
+  };
+  createTaxiDriver(TX,TZ);
+  window.beachTaxi=parent=>{car(172,39,90,'#f08a24','taxi',parent);createTaxiDriver(172,39,parent);};
+ }car(arcadeSedan.x,24.1,90,'#8a1e1e');
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------
-(async function imo(){const C=window.COOK;const holder=E('a-entity',{position:`${C.x+.4} 0 ${C.z-1.05}`});
+window.createCook=async function(C,parent){const holder=E('a-entity',{position:`${C.x+.4} 0 ${C.z-1.05}`},parent);
  const h=await makeHuman(holder,{outfit:'#d0607a',skin:'#e8b48e',gender:'f',style:'hanbok'});HUMANS.add(h);
  const c=h.chibi,T=c.torso;T.add(new THREE.Mesh(new THREE.BoxGeometry(.3,.42,.02),new THREE.MeshStandardMaterial({color:'#f4f0e6'})));T.children[T.children.length-1].position.set(0,.16,.15);
  const sc=new THREE.Mesh(new THREE.SphereGeometry(.34,16,10,0,Math.PI*2,0,Math.PI*.3),new THREE.MeshStandardMaterial({color:'#e23b4c'}));c.head.add(sc);sc.position.set(0,.2,0);sc.scale.set(1.05,1,1.05);
@@ -967,11 +972,12 @@ window.WAITERS=[];
  const pan=new THREE.Group();pan.add(new THREE.Mesh(new THREE.CylinderGeometry(.22,.14,.08,16),new THREE.MeshStandardMaterial({color:'#333',metalness:.8,roughness:.3})));
  const fd=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.03,12),new THREE.MeshStandardMaterial({color:'#b8321c'}));fd.position.y=.03;pan.add(fd);
  const hdl=new THREE.Mesh(new THREE.BoxGeometry(.04,.03,.3),pan.children[0].material);hdl.position.set(0,0,-.3);pan.add(hdl);
- const SC=document.querySelector('a-scene');const pw=new THREE.Group();pw.position.set(C.x+.4,1.0,C.z-.3);pw.add(pan);SC.object3D.add(pw);
+ const SC=document.querySelector('a-scene');const pw=new THREE.Group();pw.position.set(C.x+.4,1.0,C.z-.3);pw.add(pan);(parent||SC).object3D.add(pw);
  E('a-entity',{position:'0 1.75 0',billboard:'',ktext:`value:포차 이모;color:#fff;glow:#ff7a30;size:36;width:1`},holder);
  h.play('Idle_Loop');h.after=(t,c)=>{const f=(t%2.4)/2.4;c.arms.forEach((a,i)=>{a.rotation.x=-1.1+(i?Math.sin(t*6)*.25:0);a.rotation.z=i?.25:-.25;});
   const flip=f>.8?Math.sin((f-.8)/.2*Math.PI):0;pan.position.y=flip*.06;pan.rotation.x=Math.sin(t*6)*.08;fd.position.y=.03+flip*.25;fd.rotation.x=flip*Math.PI;c.head.rotation.x=.25;};
- OBSTACLES.push({x:C.x+.4,z:C.z-1.05,r:.35});})();
+ OBSTACLES.push({x:C.x+.4,z:C.z-1.05,r:.35});};
+createCook(window.COOK);
 
 // ---------- 통닭 아저씨 / 횟집 아저씨 ----------
 async function shopGuy(z,name,outfit,apron,band,kind){const holder=E('a-entity',{position:`-13.35 0 ${z}`,rotation:'0 90 0'});
@@ -1061,11 +1067,11 @@ shopGuy(20.5,'통닭 아저씨','#ececec','#f2f2ea','#ffffff','chicken');shopGuy
  E('a-entity',{position:`${D.x} ${D.h+.5} 11.9`,rotation:'0 180 0',ktext:'value:EXIT · 🎬 극장 →;color:#d6ffe0;glow:#00ff66;size:70;width:1.9'});})();
 // ---------- 야장 알바: 주문 들어오면 냉장고/주방에서 집어 테이블로 ----------
 window.ALBA_LOOK={...LOOKS.resolve({gender:'f',style:'basic',top:'#f5f5f5',bottom:'#2f7bff',hair:'f2'}),gender:'f',style:'basic',skin:'#f6d2b0'};
-window.createAlba=async function({home,roller=false}){
- const holder=E('a-entity',{position:`${home[0]} 0 ${home[1]}`});
+window.createAlba=async function({home,roller=false,beach=false,parent}){
+ const holder=E('a-entity',{position:`${home[0]} 0 ${home[1]}`},parent);
  const h=await makeHuman(holder,{...window.ALBA_LOOK,rollerSkates:roller,...ROLLER.colours({})});HUMANS.add(h);
  E('a-entity',{position:'0 1.85 0',billboard:'',ktext:'value:알바;color:#fff;glow:#ff8a00;size:30;width:.5'},holder);
- const A={x:home[0],z:home[1],job:null,holder,h};if(roller)window.ROLLER_ALBA=A;else window.ALBA=A;holder.object3D.rotation.y=-Math.PI/2;
+ const A={x:home[0],z:home[1],job:null,holder,h};if(beach)window.BEACH_ALBA=A;else if(roller)window.ROLLER_ALBA=A;else window.ALBA=A;holder.object3D.rotation.y=-Math.PI/2;
  const lerp=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
  const routePoint=(path,k)=>{
   const lengths=path.slice(1).map((p,i)=>Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
@@ -1073,8 +1079,8 @@ window.createAlba=async function({home,roller=false}){
   for(let i=0;i<lengths.length;i++){if(distance<=lengths[i])return lerp(path[i],path[i+1],lengths[i]?distance/lengths[i]:0);distance-=lengths[i];}
   return path[path.length-1];
  };
- const component=roller?'roller-alba-walk':'alba-walk';
- AFRAME.registerComponent(component,{tick(t,dt){dt=Math.min(dt||16,50)/1000;const J=roller?window.ROLLER_ALBA_JOB:window.ALBA_JOB,o=holder.object3D;let p=[A.x,A.z],face=null,anim='Idle_Loop';
+ const component=beach?'beach-alba-walk':roller?'roller-alba-walk':'alba-walk';
+ AFRAME.registerComponent(component,{tick(t,dt){dt=Math.min(dt||16,50)/1000;const J=beach?window.BEACH_ALBA_JOB:roller?window.ROLLER_ALBA_JOB:window.ALBA_JOB,o=holder.object3D;let p=[A.x,A.z],face=null,anim='Idle_Loop';
   if(J){const e=Date.now()+(window.SERVER_OFFSET||0)-J.t0,t1=J.leg1,t2=t1+J.pick,t3=t2+J.leg2,t4=t3+J.place,t5=t4+J.leg3;
    if(e<t1){p=lerp(J.home,J.src,Math.max(0,e/t1));face=[J.src,J.home];anim='Walk_Loop';if(A.carry){A.carry=null;h.carry&&h.carry(null);}}
    else if(e<t2){p=J.src;anim='Idle_Loop';if(A.carry!==J.kind&&e>t1+J.pick/2){A.carry=J.kind;h.carry&&h.carry(J.kind);}}
