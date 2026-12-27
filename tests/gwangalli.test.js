@@ -1,0 +1,29 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const Coast=require('../public/coast'),ARCADE=require('../public/arcade');
+const read=f=>fs.readFileSync(require.resolve('../'+f),'utf8');
+const server=read('server.js'),client=read('public/app.js');
+const players={u:{pos:[200,0,27]}},handlers={};
+vm.runInNewContext(server.slice(server.indexOf("s.on('arcadeTravel'"),server.indexOf("s.on('rollerEquip'")),{
+ s:{id:'u',on:(n,f)=>handlers[n]=f},players,Coast,ARCADE,io:{emit(){}},pub:()=>players,dirty:new Set()
+});
+function travel(direction){let answer;handlers.arcadeTravel(direction,r=>answer=r);return answer.ok;}
+assert(!travel('beachExit'));assert(travel('beachEnter'));
+assert(ARCADE.inside(players.u.pos[0],players.u.pos[2]));
+assert(!travel('beachEnter'));assert(travel('beachExit'));assert.equal(players.u.pos[0],200);
+assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
+for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);
+assert.equal(new Set(Coast.seats.map(s=>s.id)).size,Coast.seats.length);
+const noop=()=>{},pos={x:6.6,z:24.1,set(x,y,z){Object.assign(this,{x,y,z})}};
+const env={rig:{object3D:{position:pos}},mySeat:'TAXI-2',Coast,ARCADE,Gwangalli:{unlock:noop},window:{},myYaw:0,camYaw:0,camPitch:0,stand(){env.mySeat=null},resetRollerMovement:noop,saveState:noop,refreshAct:noop,updateWhere:noop,socket:{emit:noop},goHome:noop,near:(a,r)=>Math.hypot(a.x-pos.x,a.z-pos.z)<r,nearestSeat:()=>null};
+vm.runInNewContext(client.slice(client.indexOf('function taxiTrip'),client.indexOf('let jumpV='))+client.slice(client.indexOf('function actions()'),client.indexOf("let actKey=")),env);
+let buttons=env.actions();assert(buttons[0][0].includes('바다로'));assert(buttons[1][0].endsWith('집으로'));buttons[0][1]();
+assert(Coast.inside(pos.x));env.mySeat='CAB-0';buttons=env.actions();assert(buttons[0][0].includes('나이트클럽으로'));buttons[0][1]();assert(!Coast.inside(pos.x));
+for(const [i,r] of Coast.rides.entries()){pos.set(r.x,0,r.gate);assert(env.actions().some(a=>a[2]==='ride'+i));}
+for(let i=0;i<1000;i++){
+ const t=1800000000+i*.05;
+ assert(Math.abs(Coast.phase(0,t).angle)<=.92);
+ assert(Coast.phase(1,t).lift>.8);
+ for(let k=0;k<3;k++){const car=Coast.car(k,t);assert(Math.abs(car.x)<4&&Math.abs(car.z)<2&&Number.isFinite(car.yaw));}
+}
+console.log('PASS round-trip taxis, shared arcade, ride gates, safe exits, animated rides');

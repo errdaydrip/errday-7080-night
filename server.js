@@ -3,6 +3,7 @@ const {Server}=require('socket.io');
 const {parsePlaylistHtml}=require('./yt-playlist');
 const links=require('./links');
 const ytFail=require('./yt-fail');
+const Coast=require('./public/coast.js');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
 const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
@@ -128,7 +129,17 @@ const chatHist=[];const GRACE_MS=+process.env.GRACE_MS||30000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
 const glasses={};const glassPub=()=>{const o={};for(const k in glasses)o[k]=glasses[k].type||'whiskey';return o;};
 const DRINKS=['soju','beer','whiskey','cocktail','cola','cider'];
-const TABLES={Y1:[-7.6,16.4],Y2:[-3,16.4],Y3:[-7.6,20.2],Y4:[-3,20.2],Y5:[2.2,19.6],T1:[-7,-4,2.4],T2:[-7,2,2.4],T3:[-7,7.5,2.4],T4:[4.5,6,2.4],T5:[0,8.5,2.4],T6:[-2.5,3.5,2.4]};for(const t of ROLLER.tables)TABLES[t.id]=[t.x,t.z,1.8];const tables={};for(const k in TABLES)tables[k]={items:[null,null,null,null],t:0};
+const TABLES={Y1:[-7.6,16.4],Y2:[-3,16.4],Y3:[-7.6,20.2],Y4:[-3,20.2],Y5:[2.2,19.6],T1:[-7,-4,2.4],T2:[-7,2,2.4],T3:[-7,7.5,2.4],T4:[4.5,6,2.4],T5:[0,8.5,2.4],T6:[-2.5,3.5,2.4]};for(const t of ROLLER.tables)TABLES[t.id]=[t.x,t.z,1.8];Coast.tables.forEach((x,i)=>TABLES['B'+(i+1)]=[x,36,2]);const tables={};for(const k in TABLES)tables[k]={items:[null,null,null,null],t:0};
+function refillBeach(){
+ let changed=false;
+ Coast.tables.forEach((x,i)=>{
+  const table=tables['B'+(i+1)];
+  ['hoe','squid','beer','cider'].forEach((k,j)=>{if(!table.items[j]){table.items[j]={k,u:6};changed=true;}});
+ });
+ return changed;
+}
+refillBeach();
+setInterval(()=>{if(refillBeach()){io.emit('table',tablePub());io.emit('tableUses',usesPub());}},30000).unref();
 const PICK={soju:{x:-0.7,z:21.5,r:1.8},beer:{x:-0.7,z:21.5,r:1.8}};for(const f of ['dakbal','kkom','fish','squid'])PICK[f]={x:0.8,z:16.0,r:2.4};PICK.chicken={x:-11.6,z:20.5,r:2.4};PICK.hoe={x:-11.6,z:15,r:2.4};
 const usesPub=()=>{const o={};for(const k in tables)o[k]=tables[k].items.map(i=>i?i.u:0);return o;};const tablePub=()=>{const o={};for(const k in tables)o[k]=tables[k].items.map(i=>i?i.k:null);return o;};
 const FOODS=['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'],MAX_ITEMS=4,USES=6; /* 음식·술 한 개당 6번 */
@@ -170,7 +181,7 @@ function albaNext(venue='pocha'){
  setTimeout(()=>{worker.job=null;albaNext(venue);},j.leg1+j.pick+j.leg2+j.place+(roller?j.leg3:0)).unref();
 }
 if(!process.env.WAITER_OFF)setInterval(waiterTick,+process.env.WAITER_TICK_MS||4000).unref();
-const pochaTable=seat=>{const m=/^([YTR]\d)-/.exec(seat||'');return m&&tables[m[1]]?m[1]:null;};
+const pochaTable=seat=>{const m=/^([YTRB]\d)-/.exec(seat||'');return m&&tables[m[1]]?m[1]:null;};
 function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&(glasses[seat].type||'whiskey')===type;if(type==='whiskey'||type==='cocktail')return false;const tb=pochaTable(seat);if(tb)return tables[tb].items.some(i=>i&&i.k===type);return false;}
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
@@ -401,6 +412,13 @@ io.on('connection',s=>{
  });
  s.on('seat',seat=>{
   const pl=players[s.id];if(!pl)return;
+  if(typeof seat==='string'&&/^(CAB-|FUN|B[0-9])/.test(seat)){
+   const spot=Coast.seats.find(q=>q.id===seat);
+   if(!spot||!Coast.inside(pl.pos[0])||Math.hypot(spot.x-pl.pos[0],spot.z-pl.pos[2])>8||
+    Object.entries(players).some(([id,o])=>id!==s.id&&!o.gone&&o.seat===seat)){
+    s.emit('seatRejected',{seat,error:'빈 자리 가까이에서 다시 시도해 주세요'});return;
+   }
+  }
   if(typeof seat==='string'&&/^R/.test(seat)){
    const target=ROLLER.seats.find(s=>s.id===seat);
    if(!target||!ROLLER.near(pl.pos,target,1.9)||Object.entries(players).some(([id,p])=>id!==s.id&&!p.gone&&p.seat===seat)){
@@ -503,7 +521,11 @@ io.on('connection',s=>{
  // 관리자: 게임기 앞 리셋 버튼 — 그 게임의 스코어보드 기록만 지우고 모두에게 반영
  s.on('arcadeResetScores',(d,ack)=>{ack=typeof ack==='function'?ack:()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,error:'관리자만 가능'});const game=String(d.game||'');if(!arcadeScores.reset(game))return ack({ok:false,error:'없는 게임이에요'});save();io.emit('arcadeRankings',arcadeScores.publicScores());ack({ok:true});});
  s.on('arcadeTravel',(direction,ack)=>{ack=typeof ack==='function'?ack:()=>{};const pl=players[s.id];if(!pl||pl.seat)return ack({ok:false,err:'자리에서 일어나 주세요'});const near=(q,r)=>Math.hypot(pl.pos[0]-q.x,pl.pos[2]-q.z)<r;
-  if(direction==='enter'){if(!near(ARCADE.ENTRY,2.5))return ack({ok:false,err:'빨간 자동차 앞 오락실 입구로 와 주세요'});pl.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];}
+  if(direction==='beachEnter'&&near(Coast.arcade,3.2)){
+   pl.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];
+  }else if(direction==='beachExit'&&ARCADE.inside(pl.pos[0],pl.pos[2])&&near(ARCADE.ARRIVE,3)){
+   pl.pos=[Coast.arcade.x,0,Coast.arcade.z+1];
+  }else if(direction==='enter'){if(!near(ARCADE.ENTRY,2.5))return ack({ok:false,err:'빨간 자동차 앞 오락실 입구로 와 주세요'});pl.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];}
   else if(direction==='exit'){if(!ARCADE.inside(pl.pos[0],pl.pos[2])||!near(ARCADE.ARRIVE,3))return ack({ok:false,err:'출입문으로 와 주세요'});pl.pos=[ARCADE.ENTRY.x,0,ARCADE.ENTRY.z];}else return ack({ok:false});
   pl.rollerSkates=false;pl.dance=0;io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);ack({ok:true,pos:pl.pos,rollerSkates:false});});
  s.on('rollerEquip',(d,ack)=>{
