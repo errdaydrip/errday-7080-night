@@ -40,7 +40,7 @@ window.Gwangalli=(()=>{
   else seaAudio.el.volume=v;
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
- let lastDrive=null,tracks=[],predict=null,localInput=null;
+ let sampleAge=0,lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
  let nextHit=0,nextNearby=0;
  function impact(hits){
@@ -75,11 +75,9 @@ window.Gwangalli=(()=>{
    src.start(t);src.stop(t+duration+.01);
   }
  }
- function sync(list,hits,stamp){
+ function sync(list,hits){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
-  targets=list;lastSample=performance.now();
-  if(!ready)tracks=list.map(()=>ClubMotion.track());
-  list.forEach((q,i)=>tracks[i].push(stamp,lastSample,q.x,0,q.z,q.yaw,q.vx,q.vz));
+  targets=list;sampleAge=0;lastSample=performance.now();
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
   impact(hits);
@@ -144,11 +142,10 @@ window.Gwangalli=(()=>{
   const f=-joyY||Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown));
   const r=joyX||Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft));
   const cmd={reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r};
-  localInput=cmd;
   const changed=!lastDrive||cmd.reverse!==lastDrive.reverse||
    Math.hypot(cmd.x-lastDrive.x,cmd.z-lastDrive.z)>.12||(!f&&!r&&(lastDrive.x||lastDrive.z));
-  if(!changed&&driveTime>.0001)return;
-  driveTime=changed ? .05 : Math.max(.001,.05+driveTime);
+  if(!changed&&driveTime>0)return;
+  driveTime=.05;
   const car=targets[Number(mySeat.split('-')[1])];
   engine(f||Math.abs(r),Math.hypot(car.vx,car.vz));
   if(socket.connected){
@@ -161,7 +158,7 @@ window.Gwangalli=(()=>{
  function leave(id){
   if(id.startsWith('CAB-'))cabLock=true;
   if(id.startsWith('FUN1-')){delay=performance.now()+950;return;}
-  if(id.startsWith('FUN2-')){engine(0,0);lastDrive=null;predict=null;localInput=null;}
+  if(id.startsWith('FUN2-')){engine(0,0);lastDrive=null;}
   if(!id.startsWith('BED-')&&!id.startsWith('FUN2-'))return;
   delay=performance.now()+1300;lastExit=id;
   if(id.startsWith('FUN2-')){
@@ -677,7 +674,7 @@ window.Gwangalli=(()=>{
    if(here&&!root)build();
    active=here;root.visible=here;extras.object3D.visible=here;
    document.body.classList.toggle('coastView',here);
-   if(here){predict=null;ready=false;socket.emit('beachSync');}
+   if(here){ready=false;socket.emit('beachSync');}
    else{seaAudio?.el.pause();}$('world').object3D.visible=!here;
    if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x081329,66,149);unlock();}
    else{scene.object3D.fog=previousFog;volume(0);}
@@ -692,24 +689,11 @@ window.Gwangalli=(()=>{
   if(motors.get(-1)?.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   mixCars(p);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
-  const now=performance.now();
-  if(mySeat?.startsWith('FUN2-'))drive(dt);
-  else predict=null;
-  cars.forEach((g,i)=>{
-   const mine=mySeat==='FUN2-'+i;
-   if(mine&&ready){
-    predict??=ClubMotion.driver(C.step);
-    const v=predict(targets[i],localInput,dt,now-lastSample);
-    g.position.set(v.x,0,v.z);g.rotation.y=v.yaw;
-    return;
-   }
-   const q=ready&&tracks[i].sample(now,125,165);
-   if(!q)return;
-   const k=ClubMotion.blend(dt*1000,31);
-   g.position.x+=(C.clamp(q.x,126,150)-g.position.x)*k;
-   g.position.z+=(C.clamp(q.z,15,31)-g.position.z)*k;
-   g.rotation.y+=ClubMotion.turn(q.yaw-g.rotation.y)*k;
-  });
+  sampleAge=Math.min(.085,sampleAge+dt);
+  cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*32);
+   g.position.x+=(C.clamp(q.x+q.vx*sampleAge,126,150)-g.position.x)*k;
+   g.position.z+=(C.clamp(q.z+q.vz*sampleAge,15,31)-g.position.z)*k;
+   const a=q.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;});
   for(const {a,seat} of mounts.values()){
    a.getWorldPosition(vec);a.getWorldDirection(facing);
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);

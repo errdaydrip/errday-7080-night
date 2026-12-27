@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
-const {assets,motionFeed}=require('../delivery');
+const {assets}=require('../delivery');
 function get(cache,url,zip=false,method='GET'){
  const headers={};let data,passed=false;
  cache.serve({url,method,acceptsEncodings:()=>zip?'gzip':'identity'},
@@ -40,18 +40,6 @@ for(const [,url] of get(cache,'/').data.toString().matchAll(/(?:src|href)="(\/[^
 }
 assert(n>=15&&zipped<raw);
 console.log({n,raw,zipped});
-const p={a:{pos:[0,0,0],rot:0},b:{pos:[180,0,0],rot:0},c:{pos:[3,0,0],rot:0}};
-const out={a:[],b:[],c:[]};
-const sockets=new Map(Object.keys(out).map(id=>{const emit=(ev,data)=>out[id].push(data);return [id,{data:{},emit,volatile:{emit}}]}));
-const flush=motionFeed(),tick=(time,...ids)=>flush(p,new Set(ids),sockets,q=>q.pos[0]>100?'sea':'night',time);
-tick(0,'a','b','c');for(const v of Object.values(out))v.length=0;
-p.c.pos[0]=4;tick(100,'c');assert.equal(out.b.length,0);assert.equal(out.a.length,1);
-tick(200,'c');assert.equal(out.a.length,1);tick(400);assert.equal(out.a.length,1);
-tick(500,'c');assert.equal(out.a.length,1);
-p.c.pos[0]=174;tick(600,'c');assert(out.c.at(-1).includes('b'));assert(out.b.at(-1).includes('c'));assert.equal(out.a.at(-1)[1],174);
-p.c.pos[0]=175;tick(700,'c');assert.equal(out.a.length,2);
-p.c.pos[0]=1;tick(800,'c');assert(out.c.at(-1).includes('a'));assert.equal(out.b.at(-1)[1],1);
-
 async function updateTest(){
  const src=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
  let init,apply,reloads=0,saves=0,time=500000;

@@ -10,7 +10,7 @@ fs.mkdirSync(UP,{recursive:true});
 const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
 const tokens=new Set();const isAdmin=t=>!!t&&tokens.has(t);
 const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:1e6,transports:['websocket','polling']});
-const {assets,motionFeed}=require('./delivery');
+const {assets}=require('./delivery');
 const publicRoot=path.join(__dirname,'public'),delivery=assets(publicRoot);
 app.use((req,res,next)=>{
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
@@ -233,21 +233,13 @@ function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
 // 위치는 이동마다 바로 보내지 않고 0.1초마다 바뀐 사람만 묶어서 한 번에 방송 (N² 메시지 → 틱당 1개)
-// Stamp movement when it happens, before batching can quantize dance steps.
-class MovementSet extends Set {
- at=new Map();
- add(id){this.at.set(id,Date.now());return super.add(id);}
- delete(id){this.at.delete(id);return super.delete(id);}
-}
-const dirty=new MovementSet();const flushMotion=motionFeed();
+const dirty=new Set();const r2=v=>Math.round(v*100)/100;
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-setInterval(()=>{
- if(dirty.size)flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now());
-},50).unref();
+setInterval(()=>{if(!dirty.size)return;const a=[];for(const id of dirty){const p=players[id];if(p&&!p.gone)a.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);}dirty.clear();if(a.length)io.volatile.emit('m',a);},100).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 const connectDarts=require('./dartgame').attach(io,players,dartRecs,save,isAdmin);
@@ -696,13 +688,13 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   if(hits.length)client.emit('beachCars',bumperCars,hits,now);
-   else (car?client:client.volatile).emit('beachCars',bumperCars,null,now);
+   if(hits.length)client.emit('beachCars',bumperCars,hits);
+   else (car?client:client.volatile).emit('beachCars',bumperCars);
   }
  }
 },50).unref();
 io.on('connection',s=>{
- s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
+ s.on('beachSync',()=>s.emit('beachCars',bumperCars));
  function notifySmoke(event){
   for(const [id,client] of io.sockets.sockets){
    const pos=players[id]?.pos;
@@ -834,9 +826,6 @@ io.on('connection',s=>{
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
   endSmokeIfMoved(m.pos);
-  // Keep source time attached only to this coordinate, never to a subsequent train move.
-  if(willRoller&&pl.rollerSkates&&Number.isSafeInteger(m.skateAt)&&m.skateAt>=0&&m.skateAt<1e11)
-   Object.defineProperty(m.pos,'skateAt',{value:m.skateAt});
   pl.pos=m.pos;if(switching)bcOnline(false);pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('boatAction',kind=>{

@@ -56,38 +56,4 @@ function assets(root){
  return {version,serve};
 }
 
-// A single reliable batch per venue. Never follow an emit with a volatile
-// update on the same socket: a busy transport could discard that entire tick.
-function motionFeed(){
- const previous=new WeakMap();
- const row=(id,p)=>[id,...p.pos.map(n=>Math.round(n*100)/100),Math.round(p.rot*100)/100,p.dance|0];
- return function flush(players,dirty,sockets,section,now){
-  const batches={sea:[],night:[]},snapshots={},times={sea:Object.create(null),night:Object.create(null)};
-  for(const id of dirty){
-   const p=players[id];if(!p||p.gone)continue;
-   const sec=section(p),old=previous.get(p),values=row(id,p);
-   if(old&&old.id===id&&old.sec===sec&&values.every((v,i)=>v===old.values[i])&&p.pos.skateAt==null)continue;
-   const stamp=p.pos.skateAt??dirty.at?.get(id)??now;
-   previous.set(p,{sec,id,values});
-   batches[sec].push(...values);times[sec][id]=stamp;
-   if(!old||old.sec!==sec||old.id!==id){
-    const other=sec==='night'?'sea':'night';
-    batches[other].push(...values);
-   }
-  }
-  dirty.clear();dirty.at?.clear();
-  for(const [id,sock] of sockets){
-   const p=players[id];if(!p||p.gone)continue;
-   const sec=section(p);
-   if(sock.data.motionZone!==sec){
-    sock.data.motionZone=sec;
-    if(!snapshots[sec]){
-     snapshots[sec]=[];
-     for(const [key,other] of Object.entries(players))if(!other.gone&&section(other)===sec)snapshots[sec].push(...row(key,other));
-    }
-    sock.emit('m',snapshots[sec],now,times[sec]);
-   }else if(batches[sec].length)sock.emit('m',batches[sec],now,times[sec]);
-  }
- };
-}
-module.exports={assets,motionFeed};
+module.exports={assets};
