@@ -10,12 +10,14 @@ fs.mkdirSync(UP,{recursive:true});
 const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
 const tokens=new Set();const isAdmin=t=>!!t&&tokens.has(t);
 const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:1e6,transports:['websocket','polling']});
-app.use((req,res,next)=>{res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  if(req.path==='/'||/\.(html|js|css|webmanifest)$/.test(req.path)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}
-  next();});
-app.use(express.static(path.join(__dirname,'public'),{setHeaders:(res,fp)=>{if(/\.(html|js|css|webmanifest)$/.test(fp)){res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');res.setHeader('Pragma','no-cache');res.setHeader('Expires','0');}}}));
+const {assets,motionFeed}=require('./delivery');
+const publicRoot=path.join(__dirname,'public'),delivery=assets(publicRoot);
+app.use((req,res,next)=>{
+ res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+ delivery.serve(req,res,next);
+});
+app.use(express.static(publicRoot));
 app.use(express.json());
-app.get(['/sea','/sea/','/beach','/beach/'],(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
 app.get('/health',(req,res)=>res.json({ok:true,remote:REMOTE.status(),uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
 app.post('/admin/login',(req,res)=>{if(ADMIN_PW&&req.body&&req.body.password===ADMIN_PW){const t=require('crypto').randomBytes(16).toString('hex');tokens.add(t);return res.json({token:t});}res.status(401).json({error:'비밀번호가 틀렸어요'});});
 app.use('/uploads',express.static(UP));
@@ -231,13 +233,13 @@ function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
 // 위치는 이동마다 바로 보내지 않고 0.1초마다 바뀐 사람만 묶어서 한 번에 방송 (N² 메시지 → 틱당 1개)
-const dirty=new Set();const r2=v=>Math.round(v*100)/100;
+const dirty=new Set();const flushMotion=motionFeed();
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-setInterval(()=>{if(!dirty.size)return;const a=[];for(const id of dirty){const p=players[id];if(p&&!p.gone)a.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);}dirty.clear();if(a.length)io.volatile.emit('m',a);},100).unref();
+setInterval(()=>flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now()),100).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 const connectDarts=require('./dartgame').attach(io,players,dartRecs,save,isAdmin);
@@ -632,7 +634,7 @@ function coastRideTick(g,p){
 const bumperCars=Coast.cars.map(q=>({...q}));
 const driverInput=new Map();
 const bumperContacts=new Set();
-let lastCarTick=Date.now();
+let lastCarTick=Date.now(),carFrame=0,carsMoving=false;
 function npcDrive(i,now){
  const car=bumperCars[i],t=now/1000+i*3;
  const dx=138+10*Math.sin(t*.67)-car.x,dz=23+6.8*Math.sin(t*.91+1)-car.z;
@@ -641,11 +643,11 @@ function npcDrive(i,now){
 }
 const carIndex=seat=>/^FUN2-[0-7]$/.test(seat)?Number(seat.at(-1)):-1;
 setInterval(()=>{
- const controls=[],now=Date.now();let moving=false;
+ const controls=[],now=Date.now();
  const elapsed=Coast.clamp((now-lastCarTick)/1000,.005,.15);lastCarTick=now;
  for(const [id,p] of Object.entries(players)){
   const i=carIndex(p.seat);if(i<0||p.gone)continue;
-  const input=driverInput.get(id);moving=true;
+  const input=driverInput.get(id);
   if(p.isNpc)controls[i]=npcDrive(i,now);
   else if(input&&now-input.at<450)controls[i]=input;
  }
@@ -655,9 +657,16 @@ setInterval(()=>{
   if(car.motor&&!level)stopped=true;
   car.motor=cmd?.reverse?-level:level;
  });
- if(!moving&&!stopped&&!bumperCars.some(c=>Math.hypot(c.vx,c.vz)>.02))return;
+ const underway=bumperCars.some(c=>c.motor||Math.hypot(c.vx,c.vz)>.02);
+ if(!underway&&!stopped&&!carsMoving)return;
+ const settling=!underway;
+ carsMoving=underway;
  const hits=[],steps=Math.ceil(elapsed/.05);
  for(let step=0;step<steps;step++)Coast.step(bumperCars,controls,elapsed/steps,hits,bumperContacts);
+ const packet=bumperCars.map(({x,z,vx,vz,yaw,motor})=>({
+  x:+x.toFixed(3),z:+z.toFixed(3),vx:+vx.toFixed(2),vz:+vz.toFixed(2),yaw:+yaw.toFixed(3),motor:+motor.toFixed(2)
+ }));
+ const spectatorFrame=++carFrame%2===0;
  for(const [id,p] of Object.entries(players)){
   if(p.gone||!Coast.inside(p.pos[0]))continue;
   const car=bumperCars[carIndex(p.seat)];
@@ -665,8 +674,9 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   if(hits.length)client.emit('beachCars',bumperCars,hits);
-   else (car?client:client.volatile).emit('beachCars',bumperCars);
+   if(hits.length)client.emit('beachCars',packet,hits);
+   else if(car||stopped||settling)client.emit('beachCars',packet);
+   else if(spectatorFrame)client.volatile.emit('beachCars',packet);
   }
  }
 },50).unref();
@@ -719,7 +729,7 @@ io.on('connection',s=>{
   io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();ack({ok:true});});
  s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':''),npc:!!p.isNpc}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
- s.emit('init',{id:s.id,players:pub(),music:state()});s.emit('chatHistory',historyFor(chatSectionOf(players[s.id])));
+ s.emit('init',{id:s.id,build:delivery.version,players:pub(),music:state()});s.emit('chatHistory',historyFor(chatSectionOf(players[s.id])));
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
  s.on('adminCleanup',(tok,ack)=>{if(typeof ack!=='function')ack=()=>{};if(!isAdmin(tok))return ack({ok:false,error:'관리자만 가능'});
   const now=Date.now(),seenCid=new Map(),rm=[];

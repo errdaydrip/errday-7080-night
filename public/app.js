@@ -1,6 +1,49 @@
 const CID=localStorage.getItem('cid')||(()=>{const v=(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).toString();localStorage.setItem('cid',v);return v;})();
 // ===== ERRDAY 나이트클럽: 아바타 · 이동 · 채팅 · 음악 =====
 const socket=io({transports:['websocket','polling']});const $=id=>document.getElementById(id);
+// A deployment reconnects Socket.IO. Apply a new client only after play/input stops.
+const pageBuild=document.querySelector('meta[name="game-build"]')?.content;
+let quietResume=false;
+try{
+ const saved=sessionStorage.getItem('quietBuild');
+ sessionStorage.removeItem('quietBuild');
+ quietResume=!!pageBuild&&saved===pageBuild;
+}catch{}
+function watchBuild(){
+ if(!pageBuild)return;
+ let pending='',timer=0,lastInput=Date.now(),busy=false;
+ const touch=()=>{lastInput=Date.now();};
+ for(const event of ['keydown','input','pointerdown','pointermove','wheel'])
+  addEventListener(event,touch,{passive:true});
+ const safe=()=>joined&&socket.connected&&!window.BYE&&!kickedOut&&!mySeat&&!moving&&!goal&&jumpV===null&&!boatAction&&
+  !window.ARCADE_PLAYING&&!rollerSelectOpen&&!window.IN_THEATER&&!window.rollerSocial?.isFollowing()&&
+  !document.querySelector('#edarts,#poolUI,#motionRec[aria-pressed=true],dialog[open],input:focus,textarea:focus,[contenteditable=true]:focus')&&
+  $('entry').classList.contains('hidden')&&!$('chatIn')?.value&&!myAv._h?.smoking&&
+  Date.now()-lastInput>=(document.hidden?10000:45000);
+ async function apply(){
+  if(!pending||busy||!safe())return;
+  busy=true;
+  try{
+   // Avoid an old/new instance reload loop during a rolling deploy.
+   const result=await fetch('/game-build',{cache:'no-store'});
+   if(!result.ok||(await result.text())!==pending||!pending||!safe())return;
+   const now=Date.now();
+   if(now-Number(sessionStorage.getItem('quietAt')||0)<120000)return;
+   saveState(true);
+   sessionStorage.setItem('quietBuild',pending);
+   sessionStorage.setItem('quietAt',String(now));
+   localStorage.setItem('joinedAt',String(now));
+   clearInterval(timer);
+   location.reload();
+  }catch{}finally{busy=false;}
+ }
+ socket.on('init',({build})=>{
+  pending=build&&build!==pageBuild?build:'';
+  if(timer)clearInterval(timer);
+  if(pending)timer=setInterval(apply,10000);
+ });
+}
+watchBuild();
 const COLORS=['#2b3352','#9a9cc0','#2a3f9e','#2fb8b0','#2f8f45','#e2525c','#c8102e','#ffd400','#ff69b4','#7b2cbf','#ff8c00','#f5f5f5','#ff2fa6','#9cf03a','#4fc3ff','#b04cff'];
 const JOINT={basic:'#2f7bff',suit:'#1a1a1a',disco:'#ffd700',hanbok:'#ffffff',aerobic:'#ff2fa6'};
 let me={nick:'',gender:'m',style:'suit',outfit:'#2b3352',skin:'#f2c29a'},myId=null,joined=false,mySeat=null,adminToken=sessionStorage.getItem('adminToken');
@@ -76,7 +119,7 @@ addEventListener('popstate',event=>{
 });
 $('enter').onclick=()=>{markNight();if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=$('nick').value.trim()||('손님'+Math.floor(Math.random()*1000));$('nick').value=me.nick;localStorage.setItem('profile',JSON.stringify(me));
  $('entry').classList.add('hidden');$('hud').classList.remove('hidden');chatBottom();
- const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);if(SEA_ENTRY)setTimeout(enterSeaDirect,r&&r.resume?90:20);});};
+ const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);if(SEA_ENTRY&&!(quietResume&&r?.resume))setTimeout(enterSeaDirect,r&&r.resume?90:20);});};
 // 앱(설치 모드)이 백그라운드에서 종료됐다 다시 열려도 이어서: 위치·자리·들고있는 것까지 localStorage 에 (6시간)
 const RESUME_MS=6*3600*1000;
 function lastState(){try{const v=JSON.parse(localStorage.getItem('lastState')||sessionStorage.getItem('lastState')||'null');return v&&Date.now()-v.t<RESUME_MS?v:null;}catch(e){return null;}}
@@ -103,7 +146,7 @@ function resumeState(r){me.rollerSkates=!!r.rollerSkates;const m=$('myAvatar');i
 function nickErr(why){if(why==='kicked')return;$('entry').classList.remove('hidden');$('hud').classList.add('hidden');alert(why==='bad'?'사용할 수 없는 닉네임이에요':'이미 사용 중인 닉네임이에요. 다른 닉네임을 입력해 주세요.');$('nick').focus();}
 function enterOk(){
  buildAvatar($('myAvatar'),{...me,id:myId},true);orderEntryButton(false);$('enter').textContent='입장하기 (소리 켜짐)';userGesture=true;applyMusic(true);
- if(window.AUTO_JOIN){window.AUTO_JOIN=false;sys('🔄 이어서 입장했어요');}}
+ if(window.AUTO_JOIN){window.AUTO_JOIN=false;if(!quietResume)sys('🔄 이어서 입장했어요');}}
 $('setBtn').onclick=()=>{orderEntryButton(true);$('enter').textContent='저장';$('entry').classList.remove('hidden');};
 // 모바일: 채팅/음악 패널은 같은 자리라 하나만 열림 (음악 패널이 채팅을 가리던 문제 수정)
 $('chatToggle').onclick=()=>{const h=$('hud');h.classList.toggle('showChat');if(h.classList.contains('showChat')){h.classList.remove('showMusic');clearTimeout(chatHoldT);chatHold=0;chatBottom(true);}};
