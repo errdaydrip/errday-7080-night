@@ -41,11 +41,45 @@ window.Gwangalli=(()=>{
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
  let sampleAge=0,lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
- function sync(list){
+ let nextHit=0,nextNearby=0;
+ function impact(hits){
+  if(document.hidden||!active||!hits?.length)return;
+  const now=performance.now(),p=rig.object3D.position;
+  let own=0,near=0;
+  for(const [i,j,x,z,speed] of hits){
+   const strength=C.clamp(speed/13,0,1);
+   if(mySeat==='FUN2-'+i||mySeat==='FUN2-'+j)own=Math.max(own,strength);
+   else near=Math.max(near,(.32+.68*strength)*C.audibility(Math.hypot(x-p.x,z-p.z),19));
+  }
+  if(own){
+   if(now<nextHit)return;
+   nextHit=now+175;nextNearby=now+140;
+   if(IS_MOBILE)try{navigator.vibrate?.(Math.round(24+56*own));}catch{}
+  }else{
+   if(!near||now<nextNearby)return;
+   nextNearby=now+120;
+  }
+  const ctx=seaAudio?.ctx||engine.ctx;
+  if(muted||!ctx||ctx.state!=='running')return;
+  const t=ctx.currentTime,level=own ? .32+.68*own : .27*near;
+  // Low rubber thud plus a short higher knock for phone speakers.
+  for(const [type,start,end,amp,duration] of [['sine',177,56,.48,.23],['triangle',465,148,.23,.095]]){
+   const src=ctx.createOscillator(),gain=ctx.createGain();
+   src.type=type;src.frequency.setValueAtTime(start,t);
+   src.frequency.exponentialRampToValueAtTime(end,t+duration*.58);
+   gain.gain.setValueAtTime(0,t);
+   gain.gain.linearRampToValueAtTime(amp*level,t+.005);
+   gain.gain.exponentialRampToValueAtTime(.00001,t+duration);
+   src.connect(gain);gain.connect(ctx.destination);
+   src.start(t);src.stop(t+duration+.01);
+  }
+ }
+ function sync(list,hits){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
   targets=list;sampleAge=0;lastSample=performance.now();
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
+  impact(hits);
  }
  let deck,deltaAngle=0,hands=0,lastSample=0,nextMix=0;
  const motors=new Map();

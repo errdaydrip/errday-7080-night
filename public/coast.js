@@ -56,7 +56,7 @@
  const cars=Array.from({length:8},(_,i)=>({x:129+i%4*6,z:i<4?18:28,yaw:i<4?0:Math.PI,vx:0,vz:0}));
  cars.forEach(({x,z,yaw},i)=>seat('FUN2-'+i,x,z,.34,yaw,[153,23],2));
  const audibility=(d,range)=>Math.max(0,1-d/range)**1.5;
- function step(list,controls,dt){
+ function step(list,controls,dt,hits,contacts){
   list.forEach((q,i)=>{
    const cmd=controls[i],power=cmd?Math.hypot(cmd.x,cmd.z):0;
    q.recoil=Math.max(0,(q.recoil||0)-dt);
@@ -76,14 +76,24 @@
   });
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
    const a=list[i],b=list[j],dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
-   if(d>=1.9)continue;
+   const pair=i*list.length+j;
+   if(d>=1.9){
+    if(d>2.05)contacts?.delete(pair);
+    continue;
+   }
    const x=d?dx/d:1,z=d?dz/d:0,p=(1.9-d)/2;
    a.x-=p*x;a.z-=p*z;b.x+=p*x;b.z+=p*z;
    const closing=Math.max(0,(a.vx-b.vx)*x+(a.vz-b.vz)*z);
    // A spring bumper kicks both cars apart. Ignore resting contact and repeated wall pinches.
    const hit=closing>1.45&&!a.recoil&&!b.recoil;
    const impulse=hit?closing+Math.min(2.8,.45*closing):.91*closing;
-   if(hit)a.recoil=b.recoil=.18;
+   if(hit){
+    a.recoil=b.recoil=.18;
+    if(hits&&!contacts.has(pair)){
+     contacts.add(pair);
+     hits.push([i,j,(a.x+b.x)/2,(a.z+b.z)/2,closing]);
+    }
+   }
    a.vx-=x*impulse;a.vz-=z*impulse;b.vx+=x*impulse;b.vz+=z*impulse;
   }
   for(const q of list)for(const [k,min,max] of [['x',126,150],['z',15,31]]){

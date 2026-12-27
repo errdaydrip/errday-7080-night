@@ -506,7 +506,52 @@ function coastLeaveRide(g,p){
  if(spot){p.pos=[spot.leave[0],0,spot.leave[1]];}
  g.ride=null;g.route=null;g.wait=10;dirty.add(g.id);
 }
+const lastBeachCall=new WeakMap();
+function coastRideCommand(pl,text){
+ if(!pl||pl.isNpc||!Coast.inside(pl.pos[0])||ARCADE.beach.inside(pl.pos[0],pl.pos[2]))return false;
+ const msg=text.normalize('NFC').replace(/[\s!?~.,ㅋㅎ。！?？]/gu,'');
+ if(/안타|말자|말고|말아|마세요|타지마|모이지마|오지마|싫어/.test(msg))return false;
+ const name=msg.match(/바이킹|디스코팡팡|디스코팡|디팡|범퍼카|범버카/)?.[0];
+ const verb=msg.match(/(?:타자고?|타봐요?|타세요|타라|타줘요?|타실래요?|탈래요?|탈까요?|타볼까요?|탑시다|타요?|타보자|타러가자|탑승(?:해|하자|하세요)?|가자|모여(?:라|요|봐요?|주세요|줘요?|보세요)?|모이(?:자|세요|자고)|집합(?:해|하자|하세요|해라)?|와(?:라|봐요?|줘요?|요|주세요|보세요)?|오세요|오자)$/)?.[0];
+ if(!verb)return false;
+ const rest=msg.slice(0,-verb.length).replace(name||'','').replace(/얘들아|애들아|친구들|여러분|다같이|다들|모두|우리|전부|같이|이제|빨리|얼른|여기|이쪽|좀|가서|앞에서|앞으로|앞에|앞|쪽으로|쪽에|으로|에서|에|로|를|한번|타러|타고|함께|비치랜드|엔피씨|npc|들|한판|모여서|모여|집합해서|다시|하러|다|자/gi,'');
+ if(rest)return false;
+ let i=name?(name.startsWith('바')?0:name.startsWith('디')?1:2):coastRideSpots.findIndex(s=>pl.seat?.startsWith(s.prefix));
+ if(i<0){
+  const [x,,z]=pl.pos;
+  if(x>=125&&x<=151&&z>=14&&z<=32)i=2;
+  else{
+   let best=4.6;
+   coastRideSpots.forEach(({at},k)=>{
+    const d=Math.hypot(x-at[0],z-at[1]);
+    if(d<best){best=d;i=k;}
+   });
+  }
+ }
+ const last=lastBeachCall.get(pl);
+ if(i<0&&last&&Date.now()-last.time<35000)i=last.i;
+ if(i<0)return false;
+ lastBeachCall.set(pl,{time:Date.now(),i});
+ const board=/^(타|탈|탑)/.test(verb)||msg.includes('타러')||msg.includes('타고');
+ const spot=coastRideSpots[i];
+ let n=0;
+ for(const g of coastGuests){
+  const p=players[g.id];if(!p||p.gone||!coastIsSeaNpc(g.id))continue;
+  if(board&&p.seat?.startsWith(spot.prefix)){g.rideLeft=400;continue;}
+  if(g.meal){g.meal.left=0;coastMealTick(g,p);}
+  if(p.seat)coastLeaveRide(g,p);
+  const lane=([0,-1,1,-2,2][n++%5])*.85;
+  const dest=i===2?[spot.at[0],spot.at[1]+lane]:[spot.at[0]+lane,spot.at[1]];
+  Object.assign(g,{rideSpot:i,ride:'going',call:board?'board':'meet',leg:null,route:[dest],wait:0,hop:0,speed:3.7,cool:0});
+  p.dance=0;
+ }
+ return true;
+}
 function coastRideTick(g,p){
+ if(g.call==='waiting'){
+  if(--g.wait>0)return true;
+  g.call=null;g.cool=120;g.wait=0;
+ }
  if(g.ride&&p.seat&&p.seat.startsWith('FUN')){
   if(--g.rideLeft>0)return true;
   coastLeaveRide(g,p);return true;
@@ -519,7 +564,14 @@ function coastRideTick(g,p){
    if(!g.route.length){
     const spot=coastRideSpots[g.rideSpot],free=Coast.seats.filter(q=>q.id.startsWith(spot.prefix)&&!coastSeatTaken(q.id));
     g.route=null;
-    if(free.length>spot.keep){const seat=free[Math.floor(Math.random()*free.length)].id;p.seat=seat;io.emit('seat',{id:g.id,seat});g.ride=seat;g.rideLeft=170+Math.floor(Math.random()*140);
+    const call=g.call;g.call=null;
+    if(call){
+     g.speed=2;
+     if(call==='meet'||free.length<=spot.keep){
+      g.ride=null;g.call='waiting';g.wait=350;p.rot=g.rideSpot===2?-Math.PI/2:Math.PI;dirty.add(g.id);return true;
+     }
+    }
+    if(free.length>spot.keep){const seat=free[Math.floor(Math.random()*free.length)].id;p.seat=seat;io.emit('seat',{id:g.id,seat});g.ride=seat;g.rideLeft=call?400:170+Math.floor(Math.random()*140);
      g.mealNext=true;g.lastRide=g.rideSpot;p.dance=0;
      const q=Coast.seats.find(s=>s.id===seat);p.pos=[q.x,q.y,q.z];dirty.add(g.id);}
     else g.ride=null;
@@ -549,6 +601,7 @@ function coastRideTick(g,p){
 }
 const bumperCars=Coast.cars.map(q=>({...q}));
 const driverInput=new Map();
+const bumperContacts=new Set();
 let lastCarTick=Date.now();
 function npcDrive(i,now){
  const car=bumperCars[i],t=now/1000+i*3;
@@ -573,15 +626,18 @@ setInterval(()=>{
   car.motor=cmd?.reverse?-level:level;
  });
  if(!moving&&!stopped&&!bumperCars.some(c=>Math.hypot(c.vx,c.vz)>.02))return;
- const steps=Math.ceil(elapsed/.05);
- for(let step=0;step<steps;step++)Coast.step(bumperCars,controls,elapsed/steps);
+ const hits=[],steps=Math.ceil(elapsed/.05);
+ for(let step=0;step<steps;step++)Coast.step(bumperCars,controls,elapsed/steps,hits,bumperContacts);
  for(const [id,p] of Object.entries(players)){
   if(p.gone||!Coast.inside(p.pos[0]))continue;
   const car=bumperCars[carIndex(p.seat)];
   if(car){p.pos=[car.x,.34,car.z];p.rot=car.yaw;}
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
-  if(client)(car?client:client.volatile).emit('beachCars',bumperCars);
+  if(client){
+   if(hits.length)client.emit('beachCars',bumperCars,hits);
+   else (car?client:client.volatile).emit('beachCars',bumperCars);
+  }
  }
 },50).unref();
 io.on('connection',s=>{
@@ -886,7 +942,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea')seaNpc.onChat(s.id,text);else npc.onChat(s.id,text);});
+  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */

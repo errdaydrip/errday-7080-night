@@ -170,3 +170,44 @@ for(let i=0;i<270&&diner.meal;i++)timers[100]();
 assert.equal(log.filter(([e])=>e==='drink').length,2);
 assert(!guests.seaNpc0.seat);
 console.log('PASS NPC walks to table, orders, waits for service, drinks and vacates seat');
+
+const impacts=[],contacts=new Set();
+function collide(speed){
+ const cars=[{x:130,z:21,vx:speed,vz:0},{x:131.89,z:21,vx:0,vz:0}];
+ Coast.step(cars,[],.01,impacts,contacts);
+ return cars;
+}
+collide(.3);assert.equal(impacts.length,0);
+collide(7);collide(7);assert.equal(impacts.length,1);
+const apart=collide(6);apart[1].x=135;
+Coast.step(apart,[],.01,impacts,contacts);
+collide(12);assert.equal(impacts.length,2);
+const buzz=[],vol=[],param={setValueAtTime:noop,exponentialRampToValueAtTime:noop,linearRampToValueAtTime:v=>vol.push(v)};
+const hitEnv={C:Coast,active:true,document:{hidden:false},IS_MOBILE:true,navigator:{vibrate:n=>buzz.push(n)},
+ rig:{object3D:{position:{x:131,z:21}}},mySeat:'FUN2-1',performance:{now:()=>hitTime},muted:false,
+ seaAudio:{ctx:{state:'running',currentTime:0,createOscillator:()=>({frequency:param,start:noop,stop:noop,connect:noop}),createGain:()=>({gain:param,connect:noop})}}};
+let hitTime=0;
+vm.runInNewContext(sea.slice(sea.indexOf(' let nextHit='),sea.indexOf(' function sync(')),hitEnv);
+hitEnv.impact([impacts[0]]);hitEnv.impact(impacts);
+assert.equal(buzz.length,1);assert.equal(vol.length,2);
+hitTime+=250;hitEnv.impact(impacts);assert(buzz[1]>buzz[0]&&vol[2]>vol[0]);
+hitTime+=250;hitEnv.mySeat='FUN2-3';hitEnv.impact(impacts);
+assert(vol[4]<vol[0]&&buzz.length===2);
+hitTime+=250;hitEnv.mySeat='FUN2-0';hitEnv.navigator={};hitEnv.impact(impacts);
+assert.equal(vol.length,8);
+hitTime+=250;hitEnv.muted=true;hitEnv.impact(impacts);assert.equal(vol.length,8);
+console.log('PASS impact strength, contact reset, local haptics, nearby audio and mute');
+for(let i=1;i<3;i++)guests['seaNpc'+i]={pos:[176+i,0,42],isNpc:true};
+timers[1000]();
+const callRide=msg=>mealEnv.coastRideCommand(guests.human,msg);
+assert(!callRide('모여'));assert(!callRide('바이킹 타지마'));assert(!callRide('범퍼카 재밌어요?'));
+for(const [cmd,prefix] of [['범퍼카타자','FUN2-'],['다들 바이킹으로 집합!',''],['바이킹 타자','FUN0-'],['디스코팡팡 앞에 모여',''],['타자','FUN1-']]){
+ if(cmd==='타자')guests.human.pos=[176,0,29];
+ assert(callRide(cmd),cmd);
+ for(let k=0;k<230;k++)timers[100]();
+ for(const g of mealEnv.guests){
+  const p=guests[g.id];assert(prefix?p.seat?.startsWith(prefix):!p.seat&&g.call==='waiting',cmd+JSON.stringify(p));
+ }
+ if(prefix)assert.equal(new Set(mealEnv.guests.map(g=>guests[g.id].seat)).size,3);
+}
+console.log('PASS all beach guests gather, switch rides and occupy unique seats');
