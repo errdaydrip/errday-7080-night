@@ -4,7 +4,7 @@
   const x=(i-3.5)*1.04;
   return {x,y:-Math.sqrt(5.59**2-x*x)};
  });
- const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:vikingRows.length},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
+ const rides=[{name:'바이킹',x:162.5,z:23,gate:27,seats:vikingRows.length},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
  const tables=[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z})));
  const taxi={x:157.5,z:35.9},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
@@ -27,7 +27,7 @@
  }
  const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
- const walls=[...fence,...rails,[157.85,170.15,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
+ const walls=[...fence,...rails,[rides[0].x-6.15,rides[0].x+6.15,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
  const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
  const RAIL_TOP=.72;
  function blocked(x,z,y){
@@ -55,10 +55,14 @@
  for(const x of [161,166,199,203])for(const d of [-1,1])seat('BED-'+seats.length,x+d*.9,44.7,.44,0,[x+d*1.7,45.6]);
  const cars=Array.from({length:8},(_,i)=>({x:129+i%4*6,z:i<4?18:28,yaw:i<4?0:Math.PI,vx:0,vz:0}));
  cars.forEach(({x,z,yaw},i)=>seat('FUN2-'+i,x,z,.34,yaw,[153,23],2));
+ const audibility=(d,range)=>Math.max(0,1-d/range)**1.5;
  function step(list,controls,dt){
   list.forEach((q,i)=>{
    const cmd=controls[i],power=cmd?Math.hypot(cmd.x,cmd.z):0;
-   if(power>.01){
+   q.recoil=Math.max(0,(q.recoil||0)-dt);
+   if(q.recoil>0){
+    const drag=Math.exp(-dt*1.4);q.vx*=drag;q.vz*=drag;
+   }else if(power>.01){
     // Reach cruising speed quickly without increasing top speed on faster devices.
     const response=1-Math.exp(-6.4*dt),speed=8.3/Math.max(1,power);
     q.vx+=(cmd.x*speed-q.vx)*response;
@@ -75,7 +79,11 @@
    if(d>=1.9)continue;
    const x=d?dx/d:1,z=d?dz/d:0,p=(1.9-d)/2;
    a.x-=p*x;a.z-=p*z;b.x+=p*x;b.z+=p*z;
-   const impulse=.91*Math.max(0,(a.vx-b.vx)*x+(a.vz-b.vz)*z);
+   const closing=Math.max(0,(a.vx-b.vx)*x+(a.vz-b.vz)*z);
+   // A spring bumper kicks both cars apart. Ignore resting contact and repeated wall pinches.
+   const hit=closing>1.45&&!a.recoil&&!b.recoil;
+   const impulse=hit?closing+Math.min(2.8,.45*closing):.91*closing;
+   if(hit)a.recoil=b.recoil=.18;
    a.vx-=x*impulse;a.vz-=z*impulse;b.vx+=x*impulse;b.vz+=z*impulse;
   }
   for(const q of list)for(const [k,min,max] of [['x',126,150],['z',15,31]]){
@@ -93,6 +101,6 @@
   const t=clamp((now-action.start)/540,0,1);
   return {lift:.43+3.12*t*(1-t),airborne:t<1};
  }
- const api={vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ const api={audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);

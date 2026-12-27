@@ -41,6 +41,9 @@ for(let i=0;i<1000;i++){
 const pair=[{x:130,z:21,vx:6,vz:0},{x:132,z:21,vx:0,vz:0}];
 Coast.step(pair,[],.05);
 assert(pair[1].vx>pair[0].vx);
+assert(pair[0].vx<0);
+Coast.step(pair,[{x:1,z:0}],.05);
+assert(pair[0].vx<0);
 console.log('PASS taxis, beach arcade, ride gates, safe exits, car bounds and impact');
 
 assert.equal(beach.DOOR.z,34);
@@ -54,7 +57,7 @@ const car={x:130,z:20,yaw:0,vx:0,vz:0};
 Coast.step([car],[{x:0,z:-1,reverse:true}],.05);
 assert(car.z<20&&Math.abs(car.yaw)<.01);
 const jp={x:176,y:1,z:26.6,clone(){return {...this}},copy(q){Object.assign(this,q)}};
-const jumpContext={window:{},rig:{object3D:{position:jp}},joined:true,rollerSelectOpen:false,mySeat:'FUN1-0',
+const jumpContext={Coast,window:{},rig:{object3D:{position:jp}},joined:true,rollerSelectOpen:false,mySeat:'FUN1-0',
  $:()=>({classList:{contains:()=>true}}),stand(){jumpContext.mySeat=null;jp.y=0;}};
 vm.runInNewContext(client.slice(client.indexOf('let jumpV='),client.indexOf('window.jump=jump;'))+'jump();this.velocity=jumpV;',jumpContext);
 assert.equal(jumpContext.mySeat,null);assert.equal(jp.y,1);assert(jumpContext.velocity>6);
@@ -106,15 +109,27 @@ for(const row of Coast.vikingRows)for(let a=-.92;a<.93;a+=.01){
  const bottom=6.5+row.x*Math.sin(a)+row.y*Math.cos(a)-.54*Math.abs(Math.sin(a))-.3*Math.cos(a);
  assert(bottom>.16,'hull crosses deck');
 }
-const jumper={...jumpContext,mySeat:'FUN0-7',Coast,performance:{now:()=>time},keys:{},joyX:0,joyY:0,socket:{emit:noop}};
-let time=0;
+const center=Coast.rides[0].x;
+assert(center<164&&Coast.blocked(center-6,23)&&!Coast.blocked(center+6.6,23));
+const deckPos={x:center,y:1,z:23,set(x,y,z){Object.assign(this,{x,y,z})}};
+let swing=0;
+const jumper={...jumpContext,mySeat:'FUN0-3',Coast,keys:{},joyX:0,joyY:0,socket:{emit:noop},
+ camYaw:0,marker:{setAttribute:noop},seatTaken:()=>false,updateWhere:noop,
+ sit:s=>jumper.mySeat=s.id,Gwangalli:{ride(id){
+ const {x,y}=Coast.vikingRows[+id.slice(5)];
+ return {id,x:center+x*Math.cos(swing)-y*Math.sin(swing),y:6.5+x*Math.sin(swing)+y*Math.cos(swing),z:23};
+ }}};
 vm.runInNewContext(client.slice(client.indexOf('let boatAction='),client.indexOf('window.jump=jump;')),jumper);
-jumper.jump();time=270;assert(jumper.myBoatPose().airborne);
-time=540;assert(!jumper.myBoatPose().airborne);
-time=1539;assert(jumper.myBoatPose());time=1540;assert.equal(jumper.myBoatPose(),null);
-jumper.jump();time=2200;jumper.keys.KeyW=true;jumper.myBoatPose();jumper.keys.KeyW=false;
-time=3199;assert(jumper.myBoatPose());time=3200;assert(!jumper.myBoatPose());
-assert.equal(jumper.mySeat,'FUN0-7');
+function frames(n){for(let i=0;i<n;i++)jumper.walkOnBoat(deckPos,1/60);}
+jumper.jump();assert.equal(jumper.mySeat,null);
+frames(20);assert(deckPos.y>2);
+frames(21);assert.equal(jumper.mySeat,null);
+jumper.keys.KeyD=true;frames(20);jumper.keys.KeyD=false;assert(deckPos.x>center+.4);
+swing=.72;frames(57);assert(deckPos.x>center+3);assert.equal(jumper.mySeat,null);
+frames(5);assert.equal(jumper.mySeat,'FUN0-4');
+jumper.jump();jumper.keys.KeyW=true;frames(60);
+assert.equal(jumper.mySeat,null);assert(deckPos.z<20.32);
+assert(!Coast.blocked(deckPos.x,deckPos.z));
 const rosterPlayers={a:{pos:[1],nick:'a'},b:{pos:[181],nick:'b'},c:{pos:[188],nick:'c',isNpc:true},d:{pos:[1],nick:'d',gone:true}};
 const seen={},listeners=new Map(['a','b'].map(id=>[id,{data:{},emit:(event,count,rows)=>{seen[id]=[count,...rows.map(([k])=>k)]}}]));
 const roster={players:rosterPlayers,io:{sockets:{sockets:listeners}},Coast};
@@ -126,11 +141,22 @@ for(let i=0;i<4;i++)Coast.step([testCar],[{x:0,z:1}],.05);
 assert(testCar.vz>5.8&&testCar.vz<8.4);
 for(let i=0;i<3;i++)Coast.step([testCar],[{x:0,z:-1,reverse:true}],.05);
 assert(testCar.vz<0);
-const hornPulses=[];
-const ctx={currentTime:0,state:'running',createOscillator:()=>({frequency:{setValueAtTime:noop,setTargetAtTime:noop},connect:()=>({connect:noop}),start:t=>hornPulses.push(t),stop:noop}),createGain:()=>({gain:{setValueAtTime:noop,linearRampToValueAtTime:noop}})};
-vm.runInNewContext(client.slice(client.indexOf('function hornSound'),client.indexOf('function horn()'))+'hornSound()', {muted:false,hornCtx:ctx});
-assert.deepEqual(hornPulses,[0,.178]);
-console.log('PASS 8 benches, standing jump, chat rosters, steering and double horn');
+const freqs=[],peaks=[];
+const ctx={currentTime:0,state:'running',createOscillator:()=>({frequency:{},connect:lp=>lp,start(){freqs.push(this.frequency.value)},stop:noop}),createBiquadFilter:()=>({frequency:{},connect:noop}),createGain:()=>({gain:{setValueAtTime:noop,linearRampToValueAtTime:v=>peaks.push(v)},connect:noop})};
+vm.runInNewContext(client.slice(client.indexOf('function hornSound'),client.indexOf('function horn()'))+'hornSound();hornSound(.22);',{muted:false,document:{hidden:false},Gwangalli:{audioContext:()=>ctx}});
+assert.deepEqual(freqs,[415,494,415,494]);assert(peaks[0]>.35&&peaks[2]<peaks[0]*.25);
+assert(Coast.audibility(4,25)>Coast.audibility(21,25));
+const sea=read('public/gwangalli.js'),mixes=[];
+const mixer={performance:{now:()=>100},nextMix:0,lastSample:50,ready:true,C:Coast,mySeat:'FUN2-0',motors:new Map(),
+ targets:[0,3,9,27].map(x=>({x,z:0,vx:1,vz:0,motor:x===3?-1:1})),engine:(...v)=>mixes.push(v)};
+vm.runInNewContext(sea.slice(sea.indexOf(' function mixCars'),sea.indexOf(' function engine(')),mixer);
+mixer.mixCars({x:0,z:0});
+assert.equal(mixes.length,2);assert.equal(mixes[0][0],-1);assert(mixes[0][3]<.23&&mixes[0][3]>mixes[1][3]);
+const seatEnv={seatTaken:()=>false,marker:{setAttribute:noop},rig:{object3D:{position:{set:noop}}},socket:{emit:noop},updateWhere:noop,camYaw:.6,camPitch:.22,camDist:5,camGoal:{}};
+vm.runInNewContext(client.slice(client.indexOf('function sit(s)'),client.indexOf('function stand()')),seatEnv);
+seatEnv.sit(Coast.seats.find(s=>s.table==='BED'));assert.equal(seatEnv.camGoal,null);
+assert.deepEqual([seatEnv.camYaw,seatEnv.camPitch,seatEnv.camDist],[.6,.22,5]);
+console.log('PASS walking on moving Viking, dismount, sunbed, remote motors and classic horn');
 const jobs=[],log=[];
 const mealEnv={...visitors,process:{env:{}},ROLLER:{tables:[]},io:{emit:(event,data)=>log.push([event,data])},setTimeout(fn,ms){jobs.push({fn,ms});return {unref:noop}}};
 function part(a,b){const start=server.indexOf(a);return server.slice(start,server.indexOf(b,start));}

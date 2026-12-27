@@ -411,7 +411,7 @@ setInterval(()=>{
  }
 },100).unref();
 // Beach visitors sometimes ride the Beach Land rides, then give the seat back.
-const coastRideSpots=[{prefix:'FUN0-',at:[164,28.3],leave:[164,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:3}];
+const coastRideSpots=[{prefix:'FUN0-',at:[Coast.rides[0].x,28.3],leave:[Coast.rides[0].x,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:3}];
 const coastSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
 const coastSolid=(x,z)=>Coast.blocked(x,z)||Coast.onDisc(x,z)||ARCADE.beach.inside(x,z)||Coast.arcadeBlocked(ARCADE.beach,x,z);
 let coastGrid;
@@ -566,7 +566,13 @@ setInterval(()=>{
   if(p.isNpc)controls[i]=npcDrive(i,now);
   else if(input&&now-input.at<450)controls[i]=input;
  }
- if(!moving&&!bumperCars.some(c=>Math.hypot(c.vx,c.vz)>.02))return;
+ let stopped=false;
+ bumperCars.forEach((car,i)=>{
+  const cmd=controls[i],level=cmd?Math.min(1,Math.hypot(cmd.x,cmd.z)):0;
+  if(car.motor&&!level)stopped=true;
+  car.motor=cmd?.reverse?-level:level;
+ });
+ if(!moving&&!stopped&&!bumperCars.some(c=>Math.hypot(c.vx,c.vz)>.02))return;
  const steps=Math.ceil(elapsed/.05);
  for(let step=0;step<steps;step++)Coast.step(bumperCars,controls,elapsed/steps);
  for(const [id,p] of Object.entries(players)){

@@ -38,23 +38,40 @@ window.Gwangalli=(()=>{
   if(seaAudio.gain)seaAudio.gain.gain.setTargetAtTime(v,seaAudio.ctx.currentTime,.23);
   else seaAudio.el.volume=v;
  }
- document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);engine(0,0);}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
  let sampleAge=0,lastDrive=null;
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
  function sync(list){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
-  targets=list;sampleAge=0;
+  targets=list;sampleAge=0;lastSample=performance.now();
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
  }
- let motor,deck,deltaAngle=0,hands=0;
- function engine(throttle,velocity){
+ let deck,deltaAngle=0,hands=0,lastSample=0,nextMix=0;
+ const motors=new Map();
+ function stopEngines(){
+  for(const [slot,m] of motors)if(m.running)engine(0,0,slot);
+ }
+ function mixCars(p){
+  const now=performance.now();
+  if(now<nextMix)return;
+  nextMix=now+70;
+  const fresh=ready&&now-lastSample<500;
+  targets.forEach((car,i)=>{
+   const level=fresh&&mySeat!=='FUN2-'+i&&car.motor?
+    .23*C.audibility(Math.hypot(car.x-p.x,car.z-p.z),25):0;
+   if(level||motors.get(i)?.running)engine(level?car.motor:0,Math.hypot(car.vx,car.vz),i,level);
+  });
+ }
+ function engine(throttle,velocity,slot=-1,mix=1){
+  let motor=motors.get(slot);
+  if(!throttle&&!motor?.running)return;
   let ctx=seaAudio?.ctx;
   if(!ctx){
    try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=engine.ctx||(engine.ctx=new AC());}catch(e){return;}
   }
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-  const level=muted||document.hidden?0:Math.min(1,Math.abs(throttle));
+  const level=muted||document.hidden?0:mix*Math.min(1,Math.abs(throttle));
   if(!level&&!motor)return;
   if(!motor){
    const tone=ctx.createOscillator(),harm=ctx.createOscillator(),beep=ctx.createOscillator(),gain=ctx.createGain(),reverse=ctx.createGain();
@@ -62,14 +79,14 @@ window.Gwangalli=(()=>{
    gain.gain.value=reverse.gain.value=0;
    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;
    tone.connect(lp);harm.connect(lp);lp.connect(gain).connect(ctx.destination);beep.connect(reverse).connect(ctx.destination);
-   tone.start();harm.start();beep.start();motor={tone,harm,gain,reverse};
+   tone.start();harm.start();beep.start();motor={tone,harm,gain,reverse};motors.set(slot,motor);
   }
   motor.running=level>0;const t=ctx.currentTime;
   const base=(throttle<0?150:210)+velocity*28;
   motor.tone.frequency.setTargetAtTime(base,t,.12);
   if(motor.harm)motor.harm.frequency.setTargetAtTime(base*2,t,.12);
-  motor.gain.gain.setTargetAtTime(.40*level,t,.055);
-  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.5<.28?.30*level:0,t,.014);
+  motor.gain.gain.setTargetAtTime(.105*level,t,.055);
+  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.5<.28?.075*level:0,t,.014);
  }
  function deckHeight(x,z){
   if(!active||!deck||!C.onDisc(x,z))return null;
@@ -154,7 +171,6 @@ window.Gwangalli=(()=>{
    sit(best);camGoal=null;
    if(best.ride===1){camPitch=.45;return;}
    if(best.ride===2){camPitch=.53;driveTime=0;}
-   else{camPitch=.42;camYaw=Math.PI;for(const k in keys)keys[k]=false;joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';}
   }
  }
  function rest(h,id){
@@ -493,21 +509,22 @@ window.Gwangalli=(()=>{
    const m=new T.Mesh(new T.TorusGeometry(r,thick,7,48),lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,metalness:.42,roughness:.44}));
    m.rotation.x=pi/2;m.position.y=y;parent.add(m);
   }
-  B(164,.08,23,12.3,.16,4.3,'#193547');
+  const boatX=C.rides[0].x;
+  B(boatX,.08,23,12.3,.16,4.3,'#193547');
   for(const z of [21.65,24.35]){
    for(const d of [-1,1]){
-    bar(164,6.5,164+d*4,0,z,.43,'#92321e',root,false);
-    for(let k=0;k<9;k++)bulb(164+d*.44*k,6.5-.72*k,z+.24,.14,k%2?gold:cream);
+    bar(boatX,6.5,boatX+d*4,0,z,.43,'#92321e',root,false);
+    for(let k=0;k<9;k++)bulb(boatX+d*.44*k,6.5-.72*k,z+.24,.14,k%2?gold:cream);
    }
-   bar(162.9,4.76,165.1,4.76,z,.18,gold);
+   bar(boatX-1.1,4.76,boatX+1.1,4.76,z,.18,gold);
   }
-  B(164,6.5,23,.48,.48,3.4,'#555c74');
+  B(boatX,6.5,23,.48,.48,3.4,'#555c74');
   for(const z of [21.65,24.35])for(const d of [-1,1]){
-   bar(164,6.5,164+d*3.9,0,z,.24,blue);
-   bulb(164,6.5,z,.65,gold);
+   bar(boatX,6.5,boatX+d*3.9,0,z,.24,blue);
+   bulb(boatX,6.5,z,.65,gold);
   }
   // Raised ends keep all benches clear of the platform throughout the swing.
-  boat=group(164,6.5,23);
+  boat=group(boatX,6.5,23);
   const rows=C.vikingRows;
   for(const z of [-.88,.88])for(const d of [-1,1]){
    bar(0,0,d*3.7,-4.17,z,.13,gold,boat);
@@ -597,7 +614,7 @@ window.Gwangalli=(()=>{
  function tick(p,dt){
   const here=C.inside(p.x);
   if(active!==here){
-   if(!here&&motor)engine(0,0);
+   if(!here)stopEngines();
    if(here&&!root)build();
    active=here;root.visible=here;extras.object3D.visible=here;
    document.body.classList.toggle('coastView',here);
@@ -613,7 +630,8 @@ window.Gwangalli=(()=>{
   const inBL=p.x>124&&p.x<181&&p.z>13&&p.z<33;
   volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1))*(inBL?.22:1))/100);
   const viking=C.phase(0,t);boat.rotation.z=viking.angle;hands=viking.raise;
-  if(motor&&motor.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
+  if(motors.get(-1)?.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
+  mixCars(p);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
   sampleAge=Math.min(.085,sampleAge+dt);
   cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*32);
@@ -625,5 +643,5 @@ window.Gwangalli=(()=>{
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);
   }
  }
- return {deckBlocked,deckHeight,spin,tick,board,ride,unlock,camera,sync,drive,auto,leave,rest};
+ return {audioContext:()=>seaAudio?.ctx,deckBlocked,deckHeight,spin,tick,board,ride,unlock,camera,sync,drive,auto,leave,rest};
 })();
