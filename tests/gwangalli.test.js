@@ -16,8 +16,11 @@ for(const m of beach.machines){
  assert(!Coast.arcadeBlocked(beach,x,z)&&!Coast.blocked(x,z),m.id);
  assert.equal(ARCADE.machines.find(v=>v.id===m.id).game,m.game);
 }
-for(let x=198;x<203;x+=.1)assert(!Coast.arcadeBlocked(beach,x,25));
-assert(Coast.arcadeBlocked(beach,200,21.5));
+assert(beach.ENTRY.z>beach.DOOR.z&&beach.ARRIVE.z<beach.DOOR.z);
+for(let z=41;z>35;z-=.1)assert(!Coast.arcadeBlocked(beach,beach.DOOR.x,z)&&!Coast.blocked(beach.DOOR.x,z));
+assert(Coast.arcadeBlocked(beach,beach.DOOR.x+3,beach.DOOR.z));
+assert(Math.max(...Coast.tables.map(t=>t.z))<33);
+for(let x=183;x<205;x+=.2)assert(!Coast.blocked(x,36));
 assert.equal(Coast.tables.length,6);
 assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
 for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);

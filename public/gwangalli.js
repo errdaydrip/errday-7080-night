@@ -88,8 +88,8 @@ window.Gwangalli=(()=>{
    const a=x+dir.x*t,b=z+dir.z*t,h=y+dir.y*t;
    if(ARCADE.beach.inside(x,z)){
     const wall=ARCADE.beach.T;
-    if(b<wall.z0+.45||b>wall.z1-.45||a>wall.x1-.25||h>5.95||(a<200.2&&Math.abs(b-25)>1.7))return t;
-   }else if((ARCADE.beach.inside(a,b)&&Math.abs(b-25)>1.7)||(a>183&&a<197&&b>30&&b<39&&h>2.8&&h<3.7))return t;
+    if(a<wall.x0+.45||a>wall.x1-.45||b<wall.z0+.25||h>5.95||(b>wall.z1-.2&&Math.abs(a-ARCADE.beach.DOOR.x)>1.7))return t;
+   }else if((ARCADE.beach.inside(a,b)&&(Math.abs(a-ARCADE.beach.DOOR.x)>1.7||b<ARCADE.beach.DOOR.z-2))||(a>183&&a<197&&b>25&&b<34&&h>2.8&&h<3.7))return t;
   }
   return d;
  }
@@ -97,11 +97,11 @@ window.Gwangalli=(()=>{
   root=new T.Group();root.name='광안리';scene.object3D.add(root);
   extras=E('a-entity',{id:'beachExtras'},scene);
   beachTaxi(extras);
-  createCook({x:189.6,z:31.3},extras);
-  createAlba({home:[192,32.1],beach:true,parent:extras});
+  createCook({x:189.6,z:26.3},extras);
+  createAlba({home:[192,27.1],beach:true,parent:extras});
   // A separate physical room with shared cabinet geometry and live scoreboard textures.
   const arcade=$('arcadeWorld').object3D.clone(true);
-  arcade.rotation.y=pi/2;arcade.position.set(200-ARCADE.DOOR.z,0,25+ARCADE.DOOR.x);
+  arcade.rotation.y=pi;arcade.position.set(ARCADE.beach.DOOR.x+ARCADE.DOOR.x,0,ARCADE.beach.DOOR.z+ARCADE.DOOR.z);
   root.add(arcade);
   const sky=$('nightStreet').object3D;
   for(const obj of sky.children)if(obj.isSprite||obj.isPoints||obj.renderOrder===-100){
@@ -181,19 +181,33 @@ window.Gwangalli=(()=>{
    bulb(180+i,y,85,.2,i%2?cream:gold);
   }
   // Facing the sea, east (+X) is on the left. Keep the central horizon clear.
-  for(let i=0;i<39;i++){
-   const x=215+Math.sin(i*3.78)*3+i*.67,z=44+i*1.24,h=6+(i*17%13)+6*Math.sin(i*.85);
-   B(x,h/2,z,3,h,3.7,'#172439');
-   for(let y=1;y<h;y+=1.1)for(const dx of [-.85,0,.85]){
-    const light=Math.random()<.27?gold:Math.random()<.46?'#7aaac7':'#253552';
-    B(x+dx,y,z-1.88,.54,.29,.05,light,root,true);
-    B(x-1.53,y,z+dx,.05,.29,.47,light,root,true);
+  // Layer the waterfront: low street frontage, then two recessed rows of towers.
+  B(236,-.34,32,52,.6,62,'#202632');
+  for(let i=0;i<9;i++){
+   const z=11+i*4.6,h=3.6+(i*7%5)*.62,x=221+(i%3);
+   B(x,h/2,z,5,h,4.5,i%2?'#443745':'#293749');
+   B(x-2.55,2.45,z,.28,.22,4.45,[gold,blue,pink][i%3],root,true);
+   B(x-2.55,h,z,.15,.11,4.45,cream,root,true);
+   for(let y=1.1;y<h-.35;y+=1.65)for(const d of [-1.35,0,1.35])
+    B(x-2.52,y,z+d,.05,y<2?1.7:.66,1.13,y<2?'#ffce89':d?'#88b8da':'#354055',root,true);
+   B(215,1.55,z,.09,3.1,.09,ink);bulb(215,3.15,z,.38,cream);
+  }
+  for(let i=0;i<30;i++){
+   const far=i>=15,z=3+i%15*5.3+(far?2.6:0),x=(far?251:235)+Math.sin(i*2.7)*3+Math.max(0,z-51)*.55;
+   const h=(far?15:7)+(i*7%11),w=4.4+(i%3)*.35;
+   B(x,h/2,z,5,h,w,['#172439','#263245','#202741'][i%3]);
+   B(x,h+.52,z,2,1,2,'#1a2132');
+   for(let y=1;y<h-.45;y+=1.25)for(const dx of [-1.48,-.52,.52,1.48]){
+    const light=Math.random()<.26?gold:Math.random()<.38?'#91b8da':'#263552';
+    B(x-2.53,y,z+dx,.06,.48,.63,light,root,true);
+    if(!far)B(x+dx,y,z-w/2-.03,.63,.48,.06,light,root,true);
    }
-   B(x,h,z,3.1,.07,3.8,i%3?blue:cream,root,true);
+   B(x,h,z,5.06,.08,w+.08,i%3?blue:cream,root,true);
+   if(i%3===0)bulb(x,h+1.1,z,.15,red);
   }
   // Back street and the two ends of the illuminated promenade.
   for(let i=0;i<33;i++){
-   const x=120+i*3,h=3+Math.random()*9;
+   const x=120+i*3;if(x>=199&&x<=211)continue;const h=3+Math.random()*9;
    B(x,h/2,10,2.93,h,6,i%2?'#302238':'#192645');
    for(let y=1;y<h-.2;y+=1.1)for(const d of [-1,1]){
     B(x+d*.62,y,13.04,.78,.54,.09,Math.random()<.44?cream:'#484978',root,true);
@@ -219,25 +233,25 @@ window.Gwangalli=(()=>{
   }
   // Promenade.
   for(let x=157;x<=205;x+=6){
-   if(x===169||x===175)continue;
+   if(x===169||x===175||x===205)continue;
    B(x,1.55,39,.09,3.1,.09,ink);bulb(x,3.2,39,.45,cream);
-   for(let j=1;j<6&&x<205;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
+   for(let j=1;j<6&&x<199;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
   }
   // Street tent: scalloped fabric, brass bulbs, red plastic stools and a service counter.
   for(let i=0;i<24;i++){
    const x=183.1+i*.6;
-   B(x,3.22,34.6,.61,.12,9.2,i%2?'#c73e16':'#de501c');
-   B(x,3.03,39.16,.6,.33,.08,i%2?'#ad2d15':'#d03c12');
-   bulb(x,2.78+.12*Math.cos(i*.8),39.24,.18,cream);
-   B(x,1.57,29.98,.61,3.15,.08,i%2?'#b03915':'#c84211');
+   B(x,3.22,29.6,.61,.12,9.2,i%2?'#c73e16':'#de501c');
+   B(x,3.03,34.16,.6,.33,.08,i%2?'#ad2d15':'#d03c12');
+   bulb(x,2.78+.12*Math.cos(i*.8),34.24,.18,cream);
+   B(x,1.57,24.98,.61,3.15,.08,i%2?'#b03915':'#c84211');
   }
-  for(const x of [183,197])for(const z of [30,34.5,39])B(x,1.6,z,.08,3.2,.08,'#99918a');
-  B(190,.47,31,12,.94,1.2,'#8f301e');B(190,.98,31,12,.08,1.22,'#a7744e');
-  for(let i=0;i<12;i++)D(184.6+i*.29,1.26,31,.15,.45,i%2?'#238859':'#804319');
-  sign('광안리   달빛포차',190,3.54,39.23,6,1.04,gold);
-  sign('달빛포차',190,3.54,29.85,5,1.04,gold,true);
-  sign('닭발 · 꼼장어 · 생선구이 · 어묵탕',186,2.11,30.1,4.5,.87,gold);
-  sign('통닭 · 모듬회   |   소주 · 맥주',194,2.11,30.1,4.5,.87,gold);
+  for(const x of [183,197])for(const z of [25,29.5,34])B(x,1.6,z,.08,3.2,.08,'#99918a');
+  B(190,.47,26,12,.94,1.2,'#8f301e');B(190,.98,26,12,.08,1.22,'#a7744e');
+  for(let i=0;i<12;i++)D(184.6+i*.29,1.26,26,.15,.45,i%2?'#238859':'#804319');
+  sign('광안리   달빛포차',190,3.54,34.23,6,1.04,gold);
+  sign('달빛포차',190,3.54,24.85,5,1.04,gold,true);
+  sign('닭발 · 꼼장어 · 생선구이 · 어묵탕',186,2.11,25.1,4.5,.87,gold);
+  sign('통닭 · 모듬회   |   소주 · 맥주',194,2.11,25.1,4.5,.87,gold);
   for(const {x,z} of C.tables){
    B(x,.68,z,1.12,.06,1.12,red);
    for(const dx of [-.48,.48])for(const dz of [-.48,.48])D(x+dx,.34,z+dz,.066,.68,'#a71e11');
@@ -350,7 +364,7 @@ window.Gwangalli=(()=>{
   if(!here)return;
   const t=((Date.now()+(window.SERVER_OFFSET||0))/1000);
   clock=(clock+dt)%600;water.uniforms.t.value=clock;
-  volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.055+.265*C.clamp((p.z-30)/19,0,1)))/100);
+  volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1)))/100);
   boat.rotation.z=C.phase(0,t).angle;
   const d=C.phase(1,t);disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
   cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*18);

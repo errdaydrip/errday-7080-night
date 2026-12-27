@@ -1,11 +1,11 @@
 (function(root){
  const inside=x=>x>100,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const rides=[{name:'바이킹',x:164,z:23,gate:27,seats:4},{name:'디스코팡팡',x:176,z:23,gate:27,seats:6}];
- const tables=[185,190,195].flatMap(x=>[34,37.5].map(z=>({x,z})));
+ const tables=[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z})));
  const taxi={x:172,z:39},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
  const rails=[[125,151,14,14],[125,151,32,32],[125,125,14,32],[151,151,14,21],[151,151,25,32]];
- const walls=[...fence,...rails,[160,168,21,25],[172.8,179.2,19.8,26.2],[169.8,174.2,38,40],[184,196,30.4,31.6]];
+ const walls=[...fence,...rails,[160,168,21,25],[172.8,179.2,19.8,26.2],[169.8,174.2,38,40],[184,196,25.4,26.6],[182.8,197.2,24.95,25.05]];
  function blocked(x,z){
   return walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
     tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
@@ -54,7 +54,7 @@
   }
  }
  function arcadeBlocked(room,x,z){
-  if(x>205&&!room.inside(x,z))return true;
+  if(x>211&&!room.inside(x,z))return true;
   return room.obstacles.some(b=>x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22);
  }
  const api={arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};

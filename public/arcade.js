@@ -30,13 +30,14 @@
  {id:'AC-HOCKEY',game:'hockey',x:-5.2,z:51.4,yaw:0,spot:{x:-5.2,z:48.7},box:{x0:-6.7,x1:-3.7,z0:49.6,z1:53.2}});
  const inside=(x,z)=>x>T.x0&&x<T.x1&&z>T.z0&&z<T.z1;
  const obstacles=[{x0:T.x0-.1,x1:T.x0+.15,z0:T.z0,z1:T.z1},{x0:T.x1-.15,x1:T.x1+.1,z0:T.z0,z1:T.z1},{x0:T.x0,x1:T.x1,z0:T.z1-.15,z1:T.z1+.1},{x0:T.x0,x1:DOOR.x-DOOR.half,z0:T.z0-.1,z1:T.z0+.15},{x0:DOOR.x+DOOR.half,x1:T.x1,z0:T.z0-.1,z1:T.z0+.15},...machines.map(m=>m.box)];
- // Second room rotated 90 degrees around its entrance. Cabinet IDs and scores stay shared.
- const beachPoint=({x,z})=>({x:200+z-DOOR.z,z:25-x+DOOR.x});
- const beachBox=b=>({x0:200+b.z0-DOOR.z,x1:200+b.z1-DOOR.z,z0:25-b.x1+DOOR.x,z1:25-b.x0+DOOR.x});
+ // Second room rotated 180 degrees around its entrance. Cabinet IDs and scores stay shared.
+ const seaDoor={x:204,z:38.5,half:DOOR.half};
+ const beachPoint=({x,z})=>({x:seaDoor.x+DOOR.x-x,z:seaDoor.z+DOOR.z-z});
+ const beachBox=b=>({x0:seaDoor.x+DOOR.x-b.x1,x1:seaDoor.x+DOOR.x-b.x0,z0:seaDoor.z+DOOR.z-b.z1,z1:seaDoor.z+DOOR.z-b.z0});
  const bounds=beachBox(T);
- const beach={T:bounds,ENTRY:beachPoint(ENTRY),ARRIVE:beachPoint(ARRIVE),
+ const beach={DOOR:seaDoor,T:bounds,ENTRY:beachPoint(ENTRY),ARRIVE:beachPoint(ARRIVE),
   inside:(x,z)=>x>bounds.x0&&x<bounds.x1&&z>bounds.z0&&z<bounds.z1,
-  machines:machines.map(m=>({...m,...beachPoint(m),yaw:m.yaw+Math.PI/2,spot:beachPoint(m.spot),box:beachBox(m.box)})),
+  machines:machines.map(m=>({...m,...beachPoint(m),yaw:m.yaw+Math.PI,spot:beachPoint(m.spot),box:beachBox(m.box)})),
   obstacles:obstacles.map(beachBox)};
  const at=x=>x>100?beach:api;
  const api={beach,at,T,DOOR,ENTRY,ARRIVE,GAMES,machines,inside,obstacles};if(typeof module!=='undefined')module.exports=api;else root.ARCADE=api;

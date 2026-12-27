@@ -151,8 +151,8 @@ let albaSeq=0;
 function albaPending(tb){const worker=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return worker.queue.filter(o=>o.table===tb).length+(worker.job&&worker.job.table===tb&&!worker.job.done?1:0);}
 function albaNext(venue='pocha'){
  const worker=albaWorkers[venue];if(worker.job||!worker.queue.length)return;
- const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,32.1]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
- const home=venue==='beach'?[192,32.1]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
+ const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,27.1]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
+ const home=venue==='beach'?[192,27.1]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
  const dx=src[0]-c[0],dz=src[1]-c[1],l=Math.hypot(dx,dz)||1;
  const to=roller?ROLLER.tables.find(t=>t.id===o.table).service:[+(c[0]+dx/l).toFixed(2),+(c[1]+dz/l).toFixed(2)];
  const ms=(a,b)=>Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])/speed*1000);
@@ -165,7 +165,7 @@ function albaNext(venue='pocha'){
  if(venue==='beach'){
   const aisle=c[0]+(c[0]===195?-2:2);
   j.to=[aisle,c[1]];
-  j.route2=[src,[aisle,32.1],j.to];j.route3=[j.to,[aisle,32.1],home];
+  j.route2=[src,[aisle,27.1],j.to];j.route3=[j.to,[aisle,27.1],home];
   j.leg2=ms(src,j.route2[1])+ms(j.route2[1],j.to);
   j.leg3=ms(j.to,j.route3[1])+ms(j.route3[1],home);
  }
@@ -428,8 +428,9 @@ io.on('connection',s=>{
    s.emit('rollerSkateState',{rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
   }
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
+  const seaDoor=ARCADE.beach.DOOR;
   if(ARCADE.beach.inside(pl.pos[0],pl.pos[2])!==ARCADE.beach.inside(m.pos[0],m.pos[2])&&
-   !(Math.abs(m.pos[0]-200)<1.3&&Math.abs(m.pos[2]-25)<1.85&&Math.hypot(pl.pos[0]-200,pl.pos[2]-25)<3.5)){
+   !(Math.abs(m.pos[0]-seaDoor.x)<seaDoor.half-.2&&Math.abs(m.pos[2]-seaDoor.z)<1.3&&Math.hypot(pl.pos[0]-seaDoor.x,pl.pos[2]-seaDoor.z)<3.5)){
    s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;
   }
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
