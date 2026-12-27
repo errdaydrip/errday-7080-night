@@ -655,7 +655,7 @@ function coastRideTick(g,p){
 const bumperCars=Coast.cars.map(q=>({...q}));
 const driverInput=new Map();
 const bumperContacts=new Set();
-let lastCarTick=Date.now(),carFrame=0,carsMoving=false;
+let lastCarTick=Date.now();
 function npcDrive(i,now){
  const car=bumperCars[i],t=now/1000+i*3;
  const dx=138+10*Math.sin(t*.67)-car.x,dz=23+6.8*Math.sin(t*.91+1)-car.z;
@@ -664,11 +664,11 @@ function npcDrive(i,now){
 }
 const carIndex=seat=>/^FUN2-[0-7]$/.test(seat)?Number(seat.at(-1)):-1;
 setInterval(()=>{
- const controls=[],now=Date.now();
+ const controls=[],now=Date.now();let moving=false;
  const elapsed=Coast.clamp((now-lastCarTick)/1000,.005,.15);lastCarTick=now;
  for(const [id,p] of Object.entries(players)){
   const i=carIndex(p.seat);if(i<0||p.gone)continue;
-  const input=driverInput.get(id);
+  const input=driverInput.get(id);moving=true;
   if(p.isNpc)controls[i]=npcDrive(i,now);
   else if(input&&now-input.at<450)controls[i]=input;
  }
@@ -678,16 +678,9 @@ setInterval(()=>{
   if(car.motor&&!level)stopped=true;
   car.motor=cmd?.reverse?-level:level;
  });
- const underway=bumperCars.some(c=>c.motor||Math.hypot(c.vx,c.vz)>.02);
- if(!underway&&!stopped&&!carsMoving)return;
- const settling=!underway;
- carsMoving=underway;
+ if(!moving&&!stopped&&!bumperCars.some(c=>Math.hypot(c.vx,c.vz)>.02))return;
  const hits=[],steps=Math.ceil(elapsed/.05);
  for(let step=0;step<steps;step++)Coast.step(bumperCars,controls,elapsed/steps,hits,bumperContacts);
- const packet=bumperCars.map(({x,z,vx,vz,yaw,motor})=>({
-  x:+x.toFixed(3),z:+z.toFixed(3),vx:+vx.toFixed(2),vz:+vz.toFixed(2),yaw:+yaw.toFixed(3),motor:+motor.toFixed(2)
- }));
- const spectatorFrame=++carFrame%2===0;
  for(const [id,p] of Object.entries(players)){
   if(p.gone||!Coast.inside(p.pos[0]))continue;
   const car=bumperCars[carIndex(p.seat)];
@@ -695,9 +688,8 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   if(hits.length)client.emit('beachCars',packet,hits);
-   else if(car||stopped||settling)client.emit('beachCars',packet);
-   else if(spectatorFrame)client.volatile.emit('beachCars',packet);
+   if(hits.length)client.emit('beachCars',bumperCars,hits);
+   else (car?client:client.volatile).emit('beachCars',bumperCars);
   }
  }
 },50).unref();

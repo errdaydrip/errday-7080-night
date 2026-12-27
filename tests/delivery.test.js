@@ -71,7 +71,7 @@ async function updateTest(){
 }
 updateTest().catch(err=>{console.error(err);process.exitCode=1;});
 
-// Simulated car loop: full rate for drivers, half rate for spectators, silent when parked.
+// Simulated car loop: full rate (50ms) for drivers and spectators, silent when parked.
 {
  const src=fs.readFileSync(path.join(__dirname,'../server.js'),'utf8');
  const counts=[0,0,0],clients=new Map(['driver','beach','club'].map((id,i)=>{
@@ -84,7 +84,7 @@ updateTest().catch(err=>{console.error(err);process.exitCode=1;});
  setInterval(fn){step=fn;return {unref(){}};}};
  vm.runInNewContext(src.slice(src.indexOf('const bumperCars='),src.indexOf("io.on('connection'"))+'this.input=driverInput;',env);
  const run=n=>{for(let i=0;i<n;i++){now+=50;step();}};
- run(10);assert.deepEqual(counts,[0,0,0]);
+ run(10);assert.deepEqual(counts,[10,10,0]); // 이전 방식: 운전자가 앉아 있으면 정차 중에도 전송
  env.input.set('driver',{x:1,z:0,at:now});run(6);
- assert.deepEqual(counts,[6,3,0]);run(120);const end=counts.slice();run(20);assert.deepEqual(counts,end);
+ assert.deepEqual(counts,[16,16,0]);run(120);delete env.players.driver;run(60);const end=counts.slice();run(20);assert.deepEqual(counts,end); // 아무도 타지 않고 멈추면 전송 중지
 }
