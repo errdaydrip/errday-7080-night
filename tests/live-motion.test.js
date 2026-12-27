@@ -43,8 +43,8 @@ track.push(1050,1050,100,0,0,0);
 assert.equal(track.sample(1050,105).x,100);
 const server=read('server.js'),env={players:{skater:{rollerSkates:true},club:{}},dirty:new Set(['skater','club']),io:{sockets:{}},chatSectionOf(){},
  setInterval(fn,ms){assert.equal(ms,50);env.tick=fn;return {unref(){}};},flushMotion(_,set){env.batch=[...set];set.clear();}};
-vm.runInNewContext(server.slice(server.indexOf('let rinkOnly='),server.indexOf('const bans=')),env);
-env.tick();assert.deepEqual(env.batch,['skater']);env.tick();assert.deepEqual(env.batch,['club']);
+vm.runInNewContext(server.slice(server.indexOf('setInterval(',server.indexOf('function ejectClubPlayer')),server.indexOf('const bans=')),env);
+env.tick();assert.deepEqual(env.batch,['skater','club']);
 const app=read('public/app.js');
 const scene={ROLLER:require('../public/roller'),ClubMotion:motion};
 vm.runInNewContext(app.slice(app.indexOf('function receiveMotion('),app.indexOf("socket.on('m',")),scene);
@@ -103,3 +103,32 @@ for(const [at,x] of [[0,12],[55,12.3],[110,12.3]]){
  feed(players,new Set(['a']),new Map([['a',sock]]),()=>'night',1000+at);
 }
 assert.deepEqual(packets.map(packet=>packet[3].a),[0,55,110]);
+// Club floor: walking NPCs (200ms), recorded dances (100ms), freestyle (50ms).
+// Mix zone transitions and regular moves in the same tick on a busy socket.
+for(const period of [50,100,200])for(const fps of [30,60,120]){
+ const flush=require('../delivery').motionFeed(),peer={target:{x:0,y:0,z:0,set(x,y,z){Object.assign(this,{x,y,z})}},rot:0};
+ const actors={viewer:{pos:[0,0,0],rot:0},dancer:{pos:[0,0,0],rot:0},visitor:{pos:[0,0,3],rot:0}};
+ const events=[],socket={data:{motionZone:'night'},emit:(event,data,time,times)=>{
+  const i=data.indexOf('dancer');assert(i>=0);
+  events.push({at:time+[0,16,7,28][time/period%4],values:data.slice(i+1,i+5),stamp:times.dancer});
+ }};
+ for(let t=0;t<4000;t+=period){
+  actors.dancer.pos=[t*.002,0,1];const marked=new Set(t===period*2?['visitor','dancer']:['dancer']);
+  marked.at=new Map([['dancer',t]]);
+  flush(actors,marked,new Map([['viewer',socket]]),()=>'night',t);
+ }
+ let pos=0,min=Infinity,max=0;
+ for(let f=0;f<fps*4;f++){
+  const now=f*1000/fps;
+  while(events.length&&events[0].at<=now){
+   const e=events.shift();scene.receiveMotion(peer,...e.values,e.stamp,e.at);
+  }
+  const before=pos;
+  pos+=(peer.stageTrack.sample(now,265).x-pos)*motion.blend(1000/fps,32);
+  if(now>800){const v=(pos-before)*fps;min=Math.min(min,v);max=Math.max(max,v);}
+ }
+ assert(min>1.95&&max<2.05);
+ scene.receiveMotion(peer,12,0,40,0,5000,5000);
+ assert.equal(peer.stageTrack,null);
+}
+console.log('PASS club stage delivery and walking/dance continuity at 30/60/120fps');

@@ -184,7 +184,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
-function applySeatPose(o,seat){o.rinkTrack=null;o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
+function applySeatPose(o,seat){if(seat||o.seat){o.rinkTrack=o.stageTrack=null;o.walkUntil=0;}o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 /* Character visibility: everyone in the same venue stays visible, regardless of
    distance or crowd size. Budget only adjacent-room avatars near entrances. */
 const CULL=IS_MOBILE?{max:4,dist:10,farAnim:12,animMs:50,at:0}:{max:8,dist:16,farAnim:20,animMs:40,at:0};window.CULL=CULL;
@@ -217,16 +217,20 @@ function cullOthers(){
 window.cullOthers=cullOthers;
 AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();ms=ms||16;if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  const skate=!o.seat&&o.rinkTrack?.sample(now,165,145);
+ const pose=skate||(!o.seat&&o.stageTrack?.sample(now,265));
+ const oldX=p.x,oldZ=p.z;
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);
- else if(skate)p.lerp(skate,ClubMotion.blend(ms,32));
+ else if(pose)p.lerp(pose,ClubMotion.blend(ms,32));
  else p.lerp(o.target,ClubMotion.blend(ms,10));
- const r=(skate?skate.yaw:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;
+ const r=(pose?pose.yaw:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;
  o.el.object3D.rotation.y+=ClubMotion.turn(r)*ClubMotion.blend(ms,skate?23:13);
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
+ // Keep the gait through a short gap, without restarting it for each packet.
+ if(!o.seat&&Math.hypot(p.x-oldX,p.z-oldZ)>.00016*ms)o.walkUntil=now+115;
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
- else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
+ else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(o.dance?'Dance_'+o.dance:now<o.walkUntil?'Walk_Loop':'Idle_Loop'));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
  b.setAttribute('cbubble',{value:text.slice(0,200)});b.setAttribute('visible',true);
@@ -688,9 +692,20 @@ socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(
 function receiveMotion(o,x,y,z,yaw,stamp,now){
  if(o.seat)return;
  if(ROLLER.inside(x,z)){
+  o.stageTrack=null;
   if(!o.rinkTrack)o.rinkTrack=ClubMotion.track(true);
   o.rinkTrack.push(stamp,now,x,y,z,yaw);
- }else o.rinkTrack=null;
+ }else{
+  o.rinkTrack=null;
+  if(!o.stageTrack||now-o.stageAt>550){
+   o.stageTrack=ClubMotion.track();
+   const prev=o.target;
+   if(Number.isFinite(prev.x)&&Math.hypot(prev.x-x,prev.z-z)<3)
+    o.stageTrack.push((stamp??now)-100,now-100,prev.x,prev.y,prev.z,o.rot);
+  }
+  o.stageAt=now;
+  o.stageTrack.push(stamp,now,x,y,z,yaw);
+ }
  o.target.set(x,y,z);o.rot=yaw;
 }
 socket.on('m',(a,stamp,times)=>{

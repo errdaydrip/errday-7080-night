@@ -46,10 +46,10 @@ const sockets=new Map(Object.keys(out).map(id=>{const emit=(ev,data)=>out[id].pu
 const flush=motionFeed(),tick=(time,...ids)=>flush(p,new Set(ids),sockets,q=>q.pos[0]>100?'sea':'night',time);
 tick(0,'a','b','c');for(const v of Object.values(out))v.length=0;
 p.c.pos[0]=4;tick(100,'c');assert.equal(out.b.length,0);assert.equal(out.a.length,1);
-tick(200,'c');assert.equal(out.a.length,1);tick(400);assert.equal(out.a.length,2);
-tick(500,'c');assert.equal(out.a.length,2);
+tick(200,'c');assert.equal(out.a.length,1);tick(400);assert.equal(out.a.length,1);
+tick(500,'c');assert.equal(out.a.length,1);
 p.c.pos[0]=174;tick(600,'c');assert(out.c.at(-1).includes('b'));assert(out.b.at(-1).includes('c'));assert.equal(out.a.at(-1)[1],174);
-p.c.pos[0]=175;tick(700,'c');assert.equal(out.a.length,3);
+p.c.pos[0]=175;tick(700,'c');assert.equal(out.a.length,2);
 p.c.pos[0]=1;tick(800,'c');assert(out.c.at(-1).includes('a'));assert.equal(out.b.at(-1)[1],1);
 
 async function updateTest(){

@@ -56,34 +56,26 @@ function assets(root){
  return {version,serve};
 }
 
-// A transition is reliable on both sides. The old section needs the departure
-// coordinate so its clients hide the avatar, even if it never moves again.
+// A single reliable batch per venue. Never follow an emit with a volatile
+// update on the same socket: a busy transport could discard that entire tick.
 function motionFeed(){
- const previous=new WeakMap(),pending=new Map();
+ const previous=new WeakMap();
  const row=(id,p)=>[id,...p.pos.map(n=>Math.round(n*100)/100),Math.round(p.rot*100)/100,p.dance|0];
  return function flush(players,dirty,sockets,section,now){
-  const changes={sea:[],night:[]},final={sea:[],night:[]},snapshots={},times=Object.create(null);
+  const batches={sea:[],night:[]},snapshots={},times={sea:Object.create(null),night:Object.create(null)};
   for(const id of dirty){
    const p=players[id];if(!p||p.gone)continue;
    const sec=section(p),old=previous.get(p),values=row(id,p);
-   const at=p.pos.skateAt;
-   if(old&&old.id===id&&old.sec===sec&&values.every((v,i)=>v===old.values[i])&&at==null)continue;
-   if(at!=null)times[id]=at;
+   if(old&&old.id===id&&old.sec===sec&&values.every((v,i)=>v===old.values[i])&&p.pos.skateAt==null)continue;
+   const stamp=p.pos.skateAt??dirty.at?.get(id)??now;
    previous.set(p,{sec,id,values});
+   batches[sec].push(...values);times[sec][id]=stamp;
    if(!old||old.sec!==sec||old.id!==id){
-    final.sea.push(...values);final.night.push(...values);pending.delete(id);
-   }else{
-    changes[sec].push(...values);
-    pending.set(id,{p,sec,values,source:at,at:now+300});
+    const other=sec==='night'?'sea':'night';
+    batches[other].push(...values);
    }
   }
-  dirty.clear();
-  for(const [id,last] of pending){
-   if(now<last.at)continue;
-   pending.delete(id);
-   if(last.source!=null)times[id]=last.source;
-   if(players[id]===last.p&&!last.p.gone&&section(last.p)===last.sec)final[last.sec].push(...last.values);
-  }
+  dirty.clear();dirty.at?.clear();
   for(const [id,sock] of sockets){
    const p=players[id];if(!p||p.gone)continue;
    const sec=section(p);
@@ -93,13 +85,8 @@ function motionFeed(){
      snapshots[sec]=[];
      for(const [key,other] of Object.entries(players))if(!other.gone&&section(other)===sec)snapshots[sec].push(...row(key,other));
     }
-    sock.emit('m',snapshots[sec],now);continue;
-   }
-   if(final[sec].length)sock.emit('m',final[sec],now,sec==='night'?times:null);
-   if(changes[sec].length){
-    const rink=sec==='night'&&p.rollerSkates;
-    (rink?sock:sock.volatile).emit('m',changes[sec],now,sec==='night'?times:null);
-   }
+    sock.emit('m',snapshots[sec],now,times[sec]);
+   }else if(batches[sec].length)sock.emit('m',batches[sec],now,times[sec]);
   }
  };
 }

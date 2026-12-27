@@ -233,19 +233,20 @@ function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
 // 위치는 이동마다 바로 보내지 않고 0.1초마다 바뀐 사람만 묶어서 한 번에 방송 (N² 메시지 → 틱당 1개)
-const dirty=new Set();const flushMotion=motionFeed();
+// Stamp movement when it happens, before batching can quantize dance steps.
+class MovementSet extends Set {
+ at=new Map();
+ add(id){this.at.set(id,Date.now());return super.add(id);}
+ delete(id){this.at.delete(id);return super.delete(id);}
+}
+const dirty=new MovementSet();const flushMotion=motionFeed();
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-let rinkOnly=false;
 setInterval(()=>{
- rinkOnly=!rinkOnly;
- if(!rinkOnly)return flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now());
- const fast=new Set();
- for(const id of dirty)if(players[id]?.rollerSkates){fast.add(id);dirty.delete(id);}
- if(fast.size)flushMotion(players,fast,io.sockets.sockets,chatSectionOf,Date.now());
+ if(dirty.size)flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now());
 },50).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
