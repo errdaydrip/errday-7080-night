@@ -239,7 +239,14 @@ function ejectClubPlayer(id){
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-setInterval(()=>flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now()),100).unref();
+let rinkOnly=false;
+setInterval(()=>{
+ rinkOnly=!rinkOnly;
+ if(!rinkOnly)return flushMotion(players,dirty,io.sockets.sockets,chatSectionOf,Date.now());
+ const fast=new Set();
+ for(const id of dirty)if(players[id]?.rollerSkates){fast.add(id);dirty.delete(id);}
+ if(fast.size)flushMotion(players,fast,io.sockets.sockets,chatSectionOf,Date.now());
+},50).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 const connectDarts=require('./dartgame').attach(io,players,dartRecs,save,isAdmin);
@@ -688,13 +695,13 @@ setInterval(()=>{
   if(p.isNpc)continue;
   const client=io.sockets.sockets.get(id);
   if(client){
-   if(hits.length)client.emit('beachCars',bumperCars,hits);
-   else (car?client:client.volatile).emit('beachCars',bumperCars);
+   if(hits.length)client.emit('beachCars',bumperCars,hits,now);
+   else (car?client:client.volatile).emit('beachCars',bumperCars,null,now);
   }
  }
 },50).unref();
 io.on('connection',s=>{
- s.on('beachSync',()=>s.emit('beachCars',bumperCars));
+ s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
  function notifySmoke(event){
   for(const [id,client] of io.sockets.sockets){
    const pos=players[id]?.pos;

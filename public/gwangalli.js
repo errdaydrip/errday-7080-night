@@ -40,7 +40,7 @@ window.Gwangalli=(()=>{
   else seaAudio.el.volume=v;
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
- let sampleAge=0,lastDrive=null;
+ let lastDrive=null,tracks=[];
  let targets=C.cars,delay=0,lastExit='',driveTime=0,ready=false;
  let nextHit=0,nextNearby=0;
  function impact(hits){
@@ -75,9 +75,11 @@ window.Gwangalli=(()=>{
    src.start(t);src.stop(t+duration+.01);
   }
  }
- function sync(list,hits){
+ function sync(list,hits,stamp){
   if(!Array.isArray(list)||list.length!==C.cars.length)return;
-  targets=list;sampleAge=0;lastSample=performance.now();
+  targets=list;lastSample=performance.now();
+  if(!ready)tracks=list.map(()=>ClubMotion.track());
+  list.forEach((q,i)=>tracks[i].push(stamp,lastSample,q.x,0,q.z,q.yaw,q.vx,q.vz));
   if(!ready)cars.forEach((g,i)=>{g.position.set(list[i].x,0,list[i].z);g.rotation.y=list[i].yaw;});
   ready=true;
   impact(hits);
@@ -144,8 +146,8 @@ window.Gwangalli=(()=>{
   const cmd={reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r};
   const changed=!lastDrive||cmd.reverse!==lastDrive.reverse||
    Math.hypot(cmd.x-lastDrive.x,cmd.z-lastDrive.z)>.12||(!f&&!r&&(lastDrive.x||lastDrive.z));
-  if(!changed&&driveTime>0)return;
-  driveTime=.05;
+  if(!changed&&driveTime>.0001)return;
+  driveTime=changed ? .05 : Math.max(.001,.05+driveTime);
   const car=targets[Number(mySeat.split('-')[1])];
   engine(f||Math.abs(r),Math.hypot(car.vx,car.vz));
   if(socket.connected){
@@ -689,11 +691,16 @@ window.Gwangalli=(()=>{
   if(motors.get(-1)?.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   mixCars(p);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
-  sampleAge=Math.min(.085,sampleAge+dt);
-  cars.forEach((g,i)=>{const q=targets[i],k=1-Math.exp(-dt*32);
-   g.position.x+=(C.clamp(q.x+q.vx*sampleAge,126,150)-g.position.x)*k;
-   g.position.z+=(C.clamp(q.z+q.vz*sampleAge,15,31)-g.position.z)*k;
-   const a=q.yaw-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*k;});
+  const now=performance.now();
+  cars.forEach((g,i)=>{
+   const mine=mySeat==='FUN2-'+i;
+   const q=ready&&tracks[i].sample(now,mine?0:70,155);
+   if(!q)return;
+   const k=ClubMotion.blend(dt*1000,mine?26:31);
+   g.position.x+=(C.clamp(q.x,126,150)-g.position.x)*k;
+   g.position.z+=(C.clamp(q.z,15,31)-g.position.z)*k;
+   g.rotation.y+=ClubMotion.turn(q.yaw-g.rotation.y)*k;
+  });
   for(const {a,seat} of mounts.values()){
    a.getWorldPosition(vec);a.getWorldDirection(facing);
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);

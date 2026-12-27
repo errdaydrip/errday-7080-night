@@ -184,7 +184,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
-function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
+function applySeatPose(o,seat){o.rinkTrack=null;o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 /* Character visibility: everyone in the same venue stays visible, regardless of
    distance or crowd size. Budget only adjacent-room avatars near entrances. */
 const CULL=IS_MOBILE?{max:4,dist:10,farAnim:12,animMs:50,at:0}:{max:8,dist:16,farAnim:20,animMs:40,at:0};window.CULL=CULL;
@@ -215,37 +215,14 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
-/* 롤라장: 다른 캐릭터(이용자·NPC 구분 없이)를 받은 위치 사이에서 일정한 속도로 이어 그림.
-   약 0.45초 늦게 그려서 0.2초 간격 이동과 가끔 빠지는 중간 위치(0.4초 간격)도 끊기지 않게 함 */
-const ROLLER_DELAY=450;
-function noteRollerSample(o,now){
- const t=o.target;if(!ROLLER.inside(t.x,t.z)){o.rbuf=null;return;}
- const b=o.rbuf||(o.rbuf=[]),last=b[b.length-1];
- if(last&&Math.hypot(t.x-last.x,t.z-last.z)>6)b.length=0;
- b.push({t:now,x:t.x,y:t.y,z:t.z});
- while(b.length>2&&b[1].t<now-3000)b.shift();
-}
-function rollerPlayback(o,p){
- const b=o.rbuf;if(!b||!b.length||o.seat||!ROLLER.inside(rig.object3D.position.x,rig.object3D.position.z))return false;
- const rt=performance.now()-ROLLER_DELAY,n=b.length;
- if(rt<=b[0].t){p.set(b[0].x,b[0].y,b[0].z);return true;}
- let i=n-1;while(i>0&&b[i-1].t>rt)i--;
- if(b[i].t<=rt){
-  // 최신 위치 이후: 잠깐 멈춘 것으로 보고 그대로, 오래 안 오면 기존 방식으로
-  if(rt-b[i].t>900)return false;
-  p.set(b[i].x,b[i].y,b[i].z);return true;
- }
- const a=b[i-1],c=b[i];
- // 오래 멈춰 있다가 다시 움직인 경우: 멈춘 자리에 있다가 마지막 0.2초 동안만 이동
- const from=c.t-a.t>700?Math.max(a.t,c.t-200):a.t;
- if(rt<=from){p.set(a.x,a.y,a.z);return true;}
- const k=(rt-from)/Math.max(1,c.t-from);
- p.set(a.x+(c.x-a.x)*k,a.y+(c.y-a.y)*k,a.z+(c.z-a.z)*k);return true;
-}
-AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();ms=ms||16;if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+ const skate=!o.seat&&o.rinkTrack?.sample(now,105);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
- else if(d>50)p.copy(o.target);else if(!rollerPlayback(o,p))p.lerp(o.target,.15);
- let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
+ else if(d>50)p.copy(o.target);
+ else if(skate)p.lerp(skate,ClubMotion.blend(ms,32));
+ else p.lerp(o.target,ClubMotion.blend(ms,10));
+ const r=(skate?skate.yaw:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;
+ o.el.object3D.rotation.y+=ClubMotion.turn(r)*ClubMotion.blend(ms,skate?23:13);
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
  if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
@@ -509,7 +486,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
  {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
  const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
- if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
+ if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>=(me.rollerSkates?49:100))){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
 let joyX=0,joyY=0,joyId=null;{const J=$('mob'),K=$('joyKnob'),R=60;
@@ -704,8 +681,27 @@ socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);ret
 socket.on('disconnect',clearOthers);
 socket.on('player',upsertOther);
 socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(const id in ps)if(id!==myId)upsertOther({id,...ps[id]});});
-socket.on('m',a=>{const now=performance.now();for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];noteRollerSample(o,now);}}}});
-socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);noteRollerSample(o,performance.now());}}});
+function receiveMotion(o,x,y,z,yaw,stamp,now){
+ if(o.seat)return;
+ if(ROLLER.inside(x,z)){
+  if(!o.rinkTrack)o.rinkTrack=ClubMotion.track(true);
+  o.rinkTrack.push(stamp,now,x,y,z,yaw);
+ }else o.rinkTrack=null;
+ o.target.set(x,y,z);o.rot=yaw;
+}
+socket.on('m',(a,stamp)=>{
+ const now=performance.now();
+ for(let i=0;i<a.length;i+=6){
+  const o=others[a[i]];if(!o)continue;
+  o.dance=a[i+5]||0;
+  receiveMotion(o,a[i+1],a[i+2],a[i+3],a[i+4],stamp,now);
+ }
+});
+socket.on('move',m=>{
+ const o=others[m&&m.id];if(!o)return;
+ o.dance=m.dance||0;
+ if(GLGuard.finite3(m.pos))receiveMotion(o,...m.pos,GLGuard.safeNum(m.rot,o.rot),undefined,performance.now());
+});
 socket.on('seatRejected',d=>{if(mySeat===d.seat)stand();sys(d.error);});
 socket.on('seat',({id,seat})=>{const o=others[id];if(o){o.boatAction=null;applySeatPose(o,seat);}});
 socket.on('boatAction',({id,kind})=>{

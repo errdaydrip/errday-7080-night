@@ -90,10 +90,10 @@ function motionFeed(){
      snapshots[sec]=[];
      for(const [key,other] of Object.entries(players))if(!other.gone&&section(other)===sec)snapshots[sec].push(...row(key,other));
     }
-    sock.emit('m',snapshots[sec]);continue;
+    sock.emit('m',snapshots[sec],now);continue;
    }
-   if(final[sec].length)sock.emit('m',final[sec]);
-   if(changes[sec].length)sock.volatile.emit('m',changes[sec]);
+   if(final[sec].length)sock.emit('m',final[sec],now);
+   if(changes[sec].length)sock.volatile.emit('m',changes[sec],now);
   }
  };
 }
