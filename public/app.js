@@ -215,9 +215,36 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
+/* 롤라장: 다른 캐릭터(이용자·NPC 구분 없이)를 받은 위치 사이에서 일정한 속도로 이어 그림.
+   약 0.45초 늦게 그려서 0.2초 간격 이동과 가끔 빠지는 중간 위치(0.4초 간격)도 끊기지 않게 함 */
+const ROLLER_DELAY=450;
+function noteRollerSample(o,now){
+ const t=o.target;if(!ROLLER.inside(t.x,t.z)){o.rbuf=null;return;}
+ const b=o.rbuf||(o.rbuf=[]),last=b[b.length-1];
+ if(last&&Math.hypot(t.x-last.x,t.z-last.z)>6)b.length=0;
+ b.push({t:now,x:t.x,y:t.y,z:t.z});
+ while(b.length>2&&b[1].t<now-3000)b.shift();
+}
+function rollerPlayback(o,p){
+ const b=o.rbuf;if(!b||!b.length||o.seat||!ROLLER.inside(rig.object3D.position.x,rig.object3D.position.z))return false;
+ const rt=performance.now()-ROLLER_DELAY,n=b.length;
+ if(rt<=b[0].t){p.set(b[0].x,b[0].y,b[0].z);return true;}
+ let i=n-1;while(i>0&&b[i-1].t>rt)i--;
+ if(b[i].t<=rt){
+  // 최신 위치 이후: 잠깐 멈춘 것으로 보고 그대로, 오래 안 오면 기존 방식으로
+  if(rt-b[i].t>900)return false;
+  p.set(b[i].x,b[i].y,b[i].z);return true;
+ }
+ const a=b[i-1],c=b[i];
+ // 오래 멈춰 있다가 다시 움직인 경우: 멈춘 자리에 있다가 마지막 0.2초 동안만 이동
+ const from=c.t-a.t>700?Math.max(a.t,c.t-200):a.t;
+ if(rt<=from){p.set(a.x,a.y,a.z);return true;}
+ const k=(rt-from)/Math.max(1,c.t-from);
+ p.set(a.x+(c.x-a.x)*k,a.y+(c.y-a.y)*k,a.z+(c.z-a.z)*k);return true;
+}
 AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
- else if(d>50)p.copy(o.target);else p.lerp(o.target,.15);
+ else if(d>50)p.copy(o.target);else if(!rollerPlayback(o,p))p.lerp(o.target,.15);
  let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
@@ -677,8 +704,8 @@ socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);ret
 socket.on('disconnect',clearOthers);
 socket.on('player',upsertOther);
 socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(const id in ps)if(id!==myId)upsertOther({id,...ps[id]});});
-socket.on('m',a=>{for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];}}}});
-socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);}}});
+socket.on('m',a=>{const now=performance.now();for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];noteRollerSample(o,now);}}}});
+socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);noteRollerSample(o,performance.now());}}});
 socket.on('seatRejected',d=>{if(mySeat===d.seat)stand();sys(d.error);});
 socket.on('seat',({id,seat})=>{const o=others[id];if(o){o.boatAction=null;applySeatPose(o,seat);}});
 socket.on('boatAction',({id,kind})=>{
