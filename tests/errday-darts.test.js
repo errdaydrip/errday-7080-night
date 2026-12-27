@@ -151,3 +151,9 @@ console.log('PASS selective score reset across cabinets');
  assert.equal(rank(tie,'hunter')[0].t,2);
 }
 console.log('PASS dart duplicate users removed');
+// 닉네임 변경이 이어지는 경우도 한 사용자로 묶음.
+{
+ const chain=[{nick:'X',cid:'1',score:300,mode:'high',t:1},{nick:'Y',cid:'2',score:200,mode:'high',t:2},{nick:'X',cid:'2',score:100,mode:'high',t:3},{nick:'Z',score:150,mode:'high',t:4}];
+ assert.deepEqual(rank(chain,'high').map(r=>r.nick),['X','Z']);
+ console.log('PASS dart duplicate chain merged');
+}

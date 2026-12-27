@@ -67,7 +67,7 @@ function rank(rows,mode){
   const ids=[];
   if(typeof r.cid==='string'&&r.cid)ids.push('c:'+r.cid);
   if(typeof r.nick==='string')ids.push('n:'+r.nick.trim().toLowerCase());
-  for(const id of ids){if(owner.has(id)){const a=find(owner.get(id));if(a!==i)parent[i]=a;}else owner.set(id,i);}
+  for(const id of ids){if(owner.has(id)){const a=find(owner.get(id)),c=find(i);if(a!==c)parent[c]=a;}else owner.set(id,i);}
  });
  sorted.forEach((r,i)=>{const root=find(i);if(kept.has(root))return;kept.add(root);out.push(r);});
  return out.slice(0,10);
