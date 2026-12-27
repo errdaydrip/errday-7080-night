@@ -833,6 +833,9 @@ io.on('connection',s=>{
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
   endSmokeIfMoved(m.pos);
+  // Keep source time attached only to this coordinate, never to a subsequent train move.
+  if(willRoller&&pl.rollerSkates&&Number.isSafeInteger(m.skateAt)&&m.skateAt>=0&&m.skateAt<1e11)
+   Object.defineProperty(m.pos,'skateAt',{value:m.skateAt});
   pl.pos=m.pos;if(switching)bcOnline(false);pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('boatAction',kind=>{

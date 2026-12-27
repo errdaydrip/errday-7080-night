@@ -63,3 +63,43 @@ for(let t=0;t<=4000;t+=10){
  if(t>2900)assert(x>lastX&&x-lastX<.025);
  lastX=x;
 }
+// Replay a quarter-second network stall, including a burst of queued samples.
+const Coast=require('../public/coast');
+for(const fps of [30,60,120]){
+ const predict=motion.driver(Coast.step),rink=motion.track(true);
+ let car,prev,arrival=0,render=0,next=0;
+ const speeds=[[],[]];
+ for(let i=0;i<fps*2.5;i++){
+  const now=i*1000/fps;
+  while(next<=now&&(next<1200||now>=1450)){
+   car={x:127+next*.0083,z:22,vx:8.3,vz:0,yaw:Math.PI/2};
+   arrival=Math.max(next,next>=1200?1450:0);
+   rink.push(next,arrival,next*.006,0,42,0);next+=50;
+  }
+  const local=predict(car,{x:1,z:0},1/fps,now-arrival);
+  const prior=render;
+  render+=(rink.sample(now,165,145).x-render)*motion.blend(1000/fps,32);
+  if(now>600){
+   speeds[0].push((local.x-prev)*fps);
+   speeds[1].push((render-prior)*fps);
+  }
+  prev=local.x;
+ }
+ for(const [j,s] of speeds.entries()){
+  console.log('stall',fps,j?'rink':'drive',Math.min(...s),Math.max(...s));
+  const expected=j?6:8.3;
+  assert(s.every(v=>Math.abs(v-expected)<.3));
+ }
+}
+const predict=motion.driver(Coast.step);
+const parked={x:135,z:22,vx:0,vz:0,yaw:0};
+assert(predict(parked,{x:1,z:0},.016,0).x>135);
+assert(predict({...parked,vx:-5,recoil:.18},{x:1,z:0},.016,0).vx<0);
+assert.equal(predict(parked,{x:1,z:0},.016,500).x,135);
+const feed=require('../delivery').motionFeed(),players={a:{pos:[12,0,42],rot:0,rollerSkates:true}};
+const packets=[],sock={data:{motionZone:'night'},emit:(...args)=>packets.push(args)};
+for(const [at,x] of [[0,12],[55,12.3],[110,12.3]]){
+ players.a.pos=Object.assign([x,0,42],{skateAt:at});
+ feed(players,new Set(['a']),new Map([['a',sock]]),()=>'night',1000+at);
+}
+assert.deepEqual(packets.map(packet=>packet[3].a),[0,55,110]);

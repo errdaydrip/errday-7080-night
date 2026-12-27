@@ -62,23 +62,26 @@ function motionFeed(){
  const previous=new WeakMap(),pending=new Map();
  const row=(id,p)=>[id,...p.pos.map(n=>Math.round(n*100)/100),Math.round(p.rot*100)/100,p.dance|0];
  return function flush(players,dirty,sockets,section,now){
-  const changes={sea:[],night:[]},final={sea:[],night:[]},snapshots={};
+  const changes={sea:[],night:[]},final={sea:[],night:[]},snapshots={},times=Object.create(null);
   for(const id of dirty){
    const p=players[id];if(!p||p.gone)continue;
    const sec=section(p),old=previous.get(p),values=row(id,p);
-   if(old&&old.id===id&&old.sec===sec&&values.every((v,i)=>v===old.values[i]))continue;
+   const at=p.pos.skateAt;
+   if(old&&old.id===id&&old.sec===sec&&values.every((v,i)=>v===old.values[i])&&at==null)continue;
+   if(at!=null)times[id]=at;
    previous.set(p,{sec,id,values});
    if(!old||old.sec!==sec||old.id!==id){
     final.sea.push(...values);final.night.push(...values);pending.delete(id);
    }else{
     changes[sec].push(...values);
-    pending.set(id,{p,sec,values,at:now+300});
+    pending.set(id,{p,sec,values,source:at,at:now+300});
    }
   }
   dirty.clear();
   for(const [id,last] of pending){
    if(now<last.at)continue;
    pending.delete(id);
+   if(last.source!=null)times[id]=last.source;
    if(players[id]===last.p&&!last.p.gone&&section(last.p)===last.sec)final[last.sec].push(...last.values);
   }
   for(const [id,sock] of sockets){
@@ -92,8 +95,11 @@ function motionFeed(){
     }
     sock.emit('m',snapshots[sec],now);continue;
    }
-   if(final[sec].length)sock.emit('m',final[sec],now);
-   if(changes[sec].length)sock.volatile.emit('m',changes[sec],now);
+   if(final[sec].length)sock.emit('m',final[sec],now,sec==='night'?times:null);
+   if(changes[sec].length){
+    const rink=sec==='night'&&p.rollerSkates;
+    (rink?sock:sock.volatile).emit('m',changes[sec],now,sec==='night'?times:null);
+   }
   }
  };
 }

@@ -216,7 +216,7 @@ function cullOthers(){
 }
 window.cullOthers=cullOthers;
 AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();ms=ms||16;if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
- const skate=!o.seat&&o.rinkTrack?.sample(now,105);
+ const skate=!o.seat&&o.rinkTrack?.sample(now,165,145);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);
  else if(skate)p.lerp(skate,ClubMotion.blend(ms,32));
@@ -438,7 +438,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  Gwangalli.tick(p,dt);
  const onBoat=walkOnBoat(p,dt);
  if(!onBoat&&joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
- if(mySeat?.startsWith('FUN2-'))Gwangalli.drive(dt);
+
  const ride=Gwangalli.ride(mySeat);
  if(ride){
   jumpV=null;p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
@@ -486,7 +486,11 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
  {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
  const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
- if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>=(me.rollerSkates?49:100))){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
+ if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>=(me.rollerSkates?49:100))){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;const changed=k!==this.k;
+ if(changed||this.rinkStop){
+  this.rinkStop=changed&&me.rollerSkates;this.k=k;
+  socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance,skateAt:me.rollerSkates?Math.round(performance.now()):undefined});
+ }}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
 let joyX=0,joyY=0,joyId=null;{const J=$('mob'),K=$('joyKnob'),R=60;
@@ -689,12 +693,12 @@ function receiveMotion(o,x,y,z,yaw,stamp,now){
  }else o.rinkTrack=null;
  o.target.set(x,y,z);o.rot=yaw;
 }
-socket.on('m',(a,stamp)=>{
+socket.on('m',(a,stamp,times)=>{
  const now=performance.now();
  for(let i=0;i<a.length;i+=6){
   const o=others[a[i]];if(!o)continue;
   o.dance=a[i+5]||0;
-  receiveMotion(o,a[i+1],a[i+2],a[i+3],a[i+4],stamp,now);
+  receiveMotion(o,a[i+1],a[i+2],a[i+3],a[i+4],times?.[a[i]]??stamp,now);
  }
 });
 socket.on('move',m=>{
