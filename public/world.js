@@ -575,8 +575,11 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
  c.legs.forEach((l,i)=>{const s=i?1:-1;l.rotation.x=sit?-1.45:state==='skateJump'?-.6:legA*s;l.rotation.z=state==='skate'||state==='skateRun'?s*(.08+Math.max(0,Math.sin(k*(state==='skateRun'?1.7:1.05))*s)*.2):state==='skateJump'?s*.15:0;});}
 window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.object3D.add(c.root);let state='idle',t=Math.random()*10;
  const map={Idle_Loop:'idle',Walk_Loop:'walk',Sitting_Idle_Loop:'sit',Dance_Loop:'dance1',Dance_1:'dance1',Dance_2:'dance2',Dance_3:'dance3',Skate_Loop:'skate',Skate_Run:'skateRun',Skate_Jump:'skateJump'};
+ // Facing +Z, the character's right shoulder is on the negative X side.
+ const [rightArm,leftArm]=c.arms;
+ const rightHand=rightArm.children[0],leftHand=leftArm.children[0];
  const h={root:c.root,chibi:c,cur:null,play(name){this.cur=name;state=map[name]||'idle';},drinks:[],cup:null,dT:-1,
-  carry(kind){if(this.held){disposeObj(this.held);this.held=null;}this.carryKind=kind||null;if(kind){this.held=makeItem(kind,true);c.arms[0].children[0].add(this.held);}},
+  carry(kind){if(this.held){disposeObj(this.held);this.held=null;}this.carryKind=kind||null;if(kind){this.held=makeItem(kind,true);(this.cup&&!this.pouring?leftHand:rightHand).add(this.held);}},
   setSkates(on){
    c.skatesOn=!!on;
    c.legs.forEach(l=>{
@@ -586,13 +589,24 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
     s.normalShoes.forEach(o=>o.visible=!on);
    });
   },
-  drink(type){if(this.cup){disposeObj(this.cup);this.cup=null;}this.cup=makeCup(type);c.arms[1].children[0].add(this.cup);this.dT=0;this.d0=performance.now();this.pouring=type==='pour';if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<(this.drinks.length>=20?6*3600e3:1800000));this.drinks.push(n);},
+  drink(type){
+   if(this.cup)disposeObj(this.cup);
+   this.pouring=type==='pour';
+   if(this.held)(this.pouring?rightHand:leftHand).add(this.held);
+   this.cup=makeCup(type);
+   (this.pouring?leftHand:rightHand).add(this.cup);
+   this.dT=0;this.d0=performance.now();
+   if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<(this.drinks.length>=20?6*3600e3:1800000));this.drinks.push(n);},
   mixer:{timeScale:1,update(dt){t+=dt*h.mixer.timeScale;animateChibi(c,state,t,opts);
    if(h.raiseHands&&state==='sit')c.arms.forEach((a,i)=>a.rotation.set(-.5+.32*h.raiseHands,0,(i?1:-1)*(.1+2.05*h.raiseHands)));
    if(h.after)h.after(t,c);
    if(h.dT>=0){h.dT=(performance.now()-h.d0)/1000;const q=h.dT/2,r=q<.3?q/.3:q<.75?1:Math.max(0,1-(q-.75)/.25),e=r*r*(3-2*r);
-    const a=c.arms[1];if(h.pouring){a.rotation.x=a.rotation.x*(1-e)-1.5*e;a.rotation.z=a.rotation.z*(1-e)+.5*e;if(h.cup)h.cup.rotation.x=e*1.6;c.head.rotation.x+=.2*e;}else{a.rotation.x=a.rotation.x*(1-e)-2.3*e;a.rotation.z=a.rotation.z*(1-e)+.35*e;c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}
-    if(q>=1){h.dT=-1;if(h.cup){disposeObj(h.cup);h.cup=null;}}}
+    const a=h.pouring?leftArm:rightArm;if(h.pouring){a.rotation.x=a.rotation.x*(1-e)-1.5*e;a.rotation.z=a.rotation.z*(1-e)+.5*e;if(h.cup)h.cup.rotation.x=e*1.6;c.head.rotation.x+=.2*e;}else{a.rotation.x=a.rotation.x*(1-e)-2.3*e;// Fold the right forearm inward and keep the rim above the grip.
+     const bend=.52-rightHand.rotation.z;
+     a.rotation.z=a.rotation.z*(1-e)+bend*e;
+     h.cup.rotation.set(1.55*e,0,-.52*e,'ZXY');
+     c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}
+    if(q>=1){h.dT=-1;if(h.cup){disposeObj(h.cup);h.cup=null;}if(h.held)rightHand.add(h.held);}}
    const n=Date.now(),k=h.drinks.filter(x=>n-x<300000).length,lv=Math.min(1,Math.max(0,(k-2)/4));c.M.blush.opacity=.35+.5*lv;c.M.blush.color.set(lv>0?'#ff5a5a':'#ff9b8a');h.rosy=lv;
    if(!c.faceM){c.faceM=c.M.skin.clone();c.faceBase=c.faceM.color.clone();c.head.children.forEach(m=>{if(m.material===c.M.skin)m.material=c.faceM;});}
    const heavy=(h.drinks||[]).length>=20;const last=h.drinks[h.drinks.length-1]||0,drunk=heavy||(h.drinks.filter(x=>n-x<1800000).length>=10&&n-last<30000);const want=drunk?1:0;spiralEyes(c,heavy,n);h.red=(h.red||0)+(want-(h.red||0))*.05;c.faceM.color.copy(c.faceBase).lerp(RED_FACE,h.red*.75);}},
