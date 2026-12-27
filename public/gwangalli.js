@@ -141,6 +141,7 @@ window.Gwangalli=(()=>{
   paving.rotation.x=-pi/2;paving.position.set(175,-.014,24);root.add(paving);
   B(180,-.22,45,100,.42,12.1,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
+  const bridgeZ=108;
   water=new T.ShaderMaterial({uniforms:{t:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
    vertexShader:'varying vec2 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xz;gl_Position=projectionMatrix*viewMatrix*v;}',
    fragmentShader:`varying vec2 p;uniform float t;
@@ -152,7 +153,10 @@ window.Gwangalli=(()=>{
     vec3 sea=mix(vec3(.03,.33,.39),vec3(.015,.05,.16),smoothstep(0.,12.,z));
     sea+=vec3(.04,.16,.19)*smoothstep(.7,1.65,wave);
     float stripe=pow(max(0.,cos(.61*x+wave*.66)),9.)+.36*pow(max(0.,sin(1.9*x+wave)),6.);
-    sea+=mix(vec3(.1,.74,.95),vec3(1.,.26,.53),.5+.5*sin(x*.25))*stripe*smoothstep(-.7,1.,wave)*smoothstep(0.,8.,z);
+    sea+=mix(vec3(.1,.74,.95),vec3(1.,.26,.53),.5+.5*sin(x*.25))*stripe*smoothstep(-.7,1.,wave)*smoothstep(0.,14.,z)
+      *(1.-smoothstep(${bridgeZ-2}.0,${bridgeZ+3}.0,p.y));
+    float tower=1.-smoothstep(.0,2.6,abs(abs(x+wave*.8)-18.));
+    sea+=vec3(.22,.36,.45)*tower*smoothstep(12.,54.,z)*smoothstep(-.1,1.2,wave)*(1.-smoothstep(${bridgeZ-1}.0,${bridgeZ}.0,p.y));
     float foam=1.-smoothstep(.02,.25,abs(edge-.18-.07*wave));
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
@@ -160,25 +164,25 @@ window.Gwangalli=(()=>{
   const ocean=new T.Mesh(new T.PlaneGeometry(190,100),water);ocean.position.set(180,.015,98);ocean.rotation.x=-pi/2;root.add(ocean);
   // Diamond Bridge: twin decks, paired towers, main cables and pendant lights.
   for(const y of [3.1,3.8]){
-   B(180,y,86,156,.4,2,'#41567b');B(180,y,84.96,156,.105,.08,y>3.5?blue:pink,root,true);
+   B(180,y,bridgeZ,156,.4,2,'#41567b');B(180,y,bridgeZ-1.04,156,.105,.08,y>3.5?blue:pink,root,true);
   }
   for(let i=-12;i<=12;i++){
    const x=180+i*6;
-   if(Math.abs(i)>=3)B(x,1.4,86,.68,3.5,1.1,'#8d8fad');
-   for(let k=0;k<6;k++)bulb(x+k,4.19,85,.12,cream);
+   if(Math.abs(i)>=3)B(x,1.4,bridgeZ,.68,3.5,1.1,'#8d8fad');
+   for(let k=0;k<6;k++)bulb(x+k,4.19,bridgeZ-1,.12,cream);
   }
   for(const x of [162,198]){
-   for(const z of [85,87]){
+   for(const z of [bridgeZ-1,bridgeZ+1]){
     B(x,7.15,z,1,14.5,.8,'#b6dcff',root,true);B(x,7.15,z-.44,.19,14.6,.1,blue,root,true);
    }
-   for(const y of [5,10,13.7])B(x,y,86,1.2,.48,3,cream,root,true);
-   bulb(x,14.55,85,.4,pink);
+   for(const y of [5,10,13.7])B(x,y,bridgeZ,1.2,.48,3,cream,root,true);
+   bulb(x,14.55,bridgeZ-1,.4,pink);
   }
   const cable=x=>x<18?6.1+8*(x/18)**2:4.15+10*Math.max(0,(44-x)/26)**2;
   for(let i=-44;i<44;i++){
-   const y=cable(Math.abs(i));bar(180+i,y,181+i,cable(Math.abs(i+1)),85,.105,cream);
-   if(i%2===0)B(180+i,(y+4)/2,85,.045,y-4,.045,i%4?pink:blue,root,true);
-   bulb(180+i,y,85,.2,i%2?cream:gold);
+   const y=cable(Math.abs(i));bar(180+i,y,181+i,cable(Math.abs(i+1)),bridgeZ-1,.105,cream);
+   if(i%2===0)B(180+i,(y+4)/2,bridgeZ-1,.045,y-4,.045,i%4?pink:blue,root,true);
+   bulb(180+i,y,bridgeZ-1,.2,i%2?cream:gold);
   }
   // Facing the sea, east (+X) is on the left. Keep the central horizon clear.
   // Layer the waterfront: low street frontage, then two recessed rows of towers.
@@ -357,7 +361,7 @@ window.Gwangalli=(()=>{
    document.body.classList.toggle('coastView',here);
    if(here){ready=false;socket.emit('beachSync');}
    else{seaAudio?.el.pause();}$('world').object3D.visible=!here;
-   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x081329,58,122);unlock();}
+   if(here){previousFog=scene.object3D.fog;scene.object3D.fog=new T.Fog(0x081329,66,149);unlock();}
    else{scene.object3D.fog=previousFog;volume(0);}
    cullOthers();
   }
