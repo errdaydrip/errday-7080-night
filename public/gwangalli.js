@@ -101,6 +101,17 @@ window.Gwangalli=(()=>{
  }
  function auto(p){
   if(performance.now()<delay)return;
+  if(Math.abs(p.z-C.taxi.z)>2.4||Math.abs(p.x-C.taxi.x)>2)cabLock=false;
+  if(!cabLock&&C.taxiDoor(p.x,p.z)&&jumpV===null){
+   cabLock=true;
+   const side=Math.sign(p.z-C.taxi.z)||1,free=seats.filter(s=>s.table==='CAB'&&!seatTaken(s));
+   const cab=free.find(s=>Math.sign(s.z-C.taxi.z)===side)||free[0];
+   if(!cab){sys('지금은 만석이에요');return;}
+   socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(cab);
+   for(const key in keys)keys[key]=false;
+   joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
+   return;
+  }
   const boatSeat=C.vikingSeat(p,jumpV,seats,seatTaken);
   if(boatSeat){
    socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(boatSeat);
@@ -295,11 +306,35 @@ window.Gwangalli=(()=>{
     B(cx,.51,44.05,.81,.14,.42,cream);
    }
   }
+  // Beach Land outdoor speaker stands (streetlamp style).
+  for(const [x,z,ry] of [[127.2,16.2,Math.PI/2],[127.2,29.8,Math.PI/2],[179.6,17,Math.PI/2],[179.6,29.5,Math.PI/2],[158,14.6,0],[170,31.2,Math.PI]]){
+   D(x,.12,z,.5,.24,ink);D(x,1.9,z,.13,3.5,ink);
+   B(x,3.75,z,.62,.5,.46,'#2a2f3d');
+   const fx=x+Math.sin(ry)*.25,fz=z+Math.cos(ry)*.25;
+   shape(round,fx,3.77,fz,.34,.04,.34,'#11151f',root,false);
+   bulb(x,4.12,z,.16,gold);
+  }
+  // West end: barrier across the promenade and beach, with a night city backdrop beyond.
+  for(let z=33.2;z<=49.4;z+=1.6){B(126.3,1.05,z,.16,2.1,.16,ink);bulb(126.3,2.2,z,.15,z%3<1.6?gold:blue);}
+  for(const y of [.45,1.55])B(126.3,y,41.3,.1,.09,16.4,gold,root,true);
+  B(118,-.2,40,14,.4,26,'#2a2d38');
+  for(let i=0;i<7;i++){
+   const z=27+i*4.2,shop=i%2===0,h=shop?4.2:9+(i*5%4)*2.2,x=116-(i%3)*1.2;
+   B(x,h/2,z,7,h,3.9,shop?(i%4?'#3a2f3c':'#2e3444'):['#26304a','#2b2940','#1f2a3d'][i%3]);
+   for(let y=shop?2.6:1.2;y<h-.5;y+=1.3)for(const dz of [-1.2,0,1.2])B(x+3.53,y,z+dz,.06,.62,.7,Math.random()<.45?cream:Math.random()<.5?'#91b8da':'#3a3f5c',root,true);
+   if(shop){B(x+3.56,1.3,z,.08,1.9,3.2,['#c8453a','#2f6fb0','#d39a2c'][i%3]);B(x+3.62,2.45,z,.06,.42,3.4,i%2?pink:blue,root,true);}
+   else B(x,h+.2,z,7.1,.3,4,i%2?blue:pink,root,true);
+  }
+  for(let i=0;i<6;i++){
+   const z=26+i*4.8,h=16+(i*7%5)*2.5,x=104-(i%2)*3;
+   B(x,h/2,z,8,h,4.4,['#1c2438','#232a40','#1a2233'][i%3]);
+   for(let y=1.5;y<h-1;y+=1.6)for(const dz of [-1.3,0,1.3])if((i+Math.round(y)+dz)%3)B(x+4.03,y,z+dz,.06,.7,.8,Math.random()<.35?cream:'#2c3550',root,true);
+  }
   // Promenade.
   for(let x=157;x<=205;x+=6){
    if(x===169||x===175||x===205)continue;
    B(x,1.55,39,.09,3.1,.09,ink);bulb(x,3.2,39,.45,cream);
-   for(let j=1;j<6&&x<199;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
+   if(x!==163)for(let j=1;j<6&&x<199;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
   }
   // Street tent: scalloped fabric, brass bulbs, red plastic stools and a service counter.
   for(let i=0;i<24;i++){
@@ -359,9 +394,10 @@ window.Gwangalli=(()=>{
     HUMANS.add(h);h.play('Idle_Loop');
     const hand=h.chibi.arms[1].children[0],stick=new T.Group();hand.add(stick);
     stick.position.set(0,-.24,.04);
-    B(0,0,.083,.022,.022,.15,cream,stick);
-    B(0,0,.15,.023,.023,.02,'#d9a35a',stick);
-    const ember=B(0,0,0,.027,.026,.024,'#ff582a',stick,true);
+    B(0,0,.09,.022,.022,.16,cream,stick);
+    B(0,0,.185,.023,.023,.03,'#d9a35a',stick);
+    const ember=B(0,0,-.01,.03,.028,.028,'#ff582a',stick,true);
+    const cigMouth=new T.Vector3(),cigHand=new T.Vector3(),cigDir=new T.Vector3(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion();
     const wisps=Array.from({length:5},()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;
@@ -371,6 +407,17 @@ window.Gwangalli=(()=>{
      const draw=C.clamp(Math.min(phase,2.8-phase)*2,0,1);
      c.arms[1].rotation.set(-.32-draw*1.64,-.4*draw,-.31-.8*draw);
      c.head.rotation.x=.13*draw;ember.scale.x=.024+.012*draw;
+     // Local +Z runs from the lit end, behind the fingers, to the filter at the lips.
+     h.root.updateWorldMatrix(true,true);
+     c.head.localToWorld(cigMouth.set(0,.15,.31));
+     hand.localToWorld(cigHand.set(0,-.24,0));
+     cigDir.copy(cigMouth).sub(cigHand);
+     if(cigDir.lengthSq()>1e-6){
+      cigDir.normalize();
+      cigQ.setFromUnitVectors(new T.Vector3(0,0,1),cigDir);
+      hand.getWorldQuaternion(cigPQ);
+      stick.quaternion.copy(cigPQ.invert().multiply(cigQ));
+     }
      wisps.forEach((w,i)=>{
       const a=(phase-2.2-i*.17)/2;
       w.visible=a>=0&&a<1;if(!w.visible)return;

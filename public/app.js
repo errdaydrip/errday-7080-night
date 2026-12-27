@@ -277,7 +277,7 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
  const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
   if(Math.abs(D[i])<1e-6){if(O[i]<lo||O[i]>hi)ok=false;}else{let a=(lo-O[i])/D[i],b=(hi-O[i])/D[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)ok=false;}}
   if(ok&&t0>0)t=Math.min(t,t0);}return t;}
-const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,124.5,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
+const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,127.1,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
  if(Coast.inside(x))return Gwangalli.deckBlocked(rig.object3D.position,x,z)||Coast.blocked(x,z,jumpV!==null||rig.object3D.position.y>.3?rig.object3D.position.y:0)||Coast.arcadeBlocked(ARCADE.beach,x,z);
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
@@ -286,6 +286,14 @@ const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z
  else if(x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25&&!(o.jumpTop!==undefined&&p0.y>=o.jumpTop-.03))return true;}return false;}
 function seatTaken(s){return Object.values(others).some(o=>o.seat===s.id);}
 let hornCtx=null,lastHorn=0;
+let vikingAudio=null;
+function vikingSound(on){
+ try{
+  if(on&&!muted){if(!vikingAudio){vikingAudio=new Audio('/viking.mp3');vikingAudio.loop=true;vikingAudio.preload='auto';}vikingAudio.volume=Math.max(0,Math.min(1,volume/100));if(vikingAudio.paused)vikingAudio.play().catch(()=>{});}
+  else if(vikingAudio&&!vikingAudio.paused)vikingAudio.pause();
+ }catch(e){}
+}
+setInterval(()=>{if(joined)vikingSound(!!mySeat&&mySeat.startsWith('FUN0-'));},250);
 function hornSound(){if(muted)return;try{hornCtx=hornCtx||new (window.AudioContext||window.webkitAudioContext)();const A=hornCtx;if(A.state==='suspended')A.resume();const t=A.currentTime,g=A.createGain();
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.setValueAtTime(.22,t+.42);g.gain.linearRampToValueAtTime(0,t+.55);g.connect(A.destination);
  for(const f of [415,494]){const o=A.createOscillator();o.type='sawtooth';o.frequency.value=f;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;o.connect(lp).connect(g);o.start(t);o.stop(t+.56);}}catch(e){}}
@@ -340,6 +348,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  }
  {
  const arcade=ARCADE.at(p.x).inside(p.x,p.z);if(arcade!==window.IN_ARCADE){window.IN_ARCADE=arcade;applyVolume();updateWhere();}
+ const bl=inBeachLand();if(bl!==window.IN_BEACHLAND){window.IN_BEACHLAND=bl;applyVolume();}
  const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();}
  if(roller&&joined&&!me.rollerSkates&&!rollerSelectOpen&&!rollerTravelPending)ensureRollerEntry();
  if(me.rollerSkates&&rollerMotion!==lastRollerMotion){lastRollerMotion=rollerMotion;if(!following)socket.emit('rollerMotion',rollerMotion);}
@@ -614,7 +623,6 @@ function actions(){const A=[];
   Coast.rides.forEach((r,i)=>{
    if(near({x:r.x,z:r.gate},3.7)||near(r,5.6))A.push([r.name+' 타기',()=>Gwangalli.board('FUN'+i+'-'),'ride'+i]);
   });
-  {const TS=SEATS.filter(q=>q.table==='CAB');if(Coast.inside(rig.object3D.position.x)&&!mySeat&&TS.length&&TS.some(q=>near({x:q.x,z:q.z-.9},1.9)||near({x:q.x,z:q.z+.9},1.9))){const f=TS.find(q=>!seatTaken(q));if(f)A.push(['🚕 택시 타기',()=>{const g=TS.find(q=>!seatTaken(q));g&&sit(g);},'taxi']);else A.push(['🚕 만석',null,'lbl']);}}
   return A;
  }
  if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return A;const m=nearestArcadeMachine();if(m)if(ARCADE.GAMES[m.game].maintenance)A.push(['🔧 '+ARCADE.GAMES[m.game].name+' · 점검중',()=>window.openArcadeGame(m.id),'arcade-play']);else A.push(['🎮 '+ARCADE.GAMES[m.game].name+' 플레이'+(IS_MOBILE?'':' · E'),()=>window.openArcadeGame(m.id),'arcade-play']);return A;}
@@ -656,7 +664,8 @@ function curPos(){return music.playing?(Date.now()+offset-music.startedAt)/1000:
 const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=music.liveVideoId?'🔴 유튜브 라이브 방송 중':cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
  $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);document.body.classList.toggle('adminOpen',!!adminToken&&!fold);$('adminMobBtn').classList.toggle('hidden',!adminToken);const mobileAdmin=matchMedia('(max-width:700px), (pointer:coarse)').matches;if(mobileAdmin&&(!adminToken||fold))$('hud').classList.remove('showMusic');$('admFold').textContent=mobileAdmin?'관리자 창 닫기':fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
-function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
+function inBeachLand(){const p=rig.object3D.position;return p.x>124&&p.x<181&&p.z>13&&p.z<33;}
+function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE&&!inBeachLand()?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
 const isAud=c=>c&&(c.type==='mp3'||c.type==='url');let hls=null,hlsUrl=null;
 function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
 function setAudioSrc(cur){if(cur.type==='url'&&cur.hls&&!audio.canPlayType('application/vnd.apple.mpegurl')){if(hlsUrl===cur.url)return;hlsUrl=cur.url;
@@ -666,7 +675,7 @@ function setAudioSrc(cur){if(cur.type==='url'&&cur.hls&&!audio.canPlayType('appl
 // 외부 플레이어 (사운드클라우드 / 비메오): 숨은 iframe
 let ext=null; // {type,key,api,ready,el}
 function extStop(){if(!ext)return;try{ext.type==='sc'?ext.api.pause():ext.api.destroy();}catch(e){}if(ext.el)ext.el.remove();ext=null;}
-function extVol(){if(!ext||!ext.ready)return;const v=muted?0:(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);try{ext.type==='sc'?ext.api.setVolume(v):ext.api.setVolume(v/100);}catch(e){}}
+function extVol(){if(!ext||!ext.ready)return;const v=muted?0:(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE&&!inBeachLand()?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);try{ext.type==='sc'?ext.api.setVolume(v):ext.api.setVolume(v/100);}catch(e){}}
 async function extEnsure(cur){const key=cur.type+'|'+cur.url+'|'+cur.id;if(ext&&ext.key===key)return ext;extStop();
  const me_={type:cur.type,key,ready:false};ext=me_;const wrap=$('ytWrap');
  try{if(cur.type==='sc'){if(!window.SC)await loadScript('https://w.soundcloud.com/player/api.js');

@@ -23,7 +23,7 @@
  }
  const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
- const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8]];
+ const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
  const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
  const RAIL_TOP=.72;
  function blocked(x,z,y){

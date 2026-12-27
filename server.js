@@ -344,6 +344,7 @@ setInterval(()=>{
   if(coastRideTick(g,p))continue;
   if(g.wait>0){g.wait--;continue;}
   const [x,z]=g.path[(g.index+g.dir+g.path.length)%g.path.length];
+  if(!coastClear(p.pos[0],p.pos[2],x,z)){coastWalkTo(g,p,x,z);continue;}
   const dx=x-p.pos[0],dz=z-p.pos[2],length=Math.hypot(dx,dz),step=Math.min(g.speed*.1,length);
   if(length<.02){
    g.index=(g.index+g.dir+g.path.length)%g.path.length;
@@ -363,11 +364,52 @@ setInterval(()=>{
 // Beach visitors sometimes ride the Beach Land rides, then give the seat back.
 const coastRideSpots=[{prefix:'FUN0-',at:[164,28.3],leave:[164,28.6],keep:1},{prefix:'FUN1-',at:[176,29.2],leave:[176,29.4],keep:2},{prefix:'FUN2-',at:[153,23],leave:[153,23],keep:3}];
 const coastSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
+const coastSolid=(x,z)=>Coast.blocked(x,z)||Coast.inAlley(x,z);
+function coastClear(ax,az,bx,bz){
+ const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.2);
+ for(let i=1;i<=n;i++)if(coastSolid(ax+(bx-ax)*i/n,az+(bz-az)*i/n))return false;
+ return true;
+}
+function coastPath(ax,az,bx,bz){
+ if(coastClear(ax,az,bx,bz))return [[bx,bz]];
+ const S=.5,x0=124,z0=13,W=Math.round((212-x0)/S)+1,H=Math.round((49-z0)/S)+1;
+ const id=(i,j)=>j*W+i,cx=i=>x0+i*S,cz=j=>z0+j*S;
+ const near=(x,z)=>[Math.max(0,Math.min(W-1,Math.round((x-x0)/S))),Math.max(0,Math.min(H-1,Math.round((z-z0)/S)))];
+ const open=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&!coastSolid(cx(i),cz(j));
+ let [si,sj]=near(ax,az),[ti,tj]=near(bx,bz);
+ if(!open(si,sj)){let best=null;for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++)if(open(si+di,sj+dj)&&coastClear(ax,az,cx(si+di),cz(sj+dj))){const d=di*di+dj*dj;if(!best||d<best[2])best=[si+di,sj+dj,d];}if(!best)return [[bx,bz]];[si,sj]=best;}
+ if(!open(ti,tj)){let best=null;for(let di=-3;di<=3;di++)for(let dj=-3;dj<=3;dj++)if(open(ti+di,tj+dj)){const d=di*di+dj*dj;if(!best||d<best[2])best=[ti+di,tj+dj,d];}if(!best)return [[bx,bz]];[ti,tj]=best;}
+ const prev=new Int32Array(W*H).fill(-1),seen=new Uint8Array(W*H),q=[id(si,sj)];seen[q[0]]=1;
+ for(let h=0;h<q.length;h++){
+  const c=q[h];if(c===id(ti,tj))break;
+  const i=c%W,j=(c-i)/W;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+   const ni=i+di,nj=j+dj;if(!open(ni,nj))continue;
+   if(di&&dj&&(!open(i+di,j)||!open(i,j+dj)))continue;
+   const k=id(ni,nj);if(seen[k])continue;seen[k]=1;prev[k]=c;q.push(k);
+  }
+ }
+ if(!seen[id(ti,tj)])return [[bx,bz]];
+ const cells=[];for(let c=id(ti,tj);c!==-1&&c!==id(si,sj);c=prev[c]){const i=c%W;cells.push([cx(i),cz((c-i)/W)]);}
+ cells.reverse();
+ if(!coastSolid(bx,bz))cells.push([bx,bz]);
+ const out=[];let from=[ax,az];
+ for(let i=0;i<cells.length;i++){
+  let k=i;while(k+1<cells.length&&coastClear(from[0],from[1],cells[k+1][0],cells[k+1][1]))k++;
+  out.push(cells[k]);from=cells[k];i=k;
+ }
+ return out.length?out:[[bx,bz]];
+}
 function coastWalkTo(g,p,x,z){
- const dx=x-p.pos[0],dz=z-p.pos[2],length=Math.hypot(dx,dz);
- if(length<.25)return true;
- const step=Math.min(g.speed*.1,length);p.dance=0;p.rot=Math.atan2(dx,dz);
- p.pos[0]+=step*dx/length;p.pos[2]+=step*dz/length;p.pos[1]=0;dirty.add(g.id);return false;
+ if(!g.leg||g.leg[0]!==x||g.leg[1]!==z){g.leg=[x,z];g.legs=coastPath(p.pos[0],p.pos[2],x,z);}
+ const [tx,tz]=g.legs[0]||[x,z];
+ const dx=tx-p.pos[0],dz=tz-p.pos[2],length=Math.hypot(dx,dz);
+ if(length<.25){g.legs.shift();if(!g.legs.length){g.leg=null;return true;}return false;}
+ const step=Math.min(g.speed*.1,length),nx=p.pos[0]+step*dx/length,nz=p.pos[2]+step*dz/length;
+ p.dance=0;p.rot=Math.atan2(dx,dz);
+ if(!coastSolid(nx,nz)||coastSolid(p.pos[0],p.pos[2])){p.pos[0]=nx;p.pos[2]=nz;}
+ else g.leg=null;
+ p.pos[1]=0;dirty.add(g.id);return false;
 }
 function coastLeaveRide(g,p){
  const spot=coastRideSpots.find(r=>p.seat&&p.seat.startsWith(r.prefix));
