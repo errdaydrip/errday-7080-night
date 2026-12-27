@@ -184,7 +184,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
-function applySeatPose(o,seat){o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
+function applySeatPose(o,seat){if(seat||!o.data?.rollerSkates||!ROLLER.inside(o.target.x,o.target.z))o.skating=null;o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 /* Character visibility: everyone in the same venue stays visible, regardless of
    distance or crowd size. Budget only adjacent-room avatars near entrances. */
 const CULL=IS_MOBILE?{max:4,dist:10,farAnim:12,animMs:50,at:0}:{max:8,dist:16,farAnim:20,animMs:40,at:0};window.CULL=CULL;
@@ -215,13 +215,14 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
-AFRAME.registerComponent('others-lerp',{tick(t){if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+ const pose=o.skating?.sample(now);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
- else if(d>50)p.copy(o.target);else p.lerp(o.target,.15);
- let r=o.rot+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*.2;
+ else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
+ let r=(pose?pose.rot:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*(pose?1-Math.exp(-.024*(ms||16)):.2);
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
- if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[o.data.rollerMotion]||'Idle_Loop');
+ if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
  else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
@@ -676,8 +677,20 @@ socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);ret
 socket.on('disconnect',clearOthers);
 socket.on('player',upsertOther);
 socket.on('snapshot',ps=>{for(const id in others)if(!ps[id])removeOther(id);for(const id in ps)if(id!==myId)upsertOther({id,...ps[id]});});
-socket.on('m',a=>{for(let i=0;i<a.length;i+=6){const o=others[a[i]];if(o){o.dance=a[i+5]||0;if(!o.seat){o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];}}}});
-socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);}}});
+socket.on('m',(a,samples)=>{
+ const now=samples?performance.now():0;
+ for(let i=0;i<a.length;i+=6){
+  const o=others[a[i]];if(!o)continue;
+  o.dance=a[i+5]||0;
+  if(o.seat)continue;
+  if(samples&&Number.isFinite(samples[i/3])){
+   o.skating??=ROLLER.playback();
+   o.skating.push(samples[i/3],now,a[i+1],a[i+2],a[i+3],a[i+4],samples[i/3+1],o.target,o.rot);
+  }else o.skating=null;
+  o.target.set(a[i+1],a[i+2],a[i+3]);o.rot=a[i+4];
+ }
+});
+socket.on('move',m=>{const o=others[m&&m.id];if(o){o.dance=m.dance||0;if(!o.seat&&GLGuard.finite3(m.pos)){o.skating=null;o.target.set(...m.pos);o.rot=GLGuard.safeNum(m.rot,o.rot);}}});
 socket.on('seatRejected',d=>{if(mySeat===d.seat)stand();sys(d.error);});
 socket.on('seat',({id,seat})=>{const o=others[id];if(o){o.boatAction=null;applySeatPose(o,seat);}});
 socket.on('boatAction',({id,kind})=>{

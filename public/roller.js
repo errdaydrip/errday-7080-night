@@ -61,7 +61,44 @@
   obstacles.push(...tables.map(t=>({x0:t.x-.78,x1:t.x+.78,z0:t.z-.78,z1:t.z+.78})));
   // Shared chat command so both the game controls and NPC logic agree.
   const isTrainJoinCall = text => /^(?:기차놀이|기차|자|다|전부|모두|다들|내|제|나|저|한줄로)*뒤(?:로|에)?(?:다|좀|딱|바짝)*붙(?:어|어라|어요|어줘|어주세요|으세요|자|어봐)$/.test(String(text||'').replace(/[\s,~.ㅋㅎ!?？]+/g,''));
-  const api = {isTrainJoinCall,MENU,CHANGE,DJ,ramps,onDeck,floorAt,STAFF,tables,seats,T,DOOR,OFFSET,PALETTE,ENTRY,ARRIVE,EXIT,SHOP,inside,near,colours,obstacles};
+  // Render recorded skating samples on a steady timeline. The server steps
+  // NPCs every 200ms, but several steps can arrive together over the network.
+  function playback(){
+    const frames=[],out={};
+    let offset=0,shown=-Infinity,received=0;
+    function push(t,now,x,y,z,rot,motion,previous,heading){
+      if(!Number.isFinite(t))return;
+      const last=frames[frames.length-1];
+      if(last&&t<last.t)return;
+      const jump=last&&Math.hypot(last.x-x,last.z-z)>4;
+      if(!last||jump||t-last.t>650){
+        frames.length=0;offset=now-t;shown=-Infinity;
+        if(!jump&&previous&&inside(previous.x,previous.z)&&Math.hypot(previous.x-x,previous.z-z)<2.5)
+          frames.push({t:t-200,x:previous.x,y:previous.y,z:previous.z,rot:heading,motion});
+      }else{
+        offset+=Math.max(-8,Math.min(.02,now-t-offset));
+        if(t===last.t)frames.pop();
+      }
+      received=now;
+      frames.push({t,x,y,z,rot,motion});
+      if(frames.length>24)frames.shift();
+    }
+    function sample(now){
+      if(!frames.length||now-received>1200)return null;
+      // One 200ms movement step plus up to 480ms of arrival jitter.
+      shown=Math.max(shown,now-offset-680);
+      while(frames.length>2&&frames[1].t<=shown)frames.shift();
+      const a=frames[0],b=frames[1]||a;
+      const k=Math.max(0,Math.min(1,(shown-a.t)/Math.max(1,b.t-a.t)));
+      out.x=a.x+(b.x-a.x)*k;out.y=a.y+(b.y-a.y)*k;out.z=a.z+(b.z-a.z)*k;
+      const turn=b.rot-a.rot;
+      out.rot=a.rot+Math.atan2(Math.sin(turn),Math.cos(turn))*k;
+      out.motion=k<.5?a.motion:b.motion;
+      return out;
+    }
+    return {push,sample};
+  }
+  const api = {playback,isTrainJoinCall,MENU,CHANGE,DJ,ramps,onDeck,floorAt,STAFF,tables,seats,T,DOOR,OFFSET,PALETTE,ENTRY,ARRIVE,EXIT,SHOP,inside,near,colours,obstacles};
   if(typeof module!=='undefined') module.exports=api;
   else root.ROLLER=api;
 })(typeof window!=='undefined'?window:this);

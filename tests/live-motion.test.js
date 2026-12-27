@@ -7,7 +7,7 @@ let tick;
 const sent=[],env={players,io:{volatile:{emit(...args){sent.push(args);}}},setInterval(fn,ms){
  assert.equal(ms,100);tick=fn;return {unref(){}};
 }};
-vm.runInNewContext(server.slice(server.indexOf('const dirty=new Set()'),server.indexOf('const bans='))+'this.changed=dirty;',env);
+vm.runInNewContext(server.slice(server.indexOf('const skateTimes='),server.indexOf('const bans='))+'this.changed=dirty;',env);
 for(const key of ['user','npc','user','gone'])env.changed.add(key);
 tick();tick();
 assert.equal(sent.length,1);
@@ -140,3 +140,48 @@ function drivingTest(fps,mode){
  ctx.renderCars(2600,1/fps,-1);assert.equal(ctx.driver(),null);
 }
 for(const fps of [30,60,120])for(const mode of ['straight','turn','release','impact'])drivingTest(fps,mode);
+
+// Time-stamped skating is limited to unseated rink NPCs. Exercise the real
+// delivery and playback code with several samples arriving in one frame.
+const ROLLER=require('../public/roller');
+const bot={pos:[5,0,40],rollerSkates:true,isNpc:true,rot:0,rollerMotion:'skate'};
+const peers={bot,person:{...bot,isNpc:false},street:{...bot,pos:[1,0,6]},bench:{...bot,seat:'R1'}};
+let serverNow=0,batch,ordinary,timed;
+const sim={players:peers,ROLLER,Date:{now:()=>serverNow},io:{
+ volatile:{emit:(event,data)=>ordinary=data},emit:(event,data,times)=>timed={data,times}},
+ setInterval(fn){batch=fn;return {unref(){}}}};
+vm.runInNewContext(server.slice(server.indexOf('const skateTimes='),server.indexOf('const bans='))+'this.changed=dirty;',sim);
+for(const id in peers)sim.changed.add(id);
+batch();
+assert.deepEqual(Array.from(ordinary).filter((v,i)=>i%6===0),['person','street','bench']);
+assert.deepEqual(Array.from(timed.times),[0,'skate']);
+const queue=[];
+for(let t=0;t<=4800;t+=200){
+ serverNow=t+100000;bot.pos=[5+t*.0026,0,40];sim.changed.add('bot');serverNow+=60;batch();
+ const arrival=t>=2000&&t<=2400?2463:t+[0,35,10,55][(t/200)%4];
+ queue.push({...timed,arrival});
+}
+for(const fps of [30,60,120]){
+ let now=0,index=0,position=5,min=Infinity,max=0;
+ const target={x:5,y:0,z:40,set(x,y,z){Object.assign(this,{x,y,z});}};
+ const botView={target,rot:0},events={};
+ vm.runInNewContext(app.slice(app.indexOf("socket.on('m',"),app.indexOf("socket.on('seatRejected',")),
+  {others:{bot:botView},ROLLER,performance:{now:()=>now},socket:{on(k,fn){events[k]=fn;}}});
+ for(let f=0;f<fps*5;f++){
+  const frame=f*1000/fps;
+  while(index<queue.length&&queue[index].arrival<=frame){
+   const packet=queue[index++];now=packet.arrival;events.m(packet.data,packet.times);
+  }
+  const pose=botView.skating.sample(frame);
+  const v=(pose.x-position)*(1-Math.exp(-35/fps))*fps;
+  if(frame>1100){min=Math.min(min,v);max=Math.max(max,v);}
+  position+=v/fps;
+ }
+ console.log('rink NPC speed',fps,min,max);
+ assert(min>2.45&&max<2.75);
+ events.m(['bot',5,0,10,0,0]);assert.equal(botView.skating,null);
+}
+const spin=ROLLER.playback();
+spin.push(0,0,5,0,40,3.1,'skate');spin.push(200,200,6,1,40,-3.1,'jump');
+const mid=spin.sample(780);assert(Math.abs(mid.rot)>3.13);assert.equal(mid.y,.5);
+assert.equal(spin.sample(1000).x,6);assert.equal(spin.sample(1600),null);

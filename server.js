@@ -233,13 +233,35 @@ function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
 // 위치는 이동마다 바로 보내지 않고 0.1초마다 바뀐 사람만 묶어서 한 번에 방송 (N² 메시지 → 틱당 1개)
-const dirty=new Set();const r2=v=>Math.round(v*100)/100;
+const skateTimes=new WeakMap();
+const dirty=new class extends Set {
+ add(id){
+  const p=players[id];
+  if(p?.isNpc&&p.rollerSkates)skateTimes.set(p,Date.now());
+  return super.add(id);
+ }
+}();
+const r2=v=>Math.round(v*100)/100;
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-setInterval(()=>{if(!dirty.size)return;const a=[];for(const id of dirty){const p=players[id];if(p&&!p.gone)a.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);}dirty.clear();if(a.length)io.volatile.emit('m',a);},100).unref();
+setInterval(()=>{
+ if(!dirty.size)return;
+ const a=[],skaters=[],samples=[];
+ for(const id of dirty){
+  const p=players[id];if(!p||p.gone)continue;
+  const timed=p.isNpc&&p.rollerSkates&&!p.seat&&ROLLER.inside(p.pos[0],p.pos[2]);
+  const batch=timed?skaters:a;
+  batch.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);
+  if(timed)samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
+ }
+ dirty.clear();
+ if(a.length)io.volatile.emit('m',a);
+ // Retain the 6-field wire format for clients still on the previous build.
+ if(skaters.length)io.emit('m',skaters,samples);
+},100).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 const connectDarts=require('./dartgame').attach(io,players,dartRecs,save,isAdmin);
