@@ -1404,7 +1404,7 @@ function updateTone(key,recognized,utterance){
   if(!need.length)return;
   const candidates=[...npcs.values()].filter(n=>!n.robot&&count[n.zone]>quota[n.zone]&&!transit(n)&&
    !n.cmd&&!n.with&&!n.ready&&!n.train&&!typing(n)&&!n.cur?.playing&&!players[n.id]?.carry&&
-   !n.plan.some(a=>a.t==='gozone')&&(!n.cur||['seated','wait','turn','dance'].includes(n.cur.t)));
+   !n.plan.some(a=>a.t==='gozone')&&!mealBusy(n)&&(!n.cur||['seated','wait','turn','dance'].includes(n.cur.t)));
   const n=candidates.sort((a,b)=>a.lastReply-b.lastReply)[0];
   if(!n)return;
   const to=need.includes('pocha')?'pocha':need[0];
@@ -1486,7 +1486,7 @@ function updateTone(key,recognized,utterance){
   watchHumans();
   const w=want();if(w>0&&!SEA)spawnRobot();const have=npcs.size+spawnQ+gapPending;
   if(have<w){const k=w-have,first=npcs.size===0;for(let i=0;i<k;i++){spawnQ++;const t=setTimeout(()=>{spawnQ--;if(npcs.size+gapPending<want()){spawn();}},first&&i===0?150:300+i*rnd(500,1200));t.unref?.();}}
-  else if(npcs.size>w){const ids=[...npcs.values()].filter(n=>!n.robot).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
+  else if(npcs.size>w){const ids=[...npcs.values()].filter(n=>!n.robot&&!mealBusy(n)).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
   ensureLoop();scheduleChurn();}
  // ---------- 사람 쪽으로: 들어오거나 다른 구역으로 가면 1~2명이 자연스럽게 다가옴 ----------
  const seenReal=new Map();
@@ -1548,6 +1548,7 @@ function updateTone(key,recognized,utterance){
  function canRotate(n){
   if(!n||n.robot||!players[n.id]||n.cmd||n.with||n.train||n.ready||typing(n)||transit(n)||players[n.id].carry)return false;
   if(SEA&&players[n.id].seat?.startsWith('FUN'))return false;
+  if(mealBusy(n))return false;
   if(n.lastReply&&Date.now()-n.lastReply<90000)return false;
   for(const job of pending.values())if(job.npc===n.id||job.extra?.some(r=>r.n.id===n.id))return false;
   return true;
@@ -1595,15 +1596,52 @@ function updateTone(key,recognized,utterance){
   const seat=c.sort((a,b)=>Math.hypot(a.x-L[n.spot][0],a.z-L[n.spot][1])-Math.hypot(b.x-L[n.spot][0],b.z-L[n.spot][1]))[Math.floor(Math.random()*Math.min(3,c.length))];
   const via=seat.via.slice().sort((a,b)=>(route(n.zone,n.spot,a)||[]).length-(route(n.zone,n.spot,b)||[]).length)[0];
   if(!walkTo(n,n.zone,via))return false;n.plan.push({t:'walk',to:seat.stand.slice(),spot:via},{t:'sit',seat},{t:'seated',until:0,ms});return true;}
- function seatedTick(n,a,now){ // 앉아 있는 동안: 가끔 주문하고, 테이블 음식·술을 먹고 마심
-  const p=players[n.id];if(!n.seat){a.done=true;return;}
-  if(!a.until){a.until=now+a.ms;a.next=now+rnd(2500,5000)*TS;a.ordered=false;}
+ const MEAL_FOOD=['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'];
+ const mealBusy=n=>!!n.mealHold||!!(o.holdMeal&&o.holdMeal(n.id));
+ function seatedTick(n,a,now){ // 앉아 있는 동안: 안주와 술을 랜덤으로 시키고, 시킨 것을 다 먹고 일어남
+  const p=players[n.id];if(!n.seat){a.done=true;n.mealHold=false;return;}
+  if(!a.until){a.until=now+a.ms;a.next=now+rnd(2500,5000)*TS;a.ordered=false;a.mine=[];a.want={};a.start=now;}
   if(a.uid){const u=players[a.uid];if(!u||u.gone||!u.seat||!u.seat.startsWith(a.withTable+'-'))a.until=Math.min(a.until,now+rnd(2000,6000));else if(Math.random()<.05)face(n,u);}
-  if(now>=a.until){standUp(n);if(a.uid){n.with=null;}a.done=true;return;}
-  if(now<a.next)return;a.next=now+rnd(7000,15000)*TS;
-  const tb=n.seat.table;if(!table)return;const kinds=table.kinds(tb);
+  const tb=n.seat.table;
+  const managed=!!table&&!!table.items&&table.menu(tb).length>0&&!a.uid&&!tableHasReal(tb);
+  if(managed)mealPlan(n,a,tb,p,now);
+  const unfinished=managed&&mealLeft(n,a,tb);
+  n.mealHold=unfinished;
+  if(now>=a.until&&(!unfinished||now-a.start>15*60*1000)){standUp(n);if(a.uid){n.with=null;}a.done=true;n.mealHold=false;return;}
+  if(now<a.next)return;a.next=now+(managed?rnd(4500,8000):rnd(7000,15000))*TS;
+  if(!table)return;
+  if(managed){mealEat(n,a,tb);return;}
+  const kinds=table.kinds(tb);
   if(kinds.length&&Math.random()<.85){const kind=n.food&&kinds.includes(n.food)&&Math.random()<.5?n.food:pick(kinds);if(table.consume(n.id,tb,kind,!tableHasReal(tb)&&!a.uid)){n.food=kind;stats.eats++;}return;}
   if(!a.ordered&&table.canOrder(tb)){const menu=table.menu(tb);if(menu.length){const k=pick(menu);if(table.order(n.id,p.nick,tb,k)){a.ordered=true;n.food=k;stats.orders++;a.until=Math.max(a.until,now+30000*TS);}}}}
+ function mealPlan(n,a,tb,p,now){
+  const items=table.items(tb),menu=table.menu(tb);
+  for(const [key,list] of [['food',menu.filter(k=>MEAL_FOOD.includes(k))],['drink',menu.filter(k=>!MEAL_FOOD.includes(k))]]){
+   const w=a.want[key];
+   if(!list.length||(w&&(w.item||w.done)))continue;
+   if(!w){a.want[key]={kind:pick(list),tries:0};continue;}
+   const got=items.find(it=>it&&it.by===n.id&&list.includes(it.k)&&!a.mine.includes(it));
+   if(got){w.item=got;a.mine.push(got);continue;}
+   if(w.ordered){if(!table.pending(tb,n.id))w.done=true;continue;}
+   const left=items.find(it=>it&&list.includes(it.k)&&!it.npcBy&&!table.realOwner(it.by)&&!a.mine.includes(it));
+   if(left){left.npcBy=n.id;w.item=left;a.mine.push(left);continue;}
+   if(table.canOrder(tb)&&table.order(n.id,p.nick,tb,w.kind)){w.ordered=true;stats.orders++;continue;}
+   if(++w.tries>1500)w.done=true;
+  }
+ }
+ function mealLeft(n,a,tb){
+  const items=table.items(tb);
+  if(a.mine.some(it=>items.includes(it)))return true;
+  return ['food','drink'].some(k=>{const w=a.want[k];return w&&!w.item&&!w.done;})||table.pending(tb,n.id);
+ }
+ function mealEat(n,a,tb){
+  const items=table.items(tb),live=a.mine.filter(it=>items.includes(it));
+  if(!live.length)return;
+  const foods=live.filter(it=>MEAL_FOOD.includes(it.k)),drinks=live.filter(it=>!MEAL_FOOD.includes(it.k));
+  let it;
+  if(a.last==='food'&&drinks.length)it=drinks[0];else if(a.last==='drink'&&foods.length)it=foods[0];else it=foods[0]||drinks[0];
+  if(table.consumeItem(n.id,tb,it)){a.last=MEAL_FOOD.includes(it.k)?'food':'drink';n.food=it.k;stats.eats++;}
+ }
  // ---------- 활동 고르기 ----------
  function leaveZone(n,to){const z=n.zone,L=SP(z);
   if(z==='club'&&to==='pocha'){const d=idxOf('club','door')[0];if(!walkTo(n,'club',d))return false;n.plan.push({t:'zone',zone:'pocha',spot:idxOf('pocha','door')[0]});return true;}

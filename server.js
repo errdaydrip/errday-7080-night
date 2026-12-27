@@ -222,7 +222,7 @@ function albaNext(venue='pocha'){
  worker.job=j;io.emit(venue==='beach'?'beachAlbaJob':roller?'rollerAlbaJob':'albaJob',j);
  setTimeout(()=>{
   const t=tables[j.table],i=t.items.indexOf(null);j.done=true;
-  if(i>=0){t.items[i]={k:j.kind,u:USES};t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());}
+  if(i>=0){t.items[i]={k:j.kind,u:USES,by:j.by};t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());}
   io.emit('albaDone',{id:j.id,by:j.by,ok:i>=0,kind:j.kind,table:j.table});
  },j.leg1+j.pick+j.leg2+j.place/2).unref();
  setTimeout(()=>{worker.job=null;albaNext(venue);},j.leg1+j.pick+j.leg2+j.place+(roller||venue==='beach'?j.leg3:0)).unref();
@@ -358,13 +358,17 @@ const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k
  menu:tb=>tb[0]==='R'?ROLLER.MENU.slice():['Y','B'].includes(tb[0])?ORDER_ANJU.concat(ORDER_DRINK):[],
  canOrder:tb=>{if(!tables[tb]||!/^[YRB]/.test(tb))return false;const w=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
  order:(id,nick,tb,kind)=>{if(!npcTable.canOrder(tb)||!npcTable.menu(tb).includes(kind))return false;const venue=tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha',w=albaWorkers[venue];w.queue.push({id:++albaSeq,by:id,nick,table:tb,kind});if(venue==='pocha')io.emit('albaQueue',w.queue.length);albaNext(venue);return true;},
+ items:tb=>tables[tb]?tables[tb].items:[],
+ pending:(tb,by)=>Object.values(albaWorkers).some(w=>w.queue.some(o=>o.table===tb&&o.by===by)||!!(w.job&&w.job.table===tb&&w.job.by===by&&!w.job.done)),
+ realOwner:by=>{const q=by&&players[by];return !!q&&!q.isNpc&&!q.gone;},
+ consumeItem:(id,tb,it)=>{const t=tables[tb],i=t?t.items.indexOf(it):-1;if(i<0)return false;if(--it.u<=0)t.items[i]=null;t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());if(FOODS.includes(it.k))io.emit('eat',{id,kind:it.k});else io.emit('drink',{id,type:it.k});return true;},
  consume:(id,tb,kind,use)=>{if(!tables[tb]||!tables[tb].items.some(i=>i&&i.k===kind))return false;if(use&&!useItem(tb,kind))return false;if(FOODS.includes(kind))io.emit('eat',{id,kind});else io.emit('drink',{id,type:kind});return true;}};
 npc=require('./npc').create({io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,table:npcTable,getRollerOpen:()=>rollerOpen,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>clubOpen,getMusicPlaying:()=>!!(music.playing||liveMusicOn),onUserTrainStart:id=>rollerSocial.promote(id),log:m=>console.log(m)});
 const motionStore=require('./npc-record-store').create(process.env,STATE,npc);
 motionStore.load();
 if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 // 바다 NPC: 나이트와 같은 AI 두뇌 NPC 시스템(npc.js)을 바다 구역 전용으로 하나 더 돌림. 채팅·기록·대화 맥락은 구역별로 분리.
-const seaNpc=require('./npc').create({section:'sea',ai:npc.ai,io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>true,getRollerOpen:()=>false,getMusicPlaying:()=>!!(music.playing||liveMusicOn),log:m=>console.log(m)});
+const seaNpc=require('./npc').create({section:'sea',ai:npc.ai,io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>true,getRollerOpen:()=>false,getMusicPlaying:()=>!!(music.playing||liveMusicOn),holdMeal:id=>coastMealHold.has(id),log:m=>console.log(m)});
 seaNpc.restore(npc.settings());
 setInterval(()=>{const a=npc.settings(),b=seaNpc.settings();if(a.enabled!==b.enabled||a.target!==b.target)seaNpc.setConfig({enabled:a.enabled,target:a.target});},2000).unref();
 // 바다 NPC 이동: 기존 해변 손님 이동(벽 우회·놀이기구 탑승·극장/오락실 출입 금지)을 그대로 사용
@@ -468,42 +472,59 @@ function coastWalkTo(g,p,x,z){
  else g.leg=null;
  p.pos[1]=0;dirty.add(g.id);return false;
 }
+const coastMealHold=new Set(); /* 시킨 음식·술을 다 먹기 전에는 바다 NPC 가 교체로 퇴장하지 않게 */
+const COAST_FOOD=['dakbal','kkom','fish','squid','chicken','hoe'],COAST_DRINK=['soju','beer'];
 function coastStartMeal(g,p){
  const busy=new Set(coastGuests.map(q=>q.meal?.seat.table));
  for(const q of Object.values(players))if(!q.gone&&q.seat?.startsWith('B'))busy.add(q.seat.split('-')[0]);
  const seats=Coast.seats.filter(s=>/^B\d-/.test(s.id)&&!busy.has(s.table)&&
-  (npcTable.kinds(s.table).some(k=>k==='beer'||k==='soju')||npcTable.canOrder(s.table)));
+  (npcTable.kinds(s.table).some(k=>COAST_FOOD.includes(k)||COAST_DRINK.includes(k))||npcTable.canOrder(s.table)));
  if(!seats.length)return false;
  const seat=seats[Math.floor(Math.random()*seats.length)];
- g.meal={seat,left:450,sips:0,pause:15};g.leg=null;p.dance=0;return true;
+ g.meal={seat,left:450,pause:15,mine:[],food:null,drink:null,foodDone:false,drinkDone:false,foodTries:0,drinkTries:0,started:0,last:null};g.leg=null;p.dance=0;coastMealHold.add(g.id);return true;
 }
 function coastMealTick(g,p){
  const m=g.meal,s=m.seat,tb=s.table;
  function finish(){
   if(p.seat===s.id){p.seat=null;p.pos=[s.stand[0],0,s.stand[1]];io.emit('seat',{id:g.id,seat:null});dirty.add(g.id);}
-  g.meal=null;g.leg=null;g.wait=10;g.cool=180+Math.floor(Math.random()*230);
+  g.meal=null;coastMealHold.delete(g.id);g.leg=null;g.wait=10;g.cool=180+Math.floor(Math.random()*230);
  }
- if(--m.left<=0){finish();return;}
+ const items=npcTable.items(tb),onTable=it=>items.includes(it);
+ // 남은 음식·술 중 다른 사람이 시킨 것이 아닌 것을 골라 씀
+ const free=list=>items.find(it=>it&&list.includes(it.k)&&!it.npcBy&&!npcTable.realOwner(it.by)&&!coastGuests.some(o=>o!==g&&o.meal&&o.meal.mine.includes(it)));
  if(!m.arrived){
-  if(coastSeatTaken(s.id)){finish();return;}
+  if(--m.left<=0||coastSeatTaken(s.id)){finish();return;}
   if(!coastWalkTo(g,p,...s.stand))return;
   p.seat=s.id;p.pos=[s.x,0,s.z];p.rot=s.yaw;p.dance=0;
   io.emit('seat',{id:g.id,seat:s.id});dirty.add(g.id);
-  m.arrived=true;m.left=550;return;
+  m.arrived=true;m.started=Date.now();return;
  }
  if(p.seat!==s.id){finish();return;}
  if(--m.pause>0)return;
- if(m.sips>=2){finish();return;}
- if(!m.kind){
-  const existing=npcTable.kinds(tb).find(k=>k==='soju'||k==='beer');
-  const kind=existing||(Math.random()<.5?'beer':'soju');
-  if(!existing&&!npcTable.order(g.id,p.nick,tb,kind)){m.pause=30;return;}
-  m.kind=kind;m.pause=25;return;
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ // 안주와 술을 각각: 테이블에 남은 것이 있으면 그걸 먹고, 없으면 새로 시킴
+ for(const [key,list] of [['food',COAST_FOOD],['drink',COAST_DRINK]]){
+  if(m[key]||m[key+'Done'])continue;
+  const got=items.find(it=>it&&it.by===g.id&&list.includes(it.k)&&!m.mine.includes(it));
+  if(got){m[key]=got;m.mine.push(got);continue;}
+  if(m[key+'Ordered']){if(!npcTable.pending(tb,g.id))m[key+'Done']=true;continue;}
+  const left=free(list);
+  if(left){left.npcBy=g.id;m[key]=left;m.mine.push(left);continue;}
+  const kind=pick(list);
+  if(npcTable.order(g.id,p.nick,tb,kind)){m[key+'Ordered']=true;m.pause=15;return;}
+  m.pause=20;
+  if(++m[key+'Tries']>30)m[key+'Done']=true;
  }
- // Consume only after the server-side waiter actually places the drink.
- if(npcTable.consume(g.id,tb,m.kind,true)){
-  m.sips++;m.pause=60+Math.floor(Math.random()*40);
- }else m.pause=10;
+ const live=m.mine.filter(onTable);
+ const waiting=(!m.food&&!m.foodDone)||(!m.drink&&!m.drinkDone);
+ // 아주 오래 배달이 안 오는 경우만 예외로 일어남
+ if(Date.now()-m.started>15*60*1000){finish();return;}
+ if(!live.length){if(waiting){m.pause=10;return;}finish();return;}
+ const foods=live.filter(it=>COAST_FOOD.includes(it.k)),drinks=live.filter(it=>!COAST_FOOD.includes(it.k));
+ let it;
+ if(m.last==='food'&&drinks.length)it=drinks[0];else if(m.last==='drink'&&foods.length)it=foods[0];else it=foods[0]||drinks[0];
+ if(npcTable.consumeItem(g.id,tb,it)){m.last=COAST_FOOD.includes(it.k)?'food':'drink';m.pause=45+Math.floor(Math.random()*35);}
+ else m.pause=10;
 }
 function coastLeaveRide(g,p){
  const spot=coastRideSpots.find(r=>p.seat&&p.seat.startsWith(r.prefix));

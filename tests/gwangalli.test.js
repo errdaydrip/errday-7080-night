@@ -165,11 +165,13 @@ guests.seaNpc0={pos:[182,0,36],isNpc:true,nick:'test'};
 timers[1000]();const diner=mealEnv.guests[0];diner.mealNext=true;diner.cool=0;
 for(let i=0;i<350&&!jobs.length;i++)timers[100]();
 assert(log.some(([e])=>e==='beachAlbaJob'));assert(!log.some(([e])=>e==='drink'));
-jobs.sort((a,b)=>a.ms-b.ms).forEach(job=>job.fn());
-for(let i=0;i<270&&diner.meal;i++)timers[100]();
-assert.equal(log.filter(([e])=>e==='drink').length,2);
+const runJobs=()=>{while(jobs.length){jobs.sort((a,b)=>a.ms-b.ms);jobs.shift().fn();}};
+runJobs();
+for(let i=0;i<3000&&diner.meal;i++){timers[100]();runJobs();}
+assert.equal(log.filter(([e])=>e==='eat').length,6);
+assert.equal(log.filter(([e])=>e==='drink').length,6);
 assert(!guests.seaNpc0.seat);
-console.log('PASS NPC walks to table, orders, waits for service, drinks and vacates seat');
+console.log('PASS NPC walks to table, orders random food and drink, eats and drinks all 6 each, then vacates seat');
 
 const impacts=[],contacts=new Set();
 function collide(speed){
