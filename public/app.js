@@ -289,7 +289,7 @@ let hornCtx=null,lastHorn=0;
 let vikingAudio=null;
 function vikingSound(on){
  try{
-  if(on&&!muted){if(!vikingAudio){vikingAudio=new Audio('/viking.mp3');vikingAudio.loop=true;vikingAudio.preload='auto';}vikingAudio.volume=Math.max(0,Math.min(1,volume/100));if(vikingAudio.paused)vikingAudio.play().catch(()=>{});}
+  if(on&&!muted){if(!vikingAudio){vikingAudio=new Audio('/viking.mp3');vikingAudio.loop=true;vikingAudio.preload='auto';}vikingAudio.volume=1;if(vikingAudio.paused)vikingAudio.play().catch(()=>{});}
   else if(vikingAudio&&!vikingAudio.paused)vikingAudio.pause();
  }catch(e){}
 }

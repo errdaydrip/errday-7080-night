@@ -46,21 +46,27 @@ window.Gwangalli=(()=>{
  }
  let motor,deck,deltaAngle=0,hands=0;
  function engine(throttle,velocity){
-  const ctx=seaAudio?.ctx;
-  if(!ctx)return;
+  let ctx=seaAudio?.ctx;
+  if(!ctx){
+   try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ctx=engine.ctx||(engine.ctx=new AC());}catch(e){return;}
+  }
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   const level=muted||document.hidden?0:Math.min(1,Math.abs(throttle));
   if(!level&&!motor)return;
   if(!motor){
-   const tone=ctx.createOscillator(),beep=ctx.createOscillator(),gain=ctx.createGain(),reverse=ctx.createGain();
-   tone.type='triangle';beep.frequency.value=690;
+   const tone=ctx.createOscillator(),harm=ctx.createOscillator(),beep=ctx.createOscillator(),gain=ctx.createGain(),reverse=ctx.createGain();
+   tone.type='sawtooth';harm.type='square';beep.type='square';beep.frequency.value=780;
    gain.gain.value=reverse.gain.value=0;
-   tone.connect(gain).connect(ctx.destination);beep.connect(reverse).connect(ctx.destination);
-   tone.start();beep.start();motor={tone,gain,reverse};
+   const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;
+   tone.connect(lp);harm.connect(lp);lp.connect(gain).connect(ctx.destination);beep.connect(reverse).connect(ctx.destination);
+   tone.start();harm.start();beep.start();motor={tone,harm,gain,reverse};
   }
   motor.running=level>0;const t=ctx.currentTime;
-  motor.tone.frequency.setTargetAtTime((throttle<0?68:104)+velocity*19,t,.12);
-  motor.gain.gain.setTargetAtTime(.065*level,t,.055);
-  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.68<.19?.028*level:0,t,.014);
+  const base=(throttle<0?150:210)+velocity*28;
+  motor.tone.frequency.setTargetAtTime(base,t,.12);
+  if(motor.harm)motor.harm.frequency.setTargetAtTime(base*2,t,.12);
+  motor.gain.gain.setTargetAtTime(.55*level,t,.055);
+  motor.reverse.gain.setTargetAtTime(throttle<0&&t%.5<.28?.42*level:0,t,.014);
  }
  function deckHeight(x,z){
   if(!active||!deck||!C.onDisc(x,z))return null;
@@ -392,31 +398,101 @@ window.Gwangalli=(()=>{
    const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
    makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
     HUMANS.add(h);h.play('Idle_Loop');
-    const stick=new T.Group();h.chibi.head.add(stick);
-    // Held between the lips: brown filter at the mouth, white body outward, red ember at the far end.
-    stick.position.set(0,.145,.29);
-    stick.rotation.set(-.1,0,0);
+    const armJoint=h.chibi.arms[1];
+    const arm=armJoint.children[0];
+    const sleeveMesh=arm.children.find(o=>o.isMesh);
+    const sleeveMat=sleeveMesh?sleeveMesh.material:null;
+    arm.children.forEach(o=>{if(o.isMesh)o.visible=false;});
+    const L1=.25,L2=.25;
+    const limb=(len,parent)=>{
+     const m=new T.Mesh(new T.CapsuleGeometry(.058,Math.max(.02,len-.1),4,10),sleeveMat||new T.MeshLambertMaterial({color:'#e6b08b'}));
+     m.position.set(0,-len/2,0);parent.add(m);return m;
+    };
+    limb(L1,arm);
+    const fore=new T.Group();fore.position.set(0,-L1,0);arm.add(fore);
+    limb(L2,fore);
+    const elbow=new T.Mesh(new T.SphereGeometry(.06,12,10),sleeveMat||new T.MeshLambertMaterial({color:'#e6b08b'}));fore.add(elbow);
+    const handMesh=new T.Mesh(new T.SphereGeometry(.07,14,10),h.chibi.M.skin);handMesh.position.set(0,-L2,0);fore.add(handMesh);
+    const stick=new T.Group();fore.add(stick);
+    // Filter at the hand, white body and red tip outward along local +Z.
+    stick.position.set(0,-L2,.035);
     B(0,0,.012,.034,.034,.028,'#8a5a32',stick);
     B(0,0,.09,.03,.03,.13,cream,stick);
     const ember=B(0,0,.175,.036,.034,.03,'#e23b22',stick,true);
-    const cigDir=new T.Vector3(),cigFwd=new T.Vector3(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion(),cigTip=new T.Vector3();
+    const vS=new T.Vector3(),vT=new T.Vector3(),vD=new T.Vector3(),vP=new T.Vector3(),vE=new T.Vector3(),vLow=new T.Vector3(),vGoal=new T.Vector3(),vAxis=new T.Vector3(),vTmp=new T.Vector3();
+    const q=new T.Quaternion(),qP=new T.Quaternion(),cigQ=new T.Quaternion(),cigPQ=new T.Quaternion(),cigOut=new T.Vector3(),cigTip=new T.Vector3(),cigMouth=new T.Vector3();
+    const down=new T.Vector3(0,-1,0);
+    function pointBone(obj,from,to){
+     vTmp.copy(to).sub(from);if(vTmp.lengthSq()<1e-8)return;
+     vTmp.normalize();
+     q.setFromUnitVectors(down,vTmp);
+     obj.parent.getWorldQuaternion(qP);
+     obj.quaternion.copy(qP.invert().multiply(q));
+    }
     const wisps=Array.from({length:5},()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;
     });
+    const puffs=Array.from({length:6},()=>{
+     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#e7eef8',transparent:true,depthWrite:false}));
+     h.root.add(wisp);return wisp;
+    });
     h.after=(t,c)=>{
-     const phase=(t+side*1.8+8)%6.7;
-     const draw=C.clamp(Math.min(phase,2.8-phase)*2,0,1);
-     c.arms[1].rotation.set(-.28-draw*1.05,0,-.22-.15*draw);
-     c.head.rotation.x=.06*draw;ember.scale.set(.036,.034,.03+.006*draw);
+     const phase=(t+side*1.8+8)%7.2;
+     // 0-1.1 raise, 1.1-2.5 puff at mouth, 2.5-3.6 lower, then lowered and exhale.
+     let draw=0;
+     if(phase<1.1)draw=phase/1.1;
+     else if(phase<2.5)draw=1;
+     else if(phase<3.6)draw=1-(phase-2.5)/1.1;
+     draw=draw*draw*(3-2*draw);
+     c.head.rotation.x=.05*draw;ember.scale.set(.036,.034,.03+.006*draw);
+     arm.rotation.set(0,0,0);
      h.root.updateWorldMatrix(true,true);
+     c.head.localToWorld(cigMouth.set(0,.145,.29));
+     // Lowered hand rests in front of the chest, on the smoking side.
+     c.torso.localToWorld(vLow.set(.30,.20,.30));
+     vGoal.copy(vLow).lerp(cigMouth,draw);
+     armJoint.getWorldPosition(vS);
+     vD.copy(vGoal).sub(vS);
+     let dist=vD.length();
+     const maxD=L1+L2-.012,minD=Math.abs(L1-L2)+.02;
+     if(dist<1e-5){vD.set(0,-1,0);dist=minD;}else vD.multiplyScalar(1/dist);
+     dist=Math.max(minD,Math.min(maxD,dist));
+     vT.copy(vS).addScaledVector(vD,dist);
+     // Bend the elbow outward and a little down so the arm stays connected and bent.
+     c.torso.localToWorld(vP.set(1,-.2,.25));
+     vP.sub(vS);
+     vP.addScaledVector(vD,-vP.dot(vD));
+     if(vP.lengthSq()<1e-6)vP.set(0,-1,0);else vP.normalize();
+     const cosA=Math.max(-1,Math.min(1,(L1*L1+dist*dist-L2*L2)/(2*L1*dist)));
+     const sinA=Math.sqrt(Math.max(0,1-cosA*cosA));
+     vE.copy(vS).addScaledVector(vD,cosA*L1).addScaledVector(vP,sinA*L1);
+     pointBone(arm,vS,vE);
+     arm.updateWorldMatrix(true,true);
+     fore.getWorldPosition(vE);
+     pointBone(fore,vE,vT);
+     fore.updateWorldMatrix(true,true);
+     // Filter-to-tip points out of the face: head local +Z, slightly upward.
+     cigOut.set(0,Math.sin(.1),Math.cos(.1)).transformDirection(c.head.matrixWorld).normalize();
+     cigQ.setFromUnitVectors(new T.Vector3(0,0,1),cigOut);
+     fore.getWorldQuaternion(cigPQ);
+     stick.quaternion.copy(cigPQ.invert().multiply(cigQ));
      ember.getWorldPosition(cigTip);
      h.root.worldToLocal(cigTip);
      wisps.forEach((w,i)=>{
-      const a=(phase-2.2-i*.17)/2;
-      w.visible=a>=0&&a<1;if(!w.visible)return;
-      w.position.set(cigTip.x+.03*Math.sin(8*a+i),cigTip.y+.06+a*.38,cigTip.z);
-      w.scale.setScalar(.054+.3*a);w.material.opacity=.27*(1-a);
+      const a=(phase-1.3-i*.16)/1.4;
+      w.visible=draw>.6&&a>=0&&a<1;if(!w.visible)return;
+      w.position.set(cigTip.x+.03*Math.sin(8*a+i),cigTip.y+.05+a*.28,cigTip.z);
+      w.scale.setScalar(.04+.16*a);w.material.opacity=.22*(1-a);
+     });
+     // Exhale from the mouth, drifting out in front of the face along the head's forward axis.
+     puffs.forEach((w,i)=>{
+      const a=(phase-3.7-i*.18)/1.6;
+      w.visible=phase>3.7&&draw<.35&&a>=0&&a<1;if(!w.visible)return;
+      const wp=c.head.localToWorld(vTmp.set(0,.145,.34+.16*a));
+      h.root.worldToLocal(wp);
+      w.position.set(wp.x+.02*Math.sin(7*a+i),wp.y+.05*a+.10*a*a,wp.z);
+      w.scale.setScalar(.06+.20*a);w.material.opacity=.55*(1-a*.85);
      });
     };
    });
@@ -562,7 +638,8 @@ window.Gwangalli=(()=>{
   if(!here)return;
   const t=((Date.now()+(window.SERVER_OFFSET||0))/1000);
   clock=(clock+dt)%600;water.uniforms.t.value=clock;
-  volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1)))/100);
+  const inBL=p.x>124&&p.x<181&&p.z>13&&p.z<33;
+  volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1))*(inBL?.22:1))/100);
   const viking=C.phase(0,t);boat.rotation.z=viking.angle;hands=viking.raise;
   if(motor&&motor.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   const d=C.phase(1,t);deltaAngle=deck&&Math.abs(d.angle-deck.angle)<.2?d.angle-deck.angle:0;deck=d;disc.rotation.set(d.tilt,d.angle%tau,0);disc.position.y=d.lift;
