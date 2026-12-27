@@ -21,7 +21,16 @@ for(let z=41;z>beach.ARRIVE.z;z-=.1)assert(!Coast.arcadeBlocked(beach,beach.DOOR
 assert(Coast.arcadeBlocked(beach,beach.DOOR.x+3,beach.DOOR.z));
 assert(Math.max(...Coast.tables.map(t=>t.z))<33);
 for(let x=183;x<205;x+=.2)assert(!Coast.blocked(x,36));
-assert.equal(Coast.tables.length,6);
+assert.equal(Coast.tables.length,9);
+assert.deepEqual(Coast.tables.slice(0,6),[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z}))));
+assert.deepEqual(Coast.seats.filter(s=>s.table==='BED').map(s=>s.id),Array.from({length:8},(_,i)=>'BED-'+(47+i)));
+for(const [i,t] of Coast.tables.entries()){
+ const chairs=Coast.seats.filter(s=>s.table==='B'+(i+1));
+ assert.equal(chairs.length,4);
+ assert.equal(!!t.covered,i>=6);
+ for(const s of chairs)assert(!Coast.blocked(s.x,s.z));
+ if(t.covered)for(let z=t.z;z<27.35;z+=.05)assert(!Coast.blocked(t.x+(t.x===195?-2:2),z));
+}
 assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
 for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);
 assert.equal(new Set(Coast.seats.map(s=>s.id)).size,Coast.seats.length);
@@ -393,4 +402,22 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  }
  assert(scope.triangles.every(i=>i>=0&&i<scope.points.length/3));
  console.log('PASS two bridge approaches, open channel and grounded waterfront towers',scope.points.length/48);
+}
+
+{
+ const geometry=[],boards=[],extras={},scope={scene:{},ARCADE,C:Coast,seats:Coast.seats,extras,root:{},pi:Math.PI,
+  B:(...args)=>geometry.push(args),D(){},bar(){},bulb(){},sign(){},ink:0,cream:1,gold:2,red:3,
+  E:()=>({dataset:{}}),window:{BOARDS:{rank:false},makeRankBoard:(a,p)=>boards.push([a,p])}};
+ vm.runInNewContext(sea.slice(sea.indexOf(' const canopy='),sea.indexOf(' function build()'))+
+  sea.slice(sea.indexOf('// Keep the original outdoor'),sea.indexOf('// Beach Land. Each mount')),scope);
+ const roof=geometry.filter(b=>b[1]===3.22);
+ assert.equal(roof.length,24);
+ for(const t of Coast.tables){
+  const covered=roof.some(([x,y,z,w,h,d])=>Math.abs(t.x-x)<=w/2&&Math.abs(t.z-z)+1.45<d/2);
+  assert.equal(covered,!!t.covered);
+  assert.equal(scope.camera(t.x,1,t.z,{x:0,y:1,z:0},5)<5,covered);
+ }
+ assert.equal(boards.length,1);assert.equal(boards[0][1],extras);
+ assert.equal(boards[0][0].visible,false);
+ console.log('PASS 12 covered seats, 24 open-air seats, roof camera and ranking display');
 }

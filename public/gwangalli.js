@@ -355,6 +355,7 @@ window.Gwangalli=(()=>{
   if(bed){h.root.rotation.x=-1.34;h.root.position.z=.69;h.root.position.y=.02;h.reclined=true;}
   else if(h.reclined){h.root.rotation.x=0;h.root.position.z=0;h.root.position.y=0;h.reclined=false;}
  }
+ const canopy={left:182.8,right:197.2,back:18,front:26.4};
  function camera(x,y,z,dir,d){
   for(let t=.5;t<d;t+=.15){
    const a=x+dir.x*t,b=z+dir.z*t,h=y+dir.y*t;
@@ -362,7 +363,7 @@ window.Gwangalli=(()=>{
    if(ARCADE.beach.inside(x,z)){
     const wall=ARCADE.beach.T;
     if(a<wall.x0+.45||a>wall.x1-.45||b<wall.z0+.25||h>5.95||(b>wall.z1-.2&&Math.abs(a-ARCADE.beach.DOOR.x)>1.7))return t;
-   }else if((ARCADE.beach.inside(a,b)&&(Math.abs(a-ARCADE.beach.DOOR.x)>1.7||b<ARCADE.beach.DOOR.z-2))||(a>183&&a<197&&b>25&&b<34&&h>2.8&&h<3.7))return t;
+   }else if((ARCADE.beach.inside(a,b)&&(Math.abs(a-ARCADE.beach.DOOR.x)>1.7||b<ARCADE.beach.DOOR.z-2))||(a>canopy.left&&a<canopy.right&&b>canopy.back&&b<canopy.front&&h>2.8&&h<3.7))return t;
   }
   return d;
  }
@@ -808,27 +809,40 @@ window.Gwangalli=(()=>{
    B(x,1.55,39,.09,3.1,.09,ink);bulb(x,3.2,39,.45,cream);
    if(x!==163)for(let j=1;j<6&&x<199;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
   }
-  // Street tent: scalloped fabric, brass bulbs, red plastic stools and a service counter.
+  // Keep the original outdoor tables clear of the roof and its camera limits.
+  const {left,right,front:lip,back}=canopy;
+  const middle=(back+lip)/2;
   for(let i=0;i<24;i++){
-   const x=183.1+i*.6;
-   B(x,3.22,29.6,.61,.12,9.2,i%2?'#c73e16':'#de501c');
-   B(x,3.03,34.16,.6,.33,.08,i%2?'#ad2d15':'#d03c12');
-   bulb(x,2.78+.12*Math.cos(i*.8),34.24,.18,cream);
+   const x=left+.3+i*.6;
+   B(x,3.22,middle,.61,.12,lip-back,i%2?'#c73e16':'#de501c');
+   B(x,3.03,lip,.6,.33,.08,i%2?'#ad2d15':'#d03c12');
+   bulb(x,2.78+.12*Math.cos(i*.8),lip+.08,.18,cream);
   }
-  for(const x of [183,197])for(const z of [25,29.5,34])B(x,1.6,z,.08,3.2,.08,'#99918a');
-  sign('광안리   달빛포차',190,3.54,34.23,6,1.04,gold);
-  sign('닭발 · 꼼장어 · 생선구이 · 어묵탕',186,2.73,25.1,4.5,.65,gold);
-  sign('통닭 · 모듬회   |   소주 · 맥주',194,2.73,25.1,4.5,.65,gold);
-  for(const {x,z} of C.tables){
+  for(const x of [left,right])for(const z of [back,middle,lip])B(x,1.6,z,.08,3.2,.08,'#99918a');
+  sign('광안리   달빛포차',190,3.54,lip+.07,6,1.04,gold);
+  sign('닭발 · 꼼장어 · 생선구이 · 어묵탕',186,2.73,lip+.09,4.5,.65,gold);
+  sign('통닭 · 모듬회   |   소주 · 맥주',194,2.73,lip+.09,4.5,.65,gold);
+  // One string of bulbs spanning the open seating, supported at both ends.
+  for(const x of [183,197])B(x,1.51,30.75,.08,3.02,.08,ink);
+  for(let i=0;i<14;i++){
+   const y=k=>3.02-.39*Math.sin(pi*k/14);
+   bar(183+i,y(i),184+i,y(i+1),30.75,.035,ink,root,false);
+   if(i)bulb(183+i,y(i)-.06,30.75,.145,i%3?cream:gold);
+  }
+  for(const {x,z,covered} of C.tables){
    B(x,.68,z,1.12,.06,1.12,red);
    for(const dx of [-.48,.48])for(const dz of [-.48,.48])D(x+dx,.34,z+dz,.066,.68,'#a71e11');
-   bulb(x,2.85,z,.24,cream);
+   if(covered)bulb(x,2.85,z,.24,cream);
   }
   for(const s of seats)if(/^B[0-9]-/.test(s.id)){
    D(s.x,.21,s.z,.58,.42,'#e83e33');
    s.el=E('a-box',{position:s.x+' .22 '+s.z,width:.58,height:.44,depth:.58,material:'opacity:0;transparent:true;depthWrite:false'},scene);
    s.el.dataset.seat=s.id;
   }
+  // Face the promenade between the bumper car roof and Viking uprights.
+  B(154,4.74,12.87,7.9,9.55,.25,'#1c2030');
+  window.makeRankBoard({id:'beachRanking',position:'154 5.72 13.19',
+   scale:'2.1 2.1 1',visible:window.BOARDS?.rank!==false},extras);
   // Beach Land. Each mount follows the ride's transform on every client.
   const group=(x,y,z,parent=root)=>{
    const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;

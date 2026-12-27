@@ -5,7 +5,10 @@
   return {x,y:-Math.sqrt(5.59**2-x*x)};
  });
  const rides=[{name:'바이킹',x:162.5,z:23,gate:27,seats:vikingRows.length},{name:'디스코팡팡',x:176,z:23,gate:28,seats:12}];
- const tables=[185,190,195].flatMap(x=>[29,32.5].map(z=>({x,z})));
+ const columns=[185,190,195];
+ const tables=columns.flatMap(x=>[29,32.5].map(z=>({x,z})));
+ // Append covered seating to preserve the outdoor table IDs.
+ tables.push(...columns.map(x=>({x,z:21.7,covered:true})));
  const taxi={x:157.5,z:35.9},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
  const rails=[[125,151,14,14],[125,151,32,32],[125,125,14,32],[151,151,14,21],[151,151,25,32]];
@@ -55,7 +58,8 @@
   seat('B'+(j+1)+'-'+i,x+s,z+c,0,a+Math.PI,[x+1.45*s,z+1.45*c]);
  }});
  rides.forEach((r,j)=>{for(let i=0;i<r.seats;i++)seat('FUN'+j+'-'+i,r.x,r.z,0,0,[r.x,r.gate+.7],j)});
- for(const x of [161,166,199,203])for(const d of [-1,1])seat('BED-'+seats.length,x+d*.9,44.7,.44,0,[x+d*1.7,45.6]);
+ let bedId=47; // Stable IDs from the six-table layout.
+ for(const x of [161,166,199,203])for(const d of [-1,1])seat('BED-'+bedId++,x+d*.9,44.7,.44,0,[x+d*1.7,45.6]);
  const cars=Array.from({length:8},(_,i)=>({x:129+i%4*6,z:i<4?18:28,yaw:i<4?0:Math.PI,vx:0,vz:0}));
  cars.forEach(({x,z,yaw},i)=>seat('FUN2-'+i,x,z,.34,yaw,[153,23],2));
  const audibility=(d,range)=>Math.max(0,1-d/range)**1.5;
