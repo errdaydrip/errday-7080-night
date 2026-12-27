@@ -84,7 +84,9 @@ window.Gwangalli=(()=>{
   engine(f||Math.abs(r),Math.hypot(car.vx,car.vz));
   socket.volatile.emit('beachDrive',{reverse:f<-.12,x:-Math.sin(camYaw)*f+Math.cos(camYaw)*r,z:-Math.cos(camYaw)*f-Math.sin(camYaw)*r});
  }
+ let cabLock=false;
  function leave(id){
+  if(id.startsWith('CAB-'))cabLock=true;
   if(id.startsWith('FUN1-')){delay=performance.now()+950;return;}
   if(id.startsWith('FUN2-'))engine(0,0);
   if(!id.startsWith('BED-')&&!id.startsWith('FUN2-'))return;
@@ -99,6 +101,21 @@ window.Gwangalli=(()=>{
  }
  function auto(p){
   if(performance.now()<delay)return;
+  if(Math.abs(p.z-C.taxi.z)>2.25||Math.abs(p.x-C.taxi.x)>1.65)cabLock=false;
+  if(!cabLock&&C.taxiDoor(p.x,p.z)&&jumpV===null){
+   cabLock=true;
+   const cab=seats.find(s=>s.table==='CAB'&&!seatTaken(s));
+   if(!cab){sys('지금은 만석이에요');return;}
+   socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(cab);
+   for(const key in keys)keys[key]=false;
+   joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
+   return;
+  }
+  const boatSeat=C.vikingSeat(p,jumpV,seats,seatTaken);
+  if(boatSeat){
+   socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(boatSeat);
+   jumpV=null;camYaw=0;camPitch=.3;camGoal=null;return;
+  }
   let best,dist=Infinity;
   if(deckHeight(p.x,p.z)!=null&&jumpV===null){
    for(const {seat:s} of mounts.values())if(s.ride===1&&!seatTaken(s)){
@@ -148,8 +165,9 @@ window.Gwangalli=(()=>{
    E('a-box',{position:'-12.7 .5 '+z,width:.6,height:1,depth:2.4,color:fish?'#e0e4e8':'#c8a070'},shops);
    shopGuy(z,name+' 아저씨',fish?'#2a4a7a':'#ececec',fish?'#2a6ab0':'#f2f2ea',fish?'#d02020':'#ffffff',kind,shops);
   }
-  foodCart(189.6,26.3,extras);
-  createCook({x:189.6,z:26.3},extras);
+  foodCart(C.cook.x,C.cook.z,extras);
+  createCook(C.cook,extras);
+  drinkFridge(C.fridge.x,C.fridge.z,extras);
   createAlba({home:[192,27.35],beach:true,parent:extras});
   // A separate physical room with shared cabinet geometry and live scoreboard textures.
   const arcade=$('arcadeWorld').object3D.clone(true);
@@ -340,6 +358,37 @@ window.Gwangalli=(()=>{
    sign('B E A C H   L A N D',164,4.3,33+d*.5,8.9,.99,blue,d<0);
   }
   for(let i=0;i<27;i++)bulb(159.45+i*.35,7.1+.52*Math.sin(i*pi/26),33,.2,i%2?cream:gold);
+  // Keep the alley closed behind a low railing, with two locals outside it.
+  for(const x of [209.44,211.9,214.36,216.82,219.28]){
+   B(x,.61,33.9,.15,1.22,.15,ink);bulb(x,1.25,33.9,.18,cream);
+  }
+  for(const y of [.3,.65,1.03])B(214.36,y,33.9,9.84,.065,.08,y===1.03?gold:'#49526b');
+  for(const side of [-1,1]){
+   const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
+   makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
+    HUMANS.add(h);h.play('Idle_Loop');
+    const hand=h.chibi.arms[1].children[0],stick=new T.Group();hand.add(stick);
+    stick.position.set(0,-.24,.04);
+    B(0,0,.067,.022,.022,.15,cream,stick);
+    const ember=B(0,0,.15,.027,.026,.024,'#ff582a',stick,true);
+    const wisps=Array.from({length:5},()=>{
+     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
+     h.root.add(wisp);return wisp;
+    });
+    h.after=(t,c)=>{
+     const phase=(t+side*1.8+8)%6.7;
+     const draw=C.clamp(Math.min(phase,2.8-phase)*2,0,1);
+     c.arms[1].rotation.set(-.32-draw*1.64,-.4*draw,-.31-.8*draw);
+     c.head.rotation.x=.13*draw;ember.scale.x=.024+.012*draw;
+     wisps.forEach((w,i)=>{
+      const a=(phase-2.2-i*.17)/2;
+      w.visible=a>=0&&a<1;if(!w.visible)return;
+      w.position.set(.03+.26*a+.05*Math.sin(8*a+i),1.12+a*.73,.34+.26*a);
+      w.scale.setScalar(.054+.3*a);w.material.opacity=.27*(1-a);
+     });
+    };
+   });
+  }
   // Open ticket windows with live attendants.
   C.booths.forEach(([x,z],i)=>{
    const trim=[blue,gold,pink][i];

@@ -26,7 +26,7 @@ assert(!Coast.blocked(200,27));assert(!Coast.blocked(176,39));
 for(const seat of Coast.seats)assert(!Coast.blocked(...seat.stand),seat.id);
 assert.equal(new Set(Coast.seats.map(s=>s.id)).size,Coast.seats.length);
 const noop=()=>{},pos={x:6.6,z:24.1,set(x,y,z){Object.assign(this,{x,y,z})}};
-const env={rig:{object3D:{position:pos}},mySeat:'TAXI-2',Coast,ARCADE,Gwangalli:{unlock:noop},window:{},myYaw:0,camYaw:0,camPitch:0,stand(){env.mySeat=null},resetRollerMovement:noop,saveState:noop,refreshAct:noop,updateWhere:noop,socket:{emit:noop},goHome:noop,near:(a,r)=>Math.hypot(a.x-pos.x,a.z-pos.z)<r,nearestSeat:()=>null};
+const env={myCarry:null,rig:{object3D:{position:pos}},mySeat:'TAXI-2',Coast,ARCADE,Gwangalli:{unlock:noop},window:{},myYaw:0,camYaw:0,camPitch:0,stand(){env.mySeat=null},resetRollerMovement:noop,saveState:noop,refreshAct:noop,updateWhere:noop,socket:{emit:noop},goHome:noop,near:(a,r)=>Math.hypot(a.x-pos.x,a.z-pos.z)<r,nearestSeat:()=>null};
 vm.runInNewContext(client.slice(client.indexOf('function taxiTrip'),client.indexOf('let jumpV='))+client.slice(client.indexOf('function actions()'),client.indexOf("let actKey=")),env);
 let buttons=env.actions();assert(buttons[0][0].includes('바다로'));assert(buttons[1][0].endsWith('집으로'));buttons[0][1]();
 assert(Coast.inside(pos.x));env.mySeat='CAB-0';buttons=env.actions();assert(buttons[0][0].includes('나이트클럽으로'));buttons[0][1]();assert(!Coast.inside(pos.x));
@@ -59,3 +59,44 @@ const jumpContext={window:{},rig:{object3D:{position:jp}},joined:true,rollerSele
 vm.runInNewContext(client.slice(client.indexOf('let jumpV='),client.indexOf('window.jump=jump;'))+'jump();this.velocity=jumpV;',jumpContext);
 assert.equal(jumpContext.mySeat,null);assert.equal(jp.y,1);assert(jumpContext.velocity>6);
 console.log('PASS ride geometry, seats, jump release, arm phase and reverse');
+
+assert.equal(Coast.booths.length,1);
+assert(Coast.taxiDoor(172,37.5)&&Coast.taxiDoor(171.4,40.5));
+assert(!Coast.taxiDoor(176,39)&&!Coast.taxiDoor(172,40.9));
+assert(Coast.blocked(210,31)&&!Coast.blocked(210,35));
+const vSeats=[{ride:0,x:163.5,z:23,y:.9},{ride:0,x:164.5,z:23,y:.9}];
+const airborne={x:164.4,z:25.3,y:1.1};
+assert.equal(Coast.vikingSeat(airborne,2,vSeats,()=>false),vSeats[1]);
+assert.equal(Coast.vikingSeat(airborne,2,vSeats,q=>q===vSeats[1]),vSeats[0]);
+assert(!Coast.vikingSeat(airborne,null,vSeats,()=>false));
+assert(!Coast.vikingSeat(airborne,2,vSeats,()=>true));
+assert(!Coast.vikingSeat(airborne,2,[{...vSeats[1],y:4}],()=>false));
+env.ITEM_SHORT=Object.fromEntries(Object.keys(Coast.pickups).map(k=>[k,k]));
+pos.set(170,0,35.6);assert(env.actions().some(a=>a[2]==='donate'));
+env.window.BEACH_ALBA={x:192,z:27.35};
+pos.set(192,0,27.35);assert(env.actions().some(a=>a[2]==='donate'));
+const shopper={pos:[0,0,0]},events=[];
+vm.runInNewContext(server.slice(server.indexOf("s.on('pickup'"),server.indexOf("s.on('place'")),{
+ s:{id:'u',on:(n,f)=>handlers[n]=f},players:{u:shopper},Coast,PICK:{},io:{emit:(n,e)=>events.push(e.kind)}
+});
+for(const [k,src] of Object.entries(Coast.pickups)){
+ pos.set(src.x,0,src.z+1.15);
+ assert(!Coast.blocked(pos.x,pos.z));
+ assert(env.actions().some(a=>a[2]==='p-'+k),k);
+ shopper.lastAct=0;shopper.pos=[pos.x,0,pos.z];handlers.pickup(k);assert.equal(events.pop(),k);
+ shopper.lastAct=0;shopper.pos=[160,0,42];handlers.pickup(k);assert.equal(events.length,0);
+}
+const timers={},guests={human:{pos:[176,0,39]}};
+const visitors={players:guests,Coast,npc:{settings:()=>({enabled:true,target:10})},setInterval:(fn,ms)=>{timers[ms]=fn;return {unref:noop}},dirty:new Set(),bcOnline:noop,broadcastNpcIds:noop,look:o=>o,io:{emit:noop}};
+vm.runInNewContext(server.slice(server.indexOf('const coastGuests='),server.indexOf('const bumperCars='))+'this.guests=coastGuests;',visitors);
+timers[1500]();assert.equal(Object.keys(guests).length,4);
+for(const {path} of visitors.guests)path.forEach(([x,z],i)=>{
+ const [u,v]=path[(i+1)%path.length];
+ for(let j=0;j<=100;j++){
+  const a=x+(u-x)*j/100,b=z+(v-z)*j/100;
+  assert(!Coast.blocked(a,b)&&!beach.inside(a,b)&&!Coast.arcadeBlocked(beach,a,b),[a,b].join(','));
+ }
+});
+for(let i=0;i<1000;i++)timers[100]();
+guests.human.pos[0]=5;timers[1500]();assert.equal(Object.keys(guests).length,1);
+console.log('PASS taxi door, Viking jump, donations, food pickup, alley, guest paths and cleanup');

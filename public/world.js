@@ -826,11 +826,12 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  E('a-sphere',{position:'-1 4.75 0',radius:.12,material:'color:#fff;emissive:#ffe6b0;emissiveIntensity:1'},L);
  E('a-entity',{position:'-1 4.6 0',light:'type:spot;color:#ffd9a0;intensity:2.2;angle:45;penumbra:.6;distance:12',rotation:'-90 0 0'},L);OBSTACLES.push({x:9,z:22,r:.15});
  // 업소용 술냉장고 (유리문)
- {const F=E('a-entity',{position:'-.7 0 22.0'});E('a-box',{position:'0 1 0',width:1.3,height:2,depth:.7,material:'color:#d8dde2;metalness:.5;roughness:.4'},F);
+ {window.drinkFridge=(x,z,parent)=>{const F=E('a-entity',{position:x+' 0 '+z,rotation:parent?'0 180 0':'0 0 0'},parent);E('a-box',{position:'0 1 0',width:1.3,height:2,depth:.7,material:'color:#d8dde2;metalness:.5;roughness:.4'},F);
   E('a-box',{position:'0 1 -.36',width:1.15,height:1.75,depth:.02,material:'color:#bfe8ff;opacity:.35;transparent:true;emissive:#9fd8ff;emissiveIntensity:.35'},F);
   for(let r=0;r<4;r++){E('a-box',{position:`0 ${.35+r*.42} -.1`,width:1.15,height:.02,depth:.5,color:'#999'},F);for(let k=0;k<7;k++)E('a-cylinder',{position:`${-.48+k*.16} ${.46+r*.42} -.15`,radius:.035,height:.2,'segments-radial':8,material:`color:${r<2?'#2e9a4a':'#5a2c0c'};opacity:.9;transparent:true;roughness:.15`},F);}
   E('a-entity',{position:'0 2.2 -.37',rotation:'0 180 0',ktext:hand('시원한 소주 · 맥주',{c:'#fff',bg:'#1040a0',s:56,w:1.4})},F);
   if(!IS_MOBILE)E('a-entity',{position:'0 1.2 -.9',light:`type:point;color:#bfe8ff;intensity:.6;distance:3`},F);
+  };drinkFridge(-.7,22);
   OBSTACLES.push({x0:-1.4,x1:0,z0:21.6,z1:22.4});window.FRIDGE={x:-.7,z:21.5};window.COOK={x:0.8,z:16.0};}
  // 플라스틱 빨간 테이블 + 목욕탕 의자
  const tables=[[-7.6,16.4],[-3,16.4],[-7.6,20.2],[-3,20.2],[2.2,19.6]];
@@ -895,10 +896,10 @@ window.WAITERS=[];
   // 메뉴판 (뒷벽)
   E('a-box',{position:`0 1.85 ${-F+.12}`,width:2.2,height:.9,depth:.03,material:`color:${kind==='hoe'?'#1a4a8a':'#7a1a10'}`},g);
   E('a-entity',{position:`0 1.85 ${-F+.14}`,ktext:hand(kind==='hoe'?'광어 / 우럭 / 모듬회':'후라이드 / 양념 / 통닭',{c:'#fff',g:'#ffd060',s:56,w:2.1})},g);
-  E('a-entity',{position:`0 1.55 ${-F+.14}`,ktext:hand(kind==='hoe'?'싯가':'한마리 3,000원',{c:'#ffe070',s:40,w:1.2})},g);
+  E('a-entity',{position:`0 1.55 ${-F+.14}`,ktext:hand(kind==='hoe'?'싯가':'한마리 9,000원',{c:'#ffe070',s:40,w:1.2})},g);
   if(kind==='chicken'){
    // 맥주 포스터
-   [[-1.85,'#e0a020','시원한 OB'],[1.85,'#c02020','크라운 맥주']].forEach(([px,c,t])=>{E('a-box',{position:`${px} 1.6 ${-F+.12}`,width:.7,height:1,depth:.02,color:c},g);E('a-entity',{position:`${px} 1.6 ${-F+.14}`,ktext:hand(t,{c:'#fff',s:40,w:.65})},g);});
+   [[-1.85,'#e0a020','과일소주'],[1.85,'#c02020','생맥주']].forEach(([px,c,t])=>{E('a-box',{position:`${px} 1.6 ${-F+.12}`,width:.7,height:1,depth:.02,color:c},g);E('a-entity',{position:`${px} 1.6 ${-F+.14}`,ktext:hand(t,{c:'#fff',s:40,w:.65})},g);});
    // 진열장 + 쌓인 통닭
    E('a-box',{position:`1.4 .9 ${-F+.5}`,width:1.2,height:.7,depth:.5,material:'color:#ffe0a0;opacity:.35;transparent:true;emissive:#ff9a30;emissiveIntensity:.4'},g);
    for(let i=0;i<6;i++)E('a-sphere',{position:`${1.05+(i%3)*.33} ${.66+Math.floor(i/3)*.18} ${-F+.5}`,radius:.12,scale:'1.2 .8 1',color:'#c8801e'},g);

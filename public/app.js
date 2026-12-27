@@ -189,9 +189,9 @@ function taxiTrip(sea){
  socket.emit('move',{pos:[p.x,0,p.z],rot:myYaw,dance:0});
  updateWhere();saveState(true);refreshAct(true);
 }
-let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
+let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-164,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT';
-window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
+window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();jump();}
  if(e.code==='KeyE'&&window.IN_ARCADE){const m=nearestArcadeMachine();if(m){window.openArcadeGame(m.id);return;}}
  if(e.code==='KeyE'&&!mySeat&&joined&&nearestDart()>=0){e.preventDefault();if(!e.repeat)window.dartAim(nearestDart());return;}
@@ -596,7 +596,12 @@ function actions(){const A=[];
  if(mySeat?.startsWith('BED-'))return [['일어나기',stand,'stand']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
  if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
-  if(near(Coast.taxi,4.3))A.push(['🚕 택시 타기',()=>Gwangalli.board('CAB-'),'taxi']);
+  const [bx,bz]=Coast.booths[0];
+  if(near({x:bx,z:bz},2.35)||(window.BEACH_ALBA&&near(window.BEACH_ALBA,2)))
+   A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
+  if(myCarry&&nearTable())A.push(['🍽 놓기',()=>socket.emit('place'),'place']);
+  for(const [k,src] of Object.entries(Coast.pickups))if(near(src,src.r-.16))
+   A.push([ITEM_SHORT[k]+(src===Coast.fridge?' 꺼내기':''),()=>socket.emit('pickup',k),'p-'+k,0,k]);
   Coast.rides.forEach((r,i)=>{
    if(near({x:r.x,z:r.gate},3.7)||near(r,5.6))A.push([r.name+' 타기',()=>Gwangalli.board('FUN'+i+'-'),'ride'+i]);
   });

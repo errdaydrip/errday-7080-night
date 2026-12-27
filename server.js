@@ -151,7 +151,7 @@ let albaSeq=0;
 function albaPending(tb){const worker=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return worker.queue.filter(o=>o.table===tb).length+(worker.job&&worker.job.table===tb&&!worker.job.done?1:0);}
 function albaNext(venue='pocha'){
  const worker=albaWorkers[venue];if(worker.job||!worker.queue.length)return;
- const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,27.35]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
+ const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,26.25]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
  const home=venue==='beach'?[192,27.35]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
  const dx=src[0]-c[0],dz=src[1]-c[1],l=Math.hypot(dx,dz)||1;
  const to=roller?ROLLER.tables.find(t=>t.id===o.table).service:[+(c[0]+dx/l).toFixed(2),+(c[1]+dz/l).toFixed(2)];
@@ -313,6 +313,51 @@ npc=require('./npc').create({io,players,dirty,onRoster:()=>broadcastNpcIds(),loo
 const motionStore=require('./npc-record-store').create(process.env,STATE,npc);
 motionStore.load();
 if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
+// Beach visitors use the shared player snapshots, independent of the nightclub's route map.
+const coastGuests=[
+ ['파도타기','m','basic','#287699',[[176,42],[187,43],[194,47],[180,47],[170,44],[171,42]]],
+ ['광안리밤','f','disco','#e06592',[[182.2,35.7],[188,36.5],[196,35.6],[193,38],[182.2,37],[182.2,27.1],[187,27.1],[182.2,27.1]]],
+ ['밤산책','m','suit','#426858',[[164,31.4],[164,26.9],[155,27.4],[154,23],[154,30],[164,31],[164,36],[168,36],[164,36]]]
+].map(([nick,gender,style,top,path],i)=>({id:'coast-guest-'+i,nick,gender,style,top,path}));
+let coastPopulated=false;
+setInterval(()=>{
+ const config=npc.settings();
+ const occupied=config.enabled&&config.target>0&&Object.values(players).some(p=>!p.isNpc&&!p.gone&&Coast.inside(p.pos[0]));
+ if(occupied===coastPopulated)return;
+ coastPopulated=occupied;
+ for(const g of coastGuests){
+  const id=g.id;
+  if(!occupied){delete players[id];dirty.delete(id);io.emit('leave',id);continue;}
+  g.index=0;g.dir=1;g.wait=0;g.hop=0;g.speed=1.65+Math.random();
+  const [x,z]=g.path[0];
+  const visitor={nick:g.nick,...look({gender:g.gender,style:g.style,top:g.top,bottom:'#273658',skin:'#ecba94'}),pos:[x,0,z],rot:0,seat:null,carry:null,drinks:[],dance:0,rollerSkates:false};
+  players[id]={...visitor,isNpc:true,cid:id,seen:Date.now(),joinedAt:Date.now()};
+  io.emit('player',{...visitor,id});
+ }
+ bcOnline();broadcastNpcIds();
+},1500).unref();
+setInterval(()=>{
+ if(!coastPopulated)return;
+ for(const g of coastGuests){
+  const p=players[g.id];if(!p)continue;
+  if(g.wait>0){g.wait--;continue;}
+  const [x,z]=g.path[(g.index+g.dir+g.path.length)%g.path.length];
+  const dx=x-p.pos[0],dz=z-p.pos[2],length=Math.hypot(dx,dz),step=Math.min(g.speed*.1,length);
+  if(length<.02){
+   g.index=(g.index+g.dir+g.path.length)%g.path.length;
+   if(Math.random()<.18)g.dir*=-1;
+   p.rot=Math.random()*Math.PI*2;g.wait=12+Math.floor(Math.random()*55);
+   p.dance=Math.random()<.4?1+Math.floor(Math.random()*3):0;
+   p.pos[1]=0;g.hop=0;g.speed=1.5+Math.random()*1.6;
+  }else{
+   p.dance=0;p.rot=Math.atan2(dx,dz);
+   p.pos[0]+=step*dx/length;p.pos[2]+=step*dz/length;
+   if(!g.hop&&length>3&&Math.random()<.014)g.hop=7;
+   p.pos[1]=g.hop ? .78*Math.sin(Math.PI*g.hop--/7):0;
+  }
+  dirty.add(g.id);
+ }
+},100).unref();
 const bumperCars=Coast.cars.map(q=>({...q}));
 const driverInput=new Map();
 const carIndex=seat=>/^FUN2-[0-7]$/.test(seat)?Number(seat.at(-1)):-1;
@@ -393,6 +438,9 @@ io.on('connection',s=>{
   if(!cur&&L&&(L.worldVersion||0)>=2&&L.worldVersion<5&&rp.pos[0]>-22&&rp.pos[0]<-2.8&&rp.pos[2]>29.7&&rp.pos[2]<55.7&&!ARCADE.inside(rp.pos[0],rp.pos[2])){
    rp.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];rp.seat=null;rp.rollerSkates=false;
   }
+  if(Coast.inAlley(rp.pos[0],rp.pos[2])||(!rp.seat&&Coast.inside(rp.pos[0])&&Coast.blocked(rp.pos[0],rp.pos[2]))){
+   rp.pos=[207,0,36];rp.seat=null;
+  }
   if(ROLLER.inside(rp.pos[0],rp.pos[2])&&!rp.rollerSkates)rp.pos=[ROLLER.ARRIVE.x,0,ROLLER.ARRIVE.z];
   if(!clubOpen&&!isAdmin(s.data.adminToken)&&rp.pos[2]<12&&!ARCADE.beach.inside(rp.pos[0],rp.pos[2])){rp.pos=[-3.3,0,14.5];rp.seat=null;}
   if(typeof rp.seat==='string'&&rp.seat.startsWith('R')){const seat=ROLLER.seats.find(seat=>seat.id===rp.seat);if(seat)rp.pos=[seat.x,seat.y,seat.z];else{rp.seat=null;rp.pos=[Math.max(ROLLER.T.x0+1,Math.min(ROLLER.T.x1-1,rp.pos[0])),0,rp.pos[2]];}}
@@ -428,6 +476,7 @@ io.on('connection',s=>{
    s.emit('rollerSkateState',{rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
   }
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
+  if(Coast.inAlley(m.pos[0],m.pos[2])){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
   const seaDoor=ARCADE.beach.DOOR;
   if(ARCADE.beach.inside(pl.pos[0],pl.pos[2])!==ARCADE.beach.inside(m.pos[0],m.pos[2])&&
    !(Math.abs(m.pos[0]-seaDoor.x)<seaDoor.half-.2&&Math.abs(m.pos[2]-seaDoor.z)<1.3&&Math.hypot(pl.pos[0]-seaDoor.x,pl.pos[2]-seaDoor.z)<3.5)){
@@ -606,7 +655,9 @@ io.on('connection',s=>{
   const cand=seated.length?seated:Object.keys(BAR_Z).filter(k=>!glasses[k]);if(!cand.length)return;
   cand.sort((a,b)=>Math.abs(BAR_Z[a]-z)-Math.abs(BAR_Z[b]-z));const seat=cand[0];
   setTimeout(()=>{glasses[seat]={t:Date.now(),type:kind};io.emit('glasses',glassPub());},1400);});
- s.on('pickup',kind=>{const pl=players[s.id];if(!pl||pl.seat)return;const src=PICK[kind];if(!src)return;const p=pl.pos||[0,0,0];if(Math.hypot(p[0]-src.x,p[2]-src.z)>src.r)return;
+ s.on('pickup',kind=>{const pl=players[s.id];if(!pl||pl.seat)return;const p=pl.pos||[0,0,0],sources=Coast.inside(p[0])?Coast.pickups:PICK;
+  if(typeof kind!=='string'||!Object.hasOwn(sources,kind))return;
+  const src=sources[kind];if(Math.hypot(p[0]-src.x,p[2]-src.z)>src.r)return;
   const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;pl.carry=kind;io.emit('carry',{id:s.id,kind});});
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});

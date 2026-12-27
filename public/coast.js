@@ -5,11 +5,26 @@
  const taxi={x:172,z:39},arena={l:125,r:151,a:14,b:32};
  const fence=[[124,160,33,33],[168,181,33,33],[181,181,13,33],[124,124,13,33],[124,181,13,13]];
  const rails=[[125,151,14,14],[125,151,32,32],[125,125,14,32],[151,151,14,21],[151,151,25,32]];
- const booths=[[153,26.5],[160.5,28],[171,28.6]];
+ const booths=[[170,34.35]];
+ const fridge={x:195.7,z:25.3,r:1.8},cook={x:189.6,z:25.1,r:2.35};
+ const pickups={soju:fridge,beer:fridge,dakbal:cook,kkom:cook,fish:cook,squid:cook,
+  chicken:{x:187.25,z:18.35,r:2.1},hoe:{x:192.75,z:18.35,r:2.1}};
+ const taxiDoor=(x,z)=>Math.abs(x-taxi.x)<1.22&&Math.abs(z-taxi.z)<1.78&&Math.abs(z-taxi.z)>.9;
+ function vikingSeat(p,vy,seats,taken){
+  if(vy==null||p.y<.55||Math.abs(p.z-23)>2.68)return;
+  let best,d=Infinity;
+  for(const s of seats){
+   if(s.ride!==0||taken(s)||s.y>p.y+.48||s.y<p.y-1.3)continue;
+   const distance=Math.hypot(s.x-p.x,s.z-p.z);
+   if(distance<2.94&&distance<d){d=distance;best=s;}
+  }
+  return best;
+ }
+ const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
- const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[169.8,174.2,38,40],[188.2,191,25.65,26.95],[184.65,195.35,13.25,17.8]];
+ const walls=[...fence,...rails,[160,168,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[169.8,174.2,38,40],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8]];
  function blocked(x,z){
-  return walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
+  return inAlley(x,z)||walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
     tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
  }
  function phase(i,t){
@@ -59,6 +74,6 @@
   if((x>211||z<13.5)&&!room.inside(x,z))return true;
   return room.obstacles.some(b=>x>b.x0-.22&&x<b.x1+.22&&z>b.z0-.22&&z<b.z1+.22);
  }
- const api={onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ const api={vikingSeat,taxiDoor,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);
