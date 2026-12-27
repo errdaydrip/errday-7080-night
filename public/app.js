@@ -189,7 +189,7 @@ function taxiTrip(sea){
  socket.emit('move',{pos:[p.x,0,p.z],rot:myYaw,dance:0});
  updateWhere();saveState(true);refreshAct(true);
 }
-let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||mySeat||jumpV!==null||window.rollerSocial?.isFollowing())return;jumpV=window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
+let jumpV=null;function jump(){if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();jump();}
@@ -275,9 +275,9 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
  const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
   if(Math.abs(D[i])<1e-6){if(O[i]<lo||O[i]>hi)ok=false;}else{let a=(lo-O[i])/D[i],b=(hi-O[i])/D[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)ok=false;}}
   if(ok&&t0>0)t=Math.min(t,t0);}return t;}
-const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,124.5,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,13.5,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
+const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,124.5,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
- if(Coast.inside(x))return Coast.blocked(x,z)||Coast.arcadeBlocked(ARCADE.beach,x,z);
+ if(Coast.inside(x))return Gwangalli.deckBlocked(rig.object3D.position,x,z)||Coast.blocked(x,z)||Coast.arcadeBlocked(ARCADE.beach,x,z);
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
 const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
@@ -289,7 +289,7 @@ function sit(s){if(!s||seatTaken(s))return;mySeat=s.id;goal=null;goalSeat=null;m
  socket.emit('seat',s.id);socket.emit('move',{pos:[s.x,s.y||0,s.z],rot:myYaw});updateWhere();}
 function stand(){if(!mySeat)return;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
-function updateWhere(){document.body.classList.toggle('seated',!!mySeat);document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
+function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!mySeat.startsWith('FUN1-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;let following=false;
  /* 좌표가 NaN/Infinity 가 되면 화면이 통째로 비므로 마지막 정상 위치로 되돌림 */
  if(Number.isFinite(p.x+p.y+p.z)){const g=window.__lastGoodPos||(window.__lastGoodPos=[0,0,6]);g[0]=p.x;g[1]=p.y;g[2]=p.z;}else{const g=window.__lastGoodPos||[0,0,6];p.set(g[0],g[1],g[2]);goal=null;goalSeat=null;route=[];jumpV=null;}
@@ -300,8 +300,9 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(mySeat?.startsWith('FUN2-'))Gwangalli.drive(dt);
  const ride=Gwangalli.ride(mySeat);
  if(ride){
-  p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
+  jumpV=null;p.set(ride.x,ride.y,ride.z);myYaw=ride.yaw;idleT=0;myDance=0;camGoal=null;
  }
+ if(!ride&&!mySeat&&jumpV===null)Gwangalli.spin(p,dt);
  if(!ride&&joined&&!window.ARCADE_PLAYING&&!rollerSelectOpen&&$('entry').classList.contains('hidden')){let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   let mx=0,mz=0,ignore=null,spd=1;if(joyX||joyY){f=-joyY;r=joyX;spd=Math.min(1,Math.hypot(f,r));}
   following=!!window.rollerSocial?.tick(dt,!!(f||r));
@@ -317,7 +318,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
    const target=Math.atan2(mx,mz);let d=target-myYaw;d=Math.atan2(Math.sin(d),Math.cos(d));myYaw+=d*Math.min(1,dt*12);}
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
   if(!following&&!mySeat&&!moving&&!goal){stillT+=dt;if(stillT>.6){const s=nearestSeat(.8);if(s)sit(s);stillT=0;}}else stillT=0;
-  if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
+  if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
  if(!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
  let rollerMotion='idle';
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
@@ -334,7 +335,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();}
  if(roller&&joined&&!me.rollerSkates&&!rollerSelectOpen&&!rollerTravelPending)ensureRollerEntry();
  if(me.rollerSkates&&rollerMotion!==lastRollerMotion){lastRollerMotion=rollerMotion;if(!following)socket.emit('rollerMotion',rollerMotion);}
- if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!isOut(p.z)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=isOut(p.z);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
+ if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!Coast.inside(p.x)&&!isOut(p.z)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=Coast.inside(p.x)||isOut(p.z);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
  const tx=p.x,ty=p.y+(mySeat?.95:1.1)+(mySeat&&mySeat.startsWith('TH-')?THEATER.CAM_LIFT:0),tz=p.z;let d=camDist;
  if(camGoal){let d=camGoal.yaw-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));const k=1-Math.exp(-dt*5);camYaw+=d*k;camPitch+=(camGoal.pitch-camPitch)*k;if(Math.abs(d)<.002&&Math.abs(camGoal.pitch-camPitch)<.002)camGoal=null;}
  const skyTilt=window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER&&camPitch<0?camPitch:0;

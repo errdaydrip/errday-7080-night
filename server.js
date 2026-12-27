@@ -151,8 +151,8 @@ let albaSeq=0;
 function albaPending(tb){const worker=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return worker.queue.filter(o=>o.table===tb).length+(worker.job&&worker.job.table===tb&&!worker.job.done?1:0);}
 function albaNext(venue='pocha'){
  const worker=albaWorkers[venue];if(worker.job||!worker.queue.length)return;
- const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,27.1]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
- const home=venue==='beach'?[192,27.1]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
+ const roller=venue==='roller',o=worker.queue.shift(),n=Date.now(),src=venue==='beach'?[190,27.35]:roller?ROLLER.STAFF.source:ALBA_SRC(o.kind),c=TABLES[o.table];
+ const home=venue==='beach'?[192,27.35]:roller?ROLLER.STAFF.home:ALBA_HOME,speed=roller?ALBA_SP*1.8:ALBA_SP;
  const dx=src[0]-c[0],dz=src[1]-c[1],l=Math.hypot(dx,dz)||1;
  const to=roller?ROLLER.tables.find(t=>t.id===o.table).service:[+(c[0]+dx/l).toFixed(2),+(c[1]+dz/l).toFixed(2)];
  const ms=(a,b)=>Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])/speed*1000);
@@ -165,7 +165,7 @@ function albaNext(venue='pocha'){
  if(venue==='beach'){
   const aisle=c[0]+(c[0]===195?-2:2);
   j.to=[aisle,c[1]];
-  j.route2=[src,[aisle,27.1],j.to];j.route3=[j.to,[aisle,27.1],home];
+  j.route2=[src,[aisle,27.35],j.to];j.route3=[j.to,[aisle,27.35],home];
   j.leg2=ms(src,j.route2[1])+ms(j.route2[1],j.to);
   j.leg3=ms(j.to,j.route3[1])+ms(j.route3[1],home);
  }
@@ -336,7 +336,7 @@ io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars));
  s.on('beachDrive',d=>{
   if(carIndex(players[s.id]?.seat)<0||!Number.isFinite(d?.x)||!Number.isFinite(d?.z))return;
-  const len=Math.max(1,Math.hypot(d.x,d.z));driverInput.set(s.id,{x:d.x/len,z:d.z/len,at:Date.now()});
+  const len=Math.max(1,Math.hypot(d.x,d.z));driverInput.set(s.id,{reverse:d.reverse===true,x:d.x/len,z:d.z/len,at:Date.now()});
  });
  s.on('disconnect',()=>driverInput.delete(s.id));
  rollerSocial.attach(s);
@@ -394,7 +394,7 @@ io.on('connection',s=>{
    rp.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];rp.seat=null;rp.rollerSkates=false;
   }
   if(ROLLER.inside(rp.pos[0],rp.pos[2])&&!rp.rollerSkates)rp.pos=[ROLLER.ARRIVE.x,0,ROLLER.ARRIVE.z];
-  if(!clubOpen&&!isAdmin(s.data.adminToken)&&rp.pos[2]<12){rp.pos=[-3.3,0,14.5];rp.seat=null;}
+  if(!clubOpen&&!isAdmin(s.data.adminToken)&&rp.pos[2]<12&&!ARCADE.beach.inside(rp.pos[0],rp.pos[2])){rp.pos=[-3.3,0,14.5];rp.seat=null;}
   if(typeof rp.seat==='string'&&rp.seat.startsWith('R')){const seat=ROLLER.seats.find(seat=>seat.id===rp.seat);if(seat)rp.pos=[seat.x,seat.y,seat.z];else{rp.seat=null;rp.pos=[Math.max(ROLLER.T.x0+1,Math.min(ROLLER.T.x1-1,rp.pos[0])),0,rp.pos[2]];}}
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
@@ -403,7 +403,7 @@ io.on('connection',s=>{
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
-  const pl=players[s.id];if(!s.data.adminToken&&!clubOpen&&pl&&pl.pos[2]<12)ejectClubPlayer(s.id);
+  const pl=players[s.id];if(!s.data.adminToken&&!clubOpen&&pl&&pl.pos[2]<12&&!ARCADE.beach.inside(pl.pos[0],pl.pos[2]))ejectClubPlayer(s.id);
   if(typeof ack==='function')ack({ok:!!s.data.adminToken});
   if(s.data.adminToken)sendNpcIds(s);
  });
@@ -413,7 +413,7 @@ io.on('connection',s=>{
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
   if(rollerSocial.isFollowing(s.id)||carIndex(pl.seat)>=0)return;
   const admin=isAdmin(s.data.adminToken),wasRoller=ROLLER.inside(pl.pos[0],pl.pos[2]),willRoller=ROLLER.inside(m.pos[0],m.pos[2]);
-  if(!clubOpen&&!admin&&m.pos[2]<12){
+  if(!clubOpen&&!admin&&m.pos[2]<12&&!ARCADE.beach.inside(m.pos[0],m.pos[2])){
    if(pl.pos[2]<12)ejectClubPlayer(s.id);
    else{pl.seat=null;io.emit('seat',{id:s.id,seat:null});s.emit('accessPosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});}
    return;
@@ -568,7 +568,7 @@ io.on('connection',s=>{
   clubOpen=d.open;save();
   if(!clubOpen)for(const [id,pl] of Object.entries(players)){
    const client=io.sockets.sockets.get(id);
-   if(pl.pos[2]>=12||isAdmin(client&&client.data.adminToken))continue;
+   if(pl.pos[2]>=12||ARCADE.beach.inside(pl.pos[0],pl.pos[2])||isAdmin(client&&client.data.adminToken))continue;
    ejectClubPlayer(id);
   }
   io.emit('clubDoor',{open:clubOpen,by:true});ack({ok:true,open:clubOpen});

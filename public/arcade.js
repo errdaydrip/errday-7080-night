@@ -31,7 +31,7 @@
  const inside=(x,z)=>x>T.x0&&x<T.x1&&z>T.z0&&z<T.z1;
  const obstacles=[{x0:T.x0-.1,x1:T.x0+.15,z0:T.z0,z1:T.z1},{x0:T.x1-.15,x1:T.x1+.1,z0:T.z0,z1:T.z1},{x0:T.x0,x1:T.x1,z0:T.z1-.15,z1:T.z1+.1},{x0:T.x0,x1:DOOR.x-DOOR.half,z0:T.z0-.1,z1:T.z0+.15},{x0:DOOR.x+DOOR.half,x1:T.x1,z0:T.z0-.1,z1:T.z0+.15},...machines.map(m=>m.box)];
  // Second room rotated 180 degrees around its entrance. Cabinet IDs and scores stay shared.
- const seaDoor={x:204,z:38.5,half:DOOR.half};
+ const seaDoor={x:204,z:34,half:DOOR.half};
  const beachPoint=({x,z})=>({x:seaDoor.x+DOOR.x-x,z:seaDoor.z+DOOR.z-z});
  const beachBox=b=>({x0:seaDoor.x+DOOR.x-b.x1,x1:seaDoor.x+DOOR.x-b.x0,z0:seaDoor.z+DOOR.z-b.z1,z1:seaDoor.z+DOOR.z-b.z0});
  const bounds=beachBox(T);

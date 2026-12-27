@@ -587,7 +587,9 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
    });
   },
   drink(type){if(this.cup){disposeObj(this.cup);this.cup=null;}this.cup=makeCup(type);c.arms[1].children[0].add(this.cup);this.dT=0;this.d0=performance.now();this.pouring=type==='pour';if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<(this.drinks.length>=20?6*3600e3:1800000));this.drinks.push(n);},
-  mixer:{timeScale:1,update(dt){t+=dt*h.mixer.timeScale;animateChibi(c,state,t,opts);if(h.after)h.after(t,c);
+  mixer:{timeScale:1,update(dt){t+=dt*h.mixer.timeScale;animateChibi(c,state,t,opts);
+   if(h.raiseHands&&state==='sit')c.arms.forEach((a,i)=>a.rotation.set(-.5+.32*h.raiseHands,0,(i?1:-1)*(.1+2.05*h.raiseHands)));
+   if(h.after)h.after(t,c);
    if(h.dT>=0){h.dT=(performance.now()-h.d0)/1000;const q=h.dT/2,r=q<.3?q/.3:q<.75?1:Math.max(0,1-(q-.75)/.25),e=r*r*(3-2*r);
     const a=c.arms[1];if(h.pouring){a.rotation.x=a.rotation.x*(1-e)-1.5*e;a.rotation.z=a.rotation.z*(1-e)+.5*e;if(h.cup)h.cup.rotation.x=e*1.6;c.head.rotation.x+=.2*e;}else{a.rotation.x=a.rotation.x*(1-e)-2.3*e;a.rotation.z=a.rotation.z*(1-e)+.35*e;c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}
     if(q>=1){h.dT=-1;if(h.cup){disposeObj(h.cup);h.cup=null;}}}
@@ -800,7 +802,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  ['소주','맥주'].forEach((v,i)=>E('a-entity',{position:`.65 ${.2-i*.32} .01`,ktext:hand(v,{c:'#222',s:64,w:.5+v.length*.13})},menu));
  E('a-entity',{position:'0.8 2.35 16.0',billboard:'',ktext:hand('닭발 · 꼼장어 · 생선구이 · 어묵탕',{c:'#fff',bg:'#7a1a10',s:56,w:2.7})});
  // 포장마차 수레 + 연탄불 + 김
- const C=E('a-entity',{position:'0.8 0 16.0'});
+ window.foodCart=(x,z,parent)=>{const C=E('a-entity',{position:x+' 0 '+z},parent);
  E('a-box',{position:'0 .5 0',width:2.6,height:.9,depth:1.1,material:'color:#c9c2b0;metalness:.5;roughness:.5'},C);
  E('a-box',{position:'0 .97 0',width:2.8,height:.06,depth:1.3,material:'color:#8a8070;metalness:.6;roughness:.35'},C);
  [[-1.1,-.4],[1.1,-.4]].forEach(([x,z])=>E('a-cylinder',{position:`${x} .25 ${z+.95}`,radius:.25,height:.08,rotation:'90 0 0',color:'#222'},C));
@@ -816,6 +818,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  if(!IS_MOBILE)E('a-entity',{position:'1.2 1.6 -.4',light:`type:point;color:#ff9a40;intensity:.9;distance:5`},C);
  [[-1.35,-.6],[1.35,-.6],[-1.35,.6],[1.35,.6]].forEach(([x,z])=>E('a-cylinder',{position:`${x} 1.6 ${z}`,radius:.025,height:1.2,color:'#777'},C));
  texMesh(E('a-box',{position:'0 2.25 0',width:3,height:.05,depth:1.5,material:'roughness:1'},C),TEX.tarp());
+ };foodCart(.8,16);
  OBSTACLES.push({x0:-.6,x1:2.2,z0:15.3,z1:16.7});
  // 가로등
  const L=E('a-entity',{position:'9 0 22'});E('a-cylinder',{position:'0 2.5 0',radius:.07,height:5,color:'#3a4048'},L);
@@ -872,7 +875,7 @@ window.WAITERS=[];
 // ---------- 80년대 거리 보강: 낮은 상가 + 주차된 자동차 ----------
 (function street80(){
  // 영업중 가게(샷다 올림, 내부 보임)
- const openShop=(x,z,w,h,d,ry,col,sign,sc,kind)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`});const F=d/2;
+ const openShop=window.openStreetShop=(x,z,w,h,d,ry,col,sign,sc,kind,parent)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`},parent);const F=d/2;
   const ft=TEX.facade(w,h,col);
   [[-w/2+.15,.3],[w/2-.15,.3]].forEach(([px,pw])=>{const b=E('a-box',{position:`${px} ${h/2} 0`,width:pw,height:h,depth:d,material:'roughness:1'},g);texMesh(b,ft,{emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.45});});
   E('a-box',{position:`0 ${(h+2.6)/2} ${F-.15}`,width:w,height:h-2.6,depth:.3,material:`color:${col};roughness:1`},g);
@@ -980,12 +983,12 @@ window.createCook=async function(C,parent){const holder=E('a-entity',{position:`
 createCook(window.COOK);
 
 // ---------- 통닭 아저씨 / 횟집 아저씨 ----------
-async function shopGuy(z,name,outfit,apron,band,kind){const holder=E('a-entity',{position:`-13.35 0 ${z}`,rotation:'0 90 0'});
+async function shopGuy(z,name,outfit,apron,band,kind,parent){const holder=E('a-entity',{position:`-13.35 0 ${z}`,rotation:'0 90 0'},parent);
  const h=await makeHuman(holder,{outfit,skin:'#d9a07a',gender:'m',style:'suit'});HUMANS.add(h);const c=h.chibi,T=c.torso;
  const ap=new THREE.Mesh(new THREE.BoxGeometry(.32,.46,.02),new THREE.MeshStandardMaterial({color:apron,roughness:kind==='hoe'?.25:.8}));T.add(ap);ap.position.set(0,.14,.15);
  const hb=new THREE.Mesh(new THREE.TorusGeometry(.33,.04,6,20),new THREE.MeshStandardMaterial({color:band}));c.head.add(hb);hb.position.set(0,.12,0);hb.rotation.x=Math.PI/2;
- if(kind==='hoe')[-1,1].forEach(s=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.3,10),new THREE.MeshStandardMaterial({color:'#e8e8e0',roughness:.3}));b.position.set(-13.35,0.15,z+s*.12);document.querySelector('a-scene').object3D.add(b);});
- const SC=document.querySelector('a-scene').object3D,tool=new THREE.Group();tool.position.set(-12.75,1.02,z);tool.rotation.y=Math.PI;SC.add(tool);
+ if(kind==='hoe')[-1,1].forEach(s=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.3,10),new THREE.MeshStandardMaterial({color:'#e8e8e0',roughness:.3}));b.position.set(-13.35,0.15,z+s*.12);(parent||document.querySelector('a-scene')).object3D.add(b);});
+ const SC=(parent||document.querySelector('a-scene')).object3D,tool=new THREE.Group();tool.position.set(-12.75,1.02,z);tool.rotation.y=Math.PI;SC.add(tool);
  const knife=new THREE.Group();knife.add(new THREE.Mesh(new THREE.BoxGeometry(.03,.01,.22),new THREE.MeshStandardMaterial({color:'#ddd',metalness:.9,roughness:.2})));const kh=new THREE.Mesh(new THREE.BoxGeometry(.03,.025,.1),new THREE.MeshStandardMaterial({color:'#3a2010'}));kh.position.z=-.15;knife.add(kh);
  if(kind==='hoe'){tool.add(new THREE.Mesh(new THREE.BoxGeometry(.4,.04,.6),new THREE.MeshStandardMaterial({color:'#e8dcc0'})));const fish=new THREE.Mesh(new THREE.SphereGeometry(.08,10,8),new THREE.MeshToonMaterial({color:'#c0c8d0'}));fish.scale.set(.7,.5,2.2);fish.position.y=.05;tool.add(fish);
   const sl=new THREE.Mesh(new THREE.BoxGeometry(.08,.012,.04),new THREE.MeshToonMaterial({color:'#f6f2ea'}));sl.position.set(-.1,.03,.2);tool.add(sl);}
@@ -997,7 +1000,7 @@ async function shopGuy(z,name,outfit,apron,band,kind){const holder=E('a-entity',
  h.play('Idle_Loop');h.after=(t,c)=>{c.head.rotation.x=.3;c.arms.forEach((a,i)=>{a.rotation.z=i?.25:-.25;a.rotation.x=-1.0+(i?0:Math.sin(t*(kind==='hoe'?9:3))*.25);});
   if(kind==='hoe'){const k=Math.abs(Math.sin(t*4.5));knife.position.set(0,.04+k*.06,.1);knife.rotation.x=-k*.3;}
   else{const f=(t%3)/3;basket.position.y=.25-(f<.7?.12:.12-Math.sin((f-.7)/.3*Math.PI)*.15);}};
- OBSTACLES.push({x:-13.35,z,r:.35});}
+ if(!parent)OBSTACLES.push({x:-13.35,z,r:.35});}
 shopGuy(20.5,'통닭 아저씨','#ececec','#f2f2ea','#ffffff','chicken');shopGuy(15,'횟집 아저씨','#2a4a7a','#2a6ab0','#d02020','hoe');
 
 // ---------- 야장 극장 (비디오방+만화방 합침) : 큰 스크린에 지금 플레이리스트 영상 ----------

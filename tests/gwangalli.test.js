@@ -17,7 +17,7 @@ for(const m of beach.machines){
  assert.equal(ARCADE.machines.find(v=>v.id===m.id).game,m.game);
 }
 assert(beach.ENTRY.z>beach.DOOR.z&&beach.ARRIVE.z<beach.DOOR.z);
-for(let z=41;z>35;z-=.1)assert(!Coast.arcadeBlocked(beach,beach.DOOR.x,z)&&!Coast.blocked(beach.DOOR.x,z));
+for(let z=41;z>beach.ARRIVE.z;z-=.1)assert(!Coast.arcadeBlocked(beach,beach.DOOR.x,z)&&!Coast.blocked(beach.DOOR.x,z));
 assert(Coast.arcadeBlocked(beach,beach.DOOR.x+3,beach.DOOR.z));
 assert(Math.max(...Coast.tables.map(t=>t.z))<33);
 for(let x=183;x<205;x+=.2)assert(!Coast.blocked(x,36));
@@ -42,3 +42,20 @@ const pair=[{x:130,z:21,vx:6,vz:0},{x:132,z:21,vx:0,vz:0}];
 Coast.step(pair,[],.05);
 assert(pair[1].vx>pair[0].vx);
 console.log('PASS taxis, beach arcade, ride gates, safe exits, car bounds and impact');
+
+assert.equal(beach.DOOR.z,34);
+assert.equal(Coast.seats.filter(q=>q.ride===1).length,12);
+assert(Coast.onDisc(176,27.3)&&!Coast.onDisc(176,27.6));
+assert(!Coast.blocked(176,27)&&!Coast.blocked(185,25));
+assert(Coast.booths.every(([x,z])=>Coast.blocked(x,z)));
+assert.equal(Coast.phase(0,Math.PI/5.4).raise,1);
+assert.equal(Coast.phase(0,Math.PI*3/5.4).raise,0);
+const car={x:130,z:20,yaw:0,vx:0,vz:0};
+Coast.step([car],[{x:0,z:-1,reverse:true}],.05);
+assert(car.z<20&&Math.abs(car.yaw)<.01);
+const jp={x:176,y:1,z:26.6,clone(){return {...this}},copy(q){Object.assign(this,q)}};
+const jumpContext={window:{},rig:{object3D:{position:jp}},joined:true,rollerSelectOpen:false,mySeat:'FUN1-0',
+ $:()=>({classList:{contains:()=>true}}),stand(){jumpContext.mySeat=null;jp.y=0;}};
+vm.runInNewContext(client.slice(client.indexOf('let jumpV='),client.indexOf('window.jump=jump;'))+'jump();this.velocity=jumpV;',jumpContext);
+assert.equal(jumpContext.mySeat,null);assert.equal(jp.y,1);assert(jumpContext.velocity>6);
+console.log('PASS ride geometry, seats, jump release, arm phase and reverse');
