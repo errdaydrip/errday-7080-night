@@ -642,6 +642,15 @@ setInterval(()=>{
 },50).unref();
 io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars));
+ s.on('beachSmoke',()=>{
+  const pl=players[s.id],now=Date.now();
+  if(!pl?.pos||pl.seat||!Coast.nearAshtray(...pl.pos)||now-(s.data.lastSmoke||0)<6400)return;
+  s.data.lastSmoke=now;
+  for(const [id,client] of io.sockets.sockets){
+   const pos=players[id]?.pos;
+   if(pos&&Coast.inside(pos[0]))client.emit('beachSmoke',s.id);
+  }
+ });
  s.on('beachHorn',()=>{
   const pl=players[s.id];if(!pl||!/^FUN2-[0-7]$/.test(pl.seat||''))return;
   const now=Date.now();if(now-(pl.lastHorn||0)<600)return;pl.lastHorn=now;

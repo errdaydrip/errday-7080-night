@@ -1,6 +1,7 @@
 // Gwangalli, built only on the first visit. Coordinates are shared with the server.
 window.Gwangalli=(()=>{
  const C=Coast,T=THREE,pi=Math.PI,tau=2*pi;
+ let smokePose;
  let extras,root,active=false,boat,disc,cars=[],water,seaAudio,previousFog,clock=0;
  const mounts=new Map(),seats=C.seats.map(s=>({...s}));
  SEATS.push(...seats);
@@ -456,10 +457,20 @@ window.Gwangalli=(()=>{
    B(x,.61,33.9,.15,1.22,.15,ink);bulb(x,1.25,33.9,.18,cream);
   }
   for(const y of [.3,.65,1.03])B(214.36,y,33.9,9.84,.065,.08,y===1.03?gold:'#49526b');
-  for(const side of [-1,1]){
-   const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
-   makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
-    HUMANS.add(h);h.play('Idle_Loop');
+  // Brushed steel pedestal, recessed bowl and three slots.
+  const {x:ax,z:az}=C.ashtray;
+  D(ax,.045,az,.45,.09,ink);
+  D(ax,.48,az,.33,.84,'#8794a4');
+  D(ax,.14,az,.346,.055,'#344156');
+  D(ax,.84,az,.345,.075,'#344156');
+  D(ax,.894,az,.35,.022,gold);
+  D(ax,.93,az,.41,.056,'#ced4db');
+  D(ax,.962,az,.32,.012,'#272633');
+  for(let n=0;n<3;n++){
+   const a=n*tau/3;
+   D(ax+.166*Math.cos(a),.962,az+.166*Math.sin(a),.055,.016,ink);
+  }
+  smokePose=h=>{
     // Preserve both original sleeves, cuffs and round hands.
     const joint=h.chibi.arms[1],arm=joint.children[0];
     const stick=new T.Group();arm.add(stick);
@@ -478,8 +489,11 @@ window.Gwangalli=(()=>{
      const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#e7eef8',transparent:true,depthWrite:false}));
      h.root.add(wisp);return wisp;
     });
-    h.after=(t,c)=>{
-     const phase=(t+side*1.8+8)%7.2;
+    const home=joint.position.clone(),headYaw=h.chibi.head.rotation.y;
+    const hide=()=>{stick.visible=false;for(const w of [...wisps,...puffs])w.visible=false;
+     joint.position.copy(home);h.chibi.head.rotation.y=headYaw;};
+    return {hide,draw(phase,c){
+     stick.visible=true;
      // 0-1.1 raise, 1.1-2.5 puff at mouth, 2.5-3.6 lower, then lowered and exhale.
      let draw=0;
      if(phase<1.1)draw=phase/1.1;
@@ -515,7 +529,15 @@ window.Gwangalli=(()=>{
       w.position.set(wp.x+.02*Math.sin(7*a+i),wp.y+.05*a+.10*a*a,wp.z);
       w.scale.setScalar(.06+.20*a);w.material.opacity=.55*(1-a*.85);
      });
-    };
+
+    }};
+  };
+  for(const side of [-1,1]){
+   const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
+   makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
+    HUMANS.add(h);h.play('Idle_Loop');
+    const pose=smokePose(h);
+    h.after=(t,c)=>pose.draw((t+side*1.8+8)%7.2,c);
    });
   }
   // Open ticket windows with live attendants.
@@ -677,5 +699,19 @@ window.Gwangalli=(()=>{
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);
   }
  }
- return {audioContext:()=>seaAudio?.ctx,deckBlocked,deckHeight,spin,tick,board,ride,unlock,camera,sync,drive,auto,leave,rest};
+ function smoke(el){
+  const h=el?._h;
+  if(!active||!smokePose||!h?.chibi||h.smoking)return;
+  const prev=h.after,pose=h.smokePose??=smokePose(h);
+  const start=performance.now(),origin=el.object3D.position.clone();
+  h.smoking=true;
+  h.after=(t,c)=>{
+   const phase=(performance.now()-start)/1000;
+   if(!active||phase>=6.4||origin.distanceTo(el.object3D.position)>.18||h.dT>=0){
+    pose.hide();h.smoking=false;h.after=prev;
+   }else pose.draw(phase,c);
+   prev?.(t,c);
+  };
+ }
+ return {smoke,audioContext:()=>seaAudio?.ctx,deckBlocked,deckHeight,spin,tick,board,ride,unlock,camera,sync,drive,auto,leave,rest};
 })();

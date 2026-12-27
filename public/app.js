@@ -407,7 +407,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
   if(!following&&!mySeat&&!moving&&!goal){stillT+=dt;if(stillT>.6){const s=nearestSeat(.8);if(s)sit(s);stillT=0;}}else stillT=0;
   if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
- if(!onBoat&&!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
+ if(!myAv._h?.smoking&&!onBoat&&!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
  let rollerMotion='idle';
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
  if(jumpV!==null)rollerMotion='jump';
@@ -616,6 +616,7 @@ socket.on('disconnect',()=>{onlineRows=[];paintOnline();});
 socket.on('npcIds',a=>{if(!adminToken)return;npcSet=new Set(Array.isArray(a)?a:[]);paintOnline();}); /* 관리자에게만 오는 NPC 목록 */
 // ---------- 네트워크 ----------
 socket.on('beachCars',Gwangalli.sync);
+socket.on('beachSmoke',id=>Gwangalli.smoke(id===myId?$('myAvatar'):others[id]?.el));
 socket.on('init',d=>{myId=d.id;if(Coast.inside(rig.object3D.position.x))socket.emit('beachSync');clearOthers();for(const id in d.players)upsertOther({id,...d.players[id]});setMusic(d.music);if(joined){saveState();socket.emit('join',{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){joined=false;nickErr(r.error);}});}});
 socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);return;}if(!others[old])return;others[id]=others[old];delete others[old];});
 socket.on('disconnect',clearOthers);
@@ -701,6 +702,9 @@ function actions(){const A=[];
  if(mySeat?.startsWith('FUN2-'))return [['📢 경적',horn,'horn'],['내리기',stand,'getoff']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
  if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
+  const pos=rig.object3D.position;
+  if(Coast.nearAshtray(pos.x,pos.y,pos.z)&&!$('myAvatar')._h?.smoking)
+   A.push(['담배',()=>socket.emit('beachSmoke'),'smoke']);
   const [bx,bz]=Coast.booths[0];
   if(near({x:bx,z:bz},2.35)||(window.BEACH_ALBA&&near(window.BEACH_ALBA,2)))
    A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);

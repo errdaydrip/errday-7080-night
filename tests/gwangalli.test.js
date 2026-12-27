@@ -211,3 +211,27 @@ for(const [cmd,prefix] of [['범퍼카타자','FUN2-'],['다들 바이킹으로 
  if(prefix)assert.equal(new Set(mealEnv.guests.map(g=>guests[g.id].seat)).size,3);
 }
 console.log('PASS all beach guests gather, switch rides and occupy unique seats');
+
+const tray=Coast.ashtray;
+assert(Coast.blocked(tray.x,tray.z));
+env.$=()=>({_h:{}});
+pos.set(tray.x,0,tray.z+1);
+assert(!Coast.blocked(pos.x,pos.z));
+assert(env.actions().some(a=>a[0]==='담배'));
+pos.z-=2;
+assert(!env.actions().some(a=>a[0]==='담배'));
+const sent=[],smokeUsers={me:{pos:[tray.x,0,tray.z+1]},other:{pos:[172,0,37]},club:{pos:[0,0,0]}};
+const sockets=new Map(Object.keys(smokeUsers).map(id=>[id,{emit:(...ev)=>sent.push([id,...ev])}]));
+vm.runInNewContext(part("s.on('beachSmoke'","s.on('beachHorn'"),{players:smokeUsers,Coast,io:{sockets:{sockets}},s:{id:'me',data:{},on:(k,f)=>handlers[k]=f}});
+smokeUsers.me.seat='BED-1';handlers.beachSmoke();assert.equal(sent.length,0);
+smokeUsers.me.seat=null;handlers.beachSmoke();handlers.beachSmoke();
+assert.deepEqual(sent,[['me','beachSmoke','me'],['other','beachSmoke','me']]);
+let elapsedSmoke=0,walked=0,hiddenSmoke=0;
+const smoker={_h:{chibi:{},after:noop,dT:-1},object3D:{position:{clone:()=>({distanceTo:()=>walked})}}};
+const smokeEnv={active:true,performance:{now:()=>elapsedSmoke},smokePose:()=>({draw:noop,hide(){hiddenSmoke++}})};
+vm.runInNewContext(sea.slice(sea.indexOf(' function smoke(el)'),sea.indexOf(' return {smoke,audioContext:')),smokeEnv);
+smokeEnv.smoke(smoker);smoker._h.after();assert(smoker._h.smoking);
+walked=.4;smoker._h.after();assert.equal(smoker._h.after,noop);
+walked=0;smokeEnv.smoke(smoker);elapsedSmoke=6500;smoker._h.after();
+assert(!smoker._h.smoking&&hiddenSmoke===2);
+console.log('PASS ashtray prompt, nearby action validation, broadcast, movement and pose reset');

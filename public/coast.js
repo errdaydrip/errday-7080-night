@@ -25,12 +25,15 @@
   }
   return best;
  }
+ const ashtray={x:210.26,z:35.48};
+ const nearAshtray=(x,y,z)=>Math.abs(y)<.12&&z>=ashtray.z&&Math.hypot(x-ashtray.x,z-ashtray.z)<1.65;
  const inAlley=(x,z)=>x>=209.4&&z<34.12;
  const onDisc=(x,z)=>Math.hypot(x-176,z-23)<=4.32;
  const walls=[...fence,...rails,[rides[0].x-6.15,rides[0].x+6.15,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
  const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
  const RAIL_TOP=.72;
  function blocked(x,z,y){
+  if(Math.hypot(x-ashtray.x,z-ashtray.z)<.4)return true;
   if(y>RAIL_TOP&&railHit(x,z)){
    const rest=walls.filter(w=>!rails.includes(w));
    return inAlley(x,z)||rest.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
@@ -111,6 +114,6 @@
   const t=clamp((now-action.start)/540,0,1);
   return {lift:.43+3.12*t*(1-t),airborne:t<1};
  }
- const api={audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ const api={ashtray,nearAshtray,audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);
