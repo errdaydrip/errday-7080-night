@@ -297,3 +297,32 @@ for(let i=0;i<110;i++){
  assert(!Coast.blocked(cornerGuest.pos[0],cornerGuest.pos[2]));
 }
 assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
+
+// Check the generated building footprints, including the distant rows on both coasts.
+{
+ const boxes=[],labels=[],letters=[];
+ const paint={fillRect(){},strokeRect(){},beginPath(){},arc(){},fill(){},fillText(ch){letters.push(ch)}};
+ const ctx={B:(...v)=>boxes.push(v),bulb(){},sign:(...v)=>labels.push(v),root:{add(){}},
+  pi:Math.PI,tau:2*Math.PI,ink:0,gold:1,pink:2,blue:3,red:4,cream:5,
+  document:{createElement:()=>({getContext:()=>paint})},
+  T:{CanvasTexture:class{},PlaneGeometry:class{},MeshBasicMaterial:class{},Mesh:class{rotation={};position={set(){}}}}};
+ const part=(a,b)=>{const i=sea.indexOf(a),j=sea.indexOf(b,i);assert(i>=0&&j>i);return sea.slice(i,j)};
+ vm.runInNewContext(part('// Continuous land','for(let i=0;i<550')+
+  part('// Facing the sea','for(const x of [154,208]')+
+  part('for(let i=0;i<7;i++){\n   const z=10+i*4.2','// Promenade.'),ctx);
+ const [[lx,ly,lz,lw,lh,ld],[,,sz,,,sd],...city]=boxes;
+ const shore=sz-sd/2;
+ assert(lz+ld/2>=shore);
+ const blocks=city.filter(([x,y,z,w,h,d])=>w>=2.9&&h>=3&&d>2&&y<h/2);
+ assert.equal(blocks.filter(b=>b[0]<120).length,13);
+ assert.equal(blocks.filter(b=>b[0]>225).length,24);
+ for(const [x,y,z,w,h,d] of city){
+  assert(z+d/2<shore,'over the beach: '+[x,z]);
+  assert(x-w/2>=lx-lw/2&&x+w/2<=lx+lw/2&&z-d/2>=lz-ld/2);
+  if(y<h/2&&h>=3&&w>=2.9)assert(y-h/2<=ly+lh/2);
+ }
+ assert.equal(letters.join(''),'달빛모텔');
+ assert(labels.some(([name,x,y,z])=>name==='달빛모텔'&&x>ARCADE.beach.T.x1+5&&z<shore));
+ assert(Coast.arcadeBlocked(ARCADE.beach,220,31.5));
+ console.log('PASS both shoreline setbacks, building foundations and Moonlight Motel');
+}

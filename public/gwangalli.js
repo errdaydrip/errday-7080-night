@@ -358,6 +358,7 @@ window.Gwangalli=(()=>{
  function camera(x,y,z,dir,d){
   for(let t=.5;t<d;t+=.15){
    const a=x+dir.x*t,b=z+dir.z*t,h=y+dir.y*t;
+   if(a>215.5&&a<224.5&&b>26.4&&b<38.4)return t;
    if(ARCADE.beach.inside(x,z)){
     const wall=ARCADE.beach.T;
     if(a<wall.x0+.45||a>wall.x1-.45||b<wall.z0+.25||h>5.95||(b>wall.z1-.2&&Math.abs(a-ARCADE.beach.DOOR.x)>1.7))return t;
@@ -420,7 +421,9 @@ window.Gwangalli=(()=>{
   const street=TEX.asphalt();street.repeat.set(22,7);
   const paving=new T.Mesh(new T.PlaneGeometry(110,30),new T.MeshStandardMaterial({map:street,roughness:1}));
   paving.rotation.x=-pi/2;paving.position.set(175,-.014,24);root.add(paving);
-  B(180,-.22,45,100,.42,12.1,'#956e52');
+  // Continuous land under both ends of the city, ending at the promenade.
+  B(180,-.33,12,190,.60,54,'#282833');
+  B(180,-.22,45.1,190,.42,12.3,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
   const bridgeZ=108;
   water=new T.ShaderMaterial({uniforms:{t:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
@@ -466,21 +469,20 @@ window.Gwangalli=(()=>{
    bulb(180+i,y,bridgeZ-1,.2,i%2?cream:gold);
   }
   // Facing the sea, east (+X) is on the left. Keep the central horizon clear.
-  // Layer the waterfront: low street frontage, then two recessed rows of towers.
-  B(236,-.34,32,52,.6,62,'#202632');
-  for(let i=0;i<9;i++){
-   const z=11+i*4.6,h=3.6+(i*7%5)*.62,x=221+(i%3);
-   B(x,h/2,z,5,h,4.5,i%2?'#443745':'#293749');
+  // Layer the waterfront: low street frontage, then three recessed rows of towers.
+  for(let i=0;i<4;i++){
+   const z=10+i*4.6,h=3.6+(i*7%5)*.62,x=221+(i%3);
+   B(x,h/2-.025,z,5,h+.05,4.5,i%2?'#443745':'#293749');
    B(x-2.55,2.45,z,.28,.22,4.45,[gold,blue,pink][i%3],root,true);
    B(x-2.55,h,z,.15,.11,4.45,cream,root,true);
    for(let y=1.1;y<h-.35;y+=1.65)for(const d of [-1.35,0,1.35])
     B(x-2.52,y,z+d,.05,y<2?1.7:.66,1.13,y<2?'#ffce89':d?'#88b8da':'#354055',root,true);
    B(215,1.55,z,.09,3.1,.09,ink);bulb(215,3.15,z,.38,cream);
   }
-  for(let i=0;i<30;i++){
-   const far=i>=15,z=3+i%15*5.3+(far?2.6:0),x=(far?251:235)+Math.sin(i*2.7)*3+Math.max(0,z-51)*.55;
+  for(let i=0;i<24;i++){
+   const row=Math.floor(i/8),far=row>0,z=-3+i%8*5.45+row*.3,x=234+row*12+Math.sin(i*2.7)*2;
    const h=(far?15:7)+(i*7%11),w=4.4+(i%3)*.35;
-   B(x,h/2,z,5,h,w,['#172439','#263245','#202741'][i%3]);
+   B(x,h/2-.025,z,5,h+.05,w,['#172439','#263245','#202741'][i%3]);
    B(x,h+.52,z,2,1,2,'#1a2132');
    for(let y=1;y<h-.45;y+=1.25)for(const dx of [-1.48,-.52,.52,1.48]){
     const light=Math.random()<.26?gold:Math.random()<.38?'#91b8da':'#263552';
@@ -490,10 +492,61 @@ window.Gwangalli=(()=>{
    B(x,h,z,5.06,.08,w+.08,i%3?blue:cream,root,true);
    if(i%3===0)bulb(x,h+1.1,z,.15,red);
   }
+  // Moonlight Motel. Both facades are outside the playable arcade and alley.
+  const mx=220,mz=31.5,front=mz+4.8,side=mx-4;
+  B(mx,.075,mz,8.7,.21,10.25,'#57404d');
+  B(mx,5.7,mz,8,11.1,9.6,'#342334');
+  B(mx,5.55,mz,8.08,10.95,9.66,'#433043');
+  B(mx,11.23,mz,8.4,.34,9.94,'#281d31');
+  B(mx,11.43,mz,8.42,.07,9.96,'#ff88aa',root,true);
+  B(mx+1.9,11.98,mz-1.8,2.4,1.13,3,'#382f48');
+  for(const y of [4.35,6.55,8.75]){
+   for(const x of [-2.4,0,2.4]){
+    B(mx+x,y,front+.06,1.74,1.47,.10,ink);
+    B(mx+x,y,front+.13,1.53,1.24,.06,x===0&&y!==6.55?'#343758':'#ffcc90',root,true);
+    B(mx+x,y,front+.18,.07,1.26,.05,'#675061');
+    B(mx+x,y-.74,front+.2,1.87,.1,.4,'#967677');
+   }
+   for(const z of [-3.45,-1.25,.95]){
+    B(side-.07,y,mz+z,.12,1.47,1.68,ink);
+    B(side-.15,y,mz+z,.055,1.22,1.45,z<0&&y===4.35?'#414058':'#ffcc96',root,true);
+    B(side-.2,y,mz+z,.05,1.22,.065,'#654355');
+   }
+  }
+  for(const x of [-3.65,3.65])B(mx+x,5.75,front+.09,.075,10.6,.09,pink,root,true);
+  for(const z of [mz-4.5,mz+4.55])B(side-.11,5.77,z,.09,10.6,.075,gold,root,true);
+  B(mx,1.52,front+.07,4.6,2.86,.16,ink);
+  for(const d of [-1,1]){
+   B(mx+d*.9,1.5,front+.18,1.71,2.64,.07,'#6a4860');
+   B(mx+d*.12,1.46,front+.26,.055,.66,.06,cream,root,true);
+   B(mx+d*2.72,1.73,front+.13,.2,1.18,.2,gold,root,true);
+  }
+  B(mx,3,front+.92,6.55,.27,1.86,'#892e50');
+  B(mx,3,front+1.86,6.56,.076,.06,cream,root,true);
+  for(let j=-3;j<=3;j++)bulb(mx+j*.88,2.83,front+1.64,.13,cream);
+  sign('달빛모텔',mx,10.52,front+.22,6.57,1.18,pink);
+  sign('MOONLIGHT  MOTEL',mx,3.12,front+1.91,4.85,.55,gold);
+  // Vertical marquee faces the arcade, with a cut-out crescent above the lettering.
+  const moonPanel=document.createElement('canvas');moonPanel.width=256;moonPanel.height=1280;
+  const pen=moonPanel.getContext('2d');
+  pen.fillStyle='#24152c';pen.fillRect(0,0,256,1280);
+  pen.strokeStyle=pink;pen.lineWidth=7;pen.shadowColor=pink;pen.shadowBlur=16;
+  pen.strokeRect(10,10,236,1260);
+  pen.fillStyle=cream;pen.shadowColor=gold;pen.beginPath();pen.arc(128,148,78,0,tau);pen.fill();
+  pen.shadowBlur=0;pen.fillStyle='#24152c';pen.beginPath();pen.arc(159,119,70,0,tau);pen.fill();
+  pen.font='900 172px sans-serif';pen.textAlign='center';pen.textBaseline='middle';
+  pen.shadowBlur=19;
+  [...'달빛모텔'].forEach((ch,i)=>{
+   pen.shadowColor=i<2?gold:pink;pen.fillStyle=i<2?cream:'#ffb5d3';pen.fillText(ch,128,393+237*i,205);
+  });
+  const moonMap=new T.CanvasTexture(moonPanel);moonMap.colorSpace=T.SRGBColorSpace;
+  const marquee=new T.Mesh(new T.PlaneGeometry(1.73,8.65),new T.MeshBasicMaterial({map:moonMap}));
+  B(side-.18,6.3,mz+3.1,.3,8.8,1.88,ink);
+  marquee.position.set(side-.35,6.3,mz+3.1);marquee.rotation.y=-pi/2;root.add(marquee);
   // Back street and the two ends of the illuminated promenade.
   for(let i=0;i<33;i++){
    const x=120+i*3;if(x>=199&&x<=211)continue;const h=3+Math.random()*9;
-   B(x,h/2,10,2.93,h,6,i%2?'#302238':'#192645');
+   B(x,h/2-.025,10,2.93,h+.05,6,i%2?'#302238':'#192645');
    for(let y=1;y<h-.2;y+=1.1)for(const d of [-1,1]){
     B(x+d*.62,y,13.04,.78,.54,.09,Math.random()<.44?cream:'#484978',root,true);
    }
@@ -527,17 +580,16 @@ window.Gwangalli=(()=>{
   // West end: barrier across the promenade and beach, with a night city backdrop beyond.
   for(let z=33.2;z<=49.4;z+=1.6){B(126.3,1.05,z,.16,2.1,.16,ink);bulb(126.3,2.2,z,.15,z%3<1.6?gold:blue);}
   for(const y of [.45,1.55])B(126.3,y,41.3,.1,.09,16.4,gold,root,true);
-  B(118,-.2,40,14,.4,26,'#2a2d38');
   for(let i=0;i<7;i++){
-   const z=27+i*4.2,shop=i%2===0,h=shop?4.2:9+(i*5%4)*2.2,x=116-(i%3)*1.2;
-   B(x,h/2,z,7,h,3.9,shop?(i%4?'#3a2f3c':'#2e3444'):['#26304a','#2b2940','#1f2a3d'][i%3]);
+   const z=10+i*4.2,shop=i%2===0,h=shop?4.2:9+(i*5%4)*2.2,x=116-(i%3)*1.2;
+   B(x,h/2-.025,z,7,h+.05,3.9,shop?(i%4?'#3a2f3c':'#2e3444'):['#26304a','#2b2940','#1f2a3d'][i%3]);
    for(let y=shop?2.6:1.2;y<h-.5;y+=1.3)for(const dz of [-1.2,0,1.2])B(x+3.53,y,z+dz,.06,.62,.7,Math.random()<.45?cream:Math.random()<.5?'#91b8da':'#3a3f5c',root,true);
    if(shop){B(x+3.56,1.3,z,.08,1.9,3.2,['#c8453a','#2f6fb0','#d39a2c'][i%3]);B(x+3.62,2.45,z,.06,.42,3.4,i%2?pink:blue,root,true);}
    else B(x,h+.2,z,7.1,.3,4,i%2?blue:pink,root,true);
   }
   for(let i=0;i<6;i++){
-   const z=26+i*4.8,h=16+(i*7%5)*2.5,x=104-(i%2)*3;
-   B(x,h/2,z,8,h,4.4,['#1c2438','#232a40','#1a2233'][i%3]);
+   const z=11+i*4.8,h=16+(i*7%5)*2.5,x=104-(i%2)*3;
+   B(x,h/2-.025,z,8,h+.05,4.4,['#1c2438','#232a40','#1a2233'][i%3]);
    for(let y=1.5;y<h-1;y+=1.6)for(const dz of [-1.3,0,1.3])if((i+Math.round(y)+dz)%3)B(x+4.03,y,z+dz,.06,.7,.8,Math.random()<.35?cream:'#2c3550',root,true);
   }
   // Promenade.
