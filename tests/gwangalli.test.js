@@ -87,9 +87,10 @@ for(const [k,src] of Object.entries(Coast.pickups)){
  shopper.lastAct=0;shopper.pos=[160,0,42];handlers.pickup(k);assert.equal(events.length,0);
 }
 const timers={},guests={human:{pos:[176,0,39]}};
-const visitors={players:guests,Coast,npc:{settings:()=>({enabled:true,target:10})},setInterval:(fn,ms)=>{timers[ms]=fn;return {unref:noop}},dirty:new Set(),bcOnline:noop,broadcastNpcIds:noop,look:o=>o,io:{emit:noop}};
-vm.runInNewContext(server.slice(server.indexOf('const coastGuests='),server.indexOf('const bumperCars='))+'this.guests=coastGuests;',visitors);
-timers[1500]();assert.equal(Object.keys(guests).length,4);
+for(let i=0;i<3;i++)guests['seaNpc'+i]={isNpc:true,pos:[[176,0,42],[182.2,0,35.7],[164,0,31.4]][i]};
+const visitors={players:guests,Coast,seaNpc:{isNpc:id=>id.startsWith('seaNpc')},npc:{settings:()=>({enabled:true,target:10})},setInterval:(fn,ms)=>{timers[ms]=fn;return {unref:noop}},dirty:new Set(),bcOnline:noop,broadcastNpcIds:noop,look:o=>o,io:{emit:noop}};
+vm.runInNewContext(server.slice(server.indexOf('const coastPaths='),server.indexOf('const bumperCars='))+'this.guests=coastGuests;',visitors);
+timers[1000]();assert.equal(visitors.guests.length,3);
 for(const {path} of visitors.guests)path.forEach(([x,z],i)=>{
  const [u,v]=path[(i+1)%path.length];
  for(let j=0;j<=100;j++){
@@ -98,5 +99,5 @@ for(const {path} of visitors.guests)path.forEach(([x,z],i)=>{
  }
 });
 for(let i=0;i<1000;i++)timers[100]();
-guests.human.pos[0]=5;timers[1500]();assert.equal(Object.keys(guests).length,1);
+for(let i=0;i<3;i++)delete guests['seaNpc'+i];timers[1000]();assert.equal(visitors.guests.length,0);
 console.log('PASS taxi door, Viking jump, donations, food pickup, alley, guest paths and cleanup');

@@ -1275,13 +1275,20 @@ function isTrainDismissal(text){
  return /^(?:자|그럼|이제|이제는|다들|모두|전부|다|기차놀이|기차|오늘은)*(?:그만(?:해|하자|해요|하세요|타자)?|해산(?:해|하자|해라|하세요|해요|하겠습니다)?|멈춰(?:요|주세요)?|끝(?:내|내자|내요|났어|났어요|이야|입니다|이에요)?|풀어(?:요|주세요|줘)?|따라오지마(?:세요)?|각자(?:알아서)?(?:할거|할것|할일)(?:해|하세요|해요|하자|하라고|하면돼|하면돼요)|각자(?:알아서)?(?:놀아|놀아요|노세요|놀자|가|가세요)|흩어져(?:요|주세요|라)?)$/.test(t);
 }
 function create(o){
- const {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,onUserTrainStart=()=>{},table=null,log=()=>{}}=o;
+ let {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,onUserTrainStart=()=>{},table=null,log=()=>{}}=o;
+ const SEA=o.section==='sea',SECTION=SEA?'sea':'night';
+ const inSec=p=>!!p&&(SEA?!!(p.pos&&p.pos[0]>100):!(p.pos&&p.pos[0]>100));
+ const zoneOf=(x,z)=>SEA?(x>100?'pocha':null):zoneAt(x,z);
+ // 구역별 대화 기록: 다른 구역(나이트/바다) 채팅은 NPC 대화 맥락에 절대 섞이지 않음
+ if(chatHist){const all=chatHist,mine=()=>all.filter(m=>(m.section||'night')===SECTION);chatHist={filter:(...a)=>mine().filter(...a),slice:(...a)=>mine().slice(...a),push:(...a)=>all.push(...a),get length(){return mine().length;}};}
+ if(SEA){const baseEmit=io.emit.bind(io);io=Object.create(io);io.emit=(ev,msg,...rest)=>ev==='chat'&&msg&&typeof msg==='object'&&!msg.section?baseEmit(ev,{...msg,section:'sea'},...rest):baseEmit(ev,msg,...rest);}
+ const ai=o.ai||createAI(config===process.env||config.RENDER_SERVICE_ID?{...config,NPC_REPLY_MS:undefined,NPC_LINE_GAP_MS:undefined}:config,log);
  // Test timing overrides must not bypass real typing delays on Render.
  const env=(config===process.env||config.RENDER_SERVICE_ID)?{...config,NPC_REPLY_MS:undefined,NPC_LINE_GAP_MS:undefined}:config;
  const S={enabled:!env.NPC_OFF,target:Math.max(0,Math.min(10,env.NPC_TARGET!=null?+env.NPC_TARGET:8))};
  const npcs=new Map(); // id -> 내부 상태(계획·자리·대화)
  const dialogue=DIALOG.create();
- const builtin=createBuiltin(),ai=createAI(env,log),sceneWriter=createSceneWriter(env,ai),memory=MEM.create(env,log),newsF=NEWSM.create(env,log),robotData=ROBOT_QA.create();
+ const builtin=createBuiltin(),sceneWriter=createSceneWriter(env,ai),memory=MEM.create(env,log),newsF=NEWSM.create(env,log),robotData=ROBOT_QA.create();
  // 대답에 쓸 참고 자료: 이 사람 기억 + 인기 드립 + (뉴스·이슈를 물었을 때만) 오늘 헤드라인. 실패하면 빈 값(대화는 그대로)
  function newsIntent(text){
   const kind=NEWSM.kindOf(text);
@@ -1292,8 +1299,8 @@ function create(o){
   const {age=24+h%29,home=['서울','부산','대구','인천','광주','대전','수원','전주','청주','제주'][(h>>>3)%10],job=['회사원','자영업','디자이너','사무직','물류직','학원 강사','기술직','프리랜서','서비스직','영업직'][(h>>>6)%10]}=n.identity;
   if(n.identity.robot)return '너는 얼데이 나이트 안내 로봇 얼봇이다. 정보·뉴스·날씨·시간·곡 정보는 실제 자료(헤드라인·현재 곡·한국 시간)만 근거로 정확히 답해. 봇이니까 짧은 두 줄로 쪼개지 말고 한 번에 길게 붙여서 써도 돼. 자료에 없으면 지어내지 말고 모른다고 해. 가끔 삐리릭을 섞는 커뮤니티 스타일, 앵커 말투 금지. 나이 3살, 고향 얼데이 나이트, 하는 일 안내 로봇. 직접 물었을 때만 신상을 답해.\n';
   return '네 캐릭터 설정(항상 이대로 일관되게, 물으면 자연스럽게 답하고 「알 수 없어요」 금지): 나이 '+age+'살, 고향 '+home+', 하는 일 '+job+'.\n(나이 고향 직업은 직접 물었을 때만 답하고 평소 채팅에서 꺼내지 마. 답할 땐 설명문 말고 핵심만 단답으로: 프리랜서요, 부산요, 서른둘이요 식.)\n'+(n.identity.voice?'대화 성향: '+n.identity.voice+'\n':'');}
- function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone);const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
-  for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneAt(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
+ function crowdInfo(npcId){const all=Object.entries(players).filter(([id,p])=>p&&!p.gone&&inSec(p));const n=npcs.get(npcId),me=players[npcId];let same=0;const near=[];
+  for(const [id,p] of all){if(id===npcId||!p.pos)continue;if(n&&zoneOf(p.pos[0],p.pos[2])===n.zone)same++;if(me&&me.pos)near.push([Math.hypot(p.pos[0]-me.pos[0],p.pos[2]-me.pos[2]),p.nick]);}
   near.sort((a,b)=>a[0]-b[0]);CROWD_TOTAL=all.length;
   return {total:all.length,same:same+1,zone:n&&ZONE_NAME[n.zone],near:near.filter(x=>x[0]<18).slice(0,3).map(x=>x[1])};}
  function crowdText(ci){return '[지금 방 상황(실제 숫자)] 접속자 총 '+ci.total+'명(사람·NPC 구분 없이 눈에 보이는 모두)'+(ci.zone?', 지금 '+ci.zone+'에 '+ci.same+'명':'')+(ci.near.length?', 가까이: '+ci.near.join(', '):'')+'. 이 숫자와 모순되는 말은 금지: "사람 없다·한산하다·텅 비었다·다들 어디갔냐"는 총 3명 이하일 때만 가능, 8명 이상이면 북적인다·사람 많다고 말해도 돼. 4~7명이면 사람 수 얘기는 안 하는 게 좋아.\n';}
@@ -1342,7 +1349,7 @@ function updateTone(key,recognized,utterance){
  const SPD=+env.NPC_SPEED||1,STEP_MS=200,WALK=1.15,SKATE=2.6;let seq=0,spawnQ=0,moveT=null,churnT=null,lastReplyAt=0;const pending=new Map();
  const stats={replies:0,ai:0,builtin:0,orders:0,eats:0};
  const isReal=p=>p&&!p.isNpc;
- const realIds=()=>Object.keys(players).filter(id=>isReal(players[id]));
+ const realIds=()=>Object.keys(players).filter(id=>isReal(players[id])&&inSec(players[id]));
  const liveIds=()=>realIds().filter(id=>!players[id].gone);
  const realCount=()=>realIds().length;
  const usedNick=n=>{n=n.toLowerCase();for(const id in players)if(String(players[id].nick||'').trim().toLowerCase()===n)return true;return false;};
@@ -1459,15 +1466,16 @@ function updateTone(key,recognized,utterance){
  function spawn(){
   if(!S.enabled)return null;const identity=pickIdentity();
   if(!identity)return null;
-  const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=zoneFor(P);
+  const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=SEA?'pocha':zoneFor(P);
   const L=SP(zone);let si;if(zone==='club')si=danceSpot();else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
   let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}
+  if(SEA){const spots=[[176,42],[187,43],[180,47],[170,44],[182.2,35.7],[188,36.5],[196,35.6],[164,31.4],[164,36],[168,36],[155,27.4],[154,30]];sp=pick(spots);}
   players[id]={isNpc:true,cid:id,nick,...randomLook(identity),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
   const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
  function despawn(id,quiet){if(train?.user)train.ids=train.ids.filter(k=>k!==id);else if(train&&train.ids[0]===id)endTrain();const p=players[id];npcs.delete(id);for(const [k,t] of pending)if(t.npc===id)cancelJob(k,t);if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
  function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
- function sync(){CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone).length;
+ function sync(){CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone&&inSec(p)).length;
   proactive();trainTick(Date.now());
   for(const id of [...npcs.keys()])if(!players[id])npcs.delete(id);
   const realNicks=new Set(realIds().map(id=>String(players[id].nick||'').trim().toLowerCase()));
@@ -1475,19 +1483,19 @@ function updateTone(key,recognized,utterance){
   // 사람이 NPC 가 앉은 자리를 원하면(같은 자리 신청) 비켜줌
   for(const id of realIds()){const s=players[id].seat;if(!s)continue;for(const n of npcs.values())if(n.seat&&n.seat.id===s){standUp(n);n.plan=[];}}
   watchHumans();
-  const w=want();if(w>0)spawnRobot();const have=npcs.size+spawnQ+gapPending;
+  const w=want();if(w>0&&!SEA)spawnRobot();const have=npcs.size+spawnQ+gapPending;
   if(have<w){const k=w-have,first=npcs.size===0;for(let i=0;i<k;i++){spawnQ++;const t=setTimeout(()=>{spawnQ--;if(npcs.size+gapPending<want()){spawn();}},first&&i===0?150:300+i*rnd(500,1200));t.unref?.();}}
   else if(npcs.size>w){const ids=[...npcs.values()].filter(n=>!n.robot).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
   ensureLoop();scheduleChurn();}
  // ---------- 사람 쪽으로: 들어오거나 다른 구역으로 가면 1~2명이 자연스럽게 다가옴 ----------
  const seenReal=new Map();
- function watchHumans(){for(const id of liveIds()){const p=players[id];const z=p.pos?zoneAt(p.pos[0],p.pos[2]):null;
+ function watchHumans(){for(const id of liveIds()){const p=players[id];const z=p.pos?zoneOf(p.pos[0],p.pos[2]):null;
    if(!seenReal.has(id)){seenReal.set(id,z);joinInfo.set(id,{at:Date.now(),due:Date.now()+rnd(initRange[0],initRange[1]),done:false});if(z)attract(id,liveIds().length>=3&&Math.random()<.4?2:1);}
    else if(seenReal.get(id)!==z){seenReal.set(id,z);if(z)attract(id,1);}}
   for(const id of [...seenReal.keys()])if(!players[id]||players[id].gone){seenReal.delete(id);joinInfo.delete(id);}
   for(const n of npcs.values())if(n.with&&(!players[n.with]||players[n.with].gone))n.with=null;}
  const transit=n=>n.cur?.throughRink||n.plan.some(a=>a.throughRink)||(n.cur&&(n.cur.t==='zone'||n.cur.t==='skates'))||n.plan.some(a=>a.t==='zone'||a.t==='skates');
- function attract(uid,k){const u=players[uid];if(!u||!u.pos)return 0;const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz)return 0;
+ function attract(uid,k){const u=players[uid];if(!u||!u.pos)return 0;const uz=zoneOf(u.pos[0],u.pos[2]);if(!uz)return 0;
   const all=[...npcs.values()],cap=liveIds().length>=3?2:1;k=Math.min(k,cap-all.filter(n=>n.with===uid).length,Math.ceil(all.length/2)-all.filter(n=>n.with).length);if(k<=0)return 0;
   const hop=z=>z===uz?0:(z==='pocha'||uz==='pocha')?1:2;
   const cand=all.filter(n=>!n.robot&&n.zone===uz&&!n.cur?.playing&&!typing(n)&&!n.with&&!n.cmd&&!n.train&&!n.ready&&!transit(n)).map(n=>({n,s:hop(n.zone)*30+Math.hypot(players[n.id].pos[0]-u.pos[0],players[n.id].pos[2]-u.pos[2])+(n.seat?8:0)+Math.random()*10})).sort((a,b)=>a.s-b.s).slice(0,k);
@@ -1497,7 +1505,7 @@ function updateTone(key,recognized,utterance){
  function fixGear(n){const p=players[n.id];if(n.zone==='roller'&&!p.rollerSkates){n.plan.unshift({t:'route',zone:'roller',to:idxOf('roller','gear')[0]},{t:'wait',ms:2000},{t:'skates',on:true});return true;}
   if(n.zone!=='roller'&&p.rollerSkates){p.rollerSkates=false;p.rollerMotion='idle';io.emit('player',pubOf(n.id));}return false;}
  function approach(n,a){const u=players[a.uid],p=players[n.id];if(!u||u.gone||!isReal(u)||!u.pos){n.with=null;return;}
-  const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz){n.with=null;return;} // 극장·오락실 등은 따라가지 않음
+  const uz=zoneOf(u.pos[0],u.pos[2]);if(!uz){n.with=null;return;} // 극장·오락실 등은 따라가지 않음
   if(n.seat){standUp(n);n.plan.push({...a});return;}
   if(uz!==n.zone){if(!a.close&&!n.cmd){n.with=null;return;}if(a.tries>3){n.with=null;return;}const hop=n.zone!=='pocha'?'pocha':uz;if(!open(hop)||!leaveZone(n,hop)){n.with=null;return;}n.plan.push({...a,tries:a.tries+1});return;}
   if(fixGear(n)){n.plan.push({...a});return;}
@@ -1518,7 +1526,7 @@ function updateTone(key,recognized,utterance){
   if(!a.end){a.end=now+a.ms;a.next=now+rnd(2000,5000);n.act='hang';}
   if(now>=a.end){n.with=null;n.cmd=null;n.target=null;p.dance=0;a.done=true;dirty.add(n.id);return;}
   if(now<a.next)return;a.next=now+rnd(3000,7000);
-  const d=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]),uz=zoneAt(u.pos[0],u.pos[2]);
+  const d=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]),uz=zoneOf(u.pos[0],u.pos[2]);
   if(uz!==n.zone&&a.fixedZone){n.with=null;return;}
   if(uz!==n.zone||d>11){p.dance=0;a.done=true;n.target=null;if(uz&&a.close&&a.re<2)n.plan.unshift({t:'approach',uid:a.uid,tries:0,re:a.re+1,close:a.close});else n.with=null;return;}
   const r=Math.random(); // 계속 쳐다보지 않고 두리번거림
@@ -1885,7 +1893,7 @@ function updateTone(key,recognized,utterance){
  function humanFollow(){ /* 사람이 NPC 뒤에 붙어 따라오면: 그 NPC(대장)가 계속 돌고, 다른 NPC 가 사람 뒤로 붙음 */
   if(!S.enabled||!getRollerOpen())return null;const now=Date.now();
   if(!train&&now<trainDismissedUntil)return null;
-  const humans=realIds().map(id=>Object.assign(Object.create(players[id]),{cid:id})).filter(h=>h&&!h.gone&&h.pos&&h.rollerSkates&&zoneAt(h.pos[0],h.pos[2])==='roller');
+  const humans=realIds().map(id=>Object.assign(Object.create(players[id]),{cid:id})).filter(h=>h&&!h.gone&&h.pos&&h.rollerSkates&&zoneOf(h.pos[0],h.pos[2])==='roller');
   if(train&&train.phase==='gather')return null;
   for(const h of humans){
    let lead=null;
@@ -1989,7 +1997,7 @@ function updateTone(key,recognized,utterance){
   for(const id of train.ids){const p=players[id];if(p&&p.pos)rec(id,p.pos);}
   if(train.follower&&players[train.follower]&&players[train.follower].pos)rec(train.follower,players[train.follower].pos);}
  // ---------- 매 200ms: 걷거나 타는 NPC 만 위치 갱신 (기존 'm' 묶음 방송 재사용) ----------
- function ensureLoop(){if(moveT||!npcs.size)return;moveT=setInterval(step,STEP_MS);moveT.unref?.();}
+ function ensureLoop(){if(SEA||moveT||!npcs.size)return; /* 바다 NPC 이동은 서버의 해변 이동(벽 우회·놀이기구)이 담당 */moveT=setInterval(step,STEP_MS);moveT.unref?.();}
  // The only movement allowed across the front wall is the explicit door leg.
  function rinkWall(x,z){
   const t=ROLLER.T,d=ROLLER.DOOR,pad=.46;
@@ -2101,8 +2109,8 @@ function updateTone(key,recognized,utterance){
    if(a.t==='dancego'){n.cur=null;const u=players[a.uid];
     if(n.zone==='roller'){leaveZone(n,'pocha');n.plan.push({...a});continue;}
     if(n.zone!=='club'){if(!leaveZone(n,'club')){n.cmd=null;}else n.plan.push({...a});continue;}
-    const dd=[...idxOf('club','d'),...danceSpots()];const inD=u&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='club'&&dd.some(i=>{const L=SP('club');return Math.hypot(L[i][0]-u.pos[0],L[i][1]-u.pos[2])<3.5;});
-    if(u&&u.pos&&!inD&&now<a.until&&zoneAt(u.pos[0],u.pos[2])==='club'){const s0=nearestSpot('club',u.pos[0],u.pos[2],2.2);if(s0&&Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])>3){walkTo(n,'club',s0.i);n.plan.push({...a});return;}n.plan.push({t:'wait',ms:1500},{...a});return;}
+    const dd=[...idxOf('club','d'),...danceSpots()];const inD=u&&u.pos&&zoneOf(u.pos[0],u.pos[2])==='club'&&dd.some(i=>{const L=SP('club');return Math.hypot(L[i][0]-u.pos[0],L[i][1]-u.pos[2])<3.5;});
+    if(u&&u.pos&&!inD&&now<a.until&&zoneOf(u.pos[0],u.pos[2])==='club'){const s0=nearestSpot('club',u.pos[0],u.pos[2],2.2);if(s0&&Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2])>3){walkTo(n,'club',s0.i);n.plan.push({...a});return;}n.plan.push({t:'wait',ms:1500},{...a});return;}
     const nearby=inD?dd.filter(i=>Math.hypot(SP('club')[i][0]-u.pos[0],SP('club')[i][1]-u.pos[2])<3.5):[];const d=nearby.length?pick(nearby):danceSpot(n);walkTo(n,'club',d);n.plan.push({t:'dance',ms:rnd(25000,45000)*TS});continue;}
    if(a.t==='gatherhold'){if(!train||train.phase!=='gather')n.cur=null;continue;}
    if(a.t==='conga'){const f=n.train&&players[n.train.front];
@@ -2125,7 +2133,7 @@ function updateTone(key,recognized,utterance){
    if(a.t==='dance'){if(!a.end){a.end=now+a.ms;a.accentAt=now+rnd(3500,12500);n.act='dance';p.dance=1+Math.floor(Math.random()*3);dirty.add(n.id);}
     if(now>=a.end||!getMusicPlaying()||!getClubOpen()){if(a.returnTo&&!a.playing)n.plan.unshift(a.returnTo);p.dance=0;n.act='idle';dirty.add(n.id);n.cur=null;}else floorAccent(n,p,a,now);continue;}
    if(a.t==='approach'){n.cur=null;approach(n,a);continue;}
-   if(a.t==='near'){n.cur=null;const u=players[a.uid];if(u&&u.pos&&zoneAt(u.pos[0],u.pos[2])===n.zone){const dx=u.pos[0]-p.pos[0],dz=u.pos[2]-p.pos[2],d=Math.hypot(dx,dz);if(d>a.dist+.3){
+   if(a.t==='near'){n.cur=null;const u=players[a.uid];if(u&&u.pos&&zoneOf(u.pos[0],u.pos[2])===n.zone){const dx=u.pos[0]-p.pos[0],dz=u.pos[2]-p.pos[2],d=Math.hypot(dx,dz);if(d>a.dist+.3){
      const k=(d-a.dist)/d,x=Math.round((p.pos[0]+dx*k)*100)/100,z=Math.round((p.pos[2]+dz*k)*100)/100;
      if((n.zone!=='club'||dance.segment({x:p.pos[0],z:p.pos[2]},{x,z}))&&!ROLLER.obstacles.some(o=>x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25))
       n.plan.unshift({t:'walk',to:[x,z],spot:a.spot});
@@ -2148,7 +2156,7 @@ function updateTone(key,recognized,utterance){
   const end=()=>{n.cur=null;n.cmd=null;n.with=null;};
   if(!u||u.gone||!u.pos||now>=a.until||!n.cmd||n.cmd.t!=='follow'){end();return;}
   if(a.next&&now<a.next)return;a.next=now+800;
-  const uz=zoneAt(u.pos[0],u.pos[2]);if(!uz)return; // 극장·오락실 쪽으로 가면 따라가지 않고 그 자리에서 기다림
+  const uz=zoneOf(u.pos[0],u.pos[2]);if(!uz)return; // 극장·오락실 쪽으로 가면 따라가지 않고 그 자리에서 기다림
   if(n.seat){standUp(n);return;}
   if(uz!==n.zone){const hop=n.zone!=='pocha'?'pocha':uz;n.cur=null;if(!open(hop)||!open(uz)||!leaveZone(n,hop)){n.plan.push({...a,next:now+3000});return;}n.plan.push({...a,next:0});return;}
   const d=Math.hypot(u.pos[0]-p.pos[0],u.pos[2]-p.pos[2]);
@@ -2187,10 +2195,10 @@ function updateTone(key,recognized,utterance){
    if(n.zone!=='roller'){if((n.cur&&n.cur.t==='walk')||n.plan.length)return false;if((r.tries++)>4){endReady(n);return true;}goRoller(n);if(!n.plan.length&&n.zone!=='roller')return false;return false;}
    if(!p.rollerSkates){if(n.cur)return false;if(n.plan.length)return false;fixGear(n);return false;}
    if(n.cur&&n.cur.t==='walk')return false;
-   if(!r.near){r.near=1;n.plan=[];const hp=u.pos;if(zoneAt(hp[0],hp[2])==='roller'){const s0=nearestSpot('roller',hp[0],hp[2]);if(s0&&s0.i!==n.spot)walkTo(n,'roller',s0.i,{speed:SKATE});}n.plan.push({t:'readyhold'});return false;}
+   if(!r.near){r.near=1;n.plan=[];const hp=u.pos;if(zoneOf(hp[0],hp[2])==='roller'){const s0=nearestSpot('roller',hp[0],hp[2]);if(s0&&s0.i!==n.spot)walkTo(n,'roller',s0.i,{speed:SKATE});}n.plan.push({t:'readyhold'});return false;}
    if(n.plan.length)return false;
    r.phase='wait';n.cur={t:'readyhold'};setMotion(n,'idle');return true;}
-  const hu=u.rollerSkates&&zoneAt(u.pos[0],u.pos[2])==='roller';
+  const hu=u.rollerSkates&&zoneOf(u.pos[0],u.pos[2])==='roller';
   if(r.phase==='wait'){
    if(n.cur&&n.cur.t==='walk')return false;
    if(hu&&behindOf(u.pos,p.pos,p.rot||0,2.6)){r.phase='behind';r.until=now+TRAIN_WAIT_MS();n.cur={t:'readyhold'};const st=(toneMemo.get(r.uid+'|'+n.identity.id)||{}).tone||'formal';actionSay(n,pick(st==='casual'?['뒤에 붙었네 출발이라고 하면 갈게','준비되면 출발 ㄱㄱ']:['뒤에 붙으셨네요 출발이라고 하면 갈게요','준비되면 출발하세요 ㅋㅋ']),r.uid);return true;}
@@ -2212,7 +2220,7 @@ function updateTone(key,recognized,utterance){
    if(n.zone!=='roller'||!p.rollerSkates){endReady(n);return true;}
    if(!n.cur||n.cur.t!=='show'){n.cur={t:'show'};n.plan=[];}driveShow(n,p,now);return true;}
   return true;}
- function judgeCommand(n,uid,pc,recheck=false){const u=players[uid];const uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const ci={cmd:pc.cmd,item:pc.item,accept:true};
+ function judgeCommand(n,uid,pc,recheck=false){const u=players[uid];const uz=u&&u.pos?zoneOf(u.pos[0],u.pos[2]):null;const ci={cmd:pc.cmd,item:pc.item,accept:true};
   if(pc.cmd==='stop')return ci;
   if(n.robot){ci.accept=false;ci.why='noplace';return ci;} /* 얼봇은 안내 동선만: 이리 와·춤 명령으로 플로어에 들어가지 않음 */
   if(pc.cmd==='noplace'){ci.accept=false;ci.why='noplace';return ci;}
@@ -2248,12 +2256,12 @@ function updateTone(key,recognized,utterance){
   const named=namedPool.map(n=>({n,m:matchNick(text,players[n.id].nick)})).filter(x=>x.m).sort((a,b)=>(b.m.score-a.m.score)||(b.m.len-a.m.len)||(a.n.lastReply-b.n.lastReply));
   const strong=named.filter(x=>!x.m.weak);
   if(strong.length)return {n:strong[0].n,named:true}; // 풀닉네임·분명한 부분닉네임 호출은 멀어도 대답
-  const me=players[uid],uz=me&&me.pos?zoneAt(me.pos[0],me.pos[2]):null;
+  const me=players[uid],uz=me&&me.pos?zoneOf(me.pos[0],me.pos[2]):null;
   const dist=n=>me&&me.pos?Math.hypot(players[n.id].pos[0]-me.pos[0],players[n.id].pos[2]-me.pos[2]):0;
-  {const wk=named.filter(x=>x.m.weak&&players[x.n.id]&&players[x.n.id].pos&&me&&me.pos&&dist(x.n)<=NEAR_M&&zoneAt(players[x.n.id].pos[0],players[x.n.id].pos[2])===uz);
+  {const wk=named.filter(x=>x.m.weak&&players[x.n.id]&&players[x.n.id].pos&&me&&me.pos&&dist(x.n)<=NEAR_M&&zoneOf(players[x.n.id].pos[0],players[x.n.id].pos[2])===uz);
    if(wk.length)return {n:wk[0].n,named:true};} // 일반 단어 같은 애매한 이름은 가까이 있는 NPC 만 알아들음
   {const mc=memo.get(uid);if(mc&&mc.npc&&Date.now()-mc.t<(+env.NPC_CONT_MS||25000)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id]&&(!cn.robot||infoQuestion(text)||/얼봇/.test(text))&&dist(cn)<=NEAR_M*1.5)return {n:cn,named:false,cont:true};}} // 방금 얘기하던 NPC 가 가까이 있으면 흐름 이어가기
-  let list=all.filter(n=>uz&&zoneAt(players[n.id].pos[0],players[n.id].pos[2])===uz&&dist(n)<=NEAR_M);
+  let list=all.filter(n=>uz&&zoneOf(players[n.id].pos[0],players[n.id].pos[2])===uz&&dist(n)<=NEAR_M);
   if(!list.length){ // 근처에 대답할 NPC 가 없을 때: 맥락이 맞으면 멀리 있는 NPC 한 명이 채팅으로만 대답
    const mc=memo.get(uid);if(mc&&mc.npc&&Date.now()-mc.t<(+env.NPC_FAR_CONT_MS||75000)){const cn=npcs.get(mc.npc);if(cn&&players[cn.id]&&(!cn.robot||infoQuestion(text)||/얼봇/.test(text)))return {n:cn,named:false,cont:true,far:true};} // (a) 멀어졌어도 최근 대화하던 NPC 와 이어가기
    const tp=topicsOf(text),tm=all.filter(n=>topicScore(n,tp)>0);
@@ -2262,7 +2270,7 @@ function updateTone(key,recognized,utterance){
    return null;}
   const m=memo.get(uid);if(m&&m.npc&&list.some(n=>n.id===m.npc)&&Date.now()-m.t<120000&&Math.random()<.7)return {n:npcs.get(m.npc),named:false};
   list.sort((a,b)=>(a.lastReply-b.lastReply)||(dist(a)-dist(b)));return {n:list[0],named:false};}
- function pickTalker(uid){const u=players[uid],uz=u&&u.pos?zoneAt(u.pos[0],u.pos[2]):null;const list=[...npcs.values()].filter(n=>!n.robot&&players[n.id]);if(!list.length)return null;
+ function pickTalker(uid){const u=players[uid],uz=u&&u.pos?zoneOf(u.pos[0],u.pos[2]):null;const list=[...npcs.values()].filter(n=>!n.robot&&players[n.id]);if(!list.length)return null;
   list.sort((a,b)=>((a.zone===uz?0:1e5)+a.lastReply)-((b.zone===uz?0:1e5)+b.lastReply));return list[0];}
  const saidRecent=[];
  function isRepeat(out){
@@ -2315,7 +2323,7 @@ function updateTone(key,recognized,utterance){
   const p=players[n.id];
   if(!p||!other?.pos||n.seat||n.cmd||n.ready||n.train||transit(n))return;
   if(n.cur&&!['dance','wait'].includes(n.cur.t))return;
-  if(zoneAt(other.pos[0],other.pos[2])!==n.zone||Math.hypot(p.pos[0]-other.pos[0],p.pos[2]-other.pos[2])>8)return;
+  if(zoneOf(other.pos[0],other.pos[2])!==n.zone||Math.hypot(p.pos[0]-other.pos[0],p.pos[2]-other.pos[2])>8)return;
   if(/힘들|지쳤|속상|우울|슬퍼|헤어졌|외로워|미안|죄송/.test(text)){
    p.dance=0;n.act='idle';n.cur={t:'wait',ms:4800};
    face(n,other);
@@ -2338,7 +2346,7 @@ function updateTone(key,recognized,utterance){
   if(now<banterDue)return false;
   const base=Math.max(lastHumanChat,lastSay,...live.map(id=>(joinInfo.get(id)||{at:0}).at));if(now-base<Math.min(90000,banterRange[0]))return false;
   banterDue=now+5000;
-  const list=[...npcs.values()].filter(n=>!n.robot&&players[n.id]&&live.some(id=>{const p=players[id]?.pos;return p&&zoneAt(p[0],p[2])===n.zone&&Math.hypot(p[0]-players[n.id].pos[0],p[2]-players[n.id].pos[2])<24;})).sort((a,b)=>a.lastReply-b.lastReply);if(list.length<2)return false;
+  const list=[...npcs.values()].filter(n=>!n.robot&&players[n.id]&&live.some(id=>{const p=players[id]?.pos;return p&&zoneOf(p[0],p[2])===n.zone&&Math.hypot(p[0]-players[n.id].pos[0],p[2]-players[n.id].pos[2])<24;})).sort((a,b)=>a.lastReply-b.lastReply);if(list.length<2)return false;
   const A=list.find(a=>list.some(b=>a!==b&&chatDistance(a,b)<=10));
   if(!A)return false;
   const peers=list.filter(b=>b!==A&&chatDistance(A,b)<=10);
@@ -2350,7 +2358,7 @@ function updateTone(key,recognized,utterance){
   const context={
    music:zone==='club'&&getMusicPlaying()&&!!cleanSong(getSong())&&!duringLive,
    dance:zone==='club'&&!!(players[A.id]?.dance||players[B0.id]?.dance),
-   seatedA:zone==='pocha'&&!!A.seat,
+   seatedA:zone==='pocha'&&(!!A.seat||SEA),
    skatingA:zone==='roller'&&A.act==='skate'&&!!players[A.id]?.rollerSkates};
   if(!Object.values(context).some(Boolean)){scheduleBanter(now);return false;}
   let scene=sceneFor(A.identity,B0.identity,zone,null,t=>!isRepeat(t),context);
@@ -2360,7 +2368,7 @@ function updateTone(key,recognized,utterance){
   const song=currentSong(),before=[A.act,B0.act];
   const nearby=()=>liveIds().some(id=>{
    const p=players[id]?.pos,q=players[A.id]?.pos;
-   return p&&q&&zoneAt(p[0],p[2])===zone&&Math.hypot(p[0]-q[0],p[2]-q[2])<24;
+   return p&&q&&zoneOf(p[0],p[2])===zone&&Math.hypot(p[0]-q[0],p[2]-q[2])<24;
   });
   const alive=n=>players[n.id]&&npcs.get(n.id)===n&&n.zone===zone;
   function next(i){
@@ -2400,7 +2408,7 @@ function updateTone(key,recognized,utterance){
   if(!kind)return;
   let n=pickTalker(uid);if(!n)return;const u=players[uid];
   if(kind==='init'&&u?.pos){
-   const near=[...npcs.values()].filter(v=>!v.robot&&players[v.id]?.pos&&v.zone===zoneAt(u.pos[0],u.pos[2])&&
+   const near=[...npcs.values()].filter(v=>!v.robot&&players[v.id]?.pos&&v.zone===zoneOf(u.pos[0],u.pos[2])&&
     Math.hypot(players[v.id].pos[0]-u.pos[0],players[v.id].pos[2]-u.pos[2])<=12&&!v.cmd&&!v.train&&!v.ready);
    if(near.length)n=pick(near);
 
@@ -2486,7 +2494,7 @@ function updateTone(key,recognized,utterance){
   if(n.robot)return; /* 얼봇은 이동 명령·춤 반응으로 플로어에 들어가지 않는다 */
   if(!action||!DIALOG.actions(text).includes(action)||!p||!u?.pos||u.gone||!S.enabled||
     n.cmd||n.ready||n.train||n.seat||transit(n)||p.carry||n.dropAt||n.reactionUntil>now||
-    (n.with&&n.with!==uid)||zoneAt(u.pos[0],u.pos[2])!==n.zone)return;
+    (n.with&&n.with!==uid)||zoneOf(u.pos[0],u.pos[2])!==n.zone)return;
   if(action==='bye'){
    p.dance=0;n.cur=null;n.plan=[{t:'wait',ms:2600}];n.with=n.target=null;n.act='idle';
    if(p.rollerSkates)setMotion(n,'idle');face(n,u);
@@ -2655,7 +2663,7 @@ function updateTone(key,recognized,utterance){
   const p=players[n.id],u=players[a.uid];
   const clear=()=>{n.cmd=n.with=n.target=null;};
   if(!p||!u||u.gone||n.cmd?.uid!==a.uid||n.cmd?.key!==a.key)return clear();
-  const uz=u.pos&&zoneAt(u.pos[0],u.pos[2]),dest=a.zone||uz;
+  const uz=u.pos&&zoneOf(u.pos[0],u.pos[2]),dest=a.zone||uz;
   if(!dest||!open(dest)||a.tries>4)return clear();
   if(n.zone!==dest){
    const hop=n.zone==='pocha'?dest:'pocha';
@@ -2678,7 +2686,7 @@ function updateTone(key,recognized,utterance){
   n.plan.push({t:'wait',ms:rnd(35000,60000)});
  }
  function gather(uid,request,named=null){
-  const user=players[uid],where=request.zone||user?.pos&&zoneAt(user.pos[0],user.pos[2]);
+  const user=players[uid],where=request.zone||user?.pos&&zoneOf(user.pos[0],user.pos[2]);
   if(!where||!open(where))return;
   const key=where+'|'+(request.kind||'')+'|'+(request.zone?'place':'caller');
   const all=[...npcs.values()].filter(n=>players[n.id]);
@@ -2873,7 +2881,7 @@ function updateTone(key,recognized,utterance){
     text=(prev.text+' '+text).slice(-300);
    }else prev=null;
   }
-  if(/기차\s*놀이/.test(text)&&!chooseNpc(text,uid,crowd)?.named&&!train&&u.pos&&zoneAt(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
+  if(/기차\s*놀이/.test(text)&&!chooseNpc(text,uid,crowd)?.named&&!train&&u.pos&&zoneOf(u.pos[0],u.pos[2])==='roller'&&getRollerOpen()&&summonTrain(uid))return;
   {const rd=[...npcs.values()].find(n=>n.ready&&n.ready.uid===uid&&(n.ready.phase==='behind'||n.ready.phase==='wait'));
    if(rd&&/^(출발|출발해|출발하자|출발해요|출발하자고|가자|가자고|가요|ㄱㄱ|ㄱㄱㄱ|고고|스타트)[\s~!.ㅋㅎ]*$/.test(text.trim())){
     if(rd.ready.phase==='behind'){leadStart(rd);rd.ready.until=Date.now();const st=(toneMemo.get(uid+'|'+rd.identity.id)||{}).tone||'formal';const line=pick(st==='casual'?['출발 ㄱㄱ 꽉 잡아 ㅋㅋ','지금 출발할게']:['출발할게요 꽉 잡으세요 ㅋㅋ','지금 출발할게요']);actionSay(rd,line,uid);}
@@ -2993,7 +3001,7 @@ function updateTone(key,recognized,utterance){
    const social=audience.open||audience.observer||(!crowd&&!audience.continuing&&!prev?.direct&&publicSocial(utterance));
    if(!out&&social&&npcs.size>=2&&!audience.named&&!ch.named&&!repair&&(!cue||cue==='help'&&!DIALOG.tender.test(utterance)||audience.observer&&['listen','setback'].includes(cue))&&!cinfo&&!recognized&&(!job.greet||audience.observer)&&
       !/환율|시세|주가|날씨|뉴스|몇\s*시|가격|막차|실시간|얼마|누구야|봇|npc|인공지능|\bai\b/i.test(utterance)){
-    const userZone=u2.pos&&zoneAt(u2.pos[0],u2.pos[2]);
+    const userZone=u2.pos&&zoneOf(u2.pos[0],u2.pos[2]);
     // No artificial participant cap. Nearby people see the public conversation;
     // explicit room-wide questions can reach everyone. The AI may skip any member.
     const roomWide=openFloor(utterance);
@@ -3087,7 +3095,7 @@ function updateTone(key,recognized,utterance){
     
     const u3=players[uid];if(u3.gone)return;
     if(cinfo&&cinfo.accept&&judgeCommand(n,uid,pc,true).accept){stats.replies++;stats[src]++;startCommand(n,uid,cinfo);if(emitSay(n,out,uid,false,job.t0,job.text))remember(out,true);return;}
-    if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneAt(u3.pos[0],u3.pos[2])===n.zone;
+    if(u3.pos&&!cinfo&&!job.far){const d=Math.hypot(u3.pos[0]-p.pos[0],u3.pos[2]-p.pos[2]),same=zoneOf(u3.pos[0],u3.pos[2])===n.zone;
      if(same&&d>12&&!n.robot&&!n.train&&!n.ready&&!n.cmd&&!n.with&&!n.seat&&!transit(n)){n.with=uid;n.plan=[{t:'approach',uid,tries:0}];if(n.cur&&n.cur.t!=='walk')n.cur=null;} // 많이 멀면 조금만 다가감 (얼봇은 플로어 진입 방지로 제외)
      else if(d<12&&!n.seat&&!(n.cur&&n.cur.t==='walk'))face(n,u3);}
     const delivered=emitSay(n,out,uid,job.fact||recognized||job.greet||/^(알려줘|알려주세요|알려줘요|말해줘|말해봐|다시|다시말해줘)/.test(String(job.text).replace(/[\s~.!?,ㅋㅎㅠㅜ]/g,'')),job.t0,job.text);
@@ -3121,6 +3129,6 @@ function updateTone(key,recognized,utterance){
  function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,typing:typing(n),cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
- return {isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
+ return {ai,isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
 }
 module.exports={ambientQuestion,summonRequest,knowledgeQuestion,timeLineOk,timeLineOkFor,mealName,shortChat,basicSpacing,brokenKorean,isTrainDismissal,nicknameGag,unknownLine,tidySmart,similarChat,songLines,visibleChat,replyWait,createSceneWriter,threads,validScene,parseScenes,sceneFor,stockLine,recognizesNpc,REGULARS,dailyRoster,qMark,echoLike,isFiller,needsSmart,stripEcho,crowdOk,crowdBad,setCrowd:n=>{CROWD_TOTAL=n;},enforceTone,humanTypeMs,visibleFirstMs,firstTargetMs,secondGapMs,groupGapMs,kstInfo,kstText,dateQuestion,dateAnswer,tidyLines,detectStyle,adaptStyle,parseCommand,isQuestion,createAI,zoneAt,create,matchNick,nickChunks,human,readMs,typeMs,rangeOf,banterPick,LINES:{L,PL,INIT,QUIET,BANTER_A:threads.map(x=>x.lines[0]),BANTER_B:threads.flatMap(x=>x.lines.slice(1))},detect,createBuiltin,cleanSong,kstHour,timeOfDay,SPOTS,SEATS,NICKS,PERSONAS,aiMode,tidy,activityText,ZONE_NAME};
