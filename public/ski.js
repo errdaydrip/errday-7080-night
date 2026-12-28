@@ -270,6 +270,23 @@ window.SkiResort=(()=>{
    models.set(key,g);
   }
   c.snowGear=models.get(key).clone();c.root.add(c.snowGear);
+  splitGear(c.snowGear,type);
+ }
+ // 걷기 동작: 스키 좌/우(폴 포함)를 따로 움직일 수 있게 묶음
+ function splitGear(g,type){
+  g.userData.sides=null;g.userData.amp=0;
+  if(type!=='ski')return;
+  const deck=g.children.find(o=>o.isGroup);if(!deck)return;
+  const L=new T.Group(),R=new T.Group(),PL=new T.Group(),PR=new T.Group();
+  for(const m of deck.children.slice())(Math.abs(m.position.x)>.25?(m.position.x<0?PL:PR):(m.position.x<0?L:R)).add(m);
+  deck.add(L,R,PL,PR);g.userData.sides=[L,R];g.userData.poles=[PL,PR];
+ }
+ const stridePrev=new Map();
+ function striding(el,id,local,dt){
+  if(local)return !!moving&&!air;
+  const p=el.object3D.position,q=stridePrev.get(id),d=q?Math.hypot(p.x-q[0],p.z-q[1]):0;
+  stridePrev.set(id,[p.x,p.z]);
+  return d>.002&&d<3;
  }
  function pose(el,c,id){
   const p=el.object3D.position,local=el===myAv;
@@ -286,6 +303,38 @@ window.SkiResort=(()=>{
   c.hips.position.y=.49;c.torso.rotation.x=down?.22:.05;
   if(type==='board'){c.head.rotation.y=-1.15;c.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*.61)}
   else c.arms.forEach(a=>a.rotation.x=-.48);
+  walkPose(el,c,id,local,type,down);
+ }
+ // 평지 이동: 스키는 좌우 엇갈려 밀고 팔·폴은 반대로, 보드는 뒷발로 땅을 밀기
+ function walkPose(el,c,id,local,type,down){
+  const g=c.snowGear;if(!g)return;
+  const flat=!down&&!type.endsWith('Lift')&&!(local&&(mySeat||phase==='lift'));
+  const want=flat&&striding(el,id,local,0)?1:0;
+  const dt=Math.min(.05,(performance.now()-(g.userData.pt||performance.now()))/1000);g.userData.pt=performance.now();
+  let amp=g.userData.amp||0;amp+=(want-amp)*Math.min(1,dt*(want?8:5));if(amp<.01&&!want)amp=0;g.userData.amp=amp;
+  const sides=g.userData.sides;
+  if(!amp){if(sides)sides.forEach(s=>{s.position.set(0,0,0);s.rotation.x=0});if(g.userData.poles)g.userData.poles.forEach(s=>{s.position.set(0,0,0);s.rotation.x=0});if(g.userData.boardPush){c.legs[1].position.z=0;c.legs[1].rotation.z=0;g.userData.boardPush=false}return}
+  const w=clock*7.2;
+  if(type==='ski'){
+   const sw=Math.sin(w);
+   if(sides)sides.forEach((s,i)=>{const k=i?1:-1;s.position.z=k*sw*.24*amp;s.position.y=Math.max(0,k*sw)*.035*amp;});
+   c.legs.forEach((l,i)=>{const k=i?1:-1;l.rotation.x=k*sw*.42*amp;l.rotation.z=0});
+   // 오른발(i=1)이 앞이면 왼팔이 앞: 팔은 같은 쪽 발과 반대
+   c.arms.forEach((a,i)=>{const k=i?1:-1;a.rotation.x=-.48+k*sw*.5*amp;a.rotation.z=(i?1:-1)*.08});
+   // 폴은 같은 쪽 팔과 같이, 같은 쪽 스키와 반대로
+   if(g.userData.poles)g.userData.poles.forEach((q,i)=>{const k=i?1:-1;q.position.z=-k*sw*.16*amp;q.rotation.x=k*sw*.22*amp});
+   c.torso.rotation.y=sw*.08*amp;
+  }else if(type==='board'){
+   // 앞발은 보드에 고정, 뒷발(한쪽)이 옆으로 내려 뒤로 밀고 돌아옴
+   const u=(w*.8)%(Math.PI*2),push=Math.max(0,Math.sin(u)),back=Math.cos(u);
+   g.userData.boardPush=true;
+   c.legs[0].rotation.x*=1-amp;c.legs[1].rotation.x=c.legs[1].rotation.x*(1-amp)+(-.15-.35*push)*amp;
+   c.legs[1].rotation.z=.55*push*amp;c.legs[1].position.z=-.22*back*push*amp-.05*push*amp;
+   c.legs[0].rotation.z=0;
+   c.arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.z=s*(.61+.22*push*amp);a.rotation.x=-.1*push*amp+(i?-.12:.08)*amp});
+   c.torso.rotation.z=-.08*push*amp;c.torso.rotation.x=.05+.08*push*amp;
+   c.hips.position.y=.49-.03*push*amp;
+  }
  }
  function connect(sock){
   sock.on('skiKit',(id,k,color=0)=>{kits.set(id,k);shades.set(id,color)});
@@ -469,17 +518,17 @@ window.SkiResort=(()=>{
   if(peak&&p.z>=top){
    course=Math.abs(p.x-X-expert)<=8.65?expert:0;
    if(Math.abs(p.x-X-course)> (course?8.65:10.9)){p.z=top-.1;return}
-   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;camYaw=Math.PI;camPitch=.5;
+   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0; // 카메라는 정상 광장에서 보던 각도 그대로 이어감
   }
  }
  function downhill(p,dt,f,r,fast){
   const board=gear==='board',x=p.x-X,z=p.z,wall=course?(feature(x+.05,z)-feature(x-.05,z))*10:0;
-  turn+=(r-turn)*(1-Math.exp(-dt*(board?4.5:8)));
+  turn+=(r-turn)*(1-Math.exp(-dt*8));
   const accel=9.81*Math.sin(Math.atan(grade))+(fast?4:0)+f*5.5-speed*.16-Math.abs(turn)*1.25;
-  speed=clamp(speed+dt*accel,3,board?21:24);
+  speed=clamp(speed+dt*accel,3,24);
   slide+=dt*(-wall*10-slide*3);
   const limit=course?8.65:10.84;
-  const lateral=-turn*speed*(board?.8:.7)+slide;
+  const lateral=-turn*speed*.7+slide;
   p.x=X+course+clamp(x-course+lateral*dt,-limit,limit);
   p.z+=speed*dt*Math.sqrt(1-.38*turn*turn);
   if(course){
@@ -500,7 +549,7 @@ window.SkiResort=(()=>{
   wasAir=flying;
   myYaw=flying?flyYaw:Math.atan2(lateral,speed);
   if(p.z>=base+4){
-   phase='base';path=null;turn=slide=spin=0;wasAir=false;myYaw=0;camPitch=.26;speed=0;
+   phase='base';path=null;turn=slide=spin=0;wasAir=false;speed=0; // 도착해도 캐릭터 방향·카메라 각도를 끊지 않음
   }
  }
  // 문 옆에 가면 자동 탑승, 테이블 옆에 가면 자동 착석 (내린 뒤에는 멀어졌다가 다시 와야 함)
@@ -563,6 +612,7 @@ window.SkiResort=(()=>{
    }
    p.y=height(p.x-X,p.z)+air+(course&&phase==='run'?.084:.038);
   }
+  snowSound(dt);
   shadow.visible=phase!=='lift'&&!mySeat;
   shadow.position.set(p.x-X,height(p.x-X,p.z)+.105,p.z);
   shadow.rotation.x=-Math.PI/2+(phase==='run'?Math.atan(grade):0);
@@ -575,6 +625,52 @@ window.SkiResort=(()=>{
   });
   return true;
  }
+ // 슬로프 하강 효과음: Web Audio 합성(추가 파일 없음). 설면 마찰 + 바람 + 턴 엣지 + 착지
+ let AC=null,snd=null,sndPrevAir=false,sndPrevTurn=0;
+ function snowSound(dt){
+  const run=phase==='run'&&!mySeat;
+  const isMuted=typeof muted!=='undefined'&&muted;
+  if(!snd){
+   if(!run||isMuted)return;
+   try{
+    AC=(window.Gwangalli&&Gwangalli.audioContext&&Gwangalli.audioContext())||new (window.AudioContext||window.webkitAudioContext)();
+    const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+    const mk=(type,freq,q)=>{const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;return f};
+    const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);
+    const snowF=mk('bandpass',1400,.7),snowG=AC.createGain();snowG.gain.value=0;
+    const windF=mk('lowpass',500),windG=AC.createGain();windG.gain.value=0;
+    const edgeF=mk('highpass',2600),edgeG=AC.createGain();edgeG.gain.value=0;
+    src.connect(snowF).connect(snowG).connect(master);
+    src.connect(windF).connect(windG).connect(master);
+    src.connect(edgeF).connect(edgeG).connect(master);
+    src.start();
+    snd={src,master,snowF,snowG,windF,windG,edgeG};
+   }catch(e){return}
+  }
+  if(AC.state==='suspended'&&!isMuted)AC.resume().catch(()=>{});
+  const t=AC.currentTime,k=1-Math.exp(-dt*6);
+  const flying=air>0||vy>0;
+  const v=clamp(speed/24,0,1);
+  const on=run&&!isMuted&&speed>.5;
+  const snowT=on&&!flying?.05+.16*v:0;
+  const windT=on?(flying?.05:.012)+.11*v*v:0;
+  const carve=on&&!flying?clamp(Math.abs(turn)*1.2,0,1)*(.04+.1*v):0;
+  const set=(g,val)=>g.gain.setTargetAtTime(val,t,.12);
+  set(snd.master,isMuted?0:1);
+  set(snd.snowG,snowT);set(snd.windG,windT);set(snd.edgeG,carve);
+  snd.snowF.frequency.setTargetAtTime(900+1400*v,t,.2);
+  snd.windF.frequency.setTargetAtTime(350+900*v,t,.2);
+  if(sndPrevAir&&!flying&&run&&!isMuted){
+   // 착지: 눈 밟는 '푹' 소리
+   try{const b=AC.createBufferSource();b.buffer=snd.src.buffer;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=700;
+    const g=AC.createGain();g.gain.setValueAtTime(.28,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);
+    b.connect(f).connect(g).connect(snd.master);b.start(t);b.stop(t+.3);}catch(e){}
+  }
+  sndPrevAir=flying;
+ }
+
  function section(p){
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
