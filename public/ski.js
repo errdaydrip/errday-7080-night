@@ -23,11 +23,25 @@ window.SkiResort=(()=>{
   return ground(z)+feature(x,z);
  }
  const colors=[['기본',null],['민트',0x00ac99],['코랄',0xfd4b67],['보라',0x8050d9],['레몬',0xffbb14],['블랙',0x182436]];
- const tint={ski:0,board:0},shades=new Map(),seats=[],plates=new Map();
+ // 부분별 형광 팔레트 (롤라장 팔레트 기준 + 화이트/블랙)
+ const NEON=[['#ff2d95','형광 핑크'],['#00ff66','형광 그린'],['#faff00','형광 옐로'],['#ff8a00','형광 오렌지'],['#2685ff','형광 블루'],['#bd4dff','형광 퍼플'],['#00cfff','형광 시안'],['#ff5252','형광 코랄'],['#b6ff00','형광 라임'],['#ffffff','화이트'],['#15171c','블랙']];
+ const PARTS={ski:[['top','판 상판'],['bind','바인딩'],['pole','폴']],board:[['top','데크 윗면'],['graphic','그래픽 포인트'],['bind','바인딩']]};
+ const PACK=4096; // 새 부분별 색 표식: PACK | 상판 | 둘째<<4 | 셋째<<8 (0~5는 예전 단일 색, 하위호환)
+ const packKit=(a,b,c)=>PACK|a|(b<<4)|(c<<8);
+ const DEFAULT_KIT={ski:packKit(4,10,7),board:packKit(0,2,10)};
+ const tint={ski:DEFAULT_KIT.ski,board:DEFAULT_KIT.board},shades=new Map(),seats=[],plates=new Map();
  let extras,worker,meals={},path=null,course=0,slide=0,spin=0,lastTrip=null,serving=null;
  let mealOffset=0,coast=0,coastYaw=0;
  const now=()=>Date.now()+mealOffset;
- try{for(const k of ['ski','board']){const v=+localStorage.getItem('snowTint.'+k);if(colors[v])tint[k]=v}}catch{}
+ const validKit=v=>Number.isInteger(v)&&((v>=0&&v<colors.length)||((v&PACK)&&[v&15,(v>>4)&15,(v>>8)&15].every(i=>i<NEON.length)));
+ try{for(const k of ['ski','board']){const raw=localStorage.getItem('snowTint.'+k);if(raw===null)continue;const v=+raw;if(validKit(v))tint[k]=v}}catch{}
+ function kitParts(kind,v){
+  const board=kind==='board';
+  if(Number.isInteger(v)&&v&PACK){const c=i=>parseInt(NEON[i][0].slice(1),16);return {top:c(v&15),accent:c((v>>4)&15),bind:c((v>>8)&15),idx:[v&15,(v>>4)&15,(v>>8)&15]};}
+  const legacy=colors[v]?.[1]??null;
+  return {top:legacy??(board?0xff4b39:0x0066c5),accent:gold,bind:navy,idx:null,legacy:true};
+ }
+ let flipT=-1;const flips=new Map();const FLIP_DUR=.72;
  let shadow,root,sky,flakes,hud,fog,active=false,phase='base',gear='',speed=0,turn=0,air=0,vy=0,clock=0,ride=0;
  let oldPitch,oldDist,panel=false,tab='',previous='';
  let flyYaw=0,wasAir=false,cabLock=false,seatLock=false,stillT=0,cabHold=false,customKind='';const dishes=new Map();
@@ -181,7 +195,10 @@ window.SkiResort=(()=>{
    const poolMesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:poolTex,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),floods.length);
    floods.forEach(([x,y,z,inward],i)=>{
     const cx=x+inward*7,tilt=Math.atan2(height(cx,z-1)-height(cx,z+1),2);
-    tmp.position.set(cx,height(cx,z)+.1,z);tmp.rotation.set(-Math.PI/2+tilt,0,0);tmp.scale.set(26,34,1);tmp.updateMatrix();poolMesh.setMatrixAt(i,tmp.matrix);
+    // 자유 코스(일반 코스)는 투광등이 양쪽 20m 간격으로 촘촘해 26×34 빛 풀이 서로 겹쳐 슬로프 전체가 밝아졌음
+    // → 자유 코스 빛 풀만 줄여 다른 코스처럼 투광등 아래만 군데군데 밝게
+    const freeCourse=Math.abs(Math.abs(x)-13)<.01&&z>50&&z<base;
+    tmp.position.set(cx,height(cx,z)+.1,z);tmp.rotation.set(-Math.PI/2+tilt,0,0);tmp.scale.set(freeCourse?17:26,freeCourse?19:34,1);tmp.updateMatrix();poolMesh.setMatrixAt(i,tmp.matrix);
    });
    root.add(poolMesh);
   }
@@ -442,6 +459,23 @@ window.SkiResort=(()=>{
   return g;
  }
  const models=new Map();
+ // 현실적인 스노보드 데크: 둥근 노즈·테일, 허리 사이드컷, 얇은 판 + 양끝 살짝 들림
+ let boardGeo=null;
+ function boardDeck(){
+  if(boardGeo)return boardGeo;
+  const L=.8,wn=.172,ww=.146,sh=new T.Shape();
+  sh.moveTo(-wn,-L+.2);
+  sh.quadraticCurveTo(-wn-.012,-L,-.1,-L-.035);sh.quadraticCurveTo(0,-L-.06,.1,-L-.035);sh.quadraticCurveTo(wn+.012,-L,wn,-L+.2);
+  sh.quadraticCurveTo(ww,0,wn,L-.2);
+  sh.quadraticCurveTo(wn+.012,L,.1,L+.035);sh.quadraticCurveTo(0,L+.06,-.1,L+.035);sh.quadraticCurveTo(-wn-.012,L,-wn,L-.2);
+  sh.quadraticCurveTo(-ww,0,-wn,-L+.2);
+  const g=new T.ExtrudeGeometry(sh,{depth:.02,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:1,curveSegments:7});
+  g.rotateX(-Math.PI/2);
+  const pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){const z=pos.getZ(i),t=Math.max(0,(Math.abs(z)-.6)/.26);pos.setY(i,pos.getY(i)+.075*t*t);}
+  g.computeVertexNormals();g.userData.shared=true;boardGeo=g;return g;
+ }
+ const lift=(z,flat,end)=>flat+.075*Math.max(0,(Math.abs(z)-.6)/.26)**2;
  function mount(c,type,shade=0){
   const key=type+shade;
   if(c.snowType===type&&c.shade===shade)return;c.shade=shade;
@@ -449,27 +483,38 @@ window.SkiResort=(()=>{
   c.head.rotation.y=0;c.hips.rotation.y=0;c.hips.position.z=0;c.snowType=type;c.root.rotation.set(0,0,0);
   if(!type)return;
   if(!models.has(key)){
-   const g=new T.Group(),lift=type.endsWith('Lift'),board=type.startsWith('board');
-   if(lift)g.add(chair());
+   const g=new T.Group(),liftOn=type.endsWith('Lift'),board=type.startsWith('board');
+   if(liftOn)g.add(chair());
    const deck=new T.Group();g.add(deck);
    // 리프트 탑승 시 발바닥 바로 아래에 스키/보드가 자연스럽게 붙어 매달린 모습
-   if(lift){
+   if(liftOn){
     deck.position.set(0,.16,.38);
     deck.rotation.x=.18;
     if(board)deck.rotation.y=1.22;
    }
-   for(const x of board?[0]:[-.112,.112]){
-    const width=board?.365:.126,color=colors[shade][1]||(board?0xff4b39:0x0066c5);
+   const kit=kitParts(board?'board':'ski',shade);
+   if(board){
+    const m=new T.Mesh(boardDeck(),new T.MeshLambertMaterial({color:kit.top}));m.position.y=.004;deck.add(m);
+    // 데크 위 그래픽: 가운데 줄무늬 + 양끝 포인트 띠
+    part(deck,kit.accent,0,.031,0,.07,.006,1.12);
+    for(const sx of [-1,1])part(deck,kit.accent,sx*.1,.031,0,.022,.006,.9);
+    for(const sz of [-1,1])part(deck,kit.accent,0,lift(sz*.6,0)+.031,sz*.6,.27,.006,.05);
+    for(const sz of [-1,1]){
+     part(deck,kit.bind,0,lift(sz*.27,0)+.05,sz*.27,.2,.05,.15);
+     part(deck,kit.bind,0,lift(sz*.27,0)+.1,sz*.27-.06,.2,.07,.03);
+    }
+   }else for(const x of [-.112,.112]){
+    const width=.126,color=kit.top;
     part(deck,color,x,.022,0,width,.054,1.43);
     for(const s of [-1,1]){
      part(deck,color,x,.062,.79*s,width,.056,.19,-s*.43);
-     part(deck,gold,x,.055,.58*s,width,.014,.081);
-     part(deck,navy,x,.065,.115*s,width*.91,.053,.055);
+     part(deck,kit.accent,x,.055,.58*s,width,.014,.081);
+     part(deck,kit.bind,x,.065,.115*s,width*.91,.053,.055);
     }
-    if(!board&&!lift){
+    if(!liftOn){
      const sx=x*3.14;
-     part(deck,navy,sx,.32,-.24,.022,.91,.022,.72);
-     part(deck,red,sx,.053,-.48,.123,.022,.11);
+     part(deck,kit.bind,sx,.32,-.24,.022,.91,.022,.72);
+     part(deck,kit.accent,sx,.053,-.48,.123,.022,.11);
     }
    }
    g.traverse(m=>{if(m.isMesh){m.geometry.userData.shared=true;m.material.userData.shared=true}});
@@ -499,6 +544,14 @@ window.SkiResort=(()=>{
   const type=active&&!(local?mySeat:others[id]?.seat)&&(local||inside(p.x))?(local?gear+(phase==='lift'?'Lift':''):kits.get(id)||''):'';
   if(!type&&!c.snowType)return;
   mount(c,type,local?tint[gear]:shades.get(id));if(!type)return;
+  // 앞돌기: 진행 방향 기준 앞으로 360°, 몸 중심을 축으로 회전
+  let flipA=0;
+  if(local){if(flipT>=0&&phase==='run')flipA=flipT/FLIP_DUR;}
+  else if(flips.has(id)){const e=(performance.now()-flips.get(id))/1000;if(e<FLIP_DUR)flipA=e/FLIP_DUR;else flips.delete(id);}
+  if(flipA>0&&!type.endsWith('Lift')){
+   const k=flipA*flipA*(3-2*flipA),ang=-Math.PI*2*k,cy=.62;
+   c.root.rotation.x+=ang;c.root.position.set(0,cy-cy*Math.cos(ang),-cy*Math.sin(ang));
+  }else if(c.root.position.y||c.root.position.z)c.root.position.set(0,0,0);
   if(type.endsWith('Lift')){
    // 의자에 앉아 다리를 앞으로 자연스럽게 내리고 발바닥에 장비가 붙도록 자세 조정
    c.hips.position.set(0,.52,.06);
@@ -549,7 +602,8 @@ window.SkiResort=(()=>{
  }
  function connect(sock){
   sock.on('skiKit',(id,k,color=0)=>{kits.set(id,k);shades.set(id,color)});
-  sock.on('leave',id=>{kits.delete(id);shades.delete(id)});
+  sock.on('skiFlip',id=>{if(id!==myId)flips.set(id,performance.now())});
+  sock.on('leave',id=>{kits.delete(id);shades.delete(id);flips.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
   sock.on('connect',()=>{if(active){releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;air=vy=0;refreshAct(true)}});
@@ -580,7 +634,7 @@ window.SkiResort=(()=>{
  }
  function clear(){
   releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';closeCustom();
-  document.body.classList.remove('skiView','skiLift');
+  document.body.classList.remove('skiView','skiLift','skiRun');
   scene.object3D.fog=fog;$('world').object3D.visible=true;
   camDist=oldDist;camPitch=oldPitch;camYaw=Coast.inside(rig.object3D.position.x)?Math.PI:-1.57;camGoal=null;
   if(myAv._h)mount(myAv._h.chibi,'');
@@ -619,21 +673,31 @@ window.SkiResort=(()=>{
   if(!job||q===1)worker.root.rotation.y=0;
   worker.play(job&&q<1?'Walk_Loop':'Idle_Loop');
  }
+ // 롤라장 커스텀 설정창(부분별 색 줄 + 동그란 팔레트)을 기본 베이스로 한 스키·보드 부분별 커스텀
  function openCustom(kind){
   if(!kind)return;customKind=kind;panel=true;
   const m=$('skiCustom');if(!m)return;
-  $('skiCustomTitle').textContent=kind==='board'?'나만의 스노보드 색상':'나만의 스키 색상';
-  const box=$('skiCustomColours');box.innerHTML='';
-  colors.forEach(([label,c],i)=>{
-   const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.i=i;
-   b.style.background=c===null?(kind==='board'?'#ff4b39':'#0066c5'):'#'+c.toString(16).padStart(6,'0');
-   b.setAttribute('aria-pressed',String(tint[kind]===i));
-   b.onclick=e=>{e.stopPropagation();tint[kind]=i;try{localStorage.setItem('snowTint.'+kind,i)}catch{}
-    box.querySelectorAll('button').forEach(q=>q.setAttribute('aria-pressed',String(+q.dataset.i===i)));
-    sendKit();refreshAct(true);};
-   box.appendChild(b);
-  });
+  $('skiCustomTitle').textContent=kind==='board'?'나만의 스노보드':'나만의 스키';
+  renderCustom();
   m.classList.remove('hidden');
+ }
+ function renderCustom(){
+  const kind=customKind;if(!kind)return;
+  const kit=kitParts(kind,tint[kind]);
+  PARTS[kind].forEach(([part,label],pi)=>{
+   const row=$('skiPart'+pi);if(!row)return;
+   row.previousElementSibling.textContent=label;
+   row.innerHTML='';
+   NEON.forEach(([hex,name],i)=>{
+    const b=document.createElement('button');b.type='button';b.style.background=hex;b.title=name;
+    b.setAttribute('aria-label',label+' '+name);b.setAttribute('aria-pressed',String(!!kit.idx&&kit.idx[pi]===i));
+    b.onclick=e=>{e.stopPropagation();const cur=kitParts(kind,tint[kind]).idx||DEFAULT_KIT[kind]&&[(DEFAULT_KIT[kind]&15),(DEFAULT_KIT[kind]>>4)&15,(DEFAULT_KIT[kind]>>8)&15];
+     const nx=cur.slice();nx[pi]=i;tint[kind]=packKit(nx[0],nx[1],nx[2]);
+     try{localStorage.setItem('snowTint.'+kind,tint[kind])}catch{}
+     renderCustom();sendKit();refreshAct(true);};
+    row.appendChild(b);
+   });
+  });
  }
  function closeCustom(){panel=false;customKind='';$('skiCustom')?.classList.add('hidden')}
  const bindCustomClose=()=>{const b=$('skiCustomClose');if(b&&!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',e=>{e.stopPropagation();closeCustom();refreshAct(true)});}};
@@ -696,7 +760,7 @@ window.SkiResort=(()=>{
   }
   const nearShop=Math.abs(x-SHOP_X)<5&&z>263.2,nearLift=Math.abs(x-10)<3.4&&z<255;
   if(nearShop){
-   const a=['ski','board'].map(k=>button((gear===k?'✓ ':'')+(k==='ski'?'스키':'스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k));
+   const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k));
    if(gear)a.push(button('반납',()=>{closeCustom();rent('')},'return'));
    return a;
   }
@@ -713,6 +777,11 @@ window.SkiResort=(()=>{
   if(mySeat)up();
   const target=phase==='base'&&seats.find(s=>!seatTaken(s)&&Math.hypot(hit.x-s.x,hit.z-s.z)<.94);
   path=target?{x:target.x,z:target.z,target}:{x:hit.x,z:hit.z};
+ }
+ // 돌기: 하강 중 공중에 떠 있을 때만 앞으로 한 바퀴 (지상에서는 무시)
+ function flip(){
+  if(phase!=='run'||mySeat||!(air>0||vy>0)||flipT>=0)return;
+  flipT=0;socket.emit('skiFlip');
  }
  function jump(){
   if(mySeat||phase==='lift'||phase==='liftWait'||air>0||vy>0)return;
@@ -907,10 +976,13 @@ window.SkiResort=(()=>{
     const surface=feature(p.x-X,p.z);
     vy-=14*dt;
     air=Math.max(0,air+dt*vy+(previousTerrain-surface));
-    if(!air)vy=spin=0;
+    if(!air){vy=spin=0;flipT=-1}
+    else if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR)flipT=-1}
+    else if(flipT<0&&vy<0&&air<.25)flipT=-1;
    }
    p.y=height(p.x-X,p.z)+air+(course===expert&&phase==='run'?.084:.038);
   }
+  document.body.classList.toggle('skiRun',phase==='run'&&!!gear);
   snowSound(dt);
   bumpCheck(p);
   shadow.visible=phase!=='lift'&&!mySeat;
@@ -1033,5 +1105,5 @@ window.SkiResort=(()=>{
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
  }
- return {get inSession(){return active&&phase!=='base'},inside,connect,enter,tap,tick,pose,actions,section,jump,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
+ return {get inSession(){return active&&phase!=='base'},get worn(){return gear},inside,connect,enter,tap,tick,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
 })();

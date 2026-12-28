@@ -1157,9 +1157,14 @@ io.on('connection',s=>{
    s.emit('albaDone',{id:order.id,by:order.by,ok:slot>=0,kind,table:tb});
   },start+1875-now).unref();
  };
+ s.on('skiFlip',()=>{
+  const pl=players[s.id],now=Date.now();
+  if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<400)return;
+  s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',[s.id]);
+ });
  s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
-  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||color<0||color>5||(pl.skiKit===kit&&pl.snowColor===color))return;
+  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||!((color>=0&&color<=5)||((color&4096)!==0&&color<8192&&[color&15,(color>>4)&15,(color>>8)&15].every(i=>i<11)))||(pl.skiKit===kit&&pl.snowColor===color))return;
   pl.skiKit=kit;pl.snowColor=color;emitVenue('ski',false,'skiKit',[s.id,kit,color]);
  });
  s.on('move',m=>{

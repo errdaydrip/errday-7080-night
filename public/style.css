@@ -720,3 +720,23 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 @media (max-width:700px),(pointer:coarse){
  #hud #actBar > .dockLowGroup{display:flex;position:fixed;bottom:var(--dock-y);right:var(--move-right);gap:5px;flex-direction:row;justify-content:flex-end;align-items:center;z-index:21;max-width:calc(100vw - 132px - env(safe-area-inset-right) - env(safe-area-inset-left))}
 }
+
+
+/* 스키 대여소: 스키·스노보드 버튼 기본색 통일, 착용 중인 장비는 선택색 */
+body.skiView #hud #actBar button[data-act="ski-ski"],body.skiView #hud #actBar button[data-act="ski-board"]{background:#0b2845;border-color:#ceeaff;color:#fff}
+body.skiView #hud #actBar button[data-act="ski-ski"].skiOn,body.skiView #hud #actBar button[data-act="ski-board"].skiOn{background:#e75533;border-color:#ffe2ac;color:#fff}
+#skiCustom{width:min(440px,calc(100vw - 28px));max-height:94dvh;overflow:auto}
+#skiCustom .roller-palette button{box-shadow:inset 0 0 0 1px #0004}
+
+/* 스키 하강 중 돌기 버튼: 점프 버튼 바로 위, 같은 크기 */
+#flipBtn{position:fixed;display:none;right:12px;bottom:162px;width:64px;height:64px;border-radius:50%;background:rgba(255,60,172,.35);border:2px solid rgba(255,216,74,.7);color:#fff;font-size:22px;line-height:1;text-align:center;padding-top:10px;box-sizing:border-box;touch-action:none;pointer-events:auto;z-index:20;user-select:none;cursor:pointer}
+#flipBtn small{font-size:11px}
+body.skiView.skiRun #flipBtn{display:block}
+body.skiView.skiRun #flipBtn{background:rgba(90,220,120,.38);border-color:rgba(255,216,74,.7)}
+body.skiLift #flipBtn,body.typing #flipBtn,body.photoMode #flipBtn,body:has(#entry:not(.hidden)) #flipBtn,body:has(#skiCustom:not(.hidden)) #flipBtn{display:none!important}
+@media (max-width:700px),(pointer:coarse){
+ #flipBtn{right:var(--move-right);width:var(--stick-size);height:var(--stick-size);padding:0;align-content:center;font-size:calc(var(--stick-size)*.31);line-height:1.05}
+ #flipBtn small{font-size:calc(var(--stick-size)*.17)}
+ body:not(.chatStage) #hud #flipBtn{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 14px + var(--run-lift,0px))}
+}
+body.chatStage #hud #flipBtn{width:50px!important;height:50px!important;font-size:18px!important;right:calc(8px + env(safe-area-inset-right))!important;top:calc(var(--chat-stage-h) + var(--chat-shift,0px) - 112px)!important;bottom:auto!important}
