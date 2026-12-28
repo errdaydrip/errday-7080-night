@@ -1219,7 +1219,7 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
    this.cup=makeCup(type);
    (this.pouring?leftHand:rightHand).add(this.cup);
    this.dT=0;this.d0=performance.now();
-   if(this.pouring||type==='eat'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<(this.drinks.length>=20?6*3600e3:1800000));this.drinks.push(n);},
+   if(this.pouring||type==='eat'||type==='coffee'||type==='ramen'||type==='cider'||type==='cola')return;const n=Date.now();this.drinks=this.drinks.filter(x=>n-x<(this.drinks.length>=20?6*3600e3:1800000));this.drinks.push(n);},
   mixer:{timeScale:1,update(dt){t+=dt*h.mixer.timeScale;animateChibi(c,state,t,opts);
    if(h.raiseHands&&state==='sit')c.arms.forEach((a,i)=>a.rotation.set(-.5+.32*h.raiseHands,0,(i?1:-1)*(.1+2.05*h.raiseHands)));
    if(h.after)h.after(t,c);
@@ -1249,6 +1249,12 @@ function makeRollerSkate(opts){
  return g;
 }
 function makeCup(type){const g=new THREE.Group();g.position.set(0,-.3,.06);
+ if(type==='coffee'){
+  const ceramic=new THREE.MeshStandardMaterial({color:0xfff2d9});
+  g.add(mesh(new THREE.CylinderGeometry(.071,.055,.135,18),ceramic,[0,.04,0]));
+  g.add(mesh(new THREE.CylinderGeometry(.062,.062,.008,18),new THREE.MeshStandardMaterial({color:0x552519}),[0,.106,0]));
+  g.add(mesh(new THREE.TorusGeometry(.04,.011,8,16),ceramic,[.071,.05,0]));return g;
+ }
  if(type==='ramen'){
   const red=new THREE.MeshStandardMaterial({color:'#cc3d35'}),white=new THREE.MeshStandardMaterial({color:'#fff1d8'});
   g.add(mesh(new THREE.CylinderGeometry(.085,.06,.12,16),red,[0,.03,0]));
@@ -1286,7 +1292,7 @@ const FOOD_COL={dakbal:'#b0281a',kkom:'#7a3a20',fish:'#c08a40',squid:'#d23a10',c
 /* 만들 때마다 새 모양·재질을 만들던 것 → 공유본으로 바꿔 줌 (NPC 가 몇 초마다 먹고 마셔도 그래픽 메모리가 늘지 않게) */
 const _makeCupRaw=makeCup,_makeItemRaw=makeItem;makeCup=function(type){return shareProp(_makeCupRaw(type));};makeItem=function(kind,inHand){return shareProp(_makeItemRaw(kind,inHand));};
 function makeItem(kind,inHand){const g=new THREE.Group();if(inHand)g.position.set(0,-.32,.08);
- if(kind==='ramen'||kind==='cider'||kind==='cola'){const item=makeCup(kind);item.position.set(0,.05,0);g.add(item);return g;}
+ if(kind==='coffee'||kind==='ramen'||kind==='cider'||kind==='cola'){const item=makeCup(kind);item.position.set(0,.05,0);g.add(item);return g;}
  if(kind==='soju'||kind==='beer'){const m=new THREE.MeshStandardMaterial({color:kind==='soju'?'#2e9a4a':'#5a2c0c',transparent:true,opacity:.88,roughness:.15});
   g.add(mesh(G.cyl(.04,.04,.18,12),m,[0,.09,0]));g.add(mesh(G.cyl(.015,.03,.07,10),m,[0,.21,0]));g.add(mesh(G.box(.06,.05,.005),new THREE.MeshBasicMaterial({color:kind==='soju'?'#e8f4ff':'#f3c040'}),[0,.09,.041]));if(inHand)g.position.y=-.42;}
  else{g.add(makeFood(kind));if(inHand)g.position.y=-.36;}
@@ -1599,7 +1605,7 @@ window.WAITERS=[];
    E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();
   };
   createTaxiDriver(TX,TZ);
-  window.beachTaxi=parent=>{const {x,z}=Coast.taxi;car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);};
+  window.beachTaxi=(parent,{x,z}=Coast.taxi)=>{car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);};
  }car(arcadeSedan.x,24.1,90,'#8a1e1e');
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------
