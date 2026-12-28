@@ -9,7 +9,7 @@ const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
 const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
 const tokens=new Set();const isAdmin=t=>!!t&&tokens.has(t);
-const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:1e6,transports:['websocket','polling']});
+const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:1e6,transports:['websocket','polling'],perMessageDeflate:process.env.WS_DEFLATE_OFF?false:{threshold:64,zlibDeflateOptions:{level:1},serverNoContextTakeover:false,clientNoContextTakeover:false}});
 const {assets}=require('./delivery');
 const publicRoot=path.join(__dirname,'public'),delivery=assets(publicRoot);
 app.use((req,res,next)=>{
@@ -247,20 +247,59 @@ function ejectClubPlayer(id){
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
-setInterval(()=>{
- if(!dirty.size)return;
+// 구역별 전송: 나이트(롤러장·오락실 포함)와 바다는 서로 보이지 않으므로, 접속자가 있는 구역의 캐릭터 이동·테이블 정보만 보냄.
+const venueOf=p=>p&&p.pos&&p.pos[0]>100?'sea':'night'; /* Coast.inside 와 같은 기준 */
+const venueSeen=new Map();
+function venueTargets(venue){const out=[];for(const [id,sock] of io.sockets.sockets){const pl=players[id];if(!pl||pl.isNpc){if(venue==='night')out.push(sock);continue;}if(venueOf(pl)===venue)out.push(sock);}return out;}
+function emitVenue(venue,volatile,ev,args){if(!io.sockets)return (volatile?io.volatile:io).emit(ev,...args);for(const sock of venueTargets(venue))(volatile?sock.volatile:sock).emit(ev,...args);}
+function tableVenue(o,venue){const r={};for(const k in o)if((k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
+{
+ const emitAll=typeof io.emit==='function'?io.emit.bind(io):null;
+ io.emit=(ev,...args)=>{
+  if(ev==='table'||ev==='tableUses'){for(const v of ['night','sea'])for(const sock of venueTargets(v))sock.emit(ev,tableVenue(args[0]||{},v));return io;}
+  return emitAll?emitAll(ev,...args):io;
+ };
+}
+function syncVenue(sock,venue){
  const a=[],skaters=[],samples=[];
- for(const id of dirty){
-  const p=players[id];if(!p||p.gone)continue;
+ for(const id in players){
+  const p=players[id];if(!p||p.gone||venueOf(p)!==venue)continue;
   const timed=p.isNpc&&p.rollerSkates&&!p.seat&&ROLLER.inside(p.pos[0],p.pos[2]);
-  const batch=timed?skaters:a;
-  batch.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);
+  (timed?skaters:a).push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);
   if(timed)samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
+ if(a.length)sock.emit('m',a);
+ if(skaters.length)sock.emit('m',skaters,samples);
+ sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));
+ if(venue==='sea')sock.emit('beachCars',bumperCars,null,Date.now());
+}
+setInterval(()=>{
+ // 구역을 옮기거나 다시 들어온 접속자에게 그 구역의 최신 상태를 바로 보냄
+ for(const [id,sock] of io.sockets?.sockets||[]){
+  const pl=players[id];if(!pl||pl.isNpc)continue;
+  const v=venueOf(pl);
+  if(venueSeen.get(id)===v)continue;
+  const had=venueSeen.has(id);venueSeen.set(id,v);
+  if(had)syncVenue(sock,v);
+ }
+ for(const id of [...venueSeen.keys()])if(!io.sockets?.sockets.get(id))venueSeen.delete(id);
+ if(!dirty.size)return;
+ const groups={night:{a:[],skaters:[],samples:[]},sea:{a:[],skaters:[],samples:[]}};
+ for(const id of dirty){
+  const p=players[id];if(!p||p.gone)continue;
+  const g=groups[venueOf(p)];
+  const timed=p.isNpc&&p.rollerSkates&&!p.seat&&ROLLER.inside(p.pos[0],p.pos[2]);
+  const batch=timed?g.skaters:g.a;
+  batch.push(id,r2(p.pos[0]),r2(p.pos[1]),r2(p.pos[2]),r2(p.rot),p.dance|0);
+  if(timed)g.samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
+ }
  dirty.clear();
- if(a.length)io.volatile.emit('m',a);
- // Retain the 6-field wire format for clients still on the previous build.
- if(skaters.length)io.emit('m',skaters,samples);
+ for(const v of ['night','sea']){
+  const g=groups[v];
+  if(g.a.length)emitVenue(v,true,'m',[g.a]);
+  // Retain the 6-field wire format for clients still on the previous build.
+  if(g.skaters.length)emitVenue(v,false,'m',[g.skaters,g.samples]);
+ }
 },100).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
@@ -823,7 +862,7 @@ io.on('connection',s=>{
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
   if(prevId)io.emit('rekey',{old:prevId,id:s.id});io.emit('player',{id:s.id,...pub()[s.id]});
-  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */s.emit('chatHistory',historyFor(chatSectionOf(rp)));chatSectionSeen.set(s.id,chatSectionOf(rp));if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!',section:chatSectionOf(rp)});bcOnline(true);npc.sync();});
+  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */s.emit('chatHistory',historyFor(chatSectionOf(rp)));chatSectionSeen.set(s.id,chatSectionOf(rp));{const v=venueOf(rp);venueSeen.set(s.id,v);syncVenue(s,v);}if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!',section:chatSectionOf(rp)});bcOnline(true);npc.sync();});
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
