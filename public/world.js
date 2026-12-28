@@ -207,7 +207,7 @@ const SEQUIN_BLUE=patTex((x,s)=>{const cs=['#9fc4ff','#ffffff','#6f8fd8','#c9dcf
 const SAEKDONG=patTex((x,s)=>{const cs=['#e8443a','#f7a531','#f5e04a','#5cc45a','#3b8fe0','#8a4fd0','#f07ab8','#ffffff'];const h=s/cs.length;cs.forEach((c,i)=>{x.fillStyle=c;x.fillRect(0,i*h,s,h);});},1,1);
 const SKIN_DEF='#f2c29a';
 // 의상별 기본 색 (레퍼런스 그림 기준)
-window.OUTFIT_DEFAULTS={m:{basic:'#f5f5f5',suit:'#2b3352',disco:'#2fb8b0',hanbok:'#2f8f45',aerobic:'#ff69b4'},f:{basic:'#f5f5f5',suit:'#9a9cc0',disco:'#2a3f9e',hanbok:'#e2525c',aerobic:'#ff69b4'}};
+window.OUTFIT_DEFAULTS={m:{basic:'#f5f5f5',suit:'#2b3352',disco:'#2fb8b0',hanbok:'#2f8f45',aerobic:'#ff209b'},f:{basic:'#f5f5f5',suit:'#9a9cc0',disco:'#2a3f9e',hanbok:'#e2525c',aerobic:'#ff209b'}};
 function aeroAccent(col){const c=new THREE.Color(col),h={};c.getHSL(h);return '#'+new THREE.Color().setHSL((h.h+.33)%1,.9,.58).getHexString();}
 /* 아바타 재질·모양 공유: 같은 색·같은 모양은 모든 아바타(사람·NPC)가 하나를 같이 씀 → 휴대폰 그래픽 메모리·업로드 크게 줄임 (화질 동일) */
 const MATCACHE=new Map();function shareMat(k,mk){let m=MATCACHE.get(k);if(!m){m=mk();m.userData.shared=true;MATCACHE.set(k,m);}return m;}
@@ -539,15 +539,14 @@ function wardrobeFabric(style,part,col,f,skin){
   return new THREE.MeshStandardMaterial({map,roughness:disco?.39:.86,metalness:disco?.12:0});
  });
 }
-// The purple swatch selects the original striped set. Other swatches use matching solids.
-function aerobicKit(col,M,torso){
- const rainbow=colKey(col)==='7b2cbf';
- const pink='#ff269c',lime='#99ff28',blue='#00a9ff';
+// The printed top, wristbands and belt follow the top selection only.
+function aerobicKit(col,bcol,M,torso){
+ const rainbow=col===LOOKS.AERO_PRINT;
+ const lime='#99ff28',blue='#00a9ff',stripes=LOOKS.AERO_STRIPES;
  const skin='#'+M.skin.color.getHexString();
  const suit=shareMat('aero/'+colKey(col)+'/'+skin,()=>{
   const map=canvasTex(512,256,c=>{
    if(rainbow){
-    const stripes=[blue,pink,'#ff9243','#ffe947'];
     for(let i=0;i<32;i++){
      c.fillStyle=stripes[i%4];c.fillRect(i*16,0,16,256);
     }
@@ -557,24 +556,26 @@ function aerobicKit(col,M,torso){
     c.fillStyle=skin;c.beginPath();c.ellipse(x,0,w,h,0,0,Math.PI*2);c.fill();
     c.lineWidth=3;c.strokeStyle='#19407b';c.stroke();
    }
-   c.fillStyle='#006ebf';c.fillRect(0,141,512,35);
-   c.fillStyle=blue;c.fillRect(0,144,512,29);
-   c.fillStyle='#66dfff';c.fillRect(0,144,512,3);
+   c.fillStyle=rainbow?blue:lime;c.fillRect(0,141,512,35);
   },1,1);
   map.wrapT=THREE.ClampToEdgeWrapping;
   return new THREE.MeshLambertMaterial({map});
  });
  torso.add(mesh(streetShape('leotard',true),suit,[0,0,0],[1,1,.8]));
- const leggings=rainbow?M.T(pink):shareMat('aeroLegs/'+colKey(col),()=>new THREE.MeshLambertMaterial({color:col}));
+ const fabric=c=>shareMat('aeroSolid/'+colKey(c),()=>new THREE.MeshLambertMaterial({color:c}));
+ const leggings=fabric(bcol),ankle=fabric(lime);
+ const wrist=rainbow?shareMat('aeroWrist',()=>{
+  const map=canvasTex(256,16,c=>stripes.forEach((color,i)=>{c.fillStyle=color;c.fillRect(i*64,0,64,16)}),3,1);
+  return new THREE.MeshLambertMaterial({map});
+ }):fabric(col);
  return {
   arm(a){
    a.add(mesh(G.cap(.065,.132),M.skin,[0,-.079,0]));
-   a.add(mesh(G.cyl(.071,.071,.04,16),M.T(lime),[0,-.145,0]));
-   a.add(mesh(G.cyl(.071,.07,.041,16),M.T(pink),[0,-.185,0]));
+   a.add(mesh(G.cyl(.071,.07,.081,24),wrist,[0,-.165,0]));
   },
   leg(l){
    l.add(mesh(streetShape('tights',true),leggings,[0,-.018,0],[1.06,1,1.17]));
-   l.add(mesh(G.cyl(.08,.073,.099,18),M.T(lime),[0,-.203,0],[1,1,1.13]));
+   l.add(mesh(G.cyl(.08,.073,.099,18),ankle,[0,-.203,0],[1,1,1.13]));
   },
   foot(l){l.add(mesh(G.sph(.07,18,12),M.skin,[0,-.377,.03],[1,.6,1.42]))}
  };
@@ -603,7 +604,7 @@ function plainHanbok(part,col,f){
  });
 }
 function dressChibi(st,f,col,bcol,M,torso,hips){
- if(st==='aerobic')return aerobicKit(col,M,torso);
+ if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
  // White applies to the top only. Black replaces only the striped sleeves.
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
