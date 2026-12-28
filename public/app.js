@@ -87,7 +87,7 @@ function renderPalette(){
  if($('swTop').dataset.palette===key)return;
  $('swTop').dataset.palette=key;
  const row=k=>palette.map(([c,n])=>{
-  const print=aerobic&&k==='tp'&&c===LOOKS.AERO_PRINT;
+  const print=aerobic&&c===LOOKS.AERO_PRINT;
   const name=print?'무지개':n;
   const bg=print?'linear-gradient(115deg,'+LOOKS.AERO_STRIPES.map((v,i)=>v+' '+(i*25)+'% '+((i+1)*25)+'%').join(',')+')':c;
   return '<span class="swatch '+k+'" data-v="'+c+'" title="'+name+'" style="background:'+bg+'"></span>';
