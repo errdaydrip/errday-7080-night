@@ -539,13 +539,19 @@ function wardrobeFabric(style,part,col,f,skin){
   return new THREE.MeshStandardMaterial({map,roughness:disco?.39:.86,metalness:disco?.12:0});
  });
 }
-// One fabric colour for both pieces, with a separate blue belt.
+// The purple swatch selects the original striped set. Other swatches use matching solids.
 function aerobicKit(col,M,torso){
+ const rainbow=colKey(col)==='7b2cbf';
  const pink='#ff269c',lime='#99ff28',blue='#00a9ff';
  const skin='#'+M.skin.color.getHexString();
  const suit=shareMat('aero/'+colKey(col)+'/'+skin,()=>{
   const map=canvasTex(512,256,c=>{
-   c.fillStyle=col;c.fillRect(0,0,512,256);
+   if(rainbow){
+    const stripes=[blue,pink,'#ff9243','#ffe947'];
+    for(let i=0;i<32;i++){
+     c.fillStyle=stripes[i%4];c.fillRect(i*16,0,16,256);
+    }
+   }else{c.fillStyle=col;c.fillRect(0,0,512,256);}
    // Scoop neck and armholes curve around the front, sides and back.
    for(const [x,w,h] of [[0,52,30],[128,53,61],[256,58,53],[384,53,61],[512,52,30]]){
     c.fillStyle=skin;c.beginPath();c.ellipse(x,0,w,h,0,0,Math.PI*2);c.fill();
@@ -559,7 +565,7 @@ function aerobicKit(col,M,torso){
   return new THREE.MeshLambertMaterial({map});
  });
  torso.add(mesh(streetShape('leotard',true),suit,[0,0,0],[1,1,.8]));
- const leggings=shareMat('aeroLegs/'+colKey(col),()=>new THREE.MeshLambertMaterial({color:col}));
+ const leggings=rainbow?M.T(pink):shareMat('aeroLegs/'+colKey(col),()=>new THREE.MeshLambertMaterial({color:col}));
  return {
   arm(a){
    a.add(mesh(G.cap(.065,.132),M.skin,[0,-.079,0]));
