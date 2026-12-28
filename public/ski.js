@@ -116,6 +116,8 @@ window.SkiResort=(()=>{
    box(i%3?0xbdd9ee:0xd9f0ff,longCourse+(rand()-.5)*21,ground3(z)+.04,z,.04+rand()*.16,.01,.6+rand()*2.2,slope3);
   }
   for(let i=0;i<180;i++)box(0xbdd9ee,rand()*76-32,.006,249+rand()*20,.25+rand(),.01,.13);
+  // 기존 사각형 투광등 위치 목록 [x, 지면 y, z, 코스 안쪽 방향]
+  const floods=[];
   // 일반 코스(2번) 안전망 및 조명
   for(const s of [-1,1]){
    box(0x649ac2,s*9,30,148,.13,.022,208.8,slope);
@@ -127,7 +129,7 @@ window.SkiResort=(()=>{
    for(let i=0;i<10;i++){
     const z=58+20*i,y=ground(z);
     post(navy,s*13,y+3,z,.095,6.7);
-    box(navy,s*13,y+6.42,z,1.5,.52,.32);box(0xfff4bd,s*13,y+6.42,z+.17,1.36,.4,.05);
+    box(navy,s*13,y+6.42,z,1.5,.52,.32);floods.push([s*13,y,z,-s]);
    }
   }
   // 3번째 초장거리 코스(오른쪽) 안전망, 야간 조명, 통과 깃발(슬라럼 게이트)
@@ -141,7 +143,7 @@ window.SkiResort=(()=>{
    for(let i=0;i<15;i++){
     const z=top2+14+28*i,y=ground3(z);
     post(navy,longCourse+s*12.4,y+3,z,.095,6.7);
-    box(navy,longCourse+s*12.4,y+6.42,z,1.5,.52,.32);box(0xfff4bd,longCourse+s*12.4,y+6.42,z+.17,1.36,.4,.05);
+    box(navy,longCourse+s*12.4,y+6.42,z,1.5,.52,.32);floods.push([longCourse+s*12.4,y,z,-s]);
    }
   }
   for(const [i,g] of slalomGates.entries()){
@@ -153,36 +155,59 @@ window.SkiResort=(()=>{
     box(snow,x+s*.56,y+1.48,g.z-.035,.68,.095,.025);
    }
   }
-  // 슬로프 가로등: 코스 바깥 안전 구역에 따뜻한 전구색 가로등. 기둥·팔은 기존 배치 메시, 전구만 자체 발광. 눈 재질·달빛은 원래대로
-  const bulbs=[];
-  function streetLamp(x,z,face,h=5.8){
-   const y=height(x,z);
-   post(0x2a3142,x,y+h/2-.2,z,.085,h);
-   box(0x2a3142,x+face*.6,y+h-.08,z,1.2,.1,.1);
-   box(0x3b342c,x+face*1.18,y+h+.02,z,.52,.1,.48);
-   bulbs.push([x+face*1.18,y+h-.2,z]);
+  // 야간 스키장 투광등: 기존 사각형 투광등(일반 코스·3번 코스)을 켜고, 비어 있던 상급 코스 왼쪽·상단 슬로프·2차 정상에 같은 모양 추가
+  // 패널은 배치 메시(Lambert)라 밤에 어둡게 보였으므로, 패널만 자체 발광(MeshBasicMaterial)으로 따로 그림
+  function floodPole(x,z,inward){
+   const y=height(x,z);floods.push([x,y,z,inward]);
+   post(navy,x,y+3,z,.095,6.7);
+   box(navy,x,y+6.42,z,1.5,.52,.32);
   }
-  // 하단 슬로프: 상급 코스 왼쪽 바깥, 상급·일반 코스 사이
-  for(let i=0;i<5;i++){const z=72+38*i;streetLamp(-37.6,z,1);streetLamp(-14.6,z+16,-1)}
-  // 상단 슬로프(2단 리프트 구간): 왼쪽 바깥, 오른쪽은 리프트 바깥
-  for(let i=0;i<5;i++){const z=-146+36*i;streetLamp(-67.2,z,1);streetLamp(21.15,z+14,-1)}
-  // 3번째 초장거리 코스: 오른쪽 바깥, 왼쪽은 한 칸씩 건너뛰어
-  for(let i=0;i<8;i++){const z=-140+46*i;streetLamp(longCourse+13.8,z,-1);if(i%2===0)streetLamp(21.25,z+18,1)}
+  // 상급 코스(1번) 왼쪽 바깥
+  for(let i=0;i<6;i++)floodPole(-38.5,66+32*i,1);
+  // 상단 슬로프(2단 리프트 구간) 왼쪽 바깥
+  for(let i=0;i<6;i++)floodPole(-68.5,-150+32*i,1);
   // 2차 정상
-  for(const x of [-40,6,42])streetLamp(x,-188,1);
+  for(const x of [-44,-8,50])floodPole(x,-206,-1);
   {
-   const bulbMesh=new T.InstancedMesh(new T.SphereGeometry(.2,8,6),new T.MeshBasicMaterial({color:0xffd89b}),bulbs.length);
-   bulbs.forEach(([x,y,z],i)=>{tmp.position.set(x,y,z);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();bulbMesh.setMatrixAt(i,tmp.matrix)});
-   root.add(bulbMesh);
+   const panelMesh=new T.InstancedMesh(new T.BoxGeometry(1.36,.4,.05),new T.MeshBasicMaterial({color:0xfff5d6}),floods.length);
+   floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+6.42,z+.17);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();panelMesh.setMatrixAt(i,tmp.matrix)});
+   root.add(panelMesh);
+   // 투광등 헤드 앞 빛 번짐(광륜 + 십자 빛줄기)
+   const hc=document.createElement('canvas');hc.width=hc.height=128;
+   const ha=hc.getContext('2d'),hg=ha.createRadialGradient(64,64,0,64,64,64);
+   hg.addColorStop(0,'rgba(255,252,236,1)');hg.addColorStop(.12,'rgba(255,244,210,.9)');hg.addColorStop(.35,'rgba(255,232,175,.32)');hg.addColorStop(1,'rgba(255,225,160,0)');
+   ha.fillStyle=hg;ha.fillRect(0,0,128,128);
+   ha.globalCompositeOperation='lighter';
+   for(const [w,h] of [[120,5],[5,120]]){
+    const lg=ha.createLinearGradient(w>h?4:0,0,w>h?124:0,w>h?0:124);
+    lg.addColorStop(0,'rgba(255,240,200,0)');lg.addColorStop(.5,'rgba(255,246,220,.75)');lg.addColorStop(1,'rgba(255,240,200,0)');
+    ha.fillStyle=lg;ha.fillRect(64-w/2,64-h/2,w,h);
+   }
+   const haloTex=new T.CanvasTexture(hc);haloTex.colorSpace=T.SRGBColorSpace;
+   const haloMat=new T.SpriteMaterial({map:haloTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+   for(const [x,y,z] of floods){const sp=new T.Sprite(haloMat);sp.position.set(x,y+6.42,z+.42);sp.scale.set(5.2,5.2,1);root.add(sp)}
+   // 투광등 아래 눈 위의 따뜻한 금빛 빛 풀 (슬로프 경사에 맞춰 눕힘)
+   const pc=document.createElement('canvas');pc.width=pc.height=128;
+   const pa=pc.getContext('2d'),pg=pa.createRadialGradient(64,64,2,64,64,64);
+   pg.addColorStop(0,'rgba(255,232,175,0.52)');pg.addColorStop(.5,'rgba(255,215,145,0.18)');pg.addColorStop(1,'rgba(255,215,145,0)');
+   pa.fillStyle=pg;pa.fillRect(0,0,128,128);
+   const poolTex=new T.CanvasTexture(pc);poolTex.colorSpace=T.SRGBColorSpace;
+   const poolMesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:poolTex,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),floods.length);
+   floods.forEach(([x,y,z,inward],i)=>{
+    const cx=x+inward*7,tilt=Math.atan2(height(cx,z-1)-height(cx,z+1),2);
+    tmp.position.set(cx,height(cx,z)+.1,z);tmp.rotation.set(-Math.PI/2+tilt,0,0);tmp.scale.set(26,34,1);tmp.updateMatrix();poolMesh.setMatrixAt(i,tmp.matrix);
+   });
+   root.add(poolMesh);
   }
-  // 가로등 실제 광원: 따뜻한 전구색, 적당한 밝기로 코스마다 드문드문만 (성능 보호)
+  // 투광등 실제 광원: 코스 핵심 구간에만 따뜻한 전구색 (모바일 성능 보호)
   for(const [x,z,pw,dist] of [
-   [-37.6,110,.95,42],[-14.6,186,.9,40],
-   [-67.2,-74,.95,46],[21.15,-20,.85,42],
-   [longCourse+13.8,-40,.95,48],[longCourse+13.8,120,.95,48],[21.25,150,.85,42],
-   [6,-188,.8,44]
+   [expert,110,2.2,60],[expert,200,2.2,60],
+   [0,90,2.2,60],[0,190,2.2,60],
+   [-24,-60,2.2,64],[-24,-130,2.0,64],
+   [longCourse,-100,2.2,70],[longCourse,40,2.2,70],[longCourse,180,2.2,70],
+   [4,-188,1.8,60]
   ]){
-   const lamp=new T.PointLight(0xffd89b,pw,dist,1.6);lamp.position.set(x,height(x,z)+5.2,z);root.add(lamp);
+   const lamp=new T.PointLight(0xffe1a8,pw,dist,1);lamp.position.set(x,height(x,z)+7,z);root.add(lamp);
   }
   // 1차 정상 코스 입구 간판(예전 위치 기준 복원)
   for(const [x,title,bg] of [[0,'자유 코스','#116979'],[expert,'◆ 최상급  ·  점프 & 하프파이프','#292e49']]){
