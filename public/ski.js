@@ -172,20 +172,6 @@ window.SkiResort=(()=>{
    const panelMesh=new T.InstancedMesh(new T.BoxGeometry(1.36,.4,.05),new T.MeshBasicMaterial({color:0xfff5d6}),floods.length);
    floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+6.42,z+.17);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();panelMesh.setMatrixAt(i,tmp.matrix)});
    root.add(panelMesh);
-   // 투광등 헤드 앞 빛 번짐(광륜 + 십자 빛줄기)
-   const hc=document.createElement('canvas');hc.width=hc.height=128;
-   const ha=hc.getContext('2d'),hg=ha.createRadialGradient(64,64,0,64,64,64);
-   hg.addColorStop(0,'rgba(255,252,236,1)');hg.addColorStop(.12,'rgba(255,244,210,.9)');hg.addColorStop(.35,'rgba(255,232,175,.32)');hg.addColorStop(1,'rgba(255,225,160,0)');
-   ha.fillStyle=hg;ha.fillRect(0,0,128,128);
-   ha.globalCompositeOperation='lighter';
-   for(const [w,h] of [[120,5],[5,120]]){
-    const lg=ha.createLinearGradient(w>h?4:0,0,w>h?124:0,w>h?0:124);
-    lg.addColorStop(0,'rgba(255,240,200,0)');lg.addColorStop(.5,'rgba(255,246,220,.75)');lg.addColorStop(1,'rgba(255,240,200,0)');
-    ha.fillStyle=lg;ha.fillRect(64-w/2,64-h/2,w,h);
-   }
-   const haloTex=new T.CanvasTexture(hc);haloTex.colorSpace=T.SRGBColorSpace;
-   const haloMat=new T.SpriteMaterial({map:haloTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
-   for(const [x,y,z] of floods){const sp=new T.Sprite(haloMat);sp.position.set(x,y+6.42,z+.42);sp.scale.set(5.2,5.2,1);root.add(sp)}
    // 투광등 아래 눈 위의 따뜻한 금빛 빛 풀 (슬로프 경사에 맞춰 눕힘)
    const pc=document.createElement('canvas');pc.width=pc.height=128;
    const pa=pc.getContext('2d'),pg=pa.createRadialGradient(64,64,2,64,64,64);
