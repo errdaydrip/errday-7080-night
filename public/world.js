@@ -539,7 +539,7 @@ function wardrobeFabric(style,part,col,f,skin){
   return new THREE.MeshStandardMaterial({map,roughness:disco?.39:.86,metalness:disco?.12:0});
  });
 }
-// The printed top, wristbands and belt follow the top selection only.
+// The belt follows the top selection. Wristbands always use the original two colours.
 function aerobicKit(col,bcol,M,torso){
  const rainbow=col===LOOKS.AERO_PRINT;
  const lime='#99ff28',blue='#00a9ff',stripes=LOOKS.AERO_STRIPES;
@@ -564,14 +564,11 @@ function aerobicKit(col,bcol,M,torso){
  torso.add(mesh(streetShape('leotard',true),suit,[0,0,0],[1,1,.8]));
  const fabric=c=>shareMat('aeroSolid/'+colKey(c),()=>new THREE.MeshLambertMaterial({color:c}));
  const leggings=fabric(bcol===LOOKS.AERO_PRINT?'#ff269c':bcol),ankle=fabric(lime);
- const wrist=rainbow?shareMat('aeroWrist',()=>{
-  const map=canvasTex(256,16,c=>stripes.forEach((color,i)=>{c.fillStyle=color;c.fillRect(i*64,0,64,16)}),3,1);
-  return new THREE.MeshLambertMaterial({map});
- }):fabric(col);
  return {
   arm(a){
    a.add(mesh(G.cap(.065,.132),M.skin,[0,-.079,0]));
-   a.add(mesh(G.cyl(.071,.07,.081,24),wrist,[0,-.165,0]));
+   a.add(mesh(G.cyl(.071,.071,.04,16),M.T(lime),[0,-.145,0]));
+   a.add(mesh(G.cyl(.071,.07,.041,16),M.T('#ff269c'),[0,-.185,0]));
   },
   leg(l){
    l.add(mesh(streetShape('tights',true),leggings,[0,-.018,0],[1.06,1,1.17]));
