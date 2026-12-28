@@ -207,8 +207,7 @@ const SEQUIN_BLUE=patTex((x,s)=>{const cs=['#9fc4ff','#ffffff','#6f8fd8','#c9dcf
 const SAEKDONG=patTex((x,s)=>{const cs=['#e8443a','#f7a531','#f5e04a','#5cc45a','#3b8fe0','#8a4fd0','#f07ab8','#ffffff'];const h=s/cs.length;cs.forEach((c,i)=>{x.fillStyle=c;x.fillRect(0,i*h,s,h);});},1,1);
 const SKIN_DEF='#f2c29a';
 // 의상별 기본 색 (레퍼런스 그림 기준)
-window.OUTFIT_DEFAULTS={m:{basic:'#f5f5f5',suit:'#2b3352',disco:'#2fb8b0',hanbok:'#2f8f45',aerobic:'#ff2fa6'},f:{basic:'#f5f5f5',suit:'#9a9cc0',disco:'#2a3f9e',hanbok:'#e2525c',aerobic:'#ff2fa6'}};
-const RAINBOW=patTex((x,s)=>{const cs=['#ff3fa4','#ffe23a','#7ee83a','#2fa8ff','#ff8a1e'];const w=s/10;for(let i=0;i<10;i++){x.fillStyle=cs[i%5];x.fillRect(i*w,0,w,s);}},3,1);
+window.OUTFIT_DEFAULTS={m:{basic:'#f5f5f5',suit:'#2b3352',disco:'#2fb8b0',hanbok:'#2f8f45',aerobic:'#ff69b4'},f:{basic:'#f5f5f5',suit:'#9a9cc0',disco:'#2a3f9e',hanbok:'#e2525c',aerobic:'#ff69b4'}};
 function aeroAccent(col){const c=new THREE.Color(col),h={};c.getHSL(h);return '#'+new THREE.Color().setHSL((h.h+.33)%1,.9,.58).getHexString();}
 /* 아바타 재질·모양 공유: 같은 색·같은 모양은 모든 아바타(사람·NPC)가 하나를 같이 씀 → 휴대폰 그래픽 메모리·업로드 크게 줄임 (화질 동일) */
 const MATCACHE=new Map();function shareMat(k,mk){let m=MATCACHE.get(k);if(!m){m=mk();m.userData.shared=true;MATCACHE.set(k,m);}return m;}
@@ -540,17 +539,13 @@ function wardrobeFabric(style,part,col,f,skin){
   return new THREE.MeshStandardMaterial({map,roughness:disco?.39:.86,metalness:disco?.12:0});
  });
 }
-// Vertical race stripes and a continuous blue belt, shared by both aerobic cuts.
-function aerobicKit(col,bcol,M,torso){
+// One fabric colour for both pieces, with a separate blue belt.
+function aerobicKit(col,M,torso){
  const pink='#ff269c',lime='#99ff28',blue='#00a9ff';
  const skin='#'+M.skin.color.getHexString();
- const rainbow=colKey(col)==='f5f5f5';
  const suit=shareMat('aero/'+colKey(col)+'/'+skin,()=>{
   const map=canvasTex(512,256,c=>{
-   const colors=rainbow?[blue,pink,'#ff9243','#ffe947']:[col];
-   for(let i=0;i<32;i++){
-    c.fillStyle=colors[i%colors.length];c.fillRect(i*16,0,16,256);
-   }
+   c.fillStyle=col;c.fillRect(0,0,512,256);
    // Scoop neck and armholes curve around the front, sides and back.
    for(const [x,w,h] of [[0,52,30],[128,53,61],[256,58,53],[384,53,61],[512,52,30]]){
     c.fillStyle=skin;c.beginPath();c.ellipse(x,0,w,h,0,0,Math.PI*2);c.fill();
@@ -564,7 +559,7 @@ function aerobicKit(col,bcol,M,torso){
   return new THREE.MeshLambertMaterial({map});
  });
  torso.add(mesh(streetShape('leotard',true),suit,[0,0,0],[1,1,.8]));
- const leggings=M.T(colKey(bcol)==='ff69b4'?pink:bcol);
+ const leggings=shareMat('aeroLegs/'+colKey(col),()=>new THREE.MeshLambertMaterial({color:col}));
  return {
   arm(a){
    a.add(mesh(G.cap(.065,.132),M.skin,[0,-.079,0]));
@@ -602,7 +597,7 @@ function plainHanbok(part,col,f){
  });
 }
 function dressChibi(st,f,col,bcol,M,torso,hips){
- if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
+ if(st==='aerobic')return aerobicKit(col,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
  // White applies to the top only. Black replaces only the striped sleeves.
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
@@ -653,7 +648,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(f&&st==='suit'){top=M.T(col);sleeve=top;pants=M.skin;shoe=M.T('#1f2a4d');}
  if(f&&st==='disco'){top=M.T(col);sleeve=top;pants=M.T(bcol);shoe=M.silver;cuff=M.T('#8a5bd6');}
  if(f&&st==='hanbok'){top=M.T(npc?'#b9e08a':col);sleeve=npc?M.T('#fff',{map:SAEKDONG}):top;cuff=npc?null:M.T('#fff',{map:SAEKDONG});pants=M.skin;shoe=M.T('#fff');} /* 소매 = 저고리 색, 끝동에 색동 */
- if(st==='aerobic'){top=(colKey(col)==='f5f5f5'?M.T('#fff',{map:RAINBOW}):M.T(col));sleeve=M.skin;pants=new THREE.MeshStandardMaterial({color:bcol,metalness:.2,roughness:.28,emissive:new THREE.Color(bcol).multiplyScalar(.25)});shoe=f?M.T('#fbfbf7'):M.skin;cuff=M.T(aeroAccent(bcol));}
+ if(st==='aerobic'){top=M.T(col);sleeve=M.skin;pants=top;shoe=f?M.T('#fbfbf7'):M.skin;cuff=M.T(aeroAccent(bcol));}
  if(st==='basic')opts.tee=true;if(opts.tee){top=M.T(col);sleeve=M.skin;pants=M.T(bcol);shoe=M.T('#fbfbf7');cuff=null;} /* 알바: 흰 티 + 청바지 */
  }
  const street=st==='basic'&&!opts.waiter&&!opts.dj;
@@ -1048,8 +1043,8 @@ function accessory(head,a){if(!a||a==='none')return;const g=new THREE.Group();g.
  g.add(mesh(G.box(.09,.012,.012),frame,[0,.02,0]));}
 function outfit(torso,hips,M,o){const f=o.gender==='f',st=o.style,col=o.col;
  if(o.tee)hips.add(mesh(G.sph(.17),M.T(o.bcol||'#2f7bff'),[0,.03,0],[1.1,.6,.8])); /* 청바지 허리 */
- if(st==='aerobic'&&!o.tee){torso.add(mesh(G.cyl(.19,.19,.05,28),T2(M,'#22b6f0'),[0,.12,0],[1.12,1,.82]));hips.add(mesh(G.sph(.17),(colKey(col)==='f5f5f5'?M.T('#fff',{map:RAINBOW}):M.T(col)),[0,.03,0],[1.1,.55,.8])); /* 레오타드 팬티 부분 = 상의 색 */
-  [-1,1].forEach(s=>torso.add(mesh(G.box(.05,.1,.03),(colKey(col)==='f5f5f5'?M.T('#fff',{map:RAINBOW}):M.T(col)),[s*.1,.47,.02])));}
+ if(st==='aerobic'&&!o.tee){torso.add(mesh(G.cyl(.19,.19,.05,28),T2(M,'#22b6f0'),[0,.12,0],[1.12,1,.82]));hips.add(mesh(G.sph(.17),M.T(col),[0,.03,0],[1.1,.55,.8])); /* 레오타드 팬티 부분 = 상의 색 */
+  [-1,1].forEach(s=>torso.add(mesh(G.box(.05,.1,.03),M.T(col),[s*.1,.47,.02])));}
  if(!f&&st==='suit'){torso.add(mesh(G.box(.11,.2,.02),M.white,[0,.38,.15]));torso.add(mesh(G.box(.045,.2,.02),T2(M,'#7a1424'),[0,.34,.162]));torso.add(mesh(G.box(.06,.04,.025),T2(M,'#7a1424'),[0,.44,.163]));
   const lap=T2(M,new THREE.Color(col).multiplyScalar(.7));[-1,1].forEach(s=>torso.add(mesh(G.box(.05,.22,.02),lap,[s*.07,.37,.155],null,[0,0,s*.4])));
   torso.add(mesh(G.box(.05,.03,.02),M.white,[-.11,.36,.15]));[.2,.27].forEach(y=>[-1,1].forEach(s=>torso.add(mesh(G.sph(.012),M.black,[s*.04,y,.165]))));}
