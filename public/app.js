@@ -738,8 +738,8 @@ function clearOthers(){for(const id in others)removeOther(id);}
 socket.on('leave',removeOther);
 socket.on('drink',({id,type})=>{if(id===myId)return;const el=others[id]&&others[id].el;if(el&&el._h)el._h.drink(type);setTimeout(()=>sfxNear('ka',id),2000);});
 const GLASS_EL={};let GLASSES={},TABLE_ITEMS={};const TABLE_EL={};
-const ITEM_NAME={soju:'🍶 소주',beer:'🍺 맥주',dakbal:'🌶️ 닭발',kkom:'🐍 꼼장어',fish:'🐟 생선구이',squid:'🍢 어묵탕',chicken:'🍗 통닭',hoe:'🍣 모듬회',fruit:'🍉 과일안주',ramen:'🍜 컵라면',tteokbokki:'🍡 떡볶이',cola:'🥤 콜라',cider:'🍾 사이다'};
-const ITEM_SHORT={soju:'소주',beer:'맥주',dakbal:'닭발',kkom:'꼼장어',fish:'생선구이',squid:'어묵탕',chicken:'통닭',hoe:'모듬회',fruit:'과일',ramen:'컵라면',tteokbokki:'떡볶이',cola:'콜라',cider:'사이다'};
+const ITEM_NAME={soju:'🍶 소주',beer:'🍺 맥주',dakbal:'🌶️ 닭발',kkom:'🐍 꼼장어',fish:'🐟 생선구이',squid:'🍢 어묵탕',chicken:'🍗 통닭',hoe:'🍣 모듬회',fruit:'🍉 과일안주',ramen:'🍜 컵라면',tteokbokki:'🍡 떡볶이',cola:'🥤 콜라',cider:'🍾 사이다',coffee:'☕ 커피'};
+const ITEM_SHORT={soju:'소주',beer:'맥주',dakbal:'닭발',kkom:'꼼장어',fish:'생선구이',squid:'어묵탕',chicken:'통닭',hoe:'모듬회',fruit:'과일',ramen:'컵라면',tteokbokki:'떡볶이',cola:'콜라',cider:'사이다',coffee:'커피'};
 /* 버튼 아이콘: 이모지로 구분 안 되는 음식은 작은 SVG로 그림 */
 const _ic=b=>'<svg class="itemIcon" viewBox="0 0 24 24" aria-hidden="true">'+b+'</svg>';
 const ITEM_ICON={
@@ -760,7 +760,7 @@ whiskey:_ic('<path d="M5.5 7h13l-1.4 13.2a1.8 1.8 0 0 1-1.8 1.6H8.7a1.8 1.8 0 0 
 cocktail:_ic('<path d="M3.5 5h17L12 14.5z" fill="#ff4fa0"/><path d="M3.5 5h17l-1.8 2H5.3z" fill="#ff8ac0"/><path d="M12 14.5V20M7.5 21.4h9" stroke="#cfe4f4" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 8.5 19 3" stroke="#d8b878" stroke-width="1.4" stroke-linecap="round"/><circle cx="18.4" cy="4.2" r="1.9" fill="#7ab83a"/><circle cx="18.4" cy="4.2" r=".7" fill="#d01818"/>')
 };
 const itemBtnHtml=(k,t)=>(ITEM_ICON[k]||'')+esc(t);
-function myTable(){const m=/^([YTRB]\d)-/.exec(mySeat||'');return m?m[1]:null;}
+function myTable(){const w=/^SNOWCAFE-(\d)-/.exec(mySeat||'');if(w)return 'S'+(+w[1]+1);const m=/^([YTRB]\d)-/.exec(mySeat||'');return m?m[1]:null;}
 function isBarSeat(){return !!mySeat&&mySeat.startsWith('BAR-');}
 function canDrink(type){if(!mySeat)return false;if(isBarSeat())return GLASSES[mySeat]===type;if(type==='whiskey'||type==='cocktail')return false;const t=myTable();if(t)return (TABLE_ITEMS[t]||[]).includes(type);return false;}
 // "캬~" 효과음 (Web Audio 합성, 내 화면에서만)
@@ -1115,19 +1115,19 @@ let _fovNow=0;function theaterFov(cx,cy,cz){const o=scene.camera;if(!o||!o.isPer
 // ---------- 야장 주문 (포차 테이블에 앉으면 🛎 주문하기 → 알바가 가져다 줌) ----------
 const ORDER_MENU={anju:['dakbal','kkom','fish','squid','chicken','hoe'],drink:['soju','beer']};var MY_ORDERS=[],ORDER_NOTE='';let _onT=0;/* 주문 관련 안내는 채팅창이 아니라 행동바에만 잠깐 표시 */function orderNote(t){ORDER_NOTE=t;clearTimeout(_onT);_onT=setTimeout(()=>{ORDER_NOTE='';refreshAct(true);},3000);refreshAct(true);}let orderTab='anju';window.ALBA_JOB=null;window.ROLLER_ALBA_JOB=null;
 function renderOrder(){const m=$('orderMenu');m.querySelectorAll('.otab').forEach(b=>b.classList.toggle('on',b.dataset.tab===orderTab));const L=m.querySelector('.olist');L.innerHTML='';
- const roller=!!(myTable()&&myTable()[0]==='R');
- m.querySelector('.ohead').firstChild.textContent=roller?'🛎 롤라장 매점 주문 ':'🛎 야장 주문 ';
- m.querySelector('[data-tab="anju"]').textContent=roller?'🍜 컵라면':'🍢 안주';
- m.querySelector('[data-tab="drink"]').textContent=roller?'🥤 음료':'🍶 주류';
+ const roller=!!(myTable()&&myTable()[0]==='R'),snow=!!(myTable()&&myTable()[0]==='S');
+ m.querySelector('.ohead').firstChild.textContent=snow?'🛎 스키장 매점 주문 ':roller?'🛎 롤라장 매점 주문 ':'🛎 야장 주문 ';
+ m.querySelector('[data-tab="anju"]').textContent=snow?'🍜 컵라면 · 떡볶이':roller?'🍜 컵라면':'🍢 안주';
+ m.querySelector('[data-tab="drink"]').textContent=snow||roller?'🥤 음료':'🍶 주류';
  m.querySelector('.otabs').style.display=roller?'none':'';
- const menu=roller?ROLLER.MENU:ORDER_MENU[orderTab];
+ const menu=snow?(orderTab==='drink'?['coffee','cola']:['ramen','tteokbokki']):roller?ROLLER.MENU:ORDER_MENU[orderTab];
  for(const k of menu){const b=document.createElement('button');b.innerHTML=itemBtnHtml(k,ITEM_SHORT[k]);b.dataset.k=k;b.onclick=e=>{e.stopPropagation();placeOrder(k);};L.appendChild(b);}}
 function openOrder(){const m=$('orderMenu');if(!m.classList.contains('hidden')){m.classList.add('hidden');return;}renderOrder();m.classList.remove('hidden');}
-function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:r.id,kind:k});$('orderMenu').classList.add('hidden');refreshAct(true);}else orderNote('주문 실패: '+((r&&r.err)||'?'));});}
+function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:r.id,kind:k,table:myTable()});$('orderMenu').classList.add('hidden');refreshAct(true);}else orderNote('주문 실패: '+((r&&r.err)||'?'));});}
 document.querySelectorAll('#orderMenu .otab').forEach(b=>b.onclick=e=>{e.stopPropagation();orderTab=b.dataset.tab;renderOrder();});$('orderClose').onclick=e=>{e.stopPropagation();$('orderMenu').classList.add('hidden');};
 socket.on('beachAlbaJob',j=>{window.BEACH_ALBA_JOB=j;});socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
 socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);orderNote(d.ok?`✅ ${ITEM_NAME[d.kind]} 나왔어요`:'자리가 꽉 차서 못 놨어요');refreshAct(true);}});
-setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
+setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
 
 // ---------- 재생목록 프리셋 3개 (관리자) : 모바일=버튼만, PC=버튼+이름/주소 편집 ----------
 let PRESETS=[];

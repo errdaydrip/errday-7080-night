@@ -179,8 +179,8 @@ setInterval(()=>{
 const GRACE_MS=+process.env.GRACE_MS||30000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
 const glasses={};const glassPub=()=>{const o={};for(const k in glasses)o[k]=glasses[k].type||'whiskey';return o;};
-const DRINKS=['soju','beer','whiskey','cocktail','cola','cider'];
-const TABLES={Y1:[-7.6,16.4],Y2:[-3,16.4],Y3:[-7.6,20.2],Y4:[-3,20.2],Y5:[2.2,19.6],T1:[-7,-4,2.4],T2:[-7,2,2.4],T3:[-7,7.5,2.4],T4:[4.5,6,2.4],T5:[0,8.5,2.4],T6:[-2.5,3.5,2.4]};for(const t of ROLLER.tables)TABLES[t.id]=[t.x,t.z,1.8];Coast.tables.forEach(({x,z},i)=>TABLES['B'+(i+1)]=[x,z,2]);const tables={};for(const k in TABLES)tables[k]={items:[null,null,null,null],t:0};
+const DRINKS=['soju','beer','whiskey','cocktail','cola','cider','coffee'];
+const TABLES={Y1:[-7.6,16.4],Y2:[-3,16.4],Y3:[-7.6,20.2],Y4:[-3,20.2],Y5:[2.2,19.6],T1:[-7,-4,2.4],T2:[-7,2,2.4],T3:[-7,7.5,2.4],T4:[4.5,6,2.4],T5:[0,8.5,2.4],T6:[-2.5,3.5,2.4]};for(const t of ROLLER.tables)TABLES[t.id]=[t.x,t.z,1.8];Coast.tables.forEach(({x,z},i)=>TABLES['B'+(i+1)]=[x,z,2]);for(let i=0;i<3;i++)TABLES['S'+(i+1)]=[-483,255+i*4];const tables={};for(const k in TABLES)tables[k]={items:[null,null,null,null],t:0};
 const PICK={soju:{x:-0.7,z:21.5,r:1.8},beer:{x:-0.7,z:21.5,r:1.8}};for(const f of ['dakbal','kkom','fish','squid'])PICK[f]={x:0.8,z:16.0,r:2.4};PICK.chicken={x:-11.6,z:20.5,r:2.4};PICK.hoe={x:-11.6,z:15,r:2.4};
 const usesPub=()=>{const o={};for(const k in tables)o[k]=tables[k].items.map(i=>i?i.u:0);return o;};const tablePub=()=>{const o={};for(const k in tables)o[k]=tables[k].items.map(i=>i?i.k:null);return o;};
 const FOODS=['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'],MAX_ITEMS=4,USES=6; /* 음식·술 한 개당 6번 */
@@ -229,7 +229,7 @@ function albaNext(venue='pocha'){
  setTimeout(()=>{worker.job=null;albaNext(venue);},j.leg1+j.pick+j.leg2+j.place+(roller||venue==='beach'?j.leg3:0)).unref();
 }
 if(!process.env.WAITER_OFF)setInterval(waiterTick,+process.env.WAITER_TICK_MS||4000).unref();
-const pochaTable=seat=>{const m=/^([YTRB]\d)-/.exec(seat||'');return m&&tables[m[1]]?m[1]:null;};
+const pochaTable=seat=>{const w=/^SNOWCAFE-(\d)-/.exec(seat||'');if(w)return tables['S'+(+w[1]+1)]?'S'+(+w[1]+1):null;const m=/^([YTRB]\d)-/.exec(seat||'');return m&&tables[m[1]]?m[1]:null;};
 function canDrink(seat,type){if(BAR_Z[seat]!==undefined)return !!glasses[seat]&&(glasses[seat].type||'whiskey')===type;if(type==='whiskey'||type==='cocktail')return false;const tb=pochaTable(seat);if(tb)return tables[tb].items.some(i=>i&&i.k===type);return false;}
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in tables)if(tables[k].items.some(Boolean)&&n-tables[k].t>1200000){tables[k].items=[null,null,null,null];ch=true;}if(ch)(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));},10000).unref();
 setInterval(()=>{const n=Date.now();let ch=false;for(const k in glasses)if(n-glasses[k].t>60000){delete glasses[k];ch=true;}if(ch)io.emit('glasses',glassPub());},2000).unref();
@@ -253,16 +253,16 @@ const venueOf=p=>p?.pos?.[0]<-400?'ski':p?.pos?.[0]>100?'sea':'night';
 const venueSeen=new Map();
 function venueTargets(venue){const out=[];for(const [id,sock] of io.sockets.sockets){const pl=players[id];if(!pl||pl.isNpc){if(venue==='night')out.push(sock);continue;}if(venueOf(pl)===venue)out.push(sock);}return out;}
 function emitVenue(venue,volatile,ev,args){if(!io.sockets)return (volatile?io.volatile:io).emit(ev,...args);for(const sock of venueTargets(venue))(volatile?sock.volatile:sock).emit(ev,...args);}
-function tableVenue(o,venue){const r={};for(const k in o)if((k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
+function tableVenue(o,venue){const r={};for(const k in o)if(venue==='ski'?k[0]==='S':k[0]!=='S'&&(k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
 {
  const emitAll=typeof io.emit==='function'?io.emit.bind(io):null;
  io.emit=(ev,...args)=>{
-  if(ev==='table'||ev==='tableUses'){for(const v of ['night','sea'])for(const sock of venueTargets(v))sock.emit(ev,tableVenue(args[0]||{},v));return io;}
+  if(ev==='table'||ev==='tableUses'){for(const v of ['night','sea','ski'])for(const sock of venueTargets(v))sock.emit(ev,tableVenue(args[0]||{},v));return io;}
   return emitAll?emitAll(ev,...args):io;
  };
 }
 // Seats in the resort share the club seat protocol. One attendant serves tables in order.
-const snowSeats={},snowMeals={};
+const snowSeats={},snowMeals={};const snowPending=[];
 for(let i=0;i<3;i++){
  snowSeats['SNOWCAB-'+(i+1)]=[-491+(i?-.6:.35),263+(i===1?-.38:.38)];
  for(const side of [-1,1])snowSeats['SNOWCAFE-'+i+'-'+(side+1)]=[-483+side*1.08,255+i*4];
@@ -271,7 +271,7 @@ function refreshMeals(){
  let changed=false;
  for(const [seat,m] of Object.entries(snowMeals)){
   const p=players[m.id];
-  if(!p||p.gone||p.seat!==seat||venueOf(p)!=='ski'){delete snowMeals[seat];changed=true}
+  if(Date.now()>=m.start+6000||(p&&p.gone&&Date.now()>=m.start+6000)){delete snowMeals[seat];changed=true}
  }
  if(changed)emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
 }
@@ -288,7 +288,7 @@ function syncVenue(sock,venue){
   if(timed)samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
  if(a.length)sock.emit('m',a);
- if(venue==='ski')return;
+ if(venue==='ski'){sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));return;}
  if(skaters.length)sock.emit('m',skaters,samples);
  sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));
  if(venue==='sea')sock.emit('beachCars',bumperCars,null,Date.now());
@@ -918,19 +918,28 @@ io.on('connection',s=>{
   if(s.data.adminToken)sendNpcIds(s);
  });
  const danceCommand=require('./npc-dance').recorder(s,players,isAdmin,npc,motionStore);
- s.on('snowOrder',kind=>{
-  const pl=players[s.id],seat=pl?.seat;
-  if(!pl||venueOf(pl)!=='ski'||!Object.hasOwn(snowSeats,seat)||!seat.startsWith('SNOWCAFE-'))return;
-  refreshMeals();
-  const now=Date.now(),m=snowMeals[seat];
-  if(kind==='eat'&&m&&m.id===s.id&&now>=m.start+3000){
-   delete snowMeals[seat];emitVenue('ski',false,'snowTaste',[s.id,m.kind]);
-  }else if(!m&&['coffee','ramen'].includes(kind)){
-   const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+6000));
-   snowMeals[seat]={id:s.id,kind,start};
-  }else return;
-  emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
- });
+ // 스키장 매점: 기존 테이블 주문 방식. 주문하면 직원이 자리로 가져다 테이블에 놓음(6회 사용).
+ const SNOW_MENU=['ramen','tteokbokki','coffee','cola'];
+ s.on('snowOrder',()=>{});
+ function snowOrder(kind,ack){
+  const pl=players[s.id],seat=pl?.seat,tb=pochaTable(seat);
+  if(!pl||venueOf(pl)!=='ski'||!tb||tb[0]!=='S')return ack({ok:false,err:'테이블에 앉아야 주문할 수 있어요'});
+  if(!SNOW_MENU.includes(kind))return ack({ok:false,err:'없는 메뉴'});
+  const now=Date.now();if(now-(pl.lastOrder||0)<700)return ack({ok:false,err:'천천히 주문해 주세요'});
+  if(snowPending.filter(o=>o.by===s.id).length>=3)return ack({ok:false,err:'주문은 3개까지 기다릴 수 있어요'});
+  if(tables[tb].items.filter(i=>!i).length<=snowPending.filter(o=>o.table===tb).length)return ack({ok:false,err:'테이블이 꽉 찼어요'});
+  pl.lastOrder=now;
+  const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+6000));
+  const order={id:++albaSeq,by:s.id,table:tb,kind,seat,start};snowPending.push(order);
+  snowMeals[seat]={id:s.id,kind,start};emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
+  ack({ok:true,id:order.id,table:tb});
+  setTimeout(()=>{
+   const i=snowPending.indexOf(order);if(i>=0)snowPending.splice(i,1);
+   const t=tables[tb],slot=t.items.indexOf(null);
+   if(slot>=0){t.items[slot]={k:kind,u:USES,by:order.by};t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());}
+   s.emit('albaDone',{id:order.id,by:order.by,ok:slot>=0,kind,table:tb});
+  },start+3000-now).unref();
+ };
  s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
   if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||color<0||color>5||(pl.skiKit===kit&&pl.snowColor===color))return;
@@ -1016,7 +1025,7 @@ io.on('connection',s=>{
  s.emit('glasses',glassPub());
  s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
  s.on('drink',type=>{const pl=players[s.id];if(!pl||!pl.seat||!DRINKS.includes(type))return;if(!canDrink(pl.seat,type))return;const n=Date.now();if(n-(pl.lastDrink||0)<2000)return;pl.lastDrink=n;
-  if(!['cola','cider'].includes(type)){pl.drunkN=(pl.drunkN||0)+1;const keep=(pl.drinks||[]).length>=20?6*3600e3:1800000;pl.drinks=(pl.drinks||[]).filter(x=>n-x<keep).concat(n).slice(-24);}
+  if(!['cola','cider','coffee'].includes(type)){pl.drunkN=(pl.drunkN||0)+1;const keep=(pl.drinks||[]).length>=20?6*3600e3:1800000;pl.drinks=(pl.drinks||[]).filter(x=>n-x<keep).concat(n).slice(-24);}
   if(BAR_Z[pl.seat]!==undefined){delete glasses[pl.seat];io.emit('glasses',glassPub());}const tb=pochaTable(pl.seat);if(tb)useItem(tb,type);io.emit('drink',{id:s.id,type});});
  s.emit('presets',presets);
  s.on('getTicker',(tok,ack)=>{if(typeof ack==='function')ack(isAdmin(tok)?{ok:true,rankUrl}:{ok:false});});
@@ -1145,7 +1154,7 @@ io.on('connection',s=>{
   if(items.some(it=>!it.title))(async()=>{for(const t of music.playlist){if(t.title==='YouTube'){t.title=await ytTitle(t.videoId);}}broadcastMusic();})();});
  s.on('order',(kind,ack)=>{
   ack=typeof ack==='function'?ack:()=>{};const pl=players[s.id];if(!pl)return ack({ok:false,err:'입장 먼저'});
-  const tb=pochaTable(pl.seat);if(!tb||!['Y','R','B'].includes(tb[0]))return ack({ok:false,err:'테이블에 앉아야 주문할 수 있어요'});
+  const tb=pochaTable(pl.seat);if(tb&&tb[0]==='S')return snowOrder(kind,ack);if(!tb||!['Y','R','B'].includes(tb[0]))return ack({ok:false,err:'테이블에 앉아야 주문할 수 있어요'});
   const roller=tb[0]==='R',venue=tb[0]==='B'?'beach':roller?'roller':'pocha',worker=albaWorkers[venue];
   const allowed=roller?ROLLER.MENU:ORDER_ANJU.concat(ORDER_DRINK);
   if(!allowed.includes(kind))return ack({ok:false,err:'없는 메뉴'});
