@@ -563,7 +563,7 @@ function aerobicKit(col,bcol,M,torso){
  });
  torso.add(mesh(streetShape('leotard',true),suit,[0,0,0],[1,1,.8]));
  const fabric=c=>shareMat('aeroSolid/'+colKey(c),()=>new THREE.MeshLambertMaterial({color:c}));
- const leggings=fabric(bcol),ankle=fabric(lime);
+ const leggings=fabric(bcol===LOOKS.AERO_PRINT?'#ff269c':bcol),ankle=fabric(lime);
  const wrist=rainbow?shareMat('aeroWrist',()=>{
   const map=canvasTex(256,16,c=>stripes.forEach((color,i)=>{c.fillStyle=color;c.fillRect(i*64,0,64,16)}),3,1);
   return new THREE.MeshLambertMaterial({map});
