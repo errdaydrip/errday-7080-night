@@ -450,8 +450,8 @@ window.SkiResort=(()=>{
   if(phase!=='base')return [];
   const x=p.x-X,z=p.z;
   if(mySeat?.startsWith('SNOWCAB-'))return [
-   button('나이트클럽으로',()=>leave(false),'night'),button('바닷가로',()=>leave(true),'sea'),
-   button('집으로',goHome,'home')];
+   button('🌃 나이트클럽으로',()=>leave(false),'night'),button('🌊 바닷가로',()=>leave(true),'sea'),
+   button('🏠 집으로',goHome,'home')];
   if(mySeat?.startsWith('SNOWCAFE-')){
    const t=snowTable(),A=[],items=TABLE_ITEMS[t]||[];
    for(const k of ['coffee','cola'])if(items.includes(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);

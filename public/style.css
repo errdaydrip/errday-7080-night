@@ -630,13 +630,13 @@ body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMo
 @media (max-width:700px),(pointer:coarse){
  body:is(.chatStage,:not(.chatStage)) #hud :is(#jumpBtn,#runBtn){font-size:calc(var(--stick-size)*.31)!important}
  body:is(.chatStage,:not(.chatStage)) #hud :is(#jumpBtn,#runBtn) small{font-size:calc(var(--stick-size)*.17)!important}
- body:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction):not(.dockLow)){
   --aux-y:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px);
   bottom:var(--aux-y)!important;max-height:max(44px,calc(100dvh - var(--aux-y) - 65px))!important;
   max-width:calc(100vw - 30px)!important;
  }
- body:not(.seated) #hud #actBar:has(>:not(.mainAction))>.mainAction{position:fixed;bottom:var(--dock-y);right:var(--move-right)}
- body.chatStage:not(.seated) #hud #actBar:has(>:not(.mainAction)){flex-wrap:nowrap!important;max-height:36px!important}
+ body:not(.seated) #hud #actBar:has(>:not(.mainAction):not(.dockLow))>.mainAction{position:fixed;bottom:var(--dock-y);right:var(--move-right)}
+ body.chatStage:not(.seated) #hud #actBar:has(>:not(.mainAction):not(.dockLow)){flex-wrap:nowrap!important;max-height:36px!important}
 }
 #skiHud{white-space:normal;min-width:min(268px,85vw)}
 #skiHud strong{font-weight:800}
@@ -651,7 +651,7 @@ body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";disp
 
 /* 모바일: 달리기·점프가 보일 때는 상황 버튼을 그 위에(위 규칙 유지), 앉아서 달리기·점프가 숨을 때만 아래로 */
 @media (max-width:700px),(pointer:coarse){
- body.seated:not(.barseat):is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
+ body.seated:not(.barseat):is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction):not(.dockLow)){
   bottom:var(--dock-y)!important;max-height:calc(100dvh - var(--dock-y) - 220px)!important;
  }
  /* 롤라장 기차놀이·뒤로타기: 점프 버튼 위, 상황 버튼이 있으면 그 위에 */
@@ -704,7 +704,7 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
  body:not(.chatStage){--run-lift:27px}
  body:not(.chatStage) #hud #runBtn{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
  body:not(.chatStage) #hud #jumpBtn{bottom:calc(var(--dock-y) + var(--dock-h) + var(--stick-size) + 7px + var(--run-lift))!important}
- body:not(.chatStage) #hud #actBar:has(>:not(.mainAction)){
+ body:not(.chatStage) #hud #actBar:has(>:not(.mainAction):not(.dockLow)){
   --aux-y:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px + var(--run-lift));
  }
  body:not(.chatStage) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px + var(--run-lift))!important}
@@ -713,4 +713,10 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
  body:not(.chatStage){--run-lift:7px}
  body:not(.chatStage) #hud #runBtn{bottom:calc(64px + env(safe-area-inset-bottom,0px))!important}
+}
+
+/* 단일 상황 버튼·스키 대여소 스키/스노보드: 우측 제일 하단(달리기 버튼 밑). 반납 등 나머지는 점프 위 */
+#actBar .dockLowGroup{display:contents}
+@media (max-width:700px),(pointer:coarse){
+ #hud #actBar > .dockLowGroup{display:flex;position:fixed;bottom:var(--dock-y);right:var(--move-right);gap:5px;flex-direction:row;justify-content:flex-end;align-items:center;z-index:21;max-width:calc(100vw - 132px - env(safe-area-inset-right) - env(safe-area-inset-left))}
 }
