@@ -249,7 +249,7 @@ AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();i
  let r=(pose?pose.rot:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*(pose?1-Math.exp(-.024*(ms||16)):.2);
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
- if(p.x < -400)h.play(SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':'Idle_Loop'));
+ if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
  else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
@@ -349,7 +349,7 @@ scene.addEventListener('loaded',()=>{const c=scene.canvas;
  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
  c.addEventListener('wheel',e=>{e.preventDefault();if(inThSeat()){thZoom=Math.max(.6,Math.min(1.8,thZoom*(1+e.deltaY*.001)));return;}camDist=Math.max(2,Math.min(10,camDist+e.deltaY*.004));},{passive:false});});
 const ray=new THREE.Raycaster(),v2=new THREE.Vector2(),floorPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-function tapAt(x,y){if(rig.object3D.position.x < -400)return;if(mySeat?.startsWith('FUN')||window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden'))return;const r=scene.canvas.getBoundingClientRect();v2.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(v2,scene.camera);
+function tapAt(x,y){if(rig.object3D.position.x < -400){SkiResort.tap(x,y);return}if(mySeat?.startsWith('FUN')||window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden'))return;const r=scene.canvas.getBoundingClientRect();v2.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);ray.setFromCamera(v2,scene.camera);
  if(window.IN_ARCADE){let target=null,dist=Infinity;for(const m of ARCADE.at(rig.object3D.position.x).machines){const b=m.box,hit=ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(b.x0,0,b.z0),new THREE.Vector3(b.x1,2.6,b.z1)),new THREE.Vector3());if(hit){const d=ray.ray.origin.distanceTo(hit);if(d<dist){dist=d;target=m;}}}if(target){const p=rig.object3D.position;if(Math.hypot(p.x-target.spot.x,p.z-target.spot.z)<2.1)window.openArcadeGame(target.id);else setRoute(target.spot.x,target.spot.z);return;}}
  // 의자/소파를 눌렀나?
  const hits=ray.intersectObjects(SEATS.filter(s=>!!s.coast===Coast.inside(rig.object3D.position.x)&&s.el).map(s=>s.el.object3D),true);
@@ -498,7 +498,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
-  if(snow)myAv._h.play(SkiResort.sitting(myId)?'Sitting_Idle_Loop':moving?'Walk_Loop':'Idle_Loop');
+  if(snow)myAv._h.play(mySeat||SkiResort.sitting(myId)?'Sitting_Idle_Loop':moving?'Walk_Loop':'Idle_Loop');
   else if(me.rollerSkates&&!mySeat)myAv._h.play(SKATE_ANIMATION[rollerMotion]);
   else myAv._h.play(mySeat?.startsWith('BED-')?'Idle_Loop':mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
  }
@@ -839,7 +839,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true
  if(myCarry&&!A.length)A.push(['들고 있음: '+ITEM_NAME[myCarry],null,'lbl']);
  return A;}
 let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);
- for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);}}
+ for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);}}
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------
 let music={playlist:[],index:-1,playing:false},offset=0,userGesture=false;const audio=$('audio');
@@ -979,9 +979,6 @@ $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;if(f.size>3
 $('ytForm').onsubmit=async e=>{e.preventDefault();const url=$('ytUrl').value.trim();if(!url)return;$('upMsg').textContent='링크 확인 중...';
  const r=await fetch('/link',{method:'POST',headers:{'Content-Type':'application/json','x-admin-token':adminToken},body:JSON.stringify({url,by:me.nick||'관리자'})});
  const j=await r.json();$('upMsg').textContent=r.ok?`✅ ${j.service} 인식 · ${j.added>1?j.added+'곡':'「'+(j.title||'')+'」'} 추가!`:(j.error||'실패');adminFail(r);if(r.ok)$('ytUrl').value='';};
-// Measure wrapped action rows immediately, including when the game or ride changes.
-{const bar=$('actBar');const dock=()=>{const h=Math.ceil(bar.getBoundingClientRect().height);document.body.style.setProperty("--dock-h",Math.max(document.body.classList.contains("chatStage")?35:48,h+8)+"px")};if(window.ResizeObserver)new ResizeObserver(dock).observe(bar);else window.addEventListener("resize",dock);dock()}
-/* 모바일 오른쪽 하단: 달리기·점프는 CSS로 고정, 상황 버튼은 보이는 조작 버튼들 위로 쌓기. */
 (function mobileActionLayout(){
  const mobile=matchMedia('(max-width:700px),(pointer:coarse)');
  const visibleRect=id=>{const el=$(id);if(!el||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return r.width>0&&r.height>0?r:null;};
