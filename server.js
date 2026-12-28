@@ -483,23 +483,24 @@ skiNpc.restore({...npc.settings(),target:6});
 setInterval(()=>{const a=npc.settings(),b=skiNpc.settings();if(a.enabled!==b.enabled)skiNpc.setConfig({enabled:a.enabled});if(b.target!==6)skiNpc.setConfig({target:6});},2000).unref();
 // 스키장 NPC 이동: 스키·보드 착용 → 리프트 → 정상 → 슬로프 카빙 하강 → 하단 활주, 가끔 매점 테이블에서 휴식
 const skiGuests=[],SNOW_NPC_MENU=['ramen','tteokbokki','coffee','cola'];
-const SKX=-500,skiGround=z=>.3*Math.max(0,Math.min(200,248-z));
+const SKX=-500,skiGround=z=>.3*Math.max(0,Math.min(200,248-z)),skiGround3=z=>120*Math.max(0,Math.min(1,(248-z)/414));
+const skiLiftClear=t=>{const e=Math.min(t,1-t),k=Math.max(0,Math.min(1,e/.08));return .15+4.7*(k*k*(3-2*k));};
 const skiIsNpc=id=>{const p=players[id];return !!p&&p.isNpc&&skiNpc.isNpc(id);};
 const skiRnd=(a,b)=>a+Math.random()*(b-a),skiPick=a=>a[Math.floor(Math.random()*a.length)];
-const lxOf=x=>x-SKX,W=(a,b)=>[SKX+a,b]; // 로컬 좌표(택시 중심 lx 9, z 263) ↔ 월드 좌표
-// 베이스 산책 지점: 택시·매점 테이블·카운터에서 떨어진 열린 곳만
-const SKI_BASE=[W(-6,254.5),W(-14,257),W(-22,260),W(-10,261),W(-2,257),W(3,256),W(-16,265),W(-4,266),W(2,265.5),W(13.5,266),W(13.5,258.5),W(-28,258),W(-8,254)];
-const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-515,44]];
-// 장애물 + 안전 여유(약 0.5m)
+const lxOf=x=>x-SKX,W=(a,b)=>[SKX+a,b]; // 로컬 좌표(택시 중심 lx 9, z 263, 렌탈샵 -6,271) ↔ 월드 좌표
+// 베이스 산책 지점: 택시·매점 테이블·카운터·남쪽 렌탈샵(-6,271)에서 떨어진 열린 곳만
+const SKI_BASE=[W(-6,254.5),W(-14,257),W(-22,260),W(-10,261),W(-2,257),W(3,256),W(-16,265),W(-4,265),W(2,265.5),W(13.5,266),W(13.5,258.5),W(-28,258),W(-8,254),W(26,258),W(34,260)];
+const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-486,38]];
+// 장애물 + 안전 여유(약 0.5m) — 렌탈샵(-6,271) 남쪽 위치 반영
 function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&Math.abs(b-32.2)<1.1):
- (Math.abs(a-9)<3.0&&Math.abs(b-263)<1.75)||(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0));}
-function skiInArea(a,b,peak){return peak?(a>=-36&&a<=12&&b>=29&&b<=49):
- (a>=-37&&a<=21&&b<=268&&(b>=251.95||(Math.abs(a-10)<3&&b>=246.5)));}
+ (Math.abs(a-9)<3.0&&Math.abs(b-263)<1.75)||(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4);}
+function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
+ (a>=-37&&a<=45&&b<=268.8&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
 function skiSegClear(ax,az,bx,bz,peak){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.3));
  for(let i=0;i<=n;i++){const t=i/n;if(!skiFree(lxOf(ax+(bx-ax)*t),az+(bz-az)*t,peak))return false;}return true;}
-// 경유 지점(열린 통로): 택시 북쪽 통로, 택시 남쪽 통로, 택시 서쪽·동쪽 옆길
-const SKI_VIA=[W(-2,258.5),W(3.5,258.5),W(13.5,258.5),W(14,262),W(13.5,266),W(3,266.3),W(-3,266),W(3.5,255),W(-8,258),W(-2,262)];
+// 경유 지점(열린 통로): 택시 북쪽·남쪽·좌우 통로 + 3코스 착지 연결 통로
+const SKI_VIA=[W(-2,258.5),W(3.5,258.5),W(13.5,258.5),W(14,262),W(13.5,266),W(3,266.3),W(-3,265.5),W(3.5,255),W(-8,258),W(-2,262),W(22,258.5),W(22,266),W(30,260)];
 function skiRoute(ax,az,bx,bz,peak){
  if(skiSegClear(ax,az,bx,bz,peak))return [[bx,bz]];
  if(peak)return [[bx,bz]];
@@ -526,7 +527,7 @@ function skiSnowOrder(id,kind){
 }
 const skiSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
 function skiCafeSeats(){return Object.keys(snowSeats).filter(k=>k.startsWith('SNOWCAFE-')).map(k=>{const i=+k.split('-')[1],sd=+k.split('-')[2]-1,x=-483+sd*1.08;return {id:k,table:'S'+(i+1),x,z:255+i*4,yaw:-sd*Math.PI/2,stand:[x,255+i*4+1.12]};});}
-// 목표까지 경로를 따라 이동. 도착하면 true. 방향은 실제 움직인 쪽으로만 바꿈(제자리 회전 없음).
+// 목표까지 경로를 따라 이동. 도착하면 true.
 function skiGo(g,p,tx,tz,peak,speed){
  const key=tx.toFixed(1)+','+tz.toFixed(1)+','+(peak?1:0);
  if(g.goalKey!==key||!g.path){g.goalKey=key;g.path=skiRoute(p.pos[0],p.pos[2],tx,tz,peak);}
@@ -535,7 +536,6 @@ function skiGo(g,p,tx,tz,peak,speed){
  if(len<.3){if(g.path.length>1){g.path.shift();return false;}g.path=null;return true;}
  const step=Math.min((speed||g.speed)*.1,len),nx=p.pos[0]+step*dx/len,nz=p.pos[2]+step*dz/len;
  if(!skiFree(lxOf(nx),nz,peak)&&skiFree(lxOf(p.pos[0]),p.pos[2],peak)){
-  // 다른 이유로 막히면 경로를 다시 계산(다음 틱). 계속 막히면 가까운 열린 곳으로.
   g.path=null;g.goalKey=null;g.stuck=(g.stuck||0)+1;
   if(g.stuck>30){g.stuck=0;const open=peak?SKI_PEAK:SKI_BASE;const q=open.slice().sort((a,b)=>Math.hypot(a[0]-p.pos[0],a[1]-p.pos[2])-Math.hypot(b[0]-p.pos[0],b[1]-p.pos[2]))[0];g.detour=[q[0],q[1]];}
   return false;
@@ -554,10 +554,13 @@ setInterval(()=>{
   const slot=skiGuests.length%6;
   const g={id,mode:'base',target:skiPick(SKI_BASE),wait:skiRnd(3,15)|0,speed:skiRnd(1.6,2.3),gear:Math.random()<.5?'ski':'board',legs:0,runs:0,slot};
   skiGuests.push(g);p.snowColor=Math.floor(Math.random()*6);skiKit(id,g.gear);
-  // 처음 등장할 때 상태를 흩어 놓아 리프트·슬로프에 늘 NPC 가 보이게 함
-  if(slot===1||slot===4){g.mode='lift';g.ride=slot===1?.25:.65;skiKit(id,g.gear+'Lift');}
-  else if(slot===2||slot===5){g.mode='down';g.course=slot===5&&Math.random()<.5?-26:0;g.speed2=skiRnd(6,9);g.weave=Math.random()*6;g.amp=skiRnd(.45,.8);g.freq=skiRnd(.05,.09);
-   p.pos=[SKX+g.course+skiRnd(-3,3),0,slot===2?skiRnd(70,110):skiRnd(140,190)];p.pos[1]=skiGround(p.pos[2]);dirty.add(id);}
+  // 처음 등장할 때 상태를 흩어 놓아 1단·2단 리프트와 3개 슬로프에 늘 NPC 가 보이게 함
+  if(slot===1){g.mode='lift';g.ride=.3;skiKit(id,g.gear+'Lift');}
+  else if(slot===4){g.mode='lift2';g.ride=.45;skiKit(id,g.gear+'Lift');}
+  else if(slot===2){g.mode='down';g.course=34;g.speed2=skiRnd(7,10);g.weave=Math.random()*6;g.amp=skiRnd(.45,.75);g.freq=skiRnd(.05,.08);
+   p.pos=[SKX+34+skiRnd(-3,3),0,skiRnd(-90,90)];p.pos[1]=skiGround3(p.pos[2]);dirty.add(id);}
+  else if(slot===5){g.mode='down';g.course=Math.random()<.5?-26:0;g.speed2=skiRnd(6,9);g.weave=Math.random()*6;g.amp=skiRnd(.45,.8);g.freq=skiRnd(.05,.09);
+   p.pos=[SKX+g.course+skiRnd(-3,3),0,skiRnd(110,180)];p.pos[1]=skiGround(p.pos[2]);dirty.add(id);}
   else skiGoLift(g);
  }
 },1000).unref();
@@ -585,7 +588,7 @@ function skiMealTick(g,p){
   if(++m.tries>40){finish();return;}
   m.pause=20;return;
  }
- if(!items.includes(m.item)){finish();return;} // 다 먹었으면 일어남
+ if(!items.includes(m.item)){finish();return;}
  if(Date.now()-m.started>15*60*1000){finish();return;}
  npcTable.consumeItem(g.id,tb,m.item);m.pause=45+Math.floor(Math.random()*35);
 }
@@ -609,7 +612,6 @@ setInterval(()=>{
    if(r!==true)continue;
    skiKit(g.id,g.gear);
    g.sinceMeal=(g.sinceMeal||0)+1;
-   // 가끔(두 번 이상 타고 난 뒤) 매점에서 쉬고, 그 외에는 다시 리프트로
    if(g.sinceMeal>=2&&Math.random()<.18&&skiGuests.filter(o=>o.meal).length<2&&skiStartMeal(g))continue;
    if(Math.random()<.75||g.legs>=1){skiGoLift(g);g.wait=3;continue;}
    skiNextBase(g);g.wait=skiRnd(8,25)|0;
@@ -624,31 +626,43 @@ setInterval(()=>{
   }
   if(g.mode==='lift'){
    g.ride=Math.min(1,g.ride+.1/20);
-   const z=248-(248-48)*g.ride;p.pos=[SKX+10,skiGround(z)+4.95,z];p.rot=Math.PI;p.dance=0;dirty.add(g.id);
-   if(g.ride>=1){p.pos=[SKX,60,38];p.rot=0;skiKit(g.id,g.gear);g.mode='summit';g.target=skiPick(SKI_PEAK.slice(0,4));g.wait=5;g.path=null;g.goalKey=null;dirty.add(g.id);}
+   const z=248-200*g.ride;p.pos=[SKX+10,skiGround(z)+skiLiftClear(g.ride),z];p.rot=Math.PI;p.dance=0;dirty.add(g.id);
+   if(g.ride>=1){p.pos=[SKX+4,60,39];p.rot=0;skiKit(g.id,g.gear);g.mode='summit';g.target=skiPick(SKI_PEAK.slice(0,4));g.wait=5;g.path=null;g.goalKey=null;dirty.add(g.id);}
    continue;
   }
   if(g.mode==='summit'){
    const r=skiGo(g,p,g.target[0],g.target[1],true);
    if(r!==true)continue;
-   if(Math.random()<.2){g.target=skiPick(SKI_PEAK);g.wait=skiRnd(5,20)|0;continue;}
-   g.mode='toTop';g.course=Math.random()<.3?-26:0;g.target=[SKX+g.course+skiRnd(-2,2),46];continue;
+   if(Math.random()<.15){g.target=skiPick(SKI_PEAK);g.wait=skiRnd(5,20)|0;continue;}
+   // 약 40%는 2단 리프트로 올라가 3번째 초장거리 코스 하강
+   if(Math.random()<.4){g.mode='toLift2';g.target=[SKX+16,34.8];g.path=null;g.goalKey=null;continue;}
+   g.mode='toTop';g.course=Math.random()<.35?-26:0;g.target=[SKX+g.course+skiRnd(-2,2),46];continue;
   }
-  if(g.mode==='toTop'){
+  if(g.mode==='toLift2'){
+   const r=skiGo(g,p,g.target[0],g.target[1],true);
+   if(r!==true)continue;
+   g.mode='lift2';g.ride=0;skiKit(g.id,g.gear+'Lift');continue;
+  }
+  if(g.mode==='lift2'){
+   g.ride=Math.min(1,g.ride+.1/20);
+   const z=34-200*g.ride,gy=60+60*g.ride;p.pos=[SKX+16,gy+skiLiftClear(g.ride),z];p.rot=Math.PI;p.dance=0;dirty.add(g.id);
+   if(g.ride>=1){p.pos=[SKX+26,120,-173];p.rot=0;skiKit(g.id,g.gear);g.mode='toTop3';g.course=34;g.target=[SKX+34+skiRnd(-2,2),-166];g.wait=4;dirty.add(g.id);}
+   continue;
+  }
+  if(g.mode==='toTop'||g.mode==='toTop3'){
    const dx=g.target[0]-p.pos[0],dz=g.target[1]-p.pos[2],len=Math.hypot(dx,dz);
-   if(len<.4){g.mode='down';g.speed2=skiRnd(6,9);g.weave=Math.random()*6;g.amp=skiRnd(.45,.8);g.freq=skiRnd(.05,.09);continue;}
-   const step=Math.min(.35,len);p.pos[0]+=step*dx/len;p.pos[2]+=step*dz/len;p.pos[1]=skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);dirty.add(g.id);continue;
+   if(len<.4){g.mode='down';g.speed2=skiRnd(6.5,9.5);g.weave=Math.random()*6;g.amp=skiRnd(.45,.75);g.freq=skiRnd(.05,.08);continue;}
+   const step=Math.min(.35,len);p.pos[0]+=step*dx/len;p.pos[2]+=step*dz/len;p.pos[1]=g.course===34?120:skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);dirty.add(g.id);continue;
   }
   if(g.mode==='down'){
-   g.speed2=Math.min(12,g.speed2+.25);g.weave+=g.freq||.07;
-   const limit=g.course?7.5:9,cx=SKX+g.course+Math.sin(g.weave)*limit*(g.amp||.6);
+   g.speed2=Math.min(13,g.speed2+.25);g.weave+=g.freq||.07;
+   const limit=g.course===-26?7.5:(g.course===34?8.5:9),cx=SKX+g.course+Math.sin(g.weave)*limit*(g.amp||.6);
    const dz=g.speed2*.1*Math.sqrt(1-.1),dx=Math.max(-.45,Math.min(.45,(cx-p.pos[0])*.12));
-   p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
+   p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=g.course===34?skiGround3(p.pos[2]):skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
    if(p.pos[2]>=250){g.mode='glide';g.gs=g.speed2*.8;g.gyaw=Math.atan2(dx,dz)*.5;}
    continue;
   }
   if(g.mode==='glide'){
-   // 하단 도착 후 남은 속도로 평지를 미끄러지듯 감속
    g.gs=Math.max(0,g.gs-.1*(5+g.gs*1.3)*.1*2.2);
    const nx=p.pos[0]+Math.sin(g.gyaw)*g.gs*.1,nz=p.pos[2]+Math.cos(g.gyaw)*g.gs*.1;
    if(g.gs<.4||!skiFree(lxOf(nx),nz,false)){g.mode='base';g.legs=0;g.target=skiPick(SKI_BASE);g.wait=5;g.path=null;g.goalKey=null;continue;}
