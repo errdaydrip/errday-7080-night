@@ -637,6 +637,83 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   }
  };
 }
+// A single curved print follows the face surface, including the profile at the temples.
+function portrait(head,M,face,f,beardStyle){
+ const rx=face===2?.341:face===3?.3162:.3286,ry=face===2?.2914:face===3?.31:.2976;
+ const skin=shareMat('porcelain/'+M.skin.color.getHexString(),()=>new THREE.MeshStandardMaterial({color:M.skin.color,roughness:.85,emissive:0x552a18,emissiveIntensity:.64}));
+ M.faceSkin=skin;
+ head.add(mesh(G.sph(1,56,40),skin,[0,.26,0],[rx,ry,.3038]));
+ const key='portrait/'+face;
+ if(!GEOCACHE.has(key)){
+  const geo=new THREE.PlaneGeometry(.55,.342,IS_MOBILE?22:36,IS_MOBILE?16:24);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i)-.012;
+   p.setXYZ(i,x,y,.3038*Math.sqrt(Math.max(.005,1-(x/rx)**2-(y/ry)**2))+.0035);
+  }
+  geo.computeVertexNormals();geo.userData.shared=true;GEOCACHE.set(key,geo);
+ }
+ const ink=shareMat(key+'/'+f+'/'+(beardStyle==='full'),()=>{
+  const tex=canvasTex(512,320,c=>{
+   c.translate(256,148);c.scale(930,930);
+   const brown='#43271f';
+   for(const s of [-1,1]){
+    c.save();c.translate(s*.118,-.011);c.scale(s,1);
+    const wink=face===1||face===4&&s<0;
+    const h=face===2?.024:face===3?.056:.042;
+    const w=face===3?.062:.055;
+    c.lineCap='round';c.lineJoin='round';
+    if(!wink){
+     c.save();c.beginPath();c.moveTo(-w,.012);
+     c.bezierCurveTo(-w,-h*1.47,w*.82,-h*1.68,w,.001);
+     c.bezierCurveTo(w*.89,h*1.05,-w*.61,h*1.19,-w,.012);
+     c.fillStyle='#fffaf0';c.fill();c.clip();
+     const iris=c.createLinearGradient(0,-h,0,h);
+     iris.addColorStop(0,'#301c19');iris.addColorStop(1,'#724538');
+     c.fillStyle=iris;c.beginPath();c.ellipse(-.006,.002,w*.612,h*1.09,0,0,Math.PI*2);c.fill();
+     c.fillStyle='#fff9eaae';c.beginPath();c.arc(-.006-s*.014,-h*.51,.005,0,Math.PI*2);c.fill();c.restore();
+    }
+    c.strokeStyle=brown;c.lineWidth=wink?.012:.006;
+    c.beginPath();c.moveTo(-w,.01);
+    c.bezierCurveTo(-w,-h*1.47,w*.82,-h*1.68,w,.001);c.stroke();
+    if(f&&!wink){c.fillStyle=brown;c.beginPath();c.moveTo(w-.02,-h*.82);c.lineTo(w+.019,-h*.76);c.quadraticCurveTo(w+.009,-.004,w,0);c.fill()}
+    c.translate(0,face===3?-.105:-.077);if(face===2)c.rotate(-.25);
+    c.fillStyle=brown;c.beginPath();c.moveTo(-.049,.004);
+    c.bezierCurveTo(-.046,f?-.02:-.036,.034,f?-.025:-.039,.057,.005);
+    c.quadraticCurveTo(.006,-.006,-.037,.009);c.quadraticCurveTo(-.048,.011,-.049,.004);c.fill();c.restore();
+   }
+   if(beardStyle!=='full'){
+    c.translate(0,.102);c.strokeStyle=brown;c.lineWidth=.011;c.lineCap='round';c.fillStyle='#782f30';
+    c.beginPath();
+    if(face===3){c.ellipse(0,.008,.018,.024,0,0,Math.PI*2);c.fill()}
+    else if(face===2){c.moveTo(-.032,.008);c.lineTo(.032,.008);c.stroke()}
+    else{c.moveTo(-.061,0);c.quadraticCurveTo(0,face===0?.039:.093,.061,0);if(face)c.fill();else c.stroke()}
+   }
+  },1,1);
+  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
+ });
+ head.add(mesh(GEOCACHE.get(key),ink,[0,.26,0]));
+ if(beardStyle==='full'){
+  if(face===2)head.add(mesh(G.cap(.007,.057),M.dbrown,[0,.15,.324],null,[0,0,Math.PI/2]));
+  else if(face===3)head.add(mesh(new THREE.TorusGeometry(.022,.007,8,20),M.dbrown,[0,.145,.324]));
+  else if(face===1||face===4)head.add(mesh(new THREE.CircleGeometry(.05,24,Math.PI,Math.PI),M.T('#7a2030'),[0,.16,.324]));
+  else head.add(mesh(new THREE.TorusGeometry(.05,.006,6,24,Math.PI),M.dbrown,[0,.157,.319],[1,.45,1],[0,0,Math.PI]));
+ }
+ if(!portrait.blush)portrait.blush=canvasTex(64,64,c=>{
+  const g=c.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(1,'#ffffff00');c.fillStyle=g;c.fillRect(0,0,64,64);
+ },1,1);
+ M.blush.map=portrait.blush;
+ for(const s of [-1,1]){
+  head.add(mesh(new THREE.PlaneGeometry(.153,.104),M.blush,[s*.192,.207,.253],null,[.19,s*.61,0]));
+  head.add(mesh(G.sph(.061,24,16),skin,[s*(rx-.005),.233,-.006],[.86,1,.8]));
+ }
+ if(!GEOCACHE.has('noseTip')){
+  const g=new THREE.LatheGeometry([[0,-.023],[.019,-.022],[.024,-.016],[.022,-.009],[.006,.052],[0,.055]].map(([r,y])=>new THREE.Vector2(r,y)),20);
+  g.userData.shared=true;GEOCACHE.set('noseTip',g);
+ }
+ head.add(mesh(GEOCACHE.get('noseTip'),shareMat('peachNose',()=>new THREE.MeshStandardMaterial({color:0xe9865e,roughness:.81})),[0,.211,.309],[1,1,1.15],[-.37,0,0]));
+}
 function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=['basic','suit','disco','hanbok','aerobic'].includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||!opts.top; // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
@@ -664,23 +741,8 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  torso.add(mesh(G.cyl(.07,.08,.08),M.skin,[0,.53,0]));
  // 머리
  const head=new THREE.Group();head.position.y=.54;head.scale.setScalar(1.12);torso.add(head);
- head.add(mesh(G.sph(.31,40,30),M.skin,[0,.26,0],[1.06,.96,.98]));
- const FC=npc?0:(LK.face||0),BD=npc||f?'':(LK.beard||'');if(FC===2)head.children[0].scale.set(1.1,.94,.98);if(FC===3)head.children[0].scale.set(1.02,1,.98); // 턱선
- const MZ=BD==='full'?.03:0; // 수염 위로 입이 보이게
- const arcEye=(x)=>head.add(mesh(new THREE.TorusGeometry(.04,.01,6,14,Math.PI),M.dbrown,[x,.27,.29])); // 웃는 눈 ∩
- [-1,1].forEach(s=>{const x=s*.115;
-  if(FC===1||(FC===4&&s<0))arcEye(x);
-  else{const sc=FC===2?[1,.55,.45]:FC===3?[1.25,1.35,.45]:[1,1.15,.45];head.add(mesh(G.sph(.04,18,14),M.eye,[x,.28,.285],sc));head.add(mesh(G.sph(FC===3?.016:.012,8,6),M.hl,[x+.012,.297,.302]));if(FC===3)head.add(mesh(G.sph(.007,6,5),M.hl,[x-.01,.268,.304]));
-   if(FC!==2)head.add(mesh(new THREE.TorusGeometry(FC===3?.058:.05,.008,6,14,Math.PI*.9),M.dbrown,[x,.285,.29],null,[0,0,Math.PI*.05]));}
-  const by=FC===3?.39:FC===2?.355:FC===4&&s>0?.385:.37,br=FC===2?Math.PI/2-s*.25:Math.PI/2+s*.12;head.add(mesh(G.cap(FC===2?.013:.011,.06),M.dbrown,[s*.12,by,.275],null,[0,0,br])); // 눈썹
-  head.add(mesh(new THREE.CircleGeometry(FC===3?.06:.05,20),M.blush,[s*.2,.2,.255],null,[0,s*.6,0]));
-  head.add(mesh(G.sph(.065),M.skin,[s*.32,.25,0],[.55,1,.9])); // 귀
- });
- head.add(mesh(G.sph(.03,14,10),M.nose,[0,.215,.315],[1,1,1.1]));
- if(FC===2)head.add(mesh(G.cap(.008,.05),M.dbrown,[0,.15,.293+MZ],null,[0,0,Math.PI/2])); // 무표정 일자 입
- else if(FC===3)head.add(mesh(new THREE.TorusGeometry(.022,.008,8,16),M.dbrown,[0,.145,.293+MZ])); // 놀란 o 입
- else if(FC===4||FC===1){head.add(mesh(new THREE.CircleGeometry(.05,20,Math.PI,Math.PI),M.T('#7a2030'),[0,.16,.293+MZ]));} // 활짝 웃는 입
- else head.add(mesh(new THREE.TorusGeometry(.045,.008,6,14,Math.PI),M.dbrown,[0,.15,.29+MZ],null,[0,0,Math.PI]));
+ const FC=npc?0:(LK.face||0),BD=npc||f?'':(LK.beard||'');
+ portrait(head,M,FC,f,BD);
  if(BD)beard(head,M,BD);
  hair(head,M,opts,st);
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
@@ -753,7 +815,7 @@ function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)retu
 // 고른 헤어스타일 (남 3 / 여 3)
 // 헤어 6종 (참고 이미지 스타일): 머리에 딱 붙는 하나로 이어진 매끈한 껍질 + 스타일별 볼륨. 틈/뜬 조각 없음
 const HC={rx:.355,ry:.325,rz:.34,cy:.27};
-function hairShell(tf,o={}){const U=72,V=30,pos=[],idx=[],rx=o.rx||HC.rx,ry=o.ry||HC.ry,rz=o.rz||HC.rz,cy=HC.cy,bump=o.bump||(()=>0),flare=o.flare||0,drop=o.drop||1;
+function hairShell(tf,o={}){const U=IS_MOBILE?64:104,V=IS_MOBILE?26:42,pos=[],idx=[],rx=o.rx||HC.rx,ry=o.ry||HC.ry,rz=o.rz||HC.rz,cy=HC.cy,bump=o.bump||(()=>0),flare=o.flare||0,drop=o.drop||1;
  for(let i=0;i<=U;i++){const ph=Math.PI+i/U*Math.PI*2,sa=Math.atan2(Math.sin(ph),Math.cos(ph)),f=Math.abs(sa),tm=tf(f,sa);
   for(let j=0;j<=V;j++){const t0=o.t0?o.t0(f):0,th=t0+j/V*(tm-t0),b=1+bump(ph,th,f);let x,y,z;
    if(th<=Math.PI/2){const sn=Math.sin(th);x=rx*b*sn*Math.sin(ph);z=rz*b*sn*Math.cos(ph);y=cy+ry*b*Math.cos(th);}
@@ -768,7 +830,7 @@ const partGroove=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return 
 // Broad, sculpted fringe and tied styles. Cache static geometry by cut for preview and play.
 function salon(head,M,k){
  const P=Math.PI,cos=Math.cos,sin=Math.sin;
- const mat=shareMat('salon',()=>new THREE.MeshStandardMaterial({color:0x41271e,side:THREE.DoubleSide,roughness:.68}));
+ const mat=shareMat('salon',()=>new THREE.MeshStandardMaterial({color:0x39241e,side:THREE.DoubleSide,roughness:.61}));
  const add=(g,p,s,r)=>head.add(mesh(g,mat,p,s,r));
  const tied=['f5','f6','f7','f8'].includes(k),bob=k==='formalF'||k==='clubF',afro=k==='clubM';
  const parted=['formalF','formalM','m9','m11','f7','f8','chignon'].includes(k);
@@ -778,23 +840,28 @@ function salon(head,M,k){
   const hairline=(f,a)=>{
    const side=sstep(.81,1.46,f);
    let front=tied?1.17:1.04,back=1.77;
-   if(bob){front=.99;back=k==='formalF'?2.65:2.38}
-   if(afro){front=1.31;back=2.42}
+   if(bob){front=k==='formalF'?.99:1.16+.074*cos(7*a+.7);back=k==='formalF'?2.65:2.38}
+   if(afro){front=1.218+.05*cos(9*a);back=2.36}
    if(k==='m6')front=1.13+.107*Math.cos(12*a);
    if(k==='m7'||k==='m12')front=.91;
    if(k==='m8')front=1.13+.107*cos(10*a);
    if(k==='m10')front=1.19;
    if(k==='f5'||k==='f6')front=1.16-.095*Math.pow(Math.abs(cos(8*a)),14);
-   if(parted)front=.905+.25*Math.abs(sin((a-seam)*1.6))+(k==='f8'?.055*cos(a*10):0);
+   if(parted)front=.958+.242*(1-cos((a-seam)*2.7))*.5+(k==='f8'?.055*cos(a*10):0);
+   if(k==='formalM')front=1.066+.11*(1-cos(a*2))-.045*cos(a-seam);
+   if(k==='formalF')front=1.034+.22*(1-cos((a-seam)*3))*.5;
    if(k==='chignon')front=.92+.17*f;
    if(k==='m9')front+=.16*Math.sin(2*a+.8);
    return front*(1-side)+side*(bob||afro?back:1.42+(back-1.42)*sstep(1.48,2.56,f))+(bob?.066*cos(10*a):0);
   };
   const bump=(p,t,f)=>{
    const a=Math.atan2(sin(p),cos(p)),v=sstep(0,.95,t);
-   if(afro)return .36+.052*sin(13*p)*v*cos(14*t)+.022*cos(17*t);
-   if(bob)return .2+.085*cos(8*t+cos(5*p))*v+.047*cos(p*10+t*3)*v-.13*sstep(2.25,2.75,t);
-   if(parted&&k!=='chignon')return .034+.154*(1-sstep(.45,1.43,t))*(.75+.25*cos(4*p)*v)-.08*Math.exp(-(((a-seam)/.12)**2))*v;
+   if(afro)return .365+.025*sin(11*p)*v*cos(11*t)+.012*cos(14*t);
+   if(bob)return .215+.072*cos(8*t+cos(4*p))*v+.03*cos(p*8+t*3)*v-.105*sstep(2.25,2.75,t);
+   if(parted&&k!=='chignon'){
+    const groove=Math.exp(-(((a-seam)/.16)**2));
+    return .031+.19*(1-sstep(.57,1.47,t))-.115*groove*v+.08*v*Math.exp(-(((t-.8)/.38)**2))*cos(a);
+   }
    if(k==='m8'||k==='m10')return .021+.109*(1-sstep(1.1,1.38,t));
    return .029+.014*v*cos(12*p+t*2);
   };
@@ -802,22 +869,38 @@ function salon(head,M,k){
   const attr=g.attributes.position;
   for(let i=0;i<attr.count;i++){
    let x=attr.getX(i),y=attr.getY(i),z=attr.getZ(i);
-   if(afro)y+=.086*sstep(.09,.67,y);
+   if(afro)y+=.116*sstep(.09,.67,y);
+   if(k==='formalF'||k==='formalM'||k==='m11'){
+    const partX=k==='m11'?0:.115;
+    const split=Math.exp(-(((x-partX)/.037)**2))*sstep(-.14,.22,z)*sstep(.41,.57,y);
+    y-=.033*split;z-=.018*split;
+   }
    if(afro||bob){
-    const fall=sstep(.22,afro?.025:k==='formalF'?-.09:.008,y);
-    x*=1-.26*fall;z*=1-.24*fall;
+    const fall=sstep(.26,afro?.01:k==='formalF'?-.094:-.01,y);
+    x*=1-.36*fall;z*=1-.34*fall;
+    const curl=sstep(.24,.012,y);
+    y+=.063*curl*(Math.abs(x)/.38)**2;
+    if(k==='clubF'){
+     const wave=.031*Math.sin(27*y+3*x)*sstep(.68,.31,y);
+     x*=1.056+wave;z*=1.025+wave;
+    }
     if(bob)y+=.05*sstep(.15,.63,y);
    }
-   if(k==='m8'&&y<.413){x*=.966;z*=.96}
+   if(k==='m8'){const w=1-.035*sstep(.45,.36,y);x*=w;z*=w}
    attr.setXYZ(i,x,y,z);
   }
   g.computeVertexNormals();
   g.userData.shared=true;GEOCACHE.set(key,g);
  }
  add(GEOCACHE.get(key));
- const oval=(p,s,r)=>add(G.sph(1,24,16),p,s,r);
- if(k==='clubF')for(const s of [-1,1]){for(let i=0;i<3;i++)oval([s*(.295+.032*sin(i*2)),.369-.146*i,.043],[.121,.137,.162]);oval([s*.111,.513,.192],[.151,.115,.136],[0,0,-s*.56]);}
- if(k==='formalM'||k==='m11'||k==='m9'||k==='formalF'){
+ const oval=(p,s,r)=>add(G.sph(1,36,26),p,s,r);
+ if(k==='clubF'||k==='formalF')for(const s of [-1,1]){
+  const short=k==='clubF';
+  oval([s*.303,short?.172:.125,.004],[.12,short?.13:.161,.168],[0,0,-s*.38]);
+  if(short)oval([s*.335,.333,.036],[.13,.148,.177],[0,0,s*.34]);
+ }
+
+ if(k==='m9'){
   for(const s of [-1,1]){
    const large=s<0&&k!=='m11';
    oval([s*(large?.094:.158),.512,.16],[large?.27:.193,.117,.165],[0,0,-s*(large?.36:.51)]);
@@ -992,7 +1075,7 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
      c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}
     if(q>=1){h.dT=-1;if(h.cup){disposeObj(h.cup);h.cup=null;}if(h.held)rightHand.add(h.held);}}
    const n=Date.now(),k=h.drinks.filter(x=>n-x<300000).length,lv=Math.min(1,Math.max(0,(k-2)/4));c.M.blush.opacity=.35+.5*lv;c.M.blush.color.set(lv>0?'#ff5a5a':'#ff9b8a');h.rosy=lv;
-   if(!c.faceM){c.faceM=c.M.skin.clone();c.faceBase=c.faceM.color.clone();c.head.children.forEach(m=>{if(m.material===c.M.skin)m.material=c.faceM;});}
+   if(!c.faceM){c.faceM=(c.M.faceSkin||c.M.skin).clone();c.faceBase=c.faceM.color.clone();c.head.children.forEach(m=>{if(m.material===(c.M.faceSkin||c.M.skin))m.material=c.faceM;});}
    const heavy=(h.drinks||[]).length>=20;const last=h.drinks[h.drinks.length-1]||0,drunk=heavy||(h.drinks.filter(x=>n-x<1800000).length>=10&&n-last<30000);const want=drunk?1:0;spiralEyes(c,heavy,n);h.red=(h.red||0)+(want-(h.red||0))*.05;c.faceM.color.copy(c.faceBase).lerp(RED_FACE,h.red*.75);}},
   dispose(){holder.object3D.remove(c.root);const ms=new Set();c.root.traverse(n=>{if(n.isMesh){if(n.geometry&&!n.geometry.userData.shared)n.geometry.dispose();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(x=>{if(x&&!x.userData.shared)ms.add(x);});}});ms.forEach(x=>{try{x.dispose();}catch(e){}});}}; /* 재질도 반납 (NPC 가 들락날락해도 그래픽 메모리가 쌓이지 않게) */h.play('Idle_Loop');animateChibi(c,'idle',0,opts);return h;};
 function makeRollerSkate(opts){
