@@ -735,8 +735,60 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  shareGeos(root);return {root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)};}
 function T2(M,c){return M.T(c);}
 function curls(head,H,pts,r){pts.forEach(([x,y,z,k=1])=>head.add(mesh(G.sph(r*k,18,14),H,[x,y,z])));}
+function aerobicHair(head,f){
+ const {sin,cos,PI}=Math;
+ const hair=shareMat('aeroHair/'+f,()=>new THREE.MeshStandardMaterial({color:f?0x43271e:0x251919,side:THREE.DoubleSide,roughness:f?.66:.55}));
+ const add=(g,p,s,r,m=hair)=>head.add(mesh(g,m,p,s,r));
+ const crown=lookSurface('aeroCrown/'+f,IS_MOBILE?64:96,IS_MOBILE?32:48,(u,v)=>{
+  const a=2*PI*(u-.5),b=Math.abs(a);
+  const t=v*(1.29+.27*sstep(.65,1.36,b)+.85*sstep(1.46,2.73,b));
+  const wave=f?.012*cos(13*a+1.7*t):.053*sin(10*a+2*sin(6*t))*cos(12*t)+.025*cos(16*a-7*t);
+  const r=1+wave*sin(t)+(f?0:.18*(1-sstep(1.08,1.6,t))+.065*sstep(1.36,2,t));
+  const y=.271+(f?.364:.38)*r*cos(t),z=.342*r*sin(t)*cos(a);
+  const h=y+.12*z,fit=1-sstep(.048,.114,Math.abs(h-.44));
+  const radius=r*sin(t)*(1-fit)+(.99-(h-.397)*.66)*fit;
+  return [.352*radius*sin(a),y,.342*radius*cos(a)];
+ });
+ add(crown);
+ if(f){
+  // Gathered ponytail, rising above the tie before falling down the back.
+  add(G.sph(1,26,18),[0,.601,-.212],[.116,.087,.091],null,shareMat('aeroTie',()=>new THREE.MeshStandardMaterial({color:0xff318c})));
+  const pony=lookSurface('aeroPony',40,40,(u,t)=>{
+   const a=2*PI*u,arc=PI*.79*t;
+   const y=.603+.18*sin(arc)-.54*t*t;
+   const z=-.204-.313*sin(arc*.8)-.096*t*t;
+   const dy=PI*.79*.18*cos(arc)-1.08*t,dz=-.313*PI*.79*.8*cos(arc*.8)-.192*t;
+   const r=(.073+.088*sin(PI*t))*(Math.sqrt(1-sstep(.64,1,t*t*t)))*(1+.045*cos(8*a+4*t));
+   const d=r*sin(a)/Math.hypot(dy,dz);
+   return [.058*t*t+r*cos(a),y-d*dz,z+d*dy];
+  });
+  add(pony);
+ }else{
+  // Rolled curls above the sweatband, with shorter curls behind the ears.
+  add(G.sph(1,32,20),[0,.602,0],[.279,.158,.27]);
+  for(let i=0;i<8;i++){
+   const a=PI*i/4;
+   add(G.sph(1,22,16),[.153*sin(a),.651+.013*cos(3*a),.148*cos(a)],[.114,.103,.117],[0,a,.47]);
+  }
+  for(let i=0;i<13;i++){
+   const a=i*2*PI/13;
+   add(G.sph(1,20,14),[.269*sin(a),.59+.018*cos(a*3),.235*cos(a)],[.124,.105,.108],[.12,a,.52]);
+  }
+  for(const s of [-1,1])for(let i=0;i<3;i++)
+   add(G.sph(1,18,14),[s*(.309-.035*i),.299-.054*i,-.071-.085*i],[.087,.101,.094]);
+ }
+  const band=shareMat('aerobic/headband',()=>{
+   const map=canvasTex(8,48,c=>{
+    ['#afff34','#ff299d','#009fff'].forEach((v,i)=>{c.fillStyle=v;c.fillRect(0,i*16,8,16)});
+   },1,1);
+   map.wrapT=THREE.ClampToEdgeWrapping;
+   return new THREE.MeshLambertMaterial({map,side:THREE.DoubleSide});
+  });
+  head.add(mesh(new THREE.CylinderGeometry(.334,.354,.085,48,1,true),band,[0,.44,0],[1.04,1,1],[.12,0,0]));
+}
 function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&st==='basic')return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
  if(o.dj||st==='disco')return salon(head,M,f?'clubF':'clubM');
+ if(st==='aerobic')return aerobicHair(head,f);
  if(st==='suit')return salon(head,M,f?'formalF':'formalM');
  if(st==='hanbok'&&f)salon(head,M,'chignon');
  else{
@@ -747,17 +799,6 @@ function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)retu
   head.add(mesh(G.cyl(.605,.605,.018,40),gat,[0,.53,0]));head.add(mesh(G.cyl(.16,.18,.3,28),gat,[0,.69,0]));head.add(mesh(G.sph(.16,20,10),gat,[0,.84,0],[1,.25,1]));
   head.add(mesh(G.cyl(.342,.342,.084,32,1),gat,[0,.5,0]));
   return;}
- if(st==='aerobic'&&!o.hair){
-  if(f){head.add(mesh(G.sph(.14),H,[0,.55,-.22]));head.add(mesh(G.cap(.08,.22),H,[0,.4,-.4],null,[.5,0,0]));curls(head,H,[[-.3,.28,0],[.3,.28,0]],.1);}
-  else curls(head,H,[[-.22,.5,.1],[0,.56,.1],[.22,.5,.1],[-.3,.35,-.05],[.3,.35,-.05],[0,.45,-.25,1.2]],.13);
-  const band=shareMat('aerobic/headband',()=>{
-   const map=canvasTex(8,48,c=>{
-    ['#afff34','#ff299d','#009fff'].forEach((v,i)=>{c.fillStyle=v;c.fillRect(0,i*16,8,16)});
-   },1,1);
-   map.wrapT=THREE.ClampToEdgeWrapping;
-   return new THREE.MeshLambertMaterial({map,side:THREE.DoubleSide});
-  });
-  head.add(mesh(new THREE.CylinderGeometry(.342,.36,.085,32,1,true),band,[0,.44,0],[1.04,1,1],[.12,0,0]));return;}
  if(f&&st==='hanbok'){ // 가르마 + 낮은 쪽머리 + 비녀
   head.add(mesh(G.sph(.12),H,[0,.1,-.33],[1.25,.85,.9]));
   const pin=T2(M,'#4f8f4a');head.add(mesh(G.cyl(.012,.012,.62,10),pin,[0,.1,-.36],null,[0,0,Math.PI/2]));head.add(mesh(G.sph(.03),pin,[-.32,.1,-.36]));return;}
