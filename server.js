@@ -759,6 +759,31 @@ setInterval(()=>{
   }
  }
 },50).unref();
+// 앱 수준 압축: Render 앞의 Cloudflare가 웹소켓 permessage-deflate 를 전달하지 않아, 새 클라이언트(wz=1)에게는
+// 서버가 직접 deflate(문맥 유지, level 1)로 압축한 'wz' 패킷을 보냄. 예전 클라이언트는 원래대로 받음.
+const zlibWZ=require('zlib');
+io.on('connection',s=>{
+ if(!s.handshake.query||s.handshake.query.wz!=='1')return;
+ const z=zlibWZ.createDeflateRaw({level:1,memLevel:7});
+ let chain=Promise.resolve();
+ const rawPacket=s.packet.bind(s);
+ s.packet=(packet,opts)=>{
+  const skip=!packet||packet.type!==2||!Array.isArray(packet.data)||packet.data[0]==='wz'||packet.data.some(x=>x&&(Buffer.isBuffer(x)||x instanceof ArrayBuffer||ArrayBuffer.isView(x)));
+  let json=null;if(!skip){try{json=JSON.stringify(packet.data);}catch(e){}}
+  if(skip||!json||json.length<64){chain=chain.then(()=>{try{rawPacket(packet,opts);}catch(e){}}).catch(()=>{});return;}
+  chain=chain.then(()=>new Promise(done=>{
+   const chunks=[];const on=c=>chunks.push(c);z.on('data',on);
+   z.write(json);z.flush(zlibWZ.constants.Z_SYNC_FLUSH,()=>{
+    z.off('data',on);
+    const body=Buffer.concat(chunks),out=Buffer.allocUnsafe(4+body.length);
+    out.writeUInt32BE(Buffer.byteLength(json),0);body.copy(out,4);
+    try{rawPacket({type:2,data:['wz',out],nsp:packet.nsp},opts&&opts.volatile?{...opts,volatile:false}:opts);}catch(e){}
+    done();
+   });
+  })).catch(()=>{});
+ };
+ s.on('disconnect',()=>{try{z.close();}catch(e){}});
+});
 io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
  function notifySmoke(event){

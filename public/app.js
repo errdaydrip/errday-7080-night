@@ -1,6 +1,14 @@
 const CID=localStorage.getItem('cid')||(()=>{const v=(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()).toString();localStorage.setItem('cid',v);return v;})();
 // ===== ERRDAY 나이트클럽: 아바타 · 이동 · 채팅 · 음악 =====
-const socket=io({transports:['websocket','polling']});const $=id=>document.getElementById(id);
+const WZ_OK=typeof DecompressionStream==='function';
+const socket=io({transports:['websocket','polling'],query:WZ_OK?{wz:'1'}:{}});
+/* 서버가 압축해서 보낸 'wz' 패킷을 순서대로 풀어 원래 이벤트처럼 처리 */
+if(WZ_OK){let wzDs,wzW,wzR,wzChain=Promise.resolve(),wzGen=0;const wzReset=()=>{wzGen++;try{wzDs=new DecompressionStream('deflate-raw');wzW=wzDs.writable.getWriter();wzR=wzDs.readable.getReader();}catch(e){}wzChain=Promise.resolve();};wzReset();socket.on('connect',wzReset);
+socket.on('wz',buf=>{const gen=wzGen,wzW0=wzW,wzR0=wzR;wzChain=wzChain.then(async()=>{if(gen!==wzGen)return;const u8=buf instanceof Uint8Array?buf:new Uint8Array(buf.buffer?buf:buf);if(u8.length<5)return;const len=(u8[0]<<24|u8[1]<<16|u8[2]<<8|u8[3])>>>0;await wzW0.write(u8.subarray(4));let got=new Uint8Array(0);while(got.length<len){const r=await wzR0.read();if(r.done)return;const n=new Uint8Array(got.length+r.value.length);n.set(got);n.set(r.value,got.length);got=n;}
+ if(gen!==wzGen)return;const arr=JSON.parse(new TextDecoder().decode(got.subarray(0,len)));const ev=arr[0];for(const fn of socket.listeners(ev).slice())fn.apply(socket,arr.slice(1));}).catch(()=>{});});
+/* 압축 안 된 작은 패킷이 먼저 보낸 압축 패킷보다 앞서 처리되지 않게, 같은 순서로 처리 */
+const wzOne=socket.onevent;socket.onevent=function(pk){const d=pk&&pk.data;if(d&&d[0]==='wz')return wzOne.call(this,pk);const gen=wzGen;wzChain=wzChain.then(()=>{if(gen===wzGen)wzOne.call(socket,pk);}).catch(()=>{});};}
+const $=id=>document.getElementById(id);
 // A deployment reconnects Socket.IO. Apply a new client only after play/input stops.
 const pageBuild=document.querySelector('meta[name="game-build"]')?.content;
 let quietResume=false;
