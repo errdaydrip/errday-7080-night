@@ -55,7 +55,7 @@ watchBuild();
 const COLORS=['#2b3352','#9a9cc0','#2a3f9e','#2fb8b0','#2f8f45','#e2525c','#c8102e','#ffd400','#ff69b4','#7b2cbf','#ff8c00','#f5f5f5','#ff2fa6','#9cf03a','#4fc3ff','#b04cff'];
 const JOINT={basic:'#2f7bff',suit:'#1a1a1a',disco:'#ffd700',hanbok:'#ffffff',aerobic:'#ff69b4'};
 let me={nick:'',gender:'m',style:'suit',outfit:'#2b3352',skin:'#f2c29a'},myId=null,joined=false,mySeat=null,adminToken=sessionStorage.getItem('adminToken');
-try{Object.assign(me,JSON.parse(localStorage.getItem('profile')||'{}'));}catch(e){}delete me.hat;if(!['basic','suit','disco','hanbok','aerobic'].includes(me.style))me.style='suit';
+try{Object.assign(me,JSON.parse(localStorage.getItem('profile')||'{}'));}catch(e){}delete me.hat;if(!LOOKS.STYLES.includes(me.style))me.style='suit';
 me.rollerConfigured=me.rollerConfigured===true||(me.rollerConfigured!==false&&['skateBoot','skateWheel','skateLace'].every(k=>/^#[0-9a-f]{6}$/i.test(me[k]||'')));
 me.rollerSkates=false;Object.assign(me,ROLLER.colours(me));
 let rollerSelectOpen=false,rollerDraft=null,rollerTravelPending=false,lastRollerMotion='',rollerEquipPending=false;
@@ -68,9 +68,9 @@ const others={};const scene=document.querySelector('a-scene');
  rec=window.__glRec=G.createRecovery({canvas:scene.canvas,isLost:()=>!!(gl&&gl.isContextLost&&gl.isContextLost()),notice:G.showNotice,reload:()=>location.reload(),beforeReload:()=>{try{saveState(true);}catch(e){}},store:(()=>{try{return sessionStorage;}catch(e){return null;}})()});
  setInterval(()=>{if(!document.hidden)rec.check();},2000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){rec.check();setTimeout(()=>rec.check(),600);}});addEventListener('pageshow',()=>rec.check());};
  if(scene.hasLoaded)setup();else scene.addEventListener('loaded',setup);})();
-const humanOpts=p=>({...LOOKS.resolve(p),...ROLLER.colours(p),robot:!!p.robot,rollerSkates:!!p.rollerSkates,outfit:p.outfit||null,skin:p.skin||'#f2c29a',gender:p.gender==='f'?'f':'m',style:['basic','suit','disco','hanbok','aerobic'].includes(p.style)?p.style:'suit'});
+const humanOpts=p=>({...LOOKS.resolve(p),...ROLLER.colours(p),robot:!!p.robot,rollerSkates:!!p.rollerSkates,outfit:p.outfit||null,skin:p.skin||'#f2c29a',gender:p.gender==='f'?'f':'m',style:LOOKS.STYLES.includes(p.style)?p.style:'suit'});
 const SKINS=['#f2c29a','#ffdcc0','#d9a074','#a8724a'];
-const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅'},f:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅'}};
+const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅',special:'스페셜'},f:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한복',aerobic:'에어로빅',special:'스페셜'}};
 // 모바일 성능: 픽셀 비율 낮추기
 /* 모바일 화질: 예전엔 픽셀비율 1.25 고정 + 안티앨리어싱 꺼짐 → 깨져 보임. 이제 최대 2 로 시작하고 프레임이 떨어지면 자동으로 낮춤 */
 scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
@@ -82,6 +82,7 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
   if(fps<38&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem('prLvl2',lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem('prLvl2',lvl);}}else good=0;})();});
 // ---------- 입장 화면 ----------
 function renderPalette(){
+ for(const id of ['swTop','swBot'])$(id).closest('.row').style.display=me.style==='special'?'none':'';
  const aerobic=me.style==='aerobic',palette=aerobic?LOOKS.AERO_PALETTE:LOOKS.PALETTE;
  const key=aerobic?'aerobic':'standard';
  if($('swTop').dataset.palette===key)return;
@@ -95,7 +96,7 @@ function renderPalette(){
  $('swTop').innerHTML=row('tp');$('swBot').innerHTML=row('bt');
 }
 $('accs').innerHTML=LOOKS.ACC.map(a=>`<button class="opt a" data-v="${a}">${LOOKS.ACC_NAME[a]}</button>`).join('');
-function renderHairs(){$('hairs').innerHTML=LOOKS.HAIR[me.gender==='f'?'f':'m'].map(([k,n])=>`<button class="opt h${(me.hair||'')===k?' sel':''}" data-v="${k}">${n}</button>`).join('');}
+function renderHairs(){$('hairs').innerHTML=LOOKS.HAIR[me.gender==='f'?'f':'m'].map(([k,n])=>`<button class="opt h${(me.hair||'')===k?' sel':''}" data-v="${k}">${!k&&me.style==='special'?'기본 (정모)':n}</button>` ).join('');}
 function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me.acc=r.acc;me.hair=r.hair;me.face=r.face;me.beard=r.beard;}
 $('skins').innerHTML=SKINS.map(c=>`<span class="swatch sk" data-v="${c}" style="background:${c}"></span>`).join('');
 function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gender==='f'?'f':'m']).map(([k,v])=>`<button class="opt s${me.style===k?' sel':''}" data-v="${k}">${v}</button>`).join('');}
