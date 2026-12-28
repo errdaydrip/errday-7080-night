@@ -15,7 +15,7 @@
   let bottom=HEX.test(o.bottom||'')?o.bottom:(legacy&&legacyBottom?legacy:d[1]);
   if(st==='aerobic'){
    // Old rainbow tops used the palette white code. Keep their leggings colour.
-   if(top==='#f5f5f5'||(!HEX.test(o.top||'')&&!legacy))top=bottom;
+   if((top==='#f5f5f5'&&HEX.test(o.bottom||''))||(!HEX.test(o.top||'')&&!legacy))top=bottom;
    if(top==='#ffffff')top='#f5f5f5';
    bottom=top;
   }
