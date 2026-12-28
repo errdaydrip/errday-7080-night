@@ -825,7 +825,7 @@ function actions(){const A=[];
   return A;
  }
 if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true),'sea'],['🏠 집으로',()=>goHome(),'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🚪 내리기',()=>stand(),'getoff']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
-  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){A.push(['🛎 주문',()=>openOrder(),'order']);if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);}}
+  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
  if(inBarZone()){A.push(['🍸 바텐더 서빙:',null,'lbl'],['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
@@ -1119,8 +1119,8 @@ function renderOrder(){const m=$('orderMenu');m.querySelectorAll('.otab').forEac
  m.querySelector('.ohead').firstChild.textContent=snow?'🛎 스키장 매점 주문 ':roller?'🛎 롤라장 매점 주문 ':'🛎 야장 주문 ';
  m.querySelector('[data-tab="anju"]').textContent=snow?'🍜 컵라면 · 떡볶이':roller?'🍜 컵라면':'🍢 안주';
  m.querySelector('[data-tab="drink"]').textContent=snow||roller?'🥤 음료':'🍶 주류';
- m.querySelector('.otabs').style.display=roller?'none':'';
- const menu=snow?(orderTab==='drink'?['coffee','cola']:['ramen','tteokbokki']):roller?ROLLER.MENU:ORDER_MENU[orderTab];
+ m.querySelector('.otabs').style.display=roller||snow?'none':'';
+ const menu=snow?['ramen','tteokbokki','coffee','cola']:roller?ROLLER.MENU:ORDER_MENU[orderTab];
  for(const k of menu){const b=document.createElement('button');b.innerHTML=itemBtnHtml(k,ITEM_SHORT[k]);b.dataset.k=k;b.onclick=e=>{e.stopPropagation();placeOrder(k);};L.appendChild(b);}}
 function openOrder(){const m=$('orderMenu');if(!m.classList.contains('hidden')){m.classList.add('hidden');return;}renderOrder();m.classList.remove('hidden');}
 function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:r.id,kind:k,table:myTable()});$('orderMenu').classList.add('hidden');refreshAct(true);}else orderNote('주문 실패: '+((r&&r.err)||'?'));});}

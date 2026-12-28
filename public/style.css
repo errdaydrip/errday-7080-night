@@ -650,13 +650,23 @@ body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";disp
 [data-act="ski-swatch4"]{--shade:#ffbb14}
 [data-act="ski-swatch5"]{--shade:#182436}
 
-/* 모바일: 상황 버튼(주문·음식 등)은 맨 아래 줄에 두고, 앉아서 달리기·점프가 숨어도 아래로 내려오게 함 */
+/* 모바일: 달리기·점프가 보일 때는 상황 버튼을 그 위에(위 규칙 유지), 앉아서 달리기·점프가 숨을 때만 아래로 */
 @media (max-width:700px),(pointer:coarse){
- body:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
+ body.seated:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
   bottom:var(--dock-y)!important;max-height:calc(100dvh - var(--dock-y) - 220px)!important;
  }
- body.chatStage:not(.seated) #hud #actBar:has(>:not(.mainAction)){max-height:36px!important}
- body:not(.seated) #hud #actBar:has(>:not(.mainAction))>.mainAction{position:static}
+ /* 롤라장 기차놀이·뒤로타기: 점프 버튼 위, 상황 버튼이 있으면 그 위에 */
+ body:not(.chatStage) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px)!important;right:var(--move-right)!important}
+ body:not(.chatStage):has(#hud #actBar:not(.hidden)) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 68px)!important}
+}
+#skiCustom{z-index:80;width:min(380px,calc(100vw - 28px));box-sizing:border-box;padding:22px;background:linear-gradient(150deg,#0b2845,#071426);border:1px solid #ceeaff;box-shadow:0 0 30px #7fd4ff35}
+#skiCustom h2{margin:0 0 14px;text-align:center;font-size:21px;color:#fff}
+.ski-custom-colours{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ski-custom-colours button{min-height:52px;border-radius:12px;border:2px solid #ffffff80;color:#fff;font-weight:800;font-size:15px;text-shadow:0 1px 4px #000a;cursor:pointer}
+.ski-custom-colours button[aria-pressed="true"]{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 12px #9fe8ff}
+/* 모바일 착석: 세로로 쌓고 [주문]을 맨 아래, 먹는 음식·음료 버튼은 그 위에 */
+@media (max-width:700px),(pointer:coarse){
+ body.seated #hud #actBar{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important}
 }
 /* 모든 구역의 달리기·점프 버튼을 나이트와 같은 디자인·효과로 */
 body:is(.coastView,.skiView) #hud #jumpBtn{background:rgba(255,60,172,.35)!important;border:2px solid rgba(255,216,74,.7)!important;box-shadow:none!important}
