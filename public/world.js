@@ -618,6 +618,7 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
  if(skirt){
   const panel=mesh(streetShape(silk?'chima':'skirt',true),lower,[0,0,0],[1,1,silk?.92:.82]);
   hips.add(panel);hips.skirtPanel=panel;
+  if(silk)panel.userData.longHanbok=true;
   if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
  }
  else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
@@ -1085,6 +1086,14 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
  else{bob=Math.sin(k*.5)*.012;tilt=Math.sin(k*.35)*.05;armA=Math.sin(k*.5)*.06;}
  const panel=c.hips.skirtPanel;
  if(panel)panel.morphTargetInfluences[0]=sit;
+ if(panel&&panel.userData.longHanbok){
+  const walking=state==='walk'&&!c.skatesOn;
+  for(const leg of c.legs)leg.visible=!walking;
+  // Keep the waistband anchored while the hem follows the walking bob.
+  const extension=walking?(.042+bob)/(.292+.373):0;
+  panel.scale.y=1+extension;
+  panel.position.y=-.292*extension;
+ }
  c.hips.position.y=.42+(c.skatesOn?.07:0)+bob+(sit?.04:0);c.hips.position.z=sit?-.08:0;c.torso.rotation.x=lean-(sit?.08:0);c.torso.rotation.z=sway;c.head.rotation.z=tilt;c.head.rotation.x=armUp?Math.abs(Math.sin(ph0))*.15:0;c.hips.rotation.y=twist;c.torso.rotation.y=-twist*.6;
  c.arms.forEach((a,i)=>{const s=i?1:-1;if(armUp===1){const ph=Math.sin(ph0+(i?Math.PI:0));a.rotation.set(-.4,0,s*(1.9+ph*.6));}
   else if(armUp===2){const up=Math.sin(ph0/2)>0;a.rotation.set(0,0,(i===(up?1:0))?s*2.6:s*-.3);}
