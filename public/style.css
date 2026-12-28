@@ -652,7 +652,7 @@ body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";disp
 
 /* 모바일: 달리기·점프가 보일 때는 상황 버튼을 그 위에(위 규칙 유지), 앉아서 달리기·점프가 숨을 때만 아래로 */
 @media (max-width:700px),(pointer:coarse){
- body.seated:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
+ body.seated:not(.barseat):is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
   bottom:var(--dock-y)!important;max-height:calc(100dvh - var(--dock-y) - 220px)!important;
  }
  /* 롤라장 기차놀이·뒤로타기: 점프 버튼 위, 상황 버튼이 있으면 그 위에 */
@@ -672,3 +672,10 @@ body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";disp
 body:is(.coastView,.skiView) #hud #jumpBtn{background:rgba(255,60,172,.35)!important;border:2px solid rgba(255,216,74,.7)!important;box-shadow:none!important}
 body:is(.coastView,.skiView) #hud #runBtn{background:rgba(60,216,255,.3)!important;border:2px solid rgba(255,216,74,.7)!important;box-shadow:none!important}
 body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!important}
+/* 바 스툴 착석: 위스키·칵테일 버튼은 점프 버튼 위 자리에 */
+@media (max-width:700px),(pointer:coarse){
+ body.barseat:is(.chatStage,:not(.chatStage)) #hud #actBar{
+  --aux-y:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px);
+  bottom:var(--aux-y)!important;
+ }
+}
