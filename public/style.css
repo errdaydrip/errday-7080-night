@@ -681,6 +681,9 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 }
 /* 택시 탑승 중 목적지 버튼은 세로 배열 */
 #hud #actBar.taxiDest{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important}
-/* 범퍼카 경적: 내리기 위에 달리기 버튼 크기의 동그란 버튼 */
-#hud #actBar.bumperRide{flex-direction:column!important;flex-wrap:nowrap!important;align-items:center!important}
-#hud #actBar.bumperRide button[data-act="horn"]{width:var(--stick-size,64px)!important;height:var(--stick-size,64px)!important;min-height:0!important;padding:0!important;border-radius:50%!important;font-size:calc(var(--stick-size,64px)*.24)!important;line-height:1.1;display:flex;align-items:center;justify-content:center;white-space:normal}
+/* 범퍼카 경적·내리기: 달리기 원형 버튼과 바이킹 타기 버튼의 크기·중심·간격에 맞춤 */
+#hud #actBar.bumperRide,body.seated #hud #actBar.bumperRide{flex-direction:column!important;flex-wrap:nowrap!important;align-items:center!important}
+#hud #actBar.bumperRide button[data-act="horn"]{width:var(--stick-size,64px)!important;height:var(--stick-size,64px)!important;min-width:var(--stick-size,64px)!important;min-height:0!important;padding:0!important;border-radius:50%!important;border-width:2px!important;box-sizing:border-box;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0;line-height:1.05;font-size:calc(var(--stick-size,64px)*.31)!important;white-space:normal;overflow:visible}
+#hud #actBar.bumperRide button[data-act="horn"] .hornIco{display:block;line-height:1;font-size:calc(var(--stick-size,64px)*.31)}
+#hud #actBar.bumperRide button[data-act="horn"] small{display:block;font-size:calc(var(--stick-size,64px)*.17)!important;line-height:1.05;font-weight:inherit}
+#hud #actBar.bumperRide button[data-act="getoff"]{width:var(--stick-size,64px)!important;min-width:var(--stick-size,64px)!important;max-width:var(--stick-size,64px)!important;box-sizing:border-box;text-align:center}
