@@ -799,7 +799,7 @@ function nearestArcadeMachine(){const p=rig.object3D.position;return ARCADE.at(p
 function actions(){const A=[];
  if(rig.object3D.position.x < -400)return SkiResort.actions(rig.object3D.position);
  if(boatAction)return [['내리기',()=>{if(boatAction){boatAction.exit=1;boatAction.v=3;}},'getoff']];
- if(mySeat?.startsWith('CAB-'))return [['🌃 나이트클럽으로',()=>taxiTrip(false),'night'],['🏠 집으로',goHome,'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['내리기',stand,'getoff']];
+ if(mySeat?.startsWith('CAB-'))return [['🌃 나이트클럽으로',()=>taxiTrip(false),'night'],['🏠 집으로',goHome,'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski']];
  if(mySeat?.startsWith('BED-'))return [['일어나기',stand,'stand']];
  if(mySeat?.startsWith('FUN2-'))return [['📢 경적',horn,'horn'],['내리기',stand,'getoff']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
@@ -824,7 +824,7 @@ function actions(){const A=[];
   if(near(ROLLER.CHANGE,2.2))A.push(['🛼 롤러 교체',()=>openRollerSelection(),'roller-style']);
   return A;
  }
-if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true),'sea'],['🏠 집으로',()=>goHome(),'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🚪 내리기',()=>stand(),'getoff']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
+if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true),'sea'],['🏠 집으로',()=>goHome(),'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
   else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
  if(inBarZone()){A.push(['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
@@ -838,7 +838,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true
  if(near({x:-11.6,z:20.5},2.2))A.push([ITEM_SHORT.chicken,()=>socket.emit('pickup','chicken'),'p-chicken',0,'chicken']);if(near({x:-11.6,z:15},2.2))A.push([ITEM_SHORT.hoe,()=>socket.emit('pickup','hoe'),'p-hoe',0,'hoe']);
  if(myCarry&&!A.length)A.push(['들고 있음: '+ITEM_NAME[myCarry],null,'lbl']);
  return A;}
-let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);
+let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));
  for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);}}
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------

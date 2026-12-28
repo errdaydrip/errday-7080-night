@@ -679,3 +679,5 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
   bottom:var(--aux-y)!important;
  }
 }
+/* 택시 탑승 중 목적지 버튼은 세로 배열 */
+#hud #actBar.taxiDest{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important}
