@@ -12,8 +12,8 @@
  const STYLES=['basic','suit','disco','hanbok','aerobic'],ACC=['none','glasses','sunglasses'],ACC_NAME={none:'없음',glasses:'안경',sunglasses:'선글라스'};
  const HAIR={m:[['','기본'],['m1','포마드'],['m2','가르마'],['m4','장발 파마'],['m5','대머리'],['m6','숏 댄디'],['m7','스포츠'],['m8','투블럭'],['m9','꽁지머리'],['m10','바가지'],['m11','센터 가르마'],['m12','캡모자']] /* 예전 저장값: m1(버즈컷)→포마드, m3(쉐이브)→포마드 */,f:[['','기본'],['f1','단발'],['f2','포니테일'],['f3','긴 파마'],['f4','양갈래'],['f5','뱅 올림머리'],['f6','땋은 양갈래'],['f7','옆가르마 번'],['f8','높은 양갈래']]};
  // 성별/의상별 기본 상의·하의 색
- const DEF={m:{basic:['#f5f5f5','#2f7bff'],suit:['#39394c','#39394c'],disco:['#f5f5f5','#26427b'],hanbok:['#29734b','#724a39'],aerobic:[AERO_PRINT,vivid[9]]},
-            f:{basic:['#f5f5f5','#2f7bff'],suit:['#747695','#666988'],disco:['#263e76','#263e76'],hanbok:['#a1cf64','#df394d'],aerobic:[AERO_PRINT,vivid[9]]}};
+ const DEF={m:{basic:['#f5f5f5','#2f7bff'],suit:['#39394c','#39394c'],disco:['#f5f5f5','#26427b'],hanbok:['#29734b','#724a39'],aerobic:[AERO_PRINT,AERO_PRINT]},
+            f:{basic:['#f5f5f5','#2f7bff'],suit:['#747695','#666988'],disco:['#263e76','#263e76'],hanbok:['#a1cf64','#df394d'],aerobic:[AERO_PRINT,AERO_PRINT]}};
  const HEX=/^#[0-9a-fA-F]{6}$/;
  // 예전 저장값(outfit 한 가지 색)도 그대로: 옛날 색은 상의로 (여자 한복은 치마가 주색이라 하의로)
  const FACES=5,BEARDS=['','stubble','goatee','full','mustache']; // 얼굴 5종, 남자 수염(없음 포함)
