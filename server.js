@@ -273,10 +273,10 @@ function refreshMeals(){
   const p=players[m.id];
   if(!p||p.gone||p.seat!==seat||venueOf(p)!=='ski'){delete snowMeals[seat];changed=true}
  }
- if(changed)emitVenue('ski',false,'snowMeals',[snowMeals]);
+ if(changed)emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
 }
 function syncVenue(sock,venue){
- if(venue==='ski')sock.emit('snowMeals',snowMeals);
+ if(venue==='ski')sock.emit('snowMeals',snowMeals,Date.now());
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
   if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0);
  }
@@ -929,7 +929,7 @@ io.on('connection',s=>{
    const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+6000));
    snowMeals[seat]={id:s.id,kind,start};
   }else return;
-  emitVenue('ski',false,'snowMeals',[snowMeals]);
+  emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
  });
  s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
