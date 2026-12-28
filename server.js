@@ -261,9 +261,24 @@ function tableVenue(o,venue){const r={};for(const k in o)if((k[0]==='B')===(venu
   return emitAll?emitAll(ev,...args):io;
  };
 }
+// Seats in the resort share the club seat protocol. One attendant serves tables in order.
+const snowSeats={},snowMeals={};
+for(let i=0;i<3;i++){
+ snowSeats['SNOWCAB-'+(i+1)]=[-491+(i?-.6:.35),263+(i===1?-.38:.38)];
+ for(const side of [-1,1])snowSeats['SNOWCAFE-'+i+'-'+(side+1)]=[-483+side*1.08,255+i*4];
+}
+function refreshMeals(){
+ let changed=false;
+ for(const [seat,m] of Object.entries(snowMeals)){
+  const p=players[m.id];
+  if(!p||p.gone||p.seat!==seat||venueOf(p)!=='ski'){delete snowMeals[seat];changed=true}
+ }
+ if(changed)emitVenue('ski',false,'snowMeals',[snowMeals]);
+}
 function syncVenue(sock,venue){
+ if(venue==='ski')sock.emit('snowMeals',snowMeals);
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
-  if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'');
+  if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0);
  }
  const a=[],skaters=[],samples=[];
  for(const id in players){
@@ -307,6 +322,7 @@ setInterval(()=>{
  }
 },100).unref();
 const bans=[];const BAN_MS=+process.env.BAN_MS||600000;const ipOf=so=>String(so.handshake.headers['x-forwarded-for']||so.handshake.address||'').split(',')[0].trim();
+setInterval(refreshMeals,1000).unref();
 const banned=(cid,ip,nick)=>{const n=Date.now();for(let i=bans.length-1;i>=0;i--)if(bans[i].until<n)bans.splice(i,1);return bans.find(b=>b.cid===cid||b.nick===nick||(process.env.BAN_IP==='1'&&ip&&b.ip===ip));};
 const connectDarts=require('./dartgame').attach(io,players,dartRecs,save,isAdmin);
 /* 🎱 당구: 서버가 물리 계산(결정적) → 모두에게 샷(각도·세기·결과) 보내 같은 장면 재생 */
@@ -902,10 +918,23 @@ io.on('connection',s=>{
   if(s.data.adminToken)sendNpcIds(s);
  });
  const danceCommand=require('./npc-dance').recorder(s,players,isAdmin,npc,motionStore);
- s.on('skiKit',kit=>{
+ s.on('snowOrder',kind=>{
+  const pl=players[s.id],seat=pl?.seat;
+  if(!pl||venueOf(pl)!=='ski'||!Object.hasOwn(snowSeats,seat)||!seat.startsWith('SNOWCAFE-'))return;
+  refreshMeals();
+  const now=Date.now(),m=snowMeals[seat];
+  if(kind==='eat'&&m&&m.id===s.id&&now>=m.start+3000){
+   delete snowMeals[seat];emitVenue('ski',false,'snowTaste',[s.id,m.kind]);
+  }else if(!m&&['coffee','ramen'].includes(kind)){
+   const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+6000));
+   snowMeals[seat]={id:s.id,kind,start};
+  }else return;
+  emitVenue('ski',false,'snowMeals',[snowMeals]);
+ });
+ s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
-  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||pl.skiKit===kit)return;
-  pl.skiKit=kit;emitVenue('ski',false,'skiKit',[s.id,kit]);
+  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||color<0||color>5||(pl.skiKit===kit&&pl.snowColor===color))return;
+  pl.skiKit=kit;pl.snowColor=color;emitVenue('ski',false,'skiKit',[s.id,kit,color]);
  });
  s.on('move',m=>{
   const pl=players[s.id];
@@ -960,6 +989,13 @@ io.on('connection',s=>{
  });
  s.on('seat',seat=>{
   const pl=players[s.id];if(!pl)return;
+  if(seat&&(venueOf(pl)==='ski'||String(seat).startsWith('SNOW'))){
+   const pt=Object.hasOwn(snowSeats,seat)&&snowSeats[seat];
+   if(!pt||venueOf(pl)!=='ski'||Math.hypot(pt[0]-pl.pos[0],pt[1]-pl.pos[2])>4||
+     Object.entries(players).some(([id,u])=>id!==s.id&&!u.gone&&u.seat===seat)){
+    s.emit('seatRejected',{seat,error:'가까운 빈자리를 선택하세요'});return;
+   }
+  }
   if(typeof seat==='string'&&/^(CAB-|FUN|BED-|B[0-9])/.test(seat)){
    const car=bumperCars[carIndex(seat)],spot=car||Coast.seats.find(q=>q.id===seat);
    if(!spot||!Coast.inside(pl.pos[0])||Math.hypot(spot.x-pl.pos[0],spot.z-pl.pos[2])>(car?2.35:seat.startsWith("BED-")?2:8)||
@@ -975,7 +1011,7 @@ io.on('connection',s=>{
    pl.pos=[target.x,target.y,target.z];dirty.add(s.id);
   }
   if(seat)endSmokeIfMoved();
-  s.data.boatStart=0;driverInput.delete(s.id);pl.seat=seat;io.emit('seat',{id:s.id,seat});
+  s.data.boatStart=0;driverInput.delete(s.id);pl.seat=seat;refreshMeals();io.emit('seat',{id:s.id,seat});
  });
  s.emit('glasses',glassPub());
  s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
