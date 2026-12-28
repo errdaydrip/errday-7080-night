@@ -590,8 +590,8 @@ body.coastView.chatStage #hud #actBar button{min-height:28px}
 /* Bottom action dock. All contextual captions stay on one line. */
 #hud #actBar :is(button,.lbl){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
 @media (max-width:700px),(pointer:coarse){
- body{--dock-y:calc(9px + env(safe-area-inset-bottom,0px));--dock-h:48px;--stick-size:clamp(48px,15vw,62px)}
- body.chatStage{--dock-y:calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 5px);--stick-size:42px;--dock-h:36px}
+ body{--dock-y:calc(9px + env(safe-area-inset-bottom,0px));--dock-h:48px;--stick-size:clamp(72px,min(22.5vw,20dvh),93px)}
+ body.chatStage{--dock-y:calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 5px);--stick-size:clamp(42px,12dvh,63px);--dock-h:36px}
  body:is(.chatStage,:not(.chatStage)) #hud #actBar{
   bottom:var(--dock-y)!important;top:auto!important;right:var(--move-right)!important;
   width:max-content;max-width:calc(100vw - 132px - env(safe-area-inset-right) - env(safe-area-inset-left))!important;
@@ -627,3 +627,25 @@ body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMo
  body.skiView #hud #actBar button{padding:8px 10px;font-size:13px}
 }
 @media(orientation:landscape) and (max-height:500px){#skiHud{top:56px;padding:4px 10px}#skiHud small,#skiHud span{display:none}}
+
+@media (max-width:700px),(pointer:coarse){
+ body:is(.chatStage,:not(.chatStage)) #hud :is(#jumpBtn,#runBtn){font-size:calc(var(--stick-size)*.31)!important}
+ body:is(.chatStage,:not(.chatStage)) #hud :is(#jumpBtn,#runBtn) small{font-size:calc(var(--stick-size)*.17)!important}
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction)){
+  --aux-y:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px);
+  bottom:var(--aux-y)!important;max-height:max(44px,calc(100dvh - var(--aux-y) - 65px))!important;
+  max-width:calc(100vw - 30px)!important;
+ }
+ body:not(.seated) #hud #actBar:has(>:not(.mainAction))>.mainAction{position:fixed;bottom:var(--dock-y);right:var(--move-right)}
+ body.chatStage:not(.seated) #hud #actBar:has(>:not(.mainAction)){flex-wrap:nowrap!important;max-height:36px!important}
+}
+#skiHud{white-space:normal;min-width:min(268px,85vw)}
+#skiHud strong{font-weight:800}
+#actBar .snowSwatch{box-shadow:inset 0 -3px 0 #0002;border:2px solid white;color:white;text-shadow:0 1px 4px #112b46}
+body.skiView #hud #actBar button[data-act^="ski-swatch"]{background:#142f4c}
+body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";display:inline-block;vertical-align:middle;width:12px;height:12px;margin-right:5px;border:1px solid #ffffff85;border-radius:50%;background:var(--shade,linear-gradient(120deg,#ff4b39 50%,#0066c5 50%))}
+[data-act="ski-swatch1"]{--shade:#00ac99}
+[data-act="ski-swatch2"]{--shade:#fd4b67}
+[data-act="ski-swatch3"]{--shade:#8050d9}
+[data-act="ski-swatch4"]{--shade:#ffbb14}
+[data-act="ski-swatch5"]{--shade:#182436}
