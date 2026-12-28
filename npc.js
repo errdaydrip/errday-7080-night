@@ -1277,16 +1277,16 @@ function isTrainDismissal(text){
 }
 function create(o){
  let {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,onUserTrainStart=()=>{},table=null,log=()=>{}}=o;
- const SEA=o.section==='sea',SECTION=SEA?'sea':'night';
- const inSec=p=>!!p&&!(p.pos&&p.pos[0]<-400)&&(SEA?!!(p.pos&&p.pos[0]>100):!(p.pos&&p.pos[0]>100));
- const zoneOf=(x,z)=>SEA?(x>100?'pocha':null):zoneAt(x,z);
+ const SEA=o.section==='sea',SKI=o.section==='ski',SECTION=SKI?'ski':SEA?'sea':'night';
+ const inSec=p=>!!p&&(SKI?!!(p.pos&&p.pos[0]<-400):!(p.pos&&p.pos[0]<-400)&&(SEA?!!(p.pos&&p.pos[0]>100):!(p.pos&&p.pos[0]>100)));
+ const zoneOf=(x,z)=>SKI?(x<-400?'pocha':null):SEA?(x>100?'pocha':null):zoneAt(x,z);
  // 구역별 대화 기록: 다른 구역(나이트/바다) 채팅은 NPC 대화 맥락에 절대 섞이지 않음
  if(chatHist){const all=chatHist,mine=()=>all.filter(m=>(m.section||'night')===SECTION);chatHist={filter:(...a)=>mine().filter(...a),slice:(...a)=>mine().slice(...a),push:(...a)=>all.push(...a),get length(){return mine().length;}};}
- if(SEA){const baseEmit=io.emit.bind(io);io=Object.create(io);io.emit=(ev,msg,...rest)=>ev==='chat'&&msg&&typeof msg==='object'&&!msg.section?baseEmit(ev,{...msg,section:'sea'},...rest):baseEmit(ev,msg,...rest);}
+ if(SEA||SKI){const baseEmit=io.emit.bind(io);io=Object.create(io);io.emit=(ev,msg,...rest)=>ev==='chat'&&msg&&typeof msg==='object'&&!msg.section?baseEmit(ev,{...msg,section:SECTION},...rest):baseEmit(ev,msg,...rest);}
  const ai=o.ai||createAI(config===process.env||config.RENDER_SERVICE_ID?{...config,NPC_REPLY_MS:undefined,NPC_LINE_GAP_MS:undefined}:config,log);
  // Test timing overrides must not bypass real typing delays on Render.
  const env=(config===process.env||config.RENDER_SERVICE_ID)?{...config,NPC_REPLY_MS:undefined,NPC_LINE_GAP_MS:undefined}:config;
- const S={enabled:!env.NPC_OFF,target:Math.max(0,Math.min(10,env.NPC_TARGET!=null?+env.NPC_TARGET:8))};
+ const S={enabled:!env.NPC_OFF,target:SKI?6:Math.max(0,Math.min(10,env.NPC_TARGET!=null?+env.NPC_TARGET:8))};
  const npcs=new Map(); // id -> 내부 상태(계획·자리·대화)
  const dialogue=DIALOG.create();
  const builtin=createBuiltin(),sceneWriter=createSceneWriter(env,ai),memory=MEM.create(env,log),newsF=NEWSM.create(env,log),robotData=ROBOT_QA.create();
@@ -1467,10 +1467,11 @@ function updateTone(key,recognized,utterance){
  function spawn(){
   if(!S.enabled)return null;const identity=pickIdentity();
   if(!identity)return null;
-  const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=SEA?'pocha':zoneFor(P);
+  const nick=identity.nick,P=PERSONAS.find(p=>p.key===identity.persona),zone=SEA||SKI?'pocha':zoneFor(P);
   const L=SP(zone);let si;if(zone==='club')si=danceSpot();else if(zone==='roller')si=pick(idxOf('roller','oval'));else si=pick(idxOf('pocha','p'));
   let sp=L[si],id=newId();const bornRoller=zone==='roller';if(bornRoller){sp=[10,28.6];}
   if(SEA){const spots=[[176,42],[187,43],[180,47],[170,44],[182.2,35.7],[188,36.5],[196,35.6],[164,31.4],[164,36],[168,36],[155,27.4],[154,30]];sp=pick(spots);}
+  if(SKI){const spots=[[-500,259],[-506,255],[-495,256],[-490,254],[-510,260],[-487,262],[-503,264],[-496,262],[-512,256]];sp=pick(spots);}
   players[id]={isNpc:true,cid:id,nick,...randomLook(identity),pos:[jitter(sp[0]),0,jitter(sp[1])],rot:rnd(-Math.PI,Math.PI),seat:null,carry:null,drinks:[],dance:0,rollerSkates:false,rollerMotion:'idle',joinedAt:Date.now(),seen:Date.now()};
   const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
@@ -1484,7 +1485,7 @@ function updateTone(key,recognized,utterance){
   // 사람이 NPC 가 앉은 자리를 원하면(같은 자리 신청) 비켜줌
   for(const id of realIds()){const s=players[id].seat;if(!s)continue;for(const n of npcs.values())if(n.seat&&n.seat.id===s){standUp(n);n.plan=[];}}
   watchHumans();
-  const w=want();if(w>0&&!SEA)spawnRobot();const have=npcs.size+spawnQ+gapPending;
+  const w=want();if(w>0&&!SEA&&!SKI)spawnRobot();const have=npcs.size+spawnQ+gapPending;
   if(have<w){const k=w-have,first=npcs.size===0;for(let i=0;i<k;i++){spawnQ++;const t=setTimeout(()=>{spawnQ--;if(npcs.size+gapPending<want()){spawn();}},first&&i===0?150:300+i*rnd(500,1200));t.unref?.();}}
   else if(npcs.size>w){const ids=[...npcs.values()].filter(n=>!n.robot&&!mealBusy(n)).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
   ensureLoop();scheduleChurn();}
@@ -2037,7 +2038,7 @@ function updateTone(key,recognized,utterance){
   for(const id of train.ids){const p=players[id];if(p&&p.pos)rec(id,p.pos);}
   if(train.follower&&players[train.follower]&&players[train.follower].pos)rec(train.follower,players[train.follower].pos);}
  // ---------- 매 200ms: 걷거나 타는 NPC 만 위치 갱신 (기존 'm' 묶음 방송 재사용) ----------
- function ensureLoop(){if(SEA||moveT||!npcs.size)return; /* 바다 NPC 이동은 서버의 해변 이동(벽 우회·놀이기구)이 담당 */moveT=setInterval(step,STEP_MS);moveT.unref?.();}
+ function ensureLoop(){if(SEA||SKI||moveT||!npcs.size)return; /* 바다 NPC 이동은 서버의 해변 이동(벽 우회·놀이기구)이 담당 */moveT=setInterval(step,STEP_MS);moveT.unref?.();}
  // The only movement allowed across the front wall is the explicit door leg.
  function rinkWall(x,z){
   const t=ROLLER.T,d=ROLLER.DOOR,pad=.46;
@@ -2350,7 +2351,7 @@ function updateTone(key,recognized,utterance){
   if(!n.robot&&waitForRoom(out,startedAt)>0)return false; /* 얼봇은 즉시 응답: 사람 타이핑 최소 간격 적용하면 답이 버려짐 */
   if(laughOnly(out)&&saidRecent.slice(-5).some(laughOnly))return false;
   if(!n.robot&&!allowRepeat&&isRepeat(out))return false; /* 「알려줘」처럼 다시 말해 달라는 후속 말은 같은 정보라도 내보냄 */saidRecent.push(out);if(saidRecent.length>48)saidRecent.shift();
-  n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:'',section:p.pos&&p.pos[0]>100?'sea':'night'});if(chatHist.length>100)chatHist.shift();}
+  n.lastSentAt=n.lastReply=lastSay=lastReplyAt=Date.now();n.lastText=out;const t=Date.now();if(chatHist){chatHist.push({nick:p.nick,text:out,t,to:uid&&players[uid]?players[uid].nick:'',section:SECTION});if(chatHist.length>100)chatHist.shift();}
   io.emit('chat',{id:n.id,nick:p.nick,text:out,t});return true;}
  // 먼저 말 걸기: 입장 후 조용하면 한 번 인사, 한참 조용하면 가끔 혼잣말처럼 한마디 (사람에게만, NPC 끼리는 절대 아님)
  function chatDistance(a,b){
@@ -3166,7 +3167,7 @@ function updateTone(key,recognized,utterance){
  function zones(){const z={club:0,pocha:0,roller:0};for(const n of npcs.values())z[n.zone]++;return z;}
  function status(){return {enabled:S.enabled,targetCount:S.target,activeCount:npcs.size,realCount:realCount(),zones:zones(),aiMode:aiMode(env),ai:ai.status(),tiers:{smart:0,light:npcs.size,lastTier:ai.status().lastTier},mem:memory.status(),news:newsF.status(),replies:stats.replies,aiReplies:stats.ai,builtinReplies:stats.builtin,orders:stats.orders,eats:stats.eats};}
  function settings(){return {enabled:S.enabled,target:S.target,v8:true};}
- function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */}
+ function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */if(SKI)S.target=6;}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,typing:typing(n),cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {ai,isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};

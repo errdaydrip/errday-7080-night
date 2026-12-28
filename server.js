@@ -252,6 +252,24 @@ function ejectClubPlayer(id){
 const venueOf=p=>p?.pos?.[0]<-400?'ski':p?.pos?.[0]>100?'sea':'night';
 const venueSeen=new Map();
 function venueTargets(venue){const out=[];for(const [id,sock] of io.sockets.sockets){const pl=players[id];if(!pl||pl.isNpc){if(venue==='night')out.push(sock);continue;}if(venueOf(pl)===venue)out.push(sock);}return out;}
+// 스키장 NPC 의 등장·모습·자리·퇴장은 스키장에 있는 접속자에게만 보냄 (나이트·바다에는 보내지 않음)
+const skiNpcSent=new Set();
+{
+ const prevEmit=io.emit.bind(io);
+ io.emit=(ev,...args)=>{
+  let id=null;
+  if(ev==='player'&&args[0]&&typeof args[0]==='object')id=args[0].id;
+  else if(ev==='seat'&&args[0]&&typeof args[0]==='object')id=args[0].id;
+  else if(ev==='leave'&&typeof args[0]==='string')id=args[0];
+  if(id!=null){
+   const p=players[id];
+   if(p&&p.isNpc&&venueOf(p)==='ski')skiNpcSent.add(id);
+   const skiOnly=p?(p.isNpc&&venueOf(p)==='ski'):(ev==='leave'&&skiNpcSent.has(id));
+   if(skiOnly){for(const sock of venueTargets('ski'))sock.emit(ev,...args);if(ev==='leave')skiNpcSent.delete(id);return io;}
+  }
+  return prevEmit(ev,...args);
+ };
+}
 function emitVenue(venue,volatile,ev,args){if(!io.sockets)return (volatile?io.volatile:io).emit(ev,...args);for(const sock of venueTargets(venue))(volatile?sock.volatile:sock).emit(ev,...args);}
 function tableVenue(o,venue){const r={};for(const k in o)if(venue==='ski'?k[0]==='S':k[0]!=='S'&&(k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
 {
@@ -279,6 +297,11 @@ function syncVenue(sock,venue){
  if(venue==='ski')sock.emit('snowMeals',snowMeals,Date.now());
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
   if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0);
+ }
+ if(venue==='ski')for(const [id,p] of Object.entries(players)){
+  // 스키장으로 들어온 접속자에게 스키장 캐릭터(스키장 NPC 포함) 정보를 보냄
+  if(p.gone||venueOf(p)!=='ski'||id===sock.id)continue;
+  const {cid,seen,joinedAt,lastDrink,lastServe,lastAct,lastEat,gone,timer,isNpc,...r}=p;sock.emit('player',{id,...r});
  }
  const a=[],skaters=[],samples=[];
  for(const id in players){
@@ -453,6 +476,154 @@ if(global.__npcSaved){npc.restore(global.__npcSaved);delete global.__npcSaved;}
 const seaNpc=require('./npc').create({section:'sea',ai:npc.ai,io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>true,getRollerOpen:()=>false,getMusicPlaying:()=>!!(music.playing||liveMusicOn),holdMeal:id=>coastMealHold.has(id),log:m=>console.log(m)});
 seaNpc.restore(npc.settings());
 setInterval(()=>{const a=npc.settings(),b=seaNpc.settings();if(a.enabled!==b.enabled||a.target!==b.target)seaNpc.setConfig({enabled:a.enabled,target:a.target});},2000).unref();
+const skiMealHold=new Set();
+// 스키장 NPC: 나이트·바다와 같은 AI 두뇌 NPC 시스템(npc.js)을 스키장 구역 전용으로 하나 더 돌림(목표 6명). 채팅·기록·대화 맥락은 구역별로 분리.
+const skiNpc=require('./npc').create({section:'ski',ai:npc.ai,io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>true,getRollerOpen:()=>false,getMusicPlaying:()=>!!(music.playing||liveMusicOn),holdMeal:id=>skiMealHold.has(id),log:m=>console.log(m)});
+skiNpc.restore({...npc.settings(),target:6});
+setInterval(()=>{const a=npc.settings(),b=skiNpc.settings();if(a.enabled!==b.enabled)skiNpc.setConfig({enabled:a.enabled});if(b.target!==6)skiNpc.setConfig({target:6});},2000).unref();
+// 스키장 NPC 이동: 베이스 산책·대여소·리프트 탑승·정상·슬로프 하강·매점 테이블 식사
+const skiGuests=[],SNOW_NPC_MENU=['ramen','tteokbokki','coffee','cola'];
+const SKX=-500,skiGround=z=>.3*Math.max(0,Math.min(200,248-z));
+const skiIsNpc=id=>{const p=players[id];return !!p&&p.isNpc&&skiNpc.isNpc(id);};
+const skiRnd=(a,b)=>a+Math.random()*(b-a),skiPick=a=>a[Math.floor(Math.random()*a.length)];
+const SKI_BASE=[[-500,259],[-506,255],[-495,256],[-510,260],[-503,264],[-496,262],[-512,256],[-514,262],[-506,253.6],[-490,254.5],[-487,262],[-479,256],[-479,266],[-493,266]];
+const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-515,44]];
+function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68):
+ (Math.abs(a-9)<2.49&&Math.abs(b-263)<1.2)||(Math.abs(a-17)<2.26&&b<252.62)||(Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91));}
+function skiKit(id,kit){const p=players[id];if(!p||p.skiKit===kit)return;p.skiKit=kit;p.snowColor=p.snowColor||0;emitVenue('ski',false,'skiKit',[id,kit,p.snowColor]);}
+function skiSnowOrder(id,kind){
+ const pl=players[id],seat=pl?.seat,tb=pochaTable(seat);
+ if(!pl||venueOf(pl)!=='ski'||!tb||tb[0]!=='S'||!SNOW_NPC_MENU.includes(kind))return false;
+ if(tables[tb].items.filter(i=>!i).length<=snowPending.filter(o=>o.table===tb).length)return false;
+ const now=Date.now(),start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+3750));
+ const order={id:++albaSeq,by:id,table:tb,kind,seat,start};snowPending.push(order);
+ snowMeals[seat]={id,kind,start};emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
+ setTimeout(()=>{const i=snowPending.indexOf(order);if(i>=0)snowPending.splice(i,1);
+  const t=tables[tb],slot=t.items.indexOf(null);
+  if(slot>=0){t.items[slot]={k:kind,u:USES,by:order.by};t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());}
+ },Math.max(0,start+1875-now)).unref();
+ return true;
+}
+const skiSeatTaken=id=>Object.values(players).some(o=>!o.gone&&o.seat===id);
+function skiCafeSeats(){return Object.keys(snowSeats).filter(k=>k.startsWith('SNOWCAFE-')).map(k=>{const i=+k.split('-')[1],sd=+k.split('-')[2]-1,x=-483+sd*1.08;return {id:k,table:'S'+(i+1),x,z:255+i*4,yaw:-sd*Math.PI/2,stand:[x,255+i*4+1.12]};});}
+// 목표 지점으로 걷기. 막히면 옆으로 돌아가 봄. 도착하면 true
+function skiWalk(g,p,tx,tz,peak,speed){
+ if(g.via&&!peak){if(Math.hypot(g.via[0]-p.pos[0],g.via[1]-p.pos[2])<.4)g.via=null;else{tx=g.via[0];tz=g.via[1];}}
+ const dx=tx-p.pos[0],dz=tz-p.pos[2],len=Math.hypot(dx,dz);
+ if(len<.25){g.stuck=0;if(g.via&&!peak){g.via=null;return false;}return true;}
+ const step=Math.min((speed||g.speed)*.1,len);
+ let ang=Math.atan2(dx,dz)+(g.avoid||0);
+ const tryMove=a=>{const nx=p.pos[0]+Math.sin(a)*step,nz=p.pos[2]+Math.cos(a)*step,lx=nx-SKX;
+  if(peak?(lx<-36||lx>12||nz<29||nz>49):(lx<-37||lx>21||nz<251.95&&!(Math.abs(lx-10)<3&&nz>=246.5)||nz>268))return false;
+  if(skiBlocked(lx,nz,peak))return false;p.pos[0]=nx;p.pos[2]=nz;p.rot=a;return true;};
+ if(tryMove(ang)){g.avoid=0;g.stuck=0;}
+ else{let moved=false;for(const off of [0.7,-0.7,1.4,-1.4,2.2,-2.2]){if(tryMove(ang+off)){moved=true;break;}}
+  g.stuck=(g.stuck||0)+1;if(!moved&&g.stuck>25){g.stuck=0;
+   // 장애물 안에 끼었으면 가까운 빈 곳으로 빠져나옴
+   if(!peak&&skiBlocked(p.pos[0]-SKX,p.pos[2],false)){p.pos[0]=SKX;p.pos[2]=259;dirty.add(g.id);}
+   else if(!peak){g.via=[p.pos[0]<SKX+9?SKX+4.5:SKX+13.5,266.3];g.viaGoal=[tx,tz];} // 택시·테이블에 막히면 남쪽 길로 돌아감
+   return 'stuck';}}
+ p.pos[1]=peak?60:0;p.dance=0;dirty.add(g.id);return false;
+}
+function skiNextBase(g){g.mode='base';g.target=skiPick(SKI_BASE);g.wait=0;g.legs=(g.legs||0)+1;}
+setInterval(()=>{
+ for(let i=skiGuests.length-1;i>=0;i--)if(!skiIsNpc(skiGuests[i].id)){skiMealHold.delete(skiGuests[i].id);skiGuests.splice(i,1);}
+ const known=new Set(skiGuests.map(g=>g.id));
+ for(const id of Object.keys(players)){
+  if(known.has(id)||!skiIsNpc(id))continue;
+  const p=players[id];if(!(p.pos&&p.pos[0]<-400))continue;
+  const g={id,mode:'base',target:skiPick(SKI_BASE),wait:skiRnd(5,30)|0,speed:skiRnd(1.4,2.1),gear:Math.random()<.5?'ski':'board',legs:0,meals:0};
+  skiGuests.push(g);p.snowColor=Math.floor(Math.random()*6);skiKit(id,Math.random()<.7?g.gear:'');
+ }
+},1000).unref();
+function skiMealTick(g,p){
+ const m=g.meal,s=m.seat,tb=s.table;
+ const finish=()=>{if(p.seat===s.id){p.seat=null;p.pos=[s.stand[0],0,s.stand[1]];io.emit('seat',{id:g.id,seat:null});dirty.add(g.id);}
+  g.meal=null;skiMealHold.delete(g.id);skiKit(g.id,g.gear);skiNextBase(g);g.wait=15;};
+ if(!m.arrived){
+  if(--m.left<=0||skiSeatTaken(s.id)){finish();return;}
+  const r=skiWalk(g,p,s.stand[0],s.stand[1],false,1.6);
+  if(r==='stuck'){finish();return;}
+  if(!r)return;
+  if(skiSeatTaken(s.id)){finish();return;}
+  p.seat=s.id;p.pos=[s.x,.07,s.z];p.rot=s.yaw;p.dance=0;io.emit('seat',{id:g.id,seat:s.id});dirty.add(g.id);
+  m.arrived=true;m.started=Date.now();return;
+ }
+ if(p.seat!==s.id){finish();return;}
+ if(--m.pause>0)return;
+ const items=tables[tb].items;
+ if(!m.item){
+  const got=items.find(it=>it&&it.by===g.id&&SNOW_NPC_MENU.includes(it.k));
+  if(got){m.item=got;return;}
+  if(m.ordered){if(!snowPending.some(o=>o.by===g.id)){if(++m.miss>3){finish();return;}m.ordered=false;}m.pause=10;return;}
+  if(skiSnowOrder(g.id,m.kind)){m.ordered=true;m.pause=15;return;}
+  if(++m.tries>40){finish();return;}
+  m.pause=20;return;
+ }
+ if(!items.includes(m.item)){finish();return;} // 다 먹었으면 일어남
+ if(Date.now()-m.started>15*60*1000){finish();return;}
+ npcTable.consumeItem(g.id,tb,m.item);m.pause=45+Math.floor(Math.random()*35);
+}
+function skiStartMeal(g){
+ const busy=new Set(skiGuests.map(q=>q.meal?.seat.table));
+ for(const q of Object.values(players))if(!q.gone&&q.seat?.startsWith('SNOWCAFE-'))busy.add('S'+(+q.seat.split('-')[1]+1));
+ const seats=skiCafeSeats().filter(s=>!busy.has(s.table)&&!skiSeatTaken(s.id));
+ if(!seats.length)return false;
+ g.meal={seat:skiPick(seats),left:400,pause:15,kind:skiPick(SNOW_NPC_MENU),item:null,ordered:false,tries:0,miss:0,started:0};
+ g.mode='meal';skiMealHold.add(g.id);return true;
+}
+setInterval(()=>{
+ for(const g of skiGuests){
+  const p=players[g.id];if(!p||p.gone)continue;
+  if(g.meal){skiMealTick(g,p);continue;}
+  if(p.seat)continue;
+  if(g.wait>0){g.wait--;continue;}
+  if(g.mode==='base'){
+   const r=skiWalk(g,p,g.target[0],g.target[1],false);
+   if(!r)continue;
+   p.rot=Math.random()*Math.PI*2;dirty.add(g.id);
+   if(!p.skiKit&&Math.random()<.5)skiKit(g.id,g.gear);
+   const roll=Math.random();
+   if(roll<.22&&skiGuests.filter(o=>o.meal).length<2&&skiStartMeal(g))continue;
+   if(roll<.5&&p.skiKit){g.mode='toLift';g.target=[-490,253.5];g.wait=5;continue;}
+   skiNextBase(g);g.wait=skiRnd(15,70)|0;if(Math.random()<.3)p.dance=1+Math.floor(Math.random()*3);
+   continue;
+  }
+  if(g.mode==='toLift'){
+   if(!p.skiKit)skiKit(g.id,g.gear);
+   const r=skiWalk(g,p,g.target[0],g.target[1],false);
+   if(!r)continue;
+   if(g.target[1]>249.5){g.target=[-490,248.6];continue;}
+   g.mode='lift';g.ride=0;skiKit(g.id,g.gear+'Lift');continue;
+  }
+  if(g.mode==='lift'){
+   g.ride=Math.min(1,g.ride+.1/20);
+   const z=248-(248-48)*g.ride;p.pos=[SKX+10,skiGround(z)+4.95,z];p.rot=Math.PI;p.dance=0;dirty.add(g.id);
+   if(g.ride>=1){p.pos=[SKX,60,38];p.rot=0;skiKit(g.id,g.gear);g.mode='summit';g.target=skiPick(SKI_PEAK);g.wait=10;dirty.add(g.id);}
+   continue;
+  }
+  if(g.mode==='summit'){
+   const r=skiWalk(g,p,g.target[0],g.target[1],true);
+   if(!r)continue;
+   if(Math.random()<.45){g.target=skiPick(SKI_PEAK);g.wait=skiRnd(10,50)|0;continue;}
+   g.mode='toTop';g.course=Math.random()<.25?-26:0;g.target=[SKX+g.course+(g.course?-3:0),46];continue;
+  }
+  if(g.mode==='toTop'){
+   // 정상 출발 지점까지: 경계 제한 없이 슬로프 입구로
+   const dx=g.target[0]-p.pos[0],dz=g.target[1]-p.pos[2],len=Math.hypot(dx,dz);
+   if(len<.4){g.mode='down';g.speed2=skiRnd(6,9);g.weave=Math.random()*6;continue;}
+   const step=Math.min(.35,len);p.pos[0]+=step*dx/len;p.pos[2]+=step*dz/len;p.pos[1]=skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);dirty.add(g.id);continue;
+  }
+  if(g.mode==='down'){
+   g.speed2=Math.min(12,g.speed2+.25);g.weave+=.035;
+   const limit=g.course?8:9.5,cx=SKX+g.course+Math.sin(g.weave)*limit*.55;
+   const dz=g.speed2*.1*Math.sqrt(1-.1),dx=Math.max(-.25,Math.min(.25,(cx-p.pos[0])*.08));
+   p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
+   if(p.pos[2]>=252){g.mode='base';g.target=skiPick(SKI_BASE);g.wait=8;p.pos[1]=0;}
+   continue;
+  }
+ }
+},100).unref();
 // 바다 NPC 이동: 기존 해변 손님 이동(벽 우회·놀이기구 탑승·극장/오락실 출입 금지)을 그대로 사용
 const coastPaths=[
  [[176,42],[187,43],[194,47],[180,47],[170,44],[171,42]],
@@ -856,7 +1027,7 @@ io.on('connection',s=>{
 
  connectDarts(s);
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
-  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();broadcastNpcIds();npc.sync();seaNpc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
+  const pl=players[id];if(!pl)return ack({ok:false,error:'이미 나간 사람이에요'});if(pl.isNpc){delete players[id];dirty.delete(id);io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();broadcastNpcIds();npc.sync();seaNpc.sync();skiNpc.sync();return ack({ok:true});}const so=io.sockets.sockets.get(id);
   bans.push({cid:pl.cid,ip:so?ipOf(so):pl.ip,nick:pl.nick,until:Date.now()+BAN_MS});clearTimeout(pl.timer);delete players[id];dirty.delete(id);
   for(const oid in players)if(players[oid].cid===pl.cid){delete players[oid];io.emit('leave',oid);const o=io.sockets.sockets.get(oid);if(o){o.emit('kicked',{min:Math.round(BAN_MS/60000)});o.disconnect(true);}}
   if(so){so.emit('kicked',{min:Math.round(BAN_MS/60000)});setTimeout(()=>so.disconnect(true),200);}
@@ -1180,7 +1351,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='night')npc.onChat(s.id,text);});
+  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='ski')skiNpc.onChat(s.id,text);else if(section==='night')npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
