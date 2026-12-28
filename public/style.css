@@ -687,3 +687,6 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 #hud #actBar.bumperRide button[data-act="horn"] .hornIco{display:block;line-height:1;font-size:calc(var(--stick-size,64px)*.31)}
 #hud #actBar.bumperRide button[data-act="horn"] small{display:block;font-size:calc(var(--stick-size,64px)*.17)!important;line-height:1.05;font-weight:inherit}
 #hud #actBar.bumperRide button[data-act="getoff"]{width:var(--stick-size,64px)!important;min-width:var(--stick-size,64px)!important;max-width:var(--stick-size,64px)!important;box-sizing:border-box;text-align:center}
+
+/* PC 범퍼카 내리기: 64px 폭에서 좌우 패딩 때문에 글자가 잘리던 것. 폭은 그대로라 모바일 비율은 유지 */
+#hud #actBar.bumperRide button[data-act="getoff"]{padding-left:4px!important;padding-right:4px!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
