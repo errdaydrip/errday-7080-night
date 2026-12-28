@@ -586,3 +586,44 @@ body.coastView #hud :is(#jumpBtn,#runBtn,#mob){border-color:#ffe4adad;box-shadow
 body.coastView #hud #vol{accent-color:#f3ca80}
 body.coastView #hud #actBar button:active{transform:translateY(1px)}
 body.coastView.chatStage #hud #actBar button{min-height:28px}
+
+/* Bottom action dock. All contextual captions stay on one line. */
+#hud #actBar :is(button,.lbl){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
+@media (max-width:700px),(pointer:coarse){
+ body{--dock-y:calc(9px + env(safe-area-inset-bottom,0px));--dock-h:48px;--stick-size:clamp(48px,15vw,62px)}
+ body.chatStage{--dock-y:calc(100dvh - var(--chat-stage-h) - var(--chat-shift,0px) + 5px);--stick-size:42px;--dock-h:36px}
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar{
+  bottom:var(--dock-y)!important;top:auto!important;right:var(--move-right)!important;
+  width:max-content;max-width:calc(100vw - 132px - env(safe-area-inset-right) - env(safe-area-inset-left))!important;
+  max-height:calc(100dvh - var(--dock-y) - 220px);gap:5px!important;flex-direction:row!important;
+  flex-wrap:wrap-reverse!important;align-items:center;justify-content:flex-end;overflow-y:auto;
+ }
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar :is(button,.lbl){
+  width:auto;max-width:100%;flex:0 0 auto;line-height:1.28;min-height:38px;padding:7px 11px;font-size:clamp(12px,3.4vw,15px)
+ }
+ body:is(.chatStage,:not(.chatStage)) #hud :is(#jumpBtn,#runBtn){
+  right:var(--move-right)!important;top:auto!important;width:var(--stick-size)!important;height:var(--stick-size)!important;
+  padding:0!important;align-content:center;box-sizing:border-box;line-height:1.05;font-size:19px!important
+ }
+ body:is(.chatStage,:not(.chatStage)) #hud #runBtn{bottom:calc(var(--dock-y) + var(--dock-h))!important}
+ body:is(.chatStage,:not(.chatStage)) #hud #jumpBtn{bottom:calc(var(--dock-y) + var(--dock-h) + var(--stick-size) + 7px)!important}
+ body:is(.chatStage,:not(.chatStage)) #rollerSocialControls{top:auto!important;right:calc(var(--move-right) + var(--stick-size) + 6px)!important;bottom:calc(var(--dock-y) + var(--dock-h))!important}
+ body.chatStage #hud #actBar{max-height:calc(var(--chat-stage-h) - 89px)!important;max-width:calc(100vw - 112px)!important}
+ body.chatStage:not(.seated) #hud #actBar{max-height:36px!important;flex-wrap:nowrap!important;overflow-x:auto}
+ body.chatStage #hud #actBar :is(button,.lbl){padding:4px 8px;min-height:29px;font-size:12px}
+ body.seated:not(.chatStage) #hud #actBar{max-height:55dvh!important}
+}
+#skiHud{position:fixed;top:84px;left:50%;transform:translateX(-50%);background:linear-gradient(110deg,#071e3bf2,#123958e6);border:1px solid #c3f6ff91;border-radius:16px;padding:11px 24px;text-align:center;color:white;box-shadow:0 5px 18px #10244532;pointer-events:none;white-space:nowrap}
+#skiHud small{color:#91f5ff;font:bold 10px system-ui;letter-spacing:2px}
+#skiHud strong{display:block;font:700 17px system-ui;margin:3px 0}
+#skiHud span{font:12px system-ui;color:#d9edff}
+body.skiView #hud #actBar button{background:#0b2845;color:white;border:1px solid #ceeaff;border-radius:13px;box-shadow:0 2px 9px #12344f42;padding:10px 15px}
+body.skiView #hud #actBar button:first-child{background:#e75533;border-color:#ffe2ac}
+body.skiView #hud :is(#jumpBtn,#runBtn,#mob){background-color:#133559b8;border-color:#d3fbff}
+body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMode #skiHud{display:none!important}
+@media(max-width:700px),(pointer:coarse){
+ #skiHud{top:calc(64px + env(safe-area-inset-top));padding:6px 12px;max-width:92vw;min-width:min(260px,85vw);white-space:normal}
+ #skiHud strong{font-size:14px}#skiHud span{font-size:11px}
+ body.skiView #hud #actBar button{padding:8px 10px;font-size:13px}
+}
+@media(orientation:landscape) and (max-height:500px){#skiHud{top:56px;padding:4px 10px}#skiHud small,#skiHud span{display:none}}
