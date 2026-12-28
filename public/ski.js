@@ -508,7 +508,8 @@ window.SkiResort=(()=>{
   if(phase!=='base'||!joined)return;
   const x=p.x-X,z=p.z;
   const cab=seats.filter(s=>s.table==='SNOWCAB');
-  const nearCab=Math.abs(x-9)<2.3&&Math.abs(z-263)<2.3&&Math.abs(z-263)>.9;
+  // 차체 옆면(문 쪽)뿐 아니라 차 앞뒤 끝 옆에 서도 탑승. 충돌 박스(x±2.49, z±1.2) 바로 바깥까지 포함
+  const nearCab=Math.hypot(Math.max(0,Math.abs(x-9)-2.1),Math.max(0,Math.abs(z-263)-.8))<1.15;
   if(Math.abs(x-9)>2.4||Math.abs(z-263)>2.4)cabLock=false;
   const cafe=seats.filter(s=>s.side);
   const near=cafe.map(s=>[s,Math.hypot(s.x-p.x,s.z-z)]).sort((a,b)=>a[1]-b[1])[0];
