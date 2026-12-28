@@ -80,13 +80,17 @@ window.SkiResort=(()=>{
  function build(){
   root=new T.Group();root.position.x=X;scene.object3D.add(root);
   // 야간 스키장: 달빛(차가운 푸른빛) + 넉넉한 주변광, 베이스·매점·대여소·정상에는 따뜻한 조명
-  const hemi=new T.HemisphereLight(0x9fb4ee,0x5a6a96,0.78),sun=new T.DirectionalLight(0xc6d4ff,.58);
+  // 슬로프가 훤히 보이도록 달빛·주변광을 올리고, 슬로프 눈은 은은하게 자체 발광(조명 추가 없이 가볍게)
+  const hemi=new T.HemisphereLight(0xb4c6f6,0x7a8ab8,1.12),sun=new T.DirectionalLight(0xd6e0ff,.92);
+  const snowGlow={emissive:0x8fa6d8,emissiveIntensity:.34};
   sun.position.set(-5,10,5);root.add(hemi,sun,sun.target);
   for(const [x,y,z,pw,dist] of [
    [0,66,30,1.1,34],[17,5,259,1.3,22],[SHOP_X,5,265,1.3,24],[0,34,150,.7,60],
-   [24,126,-176,1.2,36],[34,66,40,.8,70]
+   [24,126,-176,1.2,36],[34,66,40,.8,70],
+   // 슬로프 구간 보강: 상급 코스, 상단 슬로프(2단), 3번째 초장거리 코스 위·아래
+   [expert,40,150,.85,55],[-24,98,-66,.9,70],[longCourse,100,-90,.9,80],[longCourse,40,160,.85,80]
   ]){
-   const lamp=new T.PointLight(0xffd9a0,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);
+   const lamp=new T.PointLight(0xffe2b8,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);
   }
   // Batch the static scenery by shape. No per-tree tick or material allocation.
   const shapes={box:new T.BoxGeometry(),cone:new T.ConeGeometry(1,1,8),pole:new T.CylinderGeometry(1,1,1,10),ball:new T.SphereGeometry(1,12,8)};
@@ -99,13 +103,17 @@ window.SkiResort=(()=>{
   let seed=702;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
 
   const slope=Math.atan(grade),slope3=Math.atan(grade3);
+  function slopeBox(c,x,y,z,w,h,d,rx=0){
+   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c,...snowGlow}));
+   m.position.set(x,y,z);m.rotation.x=rx;root.add(m);
+  }
   // 하단 슬로프(상급·일반), 1차 정상, 상단 슬로프(2단 리프트), 3번째 초장거리 코스, 2차 정상, 베이스 광장
-  box(0xcce7fb,-24,29.51,148,92,1,200*Math.hypot(1,grade),slope);
-  box(0xcce7fb,-24,59.5,30,92,1,36);
-  box(0xcce7fb,-24,89.51,-66,92,1,200*Math.hypot(1,grade),slope);
-  box(0xcce7fb,47,59.51,41,50,1,414*Math.hypot(1,grade3),slope3);
-  box(0xcce7fb,1,119.5,-191,142,1,50);
-  box(0xcce7fb,1,-.5,298,142,1,100);
+  slopeBox(-24,29.51,148,92,1,200*Math.hypot(1,grade),slope);
+  slopeBox(-24,59.5,30,92,1,36);
+  slopeBox(-24,89.51,-66,92,1,200*Math.hypot(1,grade),slope);
+  slopeBox(47,59.51,41,50,1,414*Math.hypot(1,grade3),slope3);
+  slopeBox(1,119.5,-191,142,1,50);
+  slopeBox(1,-.5,298,142,1,100);
   for(let i=0;i<650;i++){
    const z=50+rand()*196;
    box(i%3?0xbdd9ee:0xd9f0ff,(rand()-.5)*23,ground(z)+.04,z,.04+rand()*.16,.01,.6+rand()*2,slope);
@@ -153,6 +161,38 @@ window.SkiResort=(()=>{
     box(snow,x+s*.56,y+1.48,g.z-.035,.68,.095,.025);
    }
   }
+  // 야간 스키장 투광등 폴: 기둥 + 발광 램프 헤드 + 눈 바닥의 은은한 빛 원 (슬로프 경계 바깥쪽)
+  const floods=[];
+  function floodPole(x,z,face,h=9){
+   const y=height(x,z);floods.push([x,y,z]);
+   post(0x33415f,x,y+h/2-.2,z,.13,h);
+   box(0x33415f,x+face*.45,y+h-.1,z,.95,.14,.14);
+   box(0x2a3550,x+face*.95,y+h-.05,z,.34,.95,1.9);
+   box(0xfffbe6,x+face*.95+face*.18,y+h-.05,z,.04,.8,1.72);
+   box(0xfff3c4,x+face*.95,y+h+.46,z,.38,.08,1.94);
+  }
+  for(const x of [-37.6,-15.2])for(let i=0;i<7;i++)floodPole(x,62+29*i,x<0?1:-1);
+  for(let i=0;i<7;i++)floodPole(15.3,62+29*i,-1);
+  for(const x of [-68.5,21.6])for(let i=0;i<6;i++)floodPole(x,-150+32*i,x<0?1:-1,10);
+  for(let i=0;i<13;i++)floodPole(longCourse+13.6,top2+16+32*i,-1,10);
+  for(let i=0;i<6;i++)floodPole(21.2,base2+8+32*i,1);
+  for(const x of [-40,8,42])floodPole(x,-190,1,10);
+  {
+   const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;
+   const ga=glowCanvas.getContext('2d'),gg=ga.createRadialGradient(64,64,4,64,64,64);
+   gg.addColorStop(0,'rgba(255,246,214,.85)');gg.addColorStop(.45,'rgba(255,240,200,.38)');gg.addColorStop(1,'rgba(255,240,200,0)');
+   ga.fillStyle=gg;ga.fillRect(0,0,128,128);
+   const glowTex=new T.CanvasTexture(glowCanvas);glowTex.colorSpace=T.SRGBColorSpace;
+   const glowMesh=new T.InstancedMesh(new T.PlaneGeometry(15,15),new T.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),floods.length);
+   floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+.09,z);tmp.rotation.set(-Math.PI/2+Math.atan2(height(x,z-1)-height(x,z+1),2),0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();glowMesh.setMatrixAt(i,tmp.matrix)});
+   root.add(glowMesh);
+  }
+  // 1차 정상 코스 입구 간판(예전 위치 기준 복원)
+  for(const [x,title,bg] of [[0,'자유 코스','#116979'],[expert,'◆ 최상급  ·  점프 & 하프파이프','#292e49']]){
+   const dx=x===0?6:7;
+   for(const s of [-1,1])post(navy,x+s*dx,h1+2.45,47,.095,5.25);
+   sign(title,x,h1+4.82,46.96,dx*2+.44,1.28,bg,Math.PI);
+  }
   // 상급 코스(1번): 하프파이프 & 키커
   const park=new T.PlaneGeometry(18,200,36,400),vertices=park.attributes.position;
   for(let i=0;i<vertices.count;i++){
@@ -160,7 +200,7 @@ window.SkiResort=(()=>{
    vertices.setXYZ(i,x,height(x,z)+.05,z);
   }
   park.computeVertexNormals();
-  root.add(new T.Mesh(park,new T.MeshLambertMaterial({color:0xc0e2f6,side:T.DoubleSide})));
+  root.add(new T.Mesh(park,new T.MeshLambertMaterial({color:0xc0e2f6,side:T.DoubleSide,...snowGlow})));
   for(const side of [-1,1]){
    for(let j=0;j<50;j++){
     const z=50+j*4,x=expert+side*9;
@@ -212,6 +252,20 @@ window.SkiResort=(()=>{
   lodge(SHOP_X,SHOP_Z,8,red,'스키 & 보드 대여',-1);
   for(let i=0;i<6;i++)box([red,gold,navy][i%3],SHOP_X-3+i*.29,1.04,SHOP_Z-3.0,.21,2.18,.11,0,0,-.12);
   lodge(17,249,7,navy,'매점',1);
+  // 건물 간판 복원 (야간에도 밝은 자체 발광 재질). 길가 방향 이정표·팻말은 제거 상태 유지
+  function sign(title,x,y,z,w,h,bg='#153965',yaw=0){
+   const c=document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
+   const a=c.getContext('2d');a.fillStyle=bg;a.fillRect(0,0,c.width,c.height);a.strokeStyle='#fff3cf';a.lineWidth=6;a.strokeRect(9,9,c.width-18,c.height-18);
+   a.fillStyle='#fffdf2';a.font='900 '+Math.round(c.height*.58)+'px sans-serif';a.textAlign='center';a.textBaseline='middle';a.fillText(title,384,c.height*.53,710);
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
+   const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
+  }
+  // 장비대여점: 남쪽으로 옮긴 렌탈샵의 북쪽(내려오는 방향을 마주 보는) 정면
+  sign('스키 & 보드 대여',SHOP_X,3.82,SHOP_Z-2.7,8*.8,1.14,'#c63c32',Math.PI);
+  box(0xffe6a8,SHOP_X,3.82+.57+.12,SHOP_Z-2.78,8*.8+.2,.08,.1);
+  // 매점 건물 정면 & 매점 카운터 앞면
+  sign('매점',17,3.82,249+2.66,7*.8,1.14,'#164765');
+  sign('따뜻한 커피   ·   라면',17,.68,252.36,3.95,.85,'#285353');
 
   // 1차 정상 산장 & 전망대
   function chalet(x,z,w,y0=60){
@@ -229,11 +283,13 @@ window.SkiResort=(()=>{
    box(navy,x,y0+1.48,z+3.08,1.7,2.96,.18);
   }
   chalet(-29,25,12,h1);chalet(-1,25,13,h1);
+  sign('산마루 쉼터',-29,h1+3.9,25+3.2,6,1.06,'#633627');sign('강원 눈꽃산장',-1,h1+3.9,25+3.2,6,1.06,'#633627');
   post(0x854530,-15,h1+3,23,4.6,6);
   for(const [color,r,y,h] of [[navy,6.6,h1+6,.45],[0x6093ac,6.12,h1+7.6,3],[snow,6.56,h1+9,.3],[gold,.11,h1+12,3.5]])post(color,-15,y,23,r,h);
   for(let j=0;j<10;j++)post(navy,-15+6.1*Math.sin(j*.628),h1+7.5,23+6.1*Math.cos(j*.628),.11,3);
   put('cone',0x643d36,-15,h1+10.6,23,7.7,3.35,7.7);
   put('cone',snow,-15,h1+11,23,6.5,2.9,6.5);
+  sign('눈꽃 전망대',-15,h1+4,27.8,5,1.12,'#1b4f56');
   for(const x of [-24,-7,7]){
    for(let j=0;j<3;j++)box(wood,x,h1+.48,32+j*.19,3,.13,.16);
    box(wood,x,h1+.91,32,3,.49,.11);
@@ -241,6 +297,7 @@ window.SkiResort=(()=>{
   }
   // 2차 정상 쉼터 & 벤치
   chalet(28,-189,11,h2);
+  sign('2차 정상 쉼터',28,h2+3.9,-189+3.2,6,1.06,'#633627');
   for(const x of [22,36]){
    for(let j=0;j<3;j++)box(wood,x,h2+.48,-182+j*.19,3,.13,.16);
    box(wood,x,h2+.91,-182,3,.49,.11);
@@ -300,6 +357,8 @@ window.SkiResort=(()=>{
     for(const s of [-1,1])post(navy,L.xMid+s*2.45,y+2.2,z,.17,4.4);
     box(red,L.xMid,y+4.65,z,5.6,.95,4.6);box(snow,L.xMid,y+5.2,z,5.75,.24,4.7);
     L.wheels.push(makeWheel(L.xMid,y+2.85,z,L.rad));
+    // 리프트 승강장 캐노피 간판(예전 위치 기준 복원)
+    sign(z===L.zBot?'리프트 ↑':'정상',L.xMid,y+4.67,z+2.32,4.85,.8,'#cf372c');
    }
    // 하단 탑승 대기선 표시 (왼쪽 상승 라인 앞)
    box(0xffe066,L.xUp,L.yBot+.03,L.zBot+.45,1.8,.03,1.5);
