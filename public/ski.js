@@ -80,17 +80,13 @@ window.SkiResort=(()=>{
  function build(){
   root=new T.Group();root.position.x=X;scene.object3D.add(root);
   // 야간 스키장: 달빛(차가운 푸른빛) + 넉넉한 주변광, 베이스·매점·대여소·정상에는 따뜻한 조명
-  // 슬로프가 훤히 보이도록 달빛·주변광을 올리고, 슬로프 눈은 은은하게 자체 발광(조명 추가 없이 가볍게)
-  const hemi=new T.HemisphereLight(0xb4c6f6,0x7a8ab8,1.12),sun=new T.DirectionalLight(0xd6e0ff,.92);
-  const snowGlow={emissive:0x8fa6d8,emissiveIntensity:.34};
+  const hemi=new T.HemisphereLight(0x9fb4ee,0x5a6a96,0.78),sun=new T.DirectionalLight(0xc6d4ff,.58);
   sun.position.set(-5,10,5);root.add(hemi,sun,sun.target);
   for(const [x,y,z,pw,dist] of [
    [0,66,30,1.1,34],[17,5,259,1.3,22],[SHOP_X,5,265,1.3,24],[0,34,150,.7,60],
-   [24,126,-176,1.2,36],[34,66,40,.8,70],
-   // 슬로프 구간 보강: 상급 코스, 상단 슬로프(2단), 3번째 초장거리 코스 위·아래
-   [expert,40,150,.85,55],[-24,98,-66,.9,70],[longCourse,100,-90,.9,80],[longCourse,40,160,.85,80]
+   [24,126,-176,1.2,36],[34,66,40,.8,70]
   ]){
-   const lamp=new T.PointLight(0xffe2b8,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);
+   const lamp=new T.PointLight(0xffd9a0,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);
   }
   // Batch the static scenery by shape. No per-tree tick or material allocation.
   const shapes={box:new T.BoxGeometry(),cone:new T.ConeGeometry(1,1,8),pole:new T.CylinderGeometry(1,1,1,10),ball:new T.SphereGeometry(1,12,8)};
@@ -103,17 +99,13 @@ window.SkiResort=(()=>{
   let seed=702;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
 
   const slope=Math.atan(grade),slope3=Math.atan(grade3);
-  function slopeBox(c,x,y,z,w,h,d,rx=0){
-   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c,...snowGlow}));
-   m.position.set(x,y,z);m.rotation.x=rx;root.add(m);
-  }
   // 하단 슬로프(상급·일반), 1차 정상, 상단 슬로프(2단 리프트), 3번째 초장거리 코스, 2차 정상, 베이스 광장
-  slopeBox(-24,29.51,148,92,1,200*Math.hypot(1,grade),slope);
-  slopeBox(-24,59.5,30,92,1,36);
-  slopeBox(-24,89.51,-66,92,1,200*Math.hypot(1,grade),slope);
-  slopeBox(47,59.51,41,50,1,414*Math.hypot(1,grade3),slope3);
-  slopeBox(1,119.5,-191,142,1,50);
-  slopeBox(1,-.5,298,142,1,100);
+  box(0xcce7fb,-24,29.51,148,92,1,200*Math.hypot(1,grade),slope);
+  box(0xcce7fb,-24,59.5,30,92,1,36);
+  box(0xcce7fb,-24,89.51,-66,92,1,200*Math.hypot(1,grade),slope);
+  box(0xcce7fb,47,59.51,41,50,1,414*Math.hypot(1,grade3),slope3);
+  box(0xcce7fb,1,119.5,-191,142,1,50);
+  box(0xcce7fb,1,-.5,298,142,1,100);
   for(let i=0;i<650;i++){
    const z=50+rand()*196;
    box(i%3?0xbdd9ee:0xd9f0ff,(rand()-.5)*23,ground(z)+.04,z,.04+rand()*.16,.01,.6+rand()*2,slope);
@@ -161,31 +153,36 @@ window.SkiResort=(()=>{
     box(snow,x+s*.56,y+1.48,g.z-.035,.68,.095,.025);
    }
   }
-  // 야간 스키장 투광등 폴: 기둥 + 발광 램프 헤드 + 눈 바닥의 은은한 빛 원 (슬로프 경계 바깥쪽)
-  const floods=[];
-  function floodPole(x,z,face,h=9){
-   const y=height(x,z);floods.push([x,y,z]);
-   post(0x33415f,x,y+h/2-.2,z,.13,h);
-   box(0x33415f,x+face*.45,y+h-.1,z,.95,.14,.14);
-   box(0x2a3550,x+face*.95,y+h-.05,z,.34,.95,1.9);
-   box(0xfffbe6,x+face*.95+face*.18,y+h-.05,z,.04,.8,1.72);
-   box(0xfff3c4,x+face*.95,y+h+.46,z,.38,.08,1.94);
+  // 슬로프 가로등: 코스 바깥 안전 구역에 따뜻한 전구색 가로등. 기둥·팔은 기존 배치 메시, 전구만 자체 발광. 눈 재질·달빛은 원래대로
+  const bulbs=[];
+  function streetLamp(x,z,face,h=5.8){
+   const y=height(x,z);
+   post(0x2a3142,x,y+h/2-.2,z,.085,h);
+   box(0x2a3142,x+face*.6,y+h-.08,z,1.2,.1,.1);
+   box(0x3b342c,x+face*1.18,y+h+.02,z,.52,.1,.48);
+   bulbs.push([x+face*1.18,y+h-.2,z]);
   }
-  for(const x of [-37.6,-15.2])for(let i=0;i<7;i++)floodPole(x,62+29*i,x<0?1:-1);
-  for(let i=0;i<7;i++)floodPole(15.3,62+29*i,-1);
-  for(const x of [-68.5,21.6])for(let i=0;i<6;i++)floodPole(x,-150+32*i,x<0?1:-1,10);
-  for(let i=0;i<13;i++)floodPole(longCourse+13.6,top2+16+32*i,-1,10);
-  for(let i=0;i<6;i++)floodPole(21.2,base2+8+32*i,1);
-  for(const x of [-40,8,42])floodPole(x,-190,1,10);
+  // 하단 슬로프: 상급 코스 왼쪽 바깥, 상급·일반 코스 사이
+  for(let i=0;i<5;i++){const z=72+38*i;streetLamp(-37.6,z,1);streetLamp(-14.6,z+16,-1)}
+  // 상단 슬로프(2단 리프트 구간): 왼쪽 바깥, 오른쪽은 리프트 바깥
+  for(let i=0;i<5;i++){const z=-146+36*i;streetLamp(-67.2,z,1);streetLamp(21.15,z+14,-1)}
+  // 3번째 초장거리 코스: 오른쪽 바깥, 왼쪽은 한 칸씩 건너뛰어
+  for(let i=0;i<8;i++){const z=-140+46*i;streetLamp(longCourse+13.8,z,-1);if(i%2===0)streetLamp(21.25,z+18,1)}
+  // 2차 정상
+  for(const x of [-40,6,42])streetLamp(x,-188,1);
   {
-   const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;
-   const ga=glowCanvas.getContext('2d'),gg=ga.createRadialGradient(64,64,4,64,64,64);
-   gg.addColorStop(0,'rgba(255,246,214,.85)');gg.addColorStop(.45,'rgba(255,240,200,.38)');gg.addColorStop(1,'rgba(255,240,200,0)');
-   ga.fillStyle=gg;ga.fillRect(0,0,128,128);
-   const glowTex=new T.CanvasTexture(glowCanvas);glowTex.colorSpace=T.SRGBColorSpace;
-   const glowMesh=new T.InstancedMesh(new T.PlaneGeometry(15,15),new T.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),floods.length);
-   floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+.09,z);tmp.rotation.set(-Math.PI/2+Math.atan2(height(x,z-1)-height(x,z+1),2),0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();glowMesh.setMatrixAt(i,tmp.matrix)});
-   root.add(glowMesh);
+   const bulbMesh=new T.InstancedMesh(new T.SphereGeometry(.2,8,6),new T.MeshBasicMaterial({color:0xffd89b}),bulbs.length);
+   bulbs.forEach(([x,y,z],i)=>{tmp.position.set(x,y,z);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();bulbMesh.setMatrixAt(i,tmp.matrix)});
+   root.add(bulbMesh);
+  }
+  // 가로등 실제 광원: 따뜻한 전구색, 적당한 밝기로 코스마다 드문드문만 (성능 보호)
+  for(const [x,z,pw,dist] of [
+   [-37.6,110,.95,42],[-14.6,186,.9,40],
+   [-67.2,-74,.95,46],[21.15,-20,.85,42],
+   [longCourse+13.8,-40,.95,48],[longCourse+13.8,120,.95,48],[21.25,150,.85,42],
+   [6,-188,.8,44]
+  ]){
+   const lamp=new T.PointLight(0xffd89b,pw,dist,1.6);lamp.position.set(x,height(x,z)+5.2,z);root.add(lamp);
   }
   // 1차 정상 코스 입구 간판(예전 위치 기준 복원)
   for(const [x,title,bg] of [[0,'자유 코스','#116979'],[expert,'◆ 최상급  ·  점프 & 하프파이프','#292e49']]){
@@ -200,7 +197,7 @@ window.SkiResort=(()=>{
    vertices.setXYZ(i,x,height(x,z)+.05,z);
   }
   park.computeVertexNormals();
-  root.add(new T.Mesh(park,new T.MeshLambertMaterial({color:0xc0e2f6,side:T.DoubleSide,...snowGlow})));
+  root.add(new T.Mesh(park,new T.MeshLambertMaterial({color:0xc0e2f6,side:T.DoubleSide})));
   for(const side of [-1,1]){
    for(let j=0;j<50;j++){
     const z=50+j*4,x=expert+side*9;
