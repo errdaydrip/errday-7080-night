@@ -825,7 +825,7 @@ function actions(){const A=[];
   return A;
  }
 if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바다로',()=>taxiTrip(true),'sea'],['🏠 집으로',()=>goHome(),'home'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
-  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);if(MY_ORDERS.length)A.push(['⏳ 주문: '+MY_ORDERS.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 알바가 준비 중',null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
+  else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
  if(inBarZone()){A.push(['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
@@ -1126,7 +1126,7 @@ function openOrder(){const m=$('orderMenu');if(!m.classList.contains('hidden')){
 function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:r.id,kind:k,table:myTable()});$('orderMenu').classList.add('hidden');refreshAct(true);}else orderNote('주문 실패: '+((r&&r.err)||'?'));});}
 document.querySelectorAll('#orderMenu .otab').forEach(b=>b.onclick=e=>{e.stopPropagation();orderTab=b.dataset.tab;renderOrder();});$('orderClose').onclick=e=>{e.stopPropagation();$('orderMenu').classList.add('hidden');};
 socket.on('beachAlbaJob',j=>{window.BEACH_ALBA_JOB=j;});socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
-socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);orderNote(d.ok?`✅ ${ITEM_NAME[d.kind]} 나왔어요`:'자리가 꽉 차서 못 놨어요');refreshAct(true);}});
+socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);if(!d.ok)orderNote('자리가 꽉 차서 못 놨어요');refreshAct(true);}});
 setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
 
 // ---------- 재생목록 프리셋 3개 (관리자) : 모바일=버튼만, PC=버튼+이름/주소 편집 ----------

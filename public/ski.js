@@ -388,16 +388,16 @@ window.SkiResort=(()=>{
   let job=null,target;
   for(const [id,m] of Object.entries(meals)){
    const seat=seats.find(s=>s.id===id);if(!seat)continue;
-   if(t>=m.start&&t<m.start+6000){job=m;target=seat}
+   if(t>=m.start&&t<m.start+3750){job=m;target=seat}
   }
   if(!worker)return;
   if(job)lastTrip={job,target};
-  else if(lastTrip&&t>=lastTrip.job.start+3000&&t<lastTrip.job.start+6000)({job,target}=lastTrip);
+  else if(lastTrip&&t>=lastTrip.job.start+1875&&t<lastTrip.job.start+3750)({job,target}=lastTrip);
   else lastTrip=null;
-  const age=job?(t-job.start)/1000:0,out=age<3;
+  const age=job?(t-job.start)/1000:0,out=age<1.875;
   const carry=job&&out?job.kind:null;
   if(carry!==serving){worker.carry(carry);serving=carry}
-  const q=job?clamp(Math.min(age,6-age)/2.9,0,1):0;
+  const q=job?clamp(Math.min(age,3.75-age)/1.8125,0,1):0;
   // Approach each row along its outside aisle, then turn in to the customer.
   const side=target?.side||1,dist=target?target.z-253.8:0;
   const progress=q*(4.02+dist);
@@ -463,8 +463,6 @@ window.SkiResort=(()=>{
    for(const k of ['coffee','cola'])if(items.includes(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);
    for(const k of ['ramen','tteokbokki'])if(items.includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);
    if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);
-   const mine=MY_ORDERS.filter(o=>o.table===t);
-   if(mine.length)A.push(['⏳ 주문: '+mine.map(o=>ITEM_NAME[o.kind]).join(', ')+' · 준비 중',null,'lbl']);
    A.push(['🛎 주문',()=>openOrder(),'order']);
    return A;
   }

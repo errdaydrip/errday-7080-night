@@ -194,7 +194,7 @@ function waiterTick(){const n=Date.now();for(let w=0;w<waiterJobs.length;w++){if
   setTimeout(()=>{const t=tables[tb];t.items=wRefill(t.items,USES);t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());},W_WALK+W_PLACE/2).unref();
   setTimeout(()=>{waiterJobs[w]=null;},W_WALK*2+W_PLACE+200).unref();}}
 // 야장 알바: 포차 테이블에 앉은 손님 주문 → 가져와서 테이블에 놓음 (서버 시계 기준, 한 명이 순서대로)
-const ALBA_HOME=[0.2,18.4],ALBA_SP=+process.env.ALBA_SPEED||1.6,ALBA_PICK=+process.env.ALBA_PICK_MS||800,ALBA_PLACE=+process.env.ALBA_PLACE_MS||1000;
+const ALBA_HOME=[0.2,18.4],ALBA_SP=+process.env.ALBA_SPEED||2.6,ALBA_PICK=+process.env.ALBA_PICK_MS||800,ALBA_PLACE=+process.env.ALBA_PLACE_MS||1000;
 const ORDER_ANJU=['dakbal','kkom','fish','squid','chicken','hoe'],ORDER_DRINK=['soju','beer'];
 const ALBA_SRC=k=>k==='soju'||k==='beer'?[-0.7,20.7]:k==='chicken'?[-10.5,20.5]:k==='hoe'?[-10.5,15]:[0.8,16.9];
 const albaWorkers={beach:{queue:[],job:null},pocha:{queue:[],job:null},roller:{queue:[],job:null}};
@@ -271,7 +271,7 @@ function refreshMeals(){
  let changed=false;
  for(const [seat,m] of Object.entries(snowMeals)){
   const p=players[m.id];
-  if(Date.now()>=m.start+6000||(p&&p.gone&&Date.now()>=m.start+6000)){delete snowMeals[seat];changed=true}
+  if(Date.now()>=m.start+3750||(p&&p.gone&&Date.now()>=m.start+3750)){delete snowMeals[seat];changed=true}
  }
  if(changed)emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
 }
@@ -929,7 +929,7 @@ io.on('connection',s=>{
   if(snowPending.filter(o=>o.by===s.id).length>=3)return ack({ok:false,err:'주문은 3개까지 기다릴 수 있어요'});
   if(tables[tb].items.filter(i=>!i).length<=snowPending.filter(o=>o.table===tb).length)return ack({ok:false,err:'테이블이 꽉 찼어요'});
   pl.lastOrder=now;
-  const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+6000));
+  const start=Math.max(now,...Object.values(snowMeals).map(o=>o.start+3750));
   const order={id:++albaSeq,by:s.id,table:tb,kind,seat,start};snowPending.push(order);
   snowMeals[seat]={id:s.id,kind,start};emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
   ack({ok:true,id:order.id,table:tb});
@@ -938,7 +938,7 @@ io.on('connection',s=>{
    const t=tables[tb],slot=t.items.indexOf(null);
    if(slot>=0){t.items[slot]={k:kind,u:USES,by:order.by};t.t=Date.now();io.emit('tableUses',usesPub());io.emit('table',tablePub());}
    s.emit('albaDone',{id:order.id,by:order.by,ok:slot>=0,kind,table:tb});
-  },start+3000-now).unref();
+  },start+1875-now).unref();
  };
  s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
