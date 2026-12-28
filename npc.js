@@ -1278,7 +1278,7 @@ function isTrainDismissal(text){
 function create(o){
  let {io,players,dirty,onRoster=()=>{},getLive=()=>false,env:config=process.env,look,cleanText=t=>t,chatHist,getSong=()=>'',getClubOpen=()=>true,getRollerOpen=()=>true,getMusicPlaying=()=>true,onUserTrainStart=()=>{},table=null,log=()=>{}}=o;
  const SEA=o.section==='sea',SECTION=SEA?'sea':'night';
- const inSec=p=>!!p&&(SEA?!!(p.pos&&p.pos[0]>100):!(p.pos&&p.pos[0]>100));
+ const inSec=p=>!!p&&!(p.pos&&p.pos[0]<-400)&&(SEA?!!(p.pos&&p.pos[0]>100):!(p.pos&&p.pos[0]>100));
  const zoneOf=(x,z)=>SEA?(x>100?'pocha':null):zoneAt(x,z);
  // 구역별 대화 기록: 다른 구역(나이트/바다) 채팅은 NPC 대화 맥락에 절대 섞이지 않음
  if(chatHist){const all=chatHist,mine=()=>all.filter(m=>(m.section||'night')===SECTION);chatHist={filter:(...a)=>mine().filter(...a),slice:(...a)=>mine().slice(...a),push:(...a)=>all.push(...a),get length(){return mine().length;}};}
