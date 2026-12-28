@@ -1,3 +1,4 @@
+const zlibWZ=require('zlib');
 const express=require('express'),http=require('http'),path=require('path'),fs=require('fs'),multer=require('multer');
 const {Server}=require('socket.io');
 const {parsePlaylistHtml}=require('./yt-playlist');
@@ -125,9 +126,9 @@ function sendNpcIds(sock){if(sock&&isAdmin(sock.data&&sock.data.adminToken))sock
 function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets.sockets)if(isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',ids);}
 // Keep the counter and its popup on the same authoritative chat roster.
 function bcOnline(force){
- const groups={night:[],sea:[]};
+ const groups={night:[],sea:[],ski:[]};
  for(const [id,p] of Object.entries(players))if(!p.gone)groups[chatSectionOf(p)].push([id,p.nick]);
- const versions={night:'night'+JSON.stringify(groups.night),sea:'sea'+JSON.stringify(groups.sea)};
+ const versions={night:'night'+JSON.stringify(groups.night),sea:'sea'+JSON.stringify(groups.sea),ski:'ski'+JSON.stringify(groups.ski)};
  for(const [id,sock] of io.sockets.sockets){
   const p=players[id];if(!p||p.gone||p.isNpc)continue;
   const section=chatSectionOf(p),rows=groups[section];
@@ -140,7 +141,7 @@ setInterval(()=>bcOnline(false),1000).unref();
 function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});}}bcOnline();}
 setInterval(sweep,15000).unref();
 const chatHist=[];
-function chatSectionOf(pl){return pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
+function chatSectionOf(pl){return pl?.pos?.[0]<-400?'ski':pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
 function deliverChat(msg,section){
  const out={...msg};delete out.section;
  for(const [id,sock] of io.sockets.sockets){
@@ -248,7 +249,7 @@ function ejectClubPlayer(id){
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
 // 구역별 전송: 나이트(롤러장·오락실 포함)와 바다는 서로 보이지 않으므로, 접속자가 있는 구역의 캐릭터 이동·테이블 정보만 보냄.
-const venueOf=p=>p&&p.pos&&p.pos[0]>100?'sea':'night'; /* Coast.inside 와 같은 기준 */
+const venueOf=p=>p?.pos?.[0]<-400?'ski':p?.pos?.[0]>100?'sea':'night';
 const venueSeen=new Map();
 function venueTargets(venue){const out=[];for(const [id,sock] of io.sockets.sockets){const pl=players[id];if(!pl||pl.isNpc){if(venue==='night')out.push(sock);continue;}if(venueOf(pl)===venue)out.push(sock);}return out;}
 function emitVenue(venue,volatile,ev,args){if(!io.sockets)return (volatile?io.volatile:io).emit(ev,...args);for(const sock of venueTargets(venue))(volatile?sock.volatile:sock).emit(ev,...args);}
@@ -261,6 +262,9 @@ function tableVenue(o,venue){const r={};for(const k in o)if((k[0]==='B')===(venu
  };
 }
 function syncVenue(sock,venue){
+ if(venue==='ski')for(const [id,p] of Object.entries(players)){
+  if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'');
+ }
  const a=[],skaters=[],samples=[];
  for(const id in players){
   const p=players[id];if(!p||p.gone||venueOf(p)!==venue)continue;
@@ -269,6 +273,7 @@ function syncVenue(sock,venue){
   if(timed)samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
  if(a.length)sock.emit('m',a);
+ if(venue==='ski')return;
  if(skaters.length)sock.emit('m',skaters,samples);
  sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));
  if(venue==='sea')sock.emit('beachCars',bumperCars,null,Date.now());
@@ -284,7 +289,7 @@ setInterval(()=>{
  }
  for(const id of [...venueSeen.keys()])if(!io.sockets?.sockets.get(id))venueSeen.delete(id);
  if(!dirty.size)return;
- const groups={night:{a:[],skaters:[],samples:[]},sea:{a:[],skaters:[],samples:[]}};
+ const groups={night:{a:[],skaters:[],samples:[]},sea:{a:[],skaters:[],samples:[]},ski:{a:[],skaters:[],samples:[]}};
  for(const id of dirty){
   const p=players[id];if(!p||p.gone)continue;
   const g=groups[venueOf(p)];
@@ -294,7 +299,7 @@ setInterval(()=>{
   if(timed)g.samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
  dirty.clear();
- for(const v of ['night','sea']){
+ for(const v of ['night','sea','ski']){
   const g=groups[v];
   if(g.a.length)emitVenue(v,true,'m',[g.a]);
   // Retain the 6-field wire format for clients still on the previous build.
@@ -761,7 +766,7 @@ setInterval(()=>{
 },50).unref();
 // 앱 수준 압축: Render 앞의 Cloudflare가 웹소켓 permessage-deflate 를 전달하지 않아, 새 클라이언트(wz=1)에게는
 // 서버가 직접 deflate(문맥 유지, level 1)로 압축한 'wz' 패킷을 보냄. 예전 클라이언트는 원래대로 받음.
-const zlibWZ=require('zlib');
+
 io.on('connection',s=>{
  if(!s.handshake.query||s.handshake.query.wz!=='1')return;
  const z=zlibWZ.createDeflateRaw({level:1,memLevel:7});
@@ -878,6 +883,7 @@ io.on('connection',s=>{
   if(!cur&&L&&(L.worldVersion||0)>=2&&L.worldVersion<5&&rp.pos[0]>-22&&rp.pos[0]<-2.8&&rp.pos[2]>29.7&&rp.pos[2]<55.7&&!ARCADE.inside(rp.pos[0],rp.pos[2])){
    rp.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];rp.seat=null;rp.rollerSkates=false;
   }
+  if(venueOf(rp)==='ski'){rp.pos=[-500,0,259];rp.seat=null;delete rp.skiKit;}
   if(Coast.inAlley(rp.pos[0],rp.pos[2])||(!rp.seat&&Coast.inside(rp.pos[0])&&Coast.blocked(rp.pos[0],rp.pos[2]))){
    rp.pos=[207,0,36];rp.seat=null;
   }
@@ -896,6 +902,11 @@ io.on('connection',s=>{
   if(s.data.adminToken)sendNpcIds(s);
  });
  const danceCommand=require('./npc-dance').recorder(s,players,isAdmin,npc,motionStore);
+ s.on('skiKit',kit=>{
+  const pl=players[s.id];
+  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||pl.skiKit===kit)return;
+  pl.skiKit=kit;emitVenue('ski',false,'skiKit',[s.id,kit]);
+ });
  s.on('move',m=>{
   const pl=players[s.id];
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
@@ -918,7 +929,7 @@ io.on('connection',s=>{
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
   if(Coast.inAlley(m.pos[0],m.pos[2])){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
   const seaDoor=ARCADE.beach.DOOR;
-  const switching=Coast.inside(pl.pos[0])!==Coast.inside(m.pos[0]);
+  const previous=venueOf(pl),switching=previous!==chatSectionOf(m);
   if(ARCADE.beach.inside(pl.pos[0],pl.pos[2])!==ARCADE.beach.inside(m.pos[0],m.pos[2])&&
    !(Math.abs(m.pos[0]-seaDoor.x)<seaDoor.half-.2&&Math.abs(m.pos[2]-seaDoor.z)<1.3&&Math.hypot(pl.pos[0]-seaDoor.x,pl.pos[2]-seaDoor.z)<3.5)){
    s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;
@@ -926,7 +937,16 @@ io.on('connection',s=>{
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
   endSmokeIfMoved(m.pos);
-  pl.pos=m.pos;if(switching)bcOnline(false);pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
+  pl.pos=m.pos;
+  if(switching){
+   delete pl.skiKit;
+   emitVenue(previous,false,'m',[[s.id,...m.pos,0,0]]);
+   const section=venueOf(pl);
+   if(section==='ski')emitVenue('ski',false,'skiKit',[s.id,'']);
+   chatSectionSeen.set(s.id,section);s.emit('chatHistory',historyFor(section));
+   bcOnline(false);
+  }
+  pl.rot=Number.isFinite(+m.rot)?+m.rot:0;pl.dance=(+m.dance|0)%4;dirty.add(s.id);
  });
  s.on('boatAction',kind=>{
   const pl=players[s.id],now=Date.now();
@@ -1115,7 +1135,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else npc.onChat(s.id,text);});
+  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='night')npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
