@@ -12,7 +12,9 @@
  const flags=[0,4,-4,1,-3,4,0,-4,3,-2,4,-4,0].map((dx,i)=>ramp(34+dx,-278+40*i,i,true));
  const barrier=(x,z,i)=>({x,z,kind:i%3,half:[1.6,.68,1.24][i%3],h:[.76,1.14,.59][i%3]});
  const flagBlocks=[-4,2,5,-3,0,-5,4,-2,5,1,-4,3,-2].map((dx,i)=>barrier(34+dx,-258+40*i,i));
- const freeBlocks=free.slice(1,-1).map((j,i)=>barrier(j.x<-16?(i%2?5:-7):j.x>0?(i%2?-9:-23):(i%2?-23:5),j.lip-1,i));
+ // Keep the previous jump's landing corridor clear as well as the next lip.
+ const freeBlocks=[-20,6,2,-21,-7,7,3,-22,-9,-24,4,8,-8,-21,-25,-19]
+  .map((x,i)=>barrier(x,free[i+1].lip-1,i));
  function surface(j,x,z){
   const q=Math.abs(x-j.x);if(q>=j.half+taper||z<=j.lip-j.len||z>=j.end)return 0;
   const side=smooth((j.half+taper-q)/(taper+.8)),d=z-j.lip;
