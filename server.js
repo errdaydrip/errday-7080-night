@@ -6,6 +6,7 @@ const links=require('./links');
 const ytFail=require('./yt-fail');
 const Coast=require('./public/coast.js');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
+const renderTraffic=require('./render-traffic').create(process.env);
 const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
 const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
@@ -1070,7 +1071,7 @@ io.on('connection',s=>{
  s.on('disconnect',()=>driverInput.delete(s.id));
  rollerSocial.attach(s);
  s.on('npcGet',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false,err:'관리자만 가능'});ack({ok:true,...npc.status()});});
- s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status(),aiUsage:npc&&npc.aiUsage?npc.aiUsage():null});});
+ s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status(),aiUsage:npc&&npc.aiUsage?npc.aiUsage():null,renderTraffic:renderTraffic.get()});});
  s.on('npcSet',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const st=npc.setConfig({enabled:d.enabled,target:d.target});save();ack({ok:true,...st});});
  s.emit('ytLive',ytLivePub());
  s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);checkYtLive();return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});

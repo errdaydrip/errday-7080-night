@@ -1731,11 +1731,13 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   if(!token){box.textContent='';return;}
   socket.emit('npcDebug',token,r=>{
    if(current!==seq||token!==adminToken)return;
-   if(!r?.ok||!r.aiUsage?.pct){box.textContent='';return;}
+   if(!r?.ok){box.textContent='';return;}
+   const traffic=typeof r.renderTraffic?.text==='string'?' · '+r.renderTraffic.text:'';
+   if(!r.aiUsage?.pct){box.textContent=traffic?'Render '+traffic.slice(3):'';return;}
    const {pct:v,tiny}=r.aiUsage.pct;
    const value=!r.aiUsage.ready?'집계 중':!Number.isFinite(v)?'집계 불가':
     tiny||(v>0&&v<1)?'1% 미만':v===0?'0%':v>=100?'100%':'약 '+Math.min(99,Math.round(v))+'%';
-   box.textContent='AI 일일 사용량 '+value;
+   box.textContent='AI 일일 사용량 '+value+traffic;
   });
  }
  setInterval(paint,15000);setTimeout(paint,2000);
