@@ -746,7 +746,17 @@ body.chatStage #hud #flipBtn{width:50px!important;height:50px!important;font-siz
 #skiCustom .roller-colour-row{display:grid;grid-template-columns:54px 1fr;gap:5px;align-items:center;margin:6px 0}
 #skiCustom .roller-colour-row b{font-size:11px;line-height:1.12;margin:0}
 #skiCustom .roller-palette{grid-template-columns:repeat(11,minmax(0,1fr));gap:5px}
-#skiCustom .roller-select-actions{position:absolute;right:9px;top:5px;margin:0}
+#skiCustom{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#skiCustom .roller-colour-row{grid-column:1/-1}
+#skiCustom h2{grid-area:1/1;margin:0;line-height:1.2;word-break:keep-all}
+#skiCustom .roller-select-actions{grid-area:1/2;margin:0;gap:6px}
+#skiCustom .roller-select-actions button{flex:none;width:auto}
+#boardStance{border:1px solid #82dcff;background:#123b58;color:#f4fcff;border-radius:12px;font-weight:700;white-space:nowrap;font-size:13px;padding:4px 9px}
+#boardStance:active{background:#21608c}
+@media(max-width:340px),(min-aspect-ratio:6/5) and (max-width:790px){
+ #skiCustom h2{font-size:12px}
+ #skiCustom .roller-select-actions button{font-size:12px;padding:4px 6px}
+}
 #skiCustomClose{font-size:13px;padding:4px 13px;white-space:nowrap}
 body:has(#skiCustom:not(.hidden)) #hud :is(#actBar,#mob,#runBtn,#jumpBtn,#skiHud){display:none!important}
 @media(min-aspect-ratio:6/5){
