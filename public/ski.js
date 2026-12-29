@@ -1023,6 +1023,12 @@ window.SkiResort=(()=>{
   trick=0;
   vy=phase==='run'?6.3:5;
  }
+ // 2차 정상 리프트 승강장: 뒤로 갈수록 좁은 쐐기 모양으로 막아, 가장자리로 다가가면 양옆 코스 입구로 미끄러져 나가게 함
+ const FLAG_L=longCourse-10.4,WEDGE_C=17.7,WEDGE_Z=-179,WEDGE_A=upperRight-.4,WEDGE_B=FLAG_L+.4;
+ function liftWedge(z){
+  const t=clamp((z-WEDGE_Z)/(top2-.5-WEDGE_Z),0,1);
+  return [WEDGE_C+(WEDGE_A-WEDGE_C)*t,WEDGE_C+(WEDGE_B-WEDGE_C)*t];
+ }
  function plaza(p,dt,f,r,fast){
   if(!(f||r))cabHold=false;
   if(f||r){path=null;if(mySeat&&!(cabHold&&mySeat.startsWith('SNOWCAB')))up()}
@@ -1045,20 +1051,36 @@ window.SkiResort=(()=>{
   }
   const peak=phase==='summit',peak2=phase==='summit2',factor=dt*(fast?7.8:4.6)/Math.max(1,Math.hypot(r,f));
   let dx=(r*Math.cos(camYaw)-f*Math.sin(camYaw))*factor,dz=(-f*Math.cos(camYaw)-r*Math.sin(camYaw))*factor;
+  if(path&&phase==='summit2'&&path.z>WEDGE_Z){const tx=path.x-X,[lo,hi]=liftWedge(Math.min(path.z,top2));if(tx>lo&&tx<hi)path.x=X+(p.x-X<WEDGE_C?WEDGE_A-1:WEDGE_B+1)}
   if(path){
    const d=Math.hypot(path.x-p.x,path.z-p.z);
    if(d<(path.target?1.35:.11)){const s=path.target;path=null;if(s)take(s);return}
    dx=(path.x-p.x)*Math.min(1,factor/d);dz=(path.z-p.z)*Math.min(1,factor/d);
   }
-  const xMin=peak2?-30:(peak?-36:-37),xMax=peak2?45:(peak?21:46);
+  const xMin=peak2?-30:(peak?-36:-37),xMax=peak2?longCourse+10.2:(peak?21:46);
   const zMin=peak2?-185:(peak?29:249.5),zMax=peak2?-165:(peak?49:(phase==='base'?BASE_BACK_Z:269.2));
   const x=clamp(p.x-X+dx,xMin,xMax);
   const z=clamp(p.z+dz,zMin,zMax);
-  const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b+182)<.68)||(a>14.3&&a<21.1&&b>-168.9)):
+  const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b+182)<.68)):
    peak?([-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68)):baseBlocked(a,b);
   const ox=p.x,oz=p.z;
   if(!blocked(x,p.z))p.x=X+x;
   if(!blocked(p.x-X,z))p.z=z;
+  if(peak2&&p.z>WEDGE_Z){
+   const lx=p.x-X,[lo,hi]=liftWedge(p.z);
+   if(lx>lo+.001&&lx<hi-.001){
+    // 가려는 쪽 입구로 비켜 줌(방향이 없으면 가까운 쪽)
+    const olx=ox-X;
+    const side=Math.abs(dx)>.25*factor?Math.sign(dx):(olx<WEDGE_C?-1:1);
+    const want=side<0?lo:hi,stepL=Math.max(factor,Math.abs(dx))*1.1;
+    const cx=clamp(olx+clamp(want-olx,-stepL,stepL),xMin,xMax);p.x=X+cx;
+    if(cx>lo+.001&&cx<hi-.001){
+     // 아직 쐐기 안이면 쐐기 바깥이 되는 깊이까지만 전진
+     const k=cx<WEDGE_C?(WEDGE_C-cx)/(WEDGE_C-WEDGE_A):(cx-WEDGE_C)/(WEDGE_B-WEDGE_C);
+     p.z=Math.min(p.z,WEDGE_Z+clamp(k,0,1)*(top2-.5-WEDGE_Z));
+    }
+   }
+  }
   moving=Math.hypot(p.x-ox,p.z-oz)>.001;
   if(moving)myYaw=Math.atan2(p.x-ox,p.z-oz);else path=null;
   if(panel&&(peak||peak2||Math.abs(p.x-X-SHOP_X)>=5||p.z<=263.2))closeCustom();
