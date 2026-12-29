@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {phase,dayAt,build}=require('../public/night-street');
+const {phase,dayAt,build,observe,setTime,setIndoor,fogTime,dayFixtures}=require('../public/night-street');
 const midnight=Date.parse('2026-12-27T00:00:00+09:00');
 const day=dayAt(midnight);
 assert.equal(dayAt(midnight-1),day-1);
@@ -28,3 +28,20 @@ assert.equal(blue(256),0);
 for(let y=165;y<=256;y++)assert(Math.abs(blue(y)-blue(y-1))<=2);
 assert(obstacles[0].x1<T.x0&&obstacles[0].z0<T.z0);
 console.log('PASS KST rollover, shared daily phases, sky and motel footprint');
+
+const color={value:0x12020c,clone(){return {value:this.value}},copy(c){this.value=c.value},set(v){this.value=v}};
+const fog={color,density:.03},states=[];
+observe((v,inside)=>states.push([v,inside]));
+setIndoor(true);setTime('day');fogTime(fog);
+assert.equal(color.value,0x12020c);assert.equal(fog.density,.03);
+setIndoor(false);fogTime(fog);
+assert.equal(color.value,0xa8b7bf);assert.equal(fog.density,.006);
+setIndoor(true);fogTime(fog);
+assert.equal(color.value,0x12020c);assert.equal(fog.density,.03);
+assert.deepEqual(states.slice(-3),[['day',true],['day',false],['day',true]]);
+const changed={},fixture={hasLoaded:true,components:{light:{data:{intensity:2.2}},material:{data:{emissive:'#ffd588',emissiveIntensity:.9}}},querySelectorAll(){return []},setAttribute(a,b,c){changed[a+'-'+b]=c}};
+dayFixtures(fixture);
+assert.equal(changed['light-intensity'],0);
+assert(Math.abs(changed['material-emissiveIntensity']-.072)<1e-8);
+setTime('night');assert.equal(changed['light-intensity'],2.2);assert.equal(changed['material-emissiveIntensity'],.9);
+console.log('PASS indoor fog restoration, outdoor state changes, daylight fixtures and night restoration');
