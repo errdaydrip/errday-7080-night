@@ -1178,7 +1178,7 @@ window.SkiResort=(()=>{
    if(lastPipe&&off*lastPipe<6.5&&!air)lastPipe=0;
    if(Math.abs(x-course)>8.4&&Math.sign(x-course)!==lastPipe&&Math.sign(lateral)===Math.sign(x-course)&&!air&&z>PIPE0+PIPE_FADE&&z<PIPE1-PIPE_FADE){
     // 몸 방향은 벽을 타고 오르던 자세 그대로 유지
-    vy=8.2;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=-Math.sign(lateral)*9;pipeAir=true;pipeFlipped=false;spin=spinV=0;lastPipe=flipSide;
+    vy=14.2;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=-Math.sign(lateral)*9;pipeAir=true;pipeFlipped=false;spin=spinV=0;lastPipe=flipSide;
    }
   }
   if(isUpper){
