@@ -28,6 +28,12 @@ window.SkiResort=(()=>{
   for(const lip of ramps)ramp+=2.15*clamp(Math.min((z-lip+8)/8,(lip+2-z)/2),0,1)*clamp((6-q)/2,0,1);
   return wall+ramp;
  }
+ // 상단 슬로프 끝부분: z=-50부터 1차 정상 건물 앞(z≈8)까지 산장과 2단 리프트 사이 통로(x 9.3~12)로 부드럽게 좁힘
+ const UP_PASS=[9.3,12],UP_FUNNEL=[-50,8];
+ function upperLane(z){
+  const t=clamp((z-UP_FUNNEL[0])/(UP_FUNNEL[1]-UP_FUNNEL[0]),0,1),s=t*t*(3-2*t);
+  return [-30+(UP_PASS[0]+30)*s,upperRight+(UP_PASS[1]-upperRight)*s];
+ }
  function height(x,z){
   if(x>=21.5)return ground3(z);
   if(z<=top2)return h2;
@@ -667,7 +673,7 @@ window.SkiResort=(()=>{
   sock.on('leave',id=>{kits.delete(id);shades.delete(id);flips.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
-  sock.on('connect',()=>{if(active){closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;air=vy=0;refreshAct(true)}});
+  sock.on('connect',()=>{if(active){closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;air=vy=0;kickAir=false;refreshAct(true)}});
  }
  function sendKit(){socket.emit('skiKit',gear+(phase==='lift'?'Lift':''),tint[gear]||0)}
  function enter(){
@@ -680,7 +686,7 @@ window.SkiResort=(()=>{
   updateWhere();saveState(true);refreshAct(true);
  }
  function leave(sea){
-  releaseChair();gear='';panel=false;closeCustom();
+  releaseChair();air=vy=0;kickAir=false;gear='';panel=false;closeCustom();
   stand();
   if(sea)Gwangalli.unlock();
   transfer(sea?[Coast.taxiArrive[0],0,Coast.taxiArrive[1]]:[6.6,0,22.2],sea?Math.PI:0);
@@ -691,10 +697,10 @@ window.SkiResort=(()=>{
   path=null;extras.object3D.visible=true;root.visible=true;fog=scene.object3D.fog;
   scene.object3D.fog=new T.FogExp2(0x0c1430,.0065);
   $('world').object3D.visible=false;document.body.classList.add('skiView');
-  p.set(X,0,259);air=vy=0;resetRollerMovement();sendKit();cullOthers();updateWhere();
+  p.set(X,0,259);air=vy=0;kickAir=false;resetRollerMovement();sendKit();cullOthers();updateWhere();
  }
  function clear(){
-  releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';closeCustom();
+  releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';air=vy=0;kickAir=false;closeCustom();
   document.body.classList.remove('skiView','skiLift','skiRun');
   scene.object3D.fog=fog;$('world').object3D.visible=true;
   camDist=oldDist;camPitch=oldPitch;camYaw=Coast.inside(rig.object3D.position.x)?Math.PI:-1.57;camGoal=null;
@@ -706,7 +712,7 @@ window.SkiResort=(()=>{
   boardedChair=-1;
  }
  function phaseTo(v){
-  flipT=-1;phase=v;resetRollerMovement();air=vy=0;turn=speed=0;
+  flipT=-1;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
   document.body.classList.toggle('skiLift',v==='lift');
   sendKit();refreshAct(true);
  }
@@ -863,14 +869,18 @@ window.SkiResort=(()=>{
   if(!(f||r))cabHold=false;
   if(f||r){path=null;if(mySeat&&!(cabHold&&mySeat.startsWith('SNOWCAB')))up()}
   if(mySeat){coast=0;return}
-  if(coast>0&&phase==='base'){
+  if(coast>0&&(phase==='base'||phase==='summit')){
    if(path)coast=0;
    if(coast>0){
     coast=Math.max(0,coast-dt*(5+coast*1.3));
-    const step=coast*dt,x=clamp(p.x-X+Math.sin(coastYaw)*step,-37,46),z=clamp(p.z+Math.cos(coastYaw)*step,249.5,269.2);
+    const pk=phase==='summit',step=coast*dt;
+    // 상단 슬로프 도착 감속: 통로 폭 안에서만, 코스 입구(z 48) 앞에서 멈춤
+    const x=pk?clamp(p.x-X+Math.sin(coastYaw)*step,UP_PASS[0]-.3,UP_PASS[1]+.3):clamp(p.x-X+Math.sin(coastYaw)*step,-37,46);
+    const z=pk?clamp(p.z+Math.cos(coastYaw)*step,29,45.5):clamp(p.z+Math.cos(coastYaw)*step,249.5,269.2);
+    const hit=pk?((a,b)=>[-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68)):baseBlocked;
     const ox=p.x,oz=p.z;let bump=false;
-    if(!baseBlocked(x,p.z))p.x=X+x;else bump=true;
-    if(!baseBlocked(p.x-X,z))p.z=z;else bump=true;
+    if(!hit(x,p.z))p.x=X+x;else bump=true;
+    if(!hit(p.x-X,z))p.z=z;else bump=true;
     if(bump||coast<.3)coast=0;
     moving=Math.hypot(p.x-ox,p.z-oz)>.001;
     if(coast>0){myYaw=coastYaw;return}
@@ -887,7 +897,7 @@ window.SkiResort=(()=>{
   const zMin=peak2?-185:(peak?29:249.5),zMax=peak2?-165:(peak?49:269.2);
   const x=clamp(p.x-X+dx,xMin,xMax);
   const z=clamp(p.z+dz,zMin,zMax);
-  const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b+182)<.68)):
+  const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b+182)<.68)||(a>14.3&&a<21.1&&b>-168.9)):
    peak?([-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68)):baseBlocked(a,b);
   const ox=p.x,oz=p.z;
   if(!blocked(x,p.z))p.x=X+x;
@@ -910,7 +920,7 @@ window.SkiResort=(()=>{
   if(peak2&&p.z>=top2){
    const lx=p.x-X;
    if(Math.abs(lx-longCourse)<=10.4)course=longCourse;
-   else if(lx<21.5&&lx>=-30)course=upper;
+   else if(lx>=-30&&lx<=upperRight)course=upper;
    else{p.z=top2-.1;return}
    
    phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;
@@ -927,7 +937,9 @@ window.SkiResort=(()=>{
   const limit=isExpert?8.65:(isLong?10.4:(isUpper?26:10.84));
   const lateral=-turn*speed*.7+slide;
   p.x=X+course+clamp(x-course+lateral*dt,-limit,limit);
-  if(isUpper)p.x=Math.min(p.x,X+upperRight);
+  if(isUpper){const [lo,hi]=upperLane(p.z);p.x=clamp(p.x,X+lo,X+hi)}
+  // 키커 비행 중에는 수평 속도를 제한해 비행 거리가 너무 길어지지 않게 함
+  if(kickAir&&(air>0||vy>0))speed=Math.min(speed,12);
   p.z+=speed*dt*Math.sqrt(1-.38*turn*turn);
   if(isExpert){
    for(const lip of ramps)if(z<lip&&p.z>=lip&&Math.abs(x-course)<5.3&&air<.1){
@@ -940,7 +952,7 @@ window.SkiResort=(()=>{
   // 키커 끝을 넘으면 점프 키 없이 속도에 비례해 이륙 (일반 점프 vy 6.3 보다 확실히 높게)
   if(isUpper&&z<KICK.lip&&p.z>=KICK.lip&&air<.1){
    const lipH=kicker(x,KICK.lip);
-   if(lipH>KICK.h*.4){vy=10.2+speed*.36;air=Math.max(air,lipH-kicker(x,p.z));kickAir=true}
+   if(lipH>KICK.h*.4){vy=10.2+Math.min(speed,12)*.36;air=Math.max(air,lipH-kicker(x,p.z));kickAir=true}
   }
   const flying=air>0||vy>0;
   if(flying&&!wasAir)flyYaw=Math.atan2(lateral,speed);
@@ -952,8 +964,9 @@ window.SkiResort=(()=>{
   myYaw=flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
   if(isUpper&&p.z>=base2){
    // 상단 슬로프 끝 = 1차 정상. 위치는 그대로 두고 정상 광장으로 전환
+   const cs=speed,cy=myYaw;
    flipT=-1;path=null;turn=slide=spin=0;wasAir=false;air=vy=0;speed=0;kickAir=false;
-   phaseTo('summit');p.z=Math.max(p.z,base2+.6);
+   phaseTo('summit');coast=cs;coastYaw=cy;p.z=Math.max(p.z,base2+.6);
    return;
   }
   if(p.z>=base+4){
