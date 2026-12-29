@@ -30,7 +30,7 @@ window.SkiResort=(()=>{
   return J.h*k*side;
  }
  // 아래쪽 대형 점프대: 상단 슬로프 전폭. 1차 정상 전망대·쉼터 위로 날아감
- const BIG={lip:-18,len:18,h:3.8,land:43};
+ const BIG={lip:-18,len:18,h:3.8,land:43,split:-15}; // split보다 -x쪽은 하프파이프, +x쪽은 자유 코스
  function bigOne(x,z){
   if(z<=BIG.lip-BIG.len||z>=BIG.lip+8)return 0;
   const side=smooth(Math.min(x+37,15-x)/4);if(!side)return 0;
@@ -82,7 +82,7 @@ window.SkiResort=(()=>{
   const legacy=colors[v]?.[1]??null;
   return {top:legacy??(board?0xff4b39:0x0066c5),accent:gold,bind:navy,idx:null,legacy:true};
  }
- let flipT=-1,flipDir=1,flipSide=0,pipeYaw=0,pipeAir=false,pipeFlipped=false,leap=null,merge=false,mergeZ=0,baseVel=0,lastPipe=0,pick=0,pickAt=-9,hop=0;const flips=new Map();const FLIP_DUR=.72;
+ let flipT=-1,flipDir=1,flipSide=0,pipeYaw=0,pipeAir=false,pipeFlipped=false,leap=null,merge=false,mergeZ=0,baseVel=0,lastPipe=0,hop=0;const flips=new Map();const FLIP_DUR=.72;
  let shadow,root,sky,flakes,hud,fog,active=false,phase='base',gear='',speed=0,turn=0,air=0,vy=0,clock=0,ride=0;
  let oldPitch,oldDist,panel=false,tab='',previous='';
  let flyYaw=0,wasAir=false,kickAir=false,cabLock=false,seatLock=false,stillT=0,cabHold=false,customKind='';const dishes=new Map();
@@ -296,6 +296,45 @@ window.SkiResort=(()=>{
    snowPatch(J.x-J.half-JTAPER-.3,J.x+J.half+JTAPER+.3,J.lip-J.len-.3,J.end+.3,(x,z)=>jumpOne(J,x,z),.4);
    for(let dx=-J.half+1;dx<=J.half-1+.01;dx+=1){const x=J.x+dx;box(0x2f8fd8,x,height(x,J.lip)+.07,J.lip,.75,.04,.13)}
   }
+  // 눈 바닥 코스 안내: +z로 내려오는 사람이 읽도록 글자 위쪽=+z, 글자 오른쪽=-x
+  const marks=[];
+  function floorMark(title,color,x,z,w,d,arrow,tilt){
+   const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*d/w/2);
+   const a=c.getContext('2d'),W=c.width,H=c.height;
+   a.lineJoin='round';a.textAlign='center';a.textBaseline='middle';
+   const paint=(fill,fn)=>{fn();a.lineWidth=H*.045;a.strokeStyle='#ffffff';a.stroke();a.fillStyle=fill;a.fill()};
+   if(arrow){
+    const cy=H*.27,hh=H*.21;
+    a.save();a.translate(W/2,cy);a.rotate(-arrow*.5);
+    paint(color,()=>{a.beginPath();a.moveTo(0,-hh);a.lineTo(hh*.95,0);a.lineTo(hh*.33,0);a.lineTo(hh*.33,hh);a.lineTo(-hh*.33,hh);a.lineTo(-hh*.33,0);a.lineTo(-hh*.95,0);a.closePath()});
+    a.restore();
+   }
+   a.font='900 '+Math.round(H*(arrow?.34:.6))+'px sans-serif';
+   const ty=arrow?H*.74:H*.5;
+   a.lineWidth=H*.06;a.strokeStyle='#ffffff';a.strokeText(title,W/2,ty,W*.92);
+   a.fillStyle=color;a.fillText(title,W/2,ty,W*.92);
+   floorDecal(c,x,z,w,d,tilt);
+  }
+  function floorDecal(c,x,z,w,d,tilt){
+   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+   const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}));
+   const right=new T.Vector3(-1,0,0),up=new T.Vector3(0,-Math.sin(tilt),Math.cos(tilt)),n=new T.Vector3().crossVectors(right,up);
+   m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,n));
+   m.position.set(x,floorAt(x,z)+.09,z);m.renderOrder=2;
+   root.add(m);marks.push(m);
+  }
+  // 큰 점프대 앞: 실제로 갈리는 기준선(BIG.split) 양쪽에 표시
+  floorMark('하프파이프','#ff5a1f',BIG.split-7.5,-47,12.5,13,-1,slope);
+  floorMark('자유 코스','#0a8fc4',BIG.split+10,-47,13.5,13,1,slope);
+  {
+   const c=document.createElement('canvas');c.width=32;c.height=512;const a=c.getContext('2d');
+   for(let y=0;y<512;y+=64){a.fillStyle='#ffffff';a.fillRect(4,y,24,40);a.fillStyle='#25324d';a.fillRect(8,y+4,16,32)}
+   floorDecal(c,BIG.split,-46,.5,18,slope);
+  }
+  // 1차 정상 코스 입구 앞 바닥
+  floorMark('하프파이프','#ff5a1f',expert,40,10,9,1e-3,0);
+  floorMark('자유 코스','#0a8fc4',0,40,10,9,1e-3,0);
+  NightStreet.observe(v=>{for(const m of marks){m.material.color.setScalar(v==='day'?1:v==='night'?.82:.92);m.material.opacity=v==='day'?.92:.88}});
   // 건물을 뛰어넘는 대형 점프대
   snowPatch(-37.5,15.5,BIG.lip-BIG.len-.4,BIG.lip+8.4,bigOne,.75);
   for(let x=-30;x<=upperRight;x+=1.5)box(0xfd6334,x,height(x,BIG.lip)+.06,BIG.lip,1.1,.05,.22);
@@ -760,7 +799,7 @@ window.SkiResort=(()=>{
   boardedChair=-1;
  }
  function phaseTo(v){
-  flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;pick=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
+  flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
   document.body.classList.toggle('skiLift',v==='lift');
   sendKit();refreshAct(true);
  }
@@ -963,7 +1002,7 @@ window.SkiResort=(()=>{
   if(peak&&p.z>=top){
    course=Math.abs(p.x-X-expert)<=8.65?expert:0;
    if(Math.abs(p.x-X-course)>(course===expert?8.65:10.9)){p.z=top-.1;return}
-   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;pick=0;
+   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;
   }
   if(peak2&&p.z>=top2){
    const lx=p.x-X;
@@ -971,22 +1010,19 @@ window.SkiResort=(()=>{
    else if(lx>=-30&&lx<=upperRight)course=upper;
    else{p.z=top2-.1;return}
    
-   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;pick=0;
+   phase='run';path=null;speed=fast?9:5;turn=slide=spin=0;wasAir=false;myYaw=0;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;
   }
  }
  // 대형 점프대 비행: 월드 좌표 포물선으로 건물을 넘어 아래 코스 진입선에 착지
- // 착지 코스 고르기: 진행 방향 오른쪽(-x)은 하프파이프, 왼쪽(+x)은 자유 코스
- const leapLane=(c,x0)=>c===expert?clamp(x0,-28.5,-23.5):clamp(x0,-4.5,2.5);
- function startLeap(p,x,r=0){
-  const dir=Math.abs(r)>.25?Math.sign(r):clock-pickAt<1.5?pick:0;
-  const next=dir?(dir>0?expert:0):x<-8.5?expert:0;
-  const x1=leapLane(next,x);pick=0;
+ function startLeap(p,x){
+  const next=x<BIG.split?expert:0;
+  const x1=next===expert?clamp(x,-29,-23):clamp(x,-6,3.5);
   const z0=p.z,s0=Math.max(speed,3),sp=clamp(s0,16,20),R=.8;
   // 빠른 진입이면 착지를 아래 코스 초입까지 조금 늘림
   const z1=BIG.land+(sp-16)*3;
-  const T_=(z1-z0-R*(s0+sp)/2)/sp+R,gg=9.5,y0=Math.max(p.y-.07,height(x,z0)),y1=height(x1,z1);
+  const T_=(z1-z0-R*(s0+sp)/2)/sp+R,gg=8,y0=Math.max(p.y-.07,height(x,z0)),y1=height(x1,z1);
   const v0=(y1-y0+.5*gg*T_*T_)/T_;
-  leap={x0:x,x1,xa:x,ta:0,z0,z1,y0,v0,gg,T:T_,t:0,next,sp,s0,R};
+  leap={x0:x,x1,z0,z1,y0,v0,gg,T:T_,t:0,next,sp,s0,R};
   vy=v0;air=Math.max(air,.01);kickAir=false;slide=0;
  }
  function leapAt(G,t){
@@ -998,13 +1034,8 @@ window.SkiResort=(()=>{
    const G=leap;G.t=Math.min(G.T,G.t+dt);
    const u=G.t/G.T,ox=p.x;
    const [zz,vv]=leapAt(G,G.t);p.z=Math.min(G.z1,zz);speed=vv;
-   // 공중 초반에는 조향으로 착지 코스를 바꿀 수 있음
-   if(u<.45&&Math.abs(r)>.25){
-    const c=r>0?expert:0;
-    if(c!==G.next){G.next=c;G.x1=leapLane(c,G.x0);G.xa=p.x-X;G.ta=u}
-   }
-   p.x=X+G.xa+(G.x1-G.xa)*smooth((u-G.ta)/(.88-G.ta));
-   turn+=((u<.45?r:0)-turn)*(1-Math.exp(-dt*6));slide=0;
+   p.x=X+G.x0+(G.x1-G.x0)*smooth(u/.8);
+   turn*=Math.exp(-dt*4);slide=0;
    if(flipT<0)flyYaw+=(Math.atan2((p.x-ox)/Math.max(dt,1e-4),G.sp)-flyYaw)*Math.min(1,dt*6);
    myYaw=flyYaw;
    wasAir=true;
@@ -1034,10 +1065,7 @@ window.SkiResort=(()=>{
    const nx=x+lateral*dt*(1-.6*into);
    p.x=X+clamp(nx,-30,Math.max(hi,Math.min(x,upperRight)-8*dt));
    if(into>0)turn*=Math.exp(-dt*5*into);
-   if(z>BIG.lip-36&&Math.abs(r)>.25){pick=Math.sign(r);pickAt=clock}
   }else p.x=X+course+clamp(x-course+lateral*dt,-limit,limit);
-  // 점프대 비행 중에는 수평 속도를 제한해 비행 거리가 너무 길어지지 않게 함
-  
   // 작은 점프대 공중에서는 앞으로 나가는 거리를 줄여 다음 점프대와 겹치지 않게 함
   hop+=((kickAir&&(air>0||vy>0)?1:0)-hop)*(1-Math.exp(-dt*14));
   const fwd=speed>10?speed-(speed-10)*.75*hop:speed;
@@ -1052,7 +1080,7 @@ window.SkiResort=(()=>{
    }
   }
   if(isUpper){
-   if(p.z>=BIG.lip){startLeap(p,p.x-X,r);flyYaw=Math.atan2(lateral*(.4),speed);return}
+   if(p.z>=BIG.lip){startLeap(p,p.x-X);flyYaw=Math.atan2(lateral*(.4),speed);return}
    // 점프대 끝을 넘으면 점프 키 없이 속도에 비례해 이륙
    if(air<.1)for(const J of JUMPS){
     if(z<J.lip&&p.z>=J.lip){
@@ -1134,7 +1162,6 @@ window.SkiResort=(()=>{
   }
 
   if(phase!=='run'||course!==expert||p.z>base)lastPipe=0;
-  if(phase!=='run')pick=0;
   if(panel){moving=false}else if(phase==='base'||phase==='summit'||phase==='summit2')plaza(p,dt,f,r,fast);
   else if(phase==='liftWait'){
    // 이동 입력을 주면 탑승 대기 취소
