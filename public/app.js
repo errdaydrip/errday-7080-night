@@ -63,15 +63,16 @@ let adminAccess=false,adminAccessPending=!!adminToken,rollerPreview=null;
 window.ROLLER_OPEN=true;window.IN_ROLLER=false;window.IN_ARCADE=false;window.ARCADE_PLAYING=false;
 const SKATE_ANIMATION={idle:'Idle_Loop',skate:'Skate_Loop',run:'Skate_Run',jump:'Skate_Jump'};
 SkiResort.connect(socket);
-let worldTime='night';
-socket.on('worldTime',mode=>{worldTime=mode;$('worldTime').value=mode;NightStreet.setTime(mode)});
+let worldTime='night',worldTimeSetting='auto';
+socket.on('worldTime',mode=>{worldTime=mode;if(worldTimeSetting!=='auto')$('worldTime').value=mode;NightStreet.setTime(mode)});
+socket.on('worldTimeSetting',mode=>{worldTimeSetting=mode;$('worldTime').value=mode});
 $('worldTime').onchange=function(){
  const mode=this.value;
- if(!socket.connected){this.value=worldTime;sys('서버에 다시 연결한 뒤 변경해 주세요');return}
+ if(!socket.connected){this.value=worldTimeSetting;sys('서버에 다시 연결한 뒤 변경해 주세요');return}
  this.disabled=true;
  socket.timeout(25000).emit('setWorldTime',{mode,token:adminToken},(err,res)=>{
-  this.disabled=false;this.value=worldTime;
-  if(err&&worldTime!==mode)sys('서버 응답이 늦어지고 있습니다');
+  this.disabled=false;this.value=worldTimeSetting;
+  if(err&&worldTimeSetting!==mode)sys('서버 응답이 늦어지고 있습니다');
   else if(!err&&!res?.ok)sys('시간대 변경 실패 · 관리자 연결을 확인해 주세요');
  });
 };

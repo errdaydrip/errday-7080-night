@@ -59,7 +59,14 @@ app.post('/link',addLink);app.post('/youtube',addLink);
 const {advance}=require('./playback');
 // 투네이션 후원 전광판: 최근 후원 목록을 모두에게
 const DON=require('./donations');let donList=[],tickerIdle='',tickerUrl=process.env.TOONATION_TICKER_URL||DON.DEFAULT_URL,donTicker=null;
-let worldTime="night";
+let worldTime="auto"; // 관리자 선택: auto 또는 day/sunset/night 고정
+let worldTimeAutoV1=false; // 자동 시간대 첫 배포 때 한 번만 자동으로 바꿈
+// 자동: 매시 0~20분 주간, 20~30분 해질녘, 30~60분 야간 (벽시계 기준)
+function autoWorldTime(now=new Date()){const m=now.getMinutes();return m<20?'day':m<30?'sunset':'night'}
+const resolvedWorldTime=()=>worldTime==='auto'?autoWorldTime():worldTime;
+let sentWorldTime=null;
+function pushWorldTime(){const r=resolvedWorldTime();if(r!==sentWorldTime){sentWorldTime=r;io.emit('worldTime',r);}}
+setInterval(pushWorldTime,5000).unref();
 let clubOpen=true,rollerOpen=true;let rankUrl=DON.RANK_URL,rankData=null,rankWs=null,boards={ticker:true,rank:true};
 const boardsPub=()=>({...boards,idle:tickerIdle});
 function startRank(){if(rankWs)rankWs.stop();rankWs=process.env.TICKER_OFF||!boards.rank?null:DON.startRank({url:rankUrl,clean:t=>cleanText(t),onRank:r=>{rankData=r;save();io.emit('ranking',rankData);},log:m=>console.log(m)});}
@@ -99,8 +106,8 @@ app.post('/upload',(req,res,next)=>isAdmin(req.get('x-admin-token'))?next():res.
  music.playlist.push(t); if(music.index<0){music.index=music.playlist.length-1;music.playing=true;music.startedAt=Date.now();}
  broadcastMusic(); res.json(t);
 }));
-function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,worldTime,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
-function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(['day','sunset','night'].includes(j.worldTime))worldTime=j.worldTime;Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
+function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,worldTime,worldTimeAutoV1,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
+function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(j.worldTimeAutoV1){worldTimeAutoV1=true;if(['auto','day','sunset','night'].includes(j.worldTime))worldTime=j.worldTime;}else{worldTime='auto';}Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
  arcadeScores.restore(j.arcadeScores);
  try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,50);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
@@ -1087,11 +1094,11 @@ io.on('connection',s=>{
   io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();ack({ok:true});});
  s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':''),npc:!!p.isNpc}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
- s.emit('worldTime',worldTime);
+ s.emit('worldTime',resolvedWorldTime());s.emit('worldTimeSetting',worldTime);
  s.on('setWorldTime',(d,ack)=>{
   if(typeof ack!=='function')return;
-  if(!isAdmin(d?.token)||!['day','sunset','night'].includes(d?.mode))return ack({ok:false});
-  worldTime=d.mode;save();io.emit('worldTime',worldTime);ack({ok:true});
+  if(!isAdmin(d?.token)||!['auto','day','sunset','night'].includes(d?.mode))return ack({ok:false});
+  worldTime=d.mode;worldTimeAutoV1=true;save();io.emit('worldTime',resolvedWorldTime());sentWorldTime=resolvedWorldTime();io.emit('worldTimeSetting',worldTime);ack({ok:true});
  });
  s.emit('init',{id:s.id,build:delivery.version,players:pub(),music:state()});s.emit('chatHistory',historyFor(chatSectionOf(players[s.id])));
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
@@ -1463,6 +1470,6 @@ io.on('connection',s=>{
  s.on('disconnect',()=>{poolLeave(s.id);const pl=players[s.id];if(!pl||s.data.kicked)return;pl.gone=Date.now();clearTimeout(pl.timer);
   pl.timer=setTimeout(()=>{if(players[s.id]!==pl||!pl.gone)return;delete players[s.id];io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});bcOnline();},GRACE_MS);bcOnline();});
 });
-server.listen(PORT,'0.0.0.0',()=>{tick();restoreRemote().then(()=>{tick();ensureDefault();});
+server.listen(PORT,'0.0.0.0',()=>{tick();restoreRemote().then(()=>{tick();ensureDefault();if(!worldTimeAutoV1){worldTime='auto';worldTimeAutoV1=true;save();}});
  const ext=process.env.RENDER_EXTERNAL_URL;if(ext)setInterval(()=>fetch(ext.replace(/\/$/,'')+'/health').catch(()=>{}),10*60*1000);console.log('ERRDAY 7080 나이트 서버: http://localhost:'+PORT);console.log('관리자 로그인: 사용 가능 (고정 비밀번호)');
  const n=require('os').networkInterfaces();for(const k in n)for(const a of n[k])if(a.family==='IPv4'&&!a.internal)console.log('같은 Wi-Fi 친구 접속: http://'+a.address+':'+PORT);});
