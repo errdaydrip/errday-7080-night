@@ -341,7 +341,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
 // Run the far-bank builder without a GPU and verify both landings and every facade.
 {
  const calls=[],segments=[],root={add(){}},pi=Math.PI;
- const pen={createLinearGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
+ const pen={createLinearGradient:()=>({addColorStop(){}}),clearRect(){},fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){}};
  class Vector {
   constructor(x,y,z){Object.assign(this,{x,y,z});}
   clone(){return new Vector(this.x,this.y,this.z);}
@@ -349,7 +349,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
   length(){return Math.hypot(this.x,this.y,this.z);}
   normalize(){return this;}
  }
- const scope={pi,root,bridgeZ:108,document:{createElement:()=>({getContext:()=>pen})},
+ const periodCallbacks=[];const scope={pi,root,bridgeZ:108,NightStreet:{observe(fn){periodCallbacks.push(fn);fn('night')}},document:{createElement:()=>({getContext:()=>pen})},
   T:{Vector3:Vector,CanvasTexture:class{},PlaneGeometry:class{},CylinderGeometry:class{},MeshBasicMaterial:class{},
    BufferGeometry:class{setAttribute(){}setIndex(){}},Float32BufferAttribute:class{},
    Mesh:class{rotation={};position={set(){}}},Color:class{}},
@@ -358,6 +358,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
    scale:{set(){}},quaternion:{setFromUnitVectors(){}},updateMatrix(){},matrix:{clone(){}}}};
  vm.runInNewContext(sea.slice(sea.indexOf('// Far shore.'),sea.indexOf('// Facing the sea,'))+
   'this.points=verts;this.triangles=faces;this.ridge=ridge;',scope);
+ for(const mode of ['day','sunset','night'])for(const cb of periodCallbacks)cb(mode);
  const shores=calls.filter(([x,y,z,w,h,d])=>z===135&&d===34);
  assert.equal(shores.length,2);
  const banks=calls.filter(([x,y,z,w,h,d])=>d===19.75&&h===1.8);
