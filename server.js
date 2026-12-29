@@ -244,6 +244,8 @@ const dirty=new class extends Set {
  }
 }();
 const r2=v=>Math.round(v*100)/100;
+// 나이트 문 닫힘 때 막는 클럽 안 위치. 바닷가 오락실과 스키장은 제외
+const inClosedClub=pos=>pos[2]<12&&!ARCADE.beach.inside(pos[0],pos[2])&&!(pos[0]<-400);
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
@@ -1130,7 +1132,7 @@ io.on('connection',s=>{
    rp.pos=[207,0,36];rp.seat=null;
   }
   if(ROLLER.inside(rp.pos[0],rp.pos[2])&&!rp.rollerSkates)rp.pos=[ROLLER.ARRIVE.x,0,ROLLER.ARRIVE.z];
-  if(!clubOpen&&!isAdmin(s.data.adminToken)&&rp.pos[2]<12&&!ARCADE.beach.inside(rp.pos[0],rp.pos[2])){rp.pos=[-3.3,0,14.5];rp.seat=null;}
+  if(!clubOpen&&!isAdmin(s.data.adminToken)&&inClosedClub(rp.pos)){rp.pos=[-3.3,0,14.5];rp.seat=null;}
   if(typeof rp.seat==='string'&&rp.seat.startsWith('R')){const seat=ROLLER.seats.find(seat=>seat.id===rp.seat);if(seat)rp.pos=[seat.x,seat.y,seat.z];else{rp.seat=null;rp.pos=[Math.max(ROLLER.T.x0+1,Math.min(ROLLER.T.x1-1,rp.pos[0])),0,rp.pos[2]];}}
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
@@ -1139,7 +1141,7 @@ io.on('connection',s=>{
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
-  const pl=players[s.id];if(!s.data.adminToken&&!clubOpen&&pl&&pl.pos[2]<12&&!ARCADE.beach.inside(pl.pos[0],pl.pos[2]))ejectClubPlayer(s.id);
+  const pl=players[s.id];if(!s.data.adminToken&&!clubOpen&&pl&&inClosedClub(pl.pos))ejectClubPlayer(s.id);
   if(typeof ack==='function')ack({ok:!!s.data.adminToken});
   if(s.data.adminToken)sendNpcIds(s);
  });
@@ -1187,8 +1189,8 @@ io.on('connection',s=>{
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
   if(rollerSocial.isFollowing(s.id)||carIndex(pl.seat)>=0)return;
   const admin=isAdmin(s.data.adminToken),wasRoller=ROLLER.inside(pl.pos[0],pl.pos[2]),willRoller=ROLLER.inside(m.pos[0],m.pos[2]);
-  if(!clubOpen&&!admin&&m.pos[2]<12&&!ARCADE.beach.inside(m.pos[0],m.pos[2])){
-   if(pl.pos[2]<12)ejectClubPlayer(s.id);
+  if(!clubOpen&&!admin&&inClosedClub(m.pos)){
+   if(pl.pos[2]<12&&!(pl.pos[0]<-400))ejectClubPlayer(s.id);
    else{pl.seat=null;io.emit('seat',{id:s.id,seat:null});s.emit('accessPosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});}
    return;
   }
@@ -1372,7 +1374,7 @@ io.on('connection',s=>{
   clubOpen=d.open;save();
   if(!clubOpen)for(const [id,pl] of Object.entries(players)){
    const client=io.sockets.sockets.get(id);
-   if(pl.pos[2]>=12||ARCADE.beach.inside(pl.pos[0],pl.pos[2])||isAdmin(client&&client.data.adminToken))continue;
+   if(!inClosedClub(pl.pos)||isAdmin(client&&client.data.adminToken))continue;
    ejectClubPlayer(id);
   }
   io.emit('clubDoor',{open:clubOpen,by:true});ack({ok:true,open:clubOpen});
