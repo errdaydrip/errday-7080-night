@@ -428,15 +428,18 @@ window.SkiResort=(()=>{
     float star=step(.972,h)*(1.-smoothstep(.05,.2,length(f)))*smoothstep(.0,.18,d.y);
     float tw=.7+.3*fract(h*91.7);
     c+=vec3(.9,.93,1.)*star*tw*1.3;
-    vec3 md=normalize(vec3(-.42,.42,-.8));float r=distance(d,md);
-    c+=vec3(.55,.62,.85)*(1.-smoothstep(.05,.32,r))*.35;
-    float moon=1.-smoothstep(.046,.052,r);
-    float shade=.82+.18*smoothstep(-.03,.03,dot(d-md,normalize(vec3(.6,.3,.2))));
-    c=mix(c,vec3(.96,.96,.88)*shade,moon);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
    }`
   }));sky.renderOrder=-101;root.add(sky);
+  NightStreet.snowSky(sky);
+  NightStreet.observe(v=>{
+   const day=v==='day',night=v==='night';
+   hemi.color.set(day?0xe1f6ff:night?0x9fb4ee:0xffceba);
+   hemi.intensity=night?.78:day?.96:.68;
+   sun.color.set(day?0xfff6df:night?0xc6d4ff:0xff9154);
+   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=night?.58:day?.93:.84;
+  });
   const particles=new T.BufferGeometry(),pos=new Float32Array(3*(IS_MOBILE?380:800));
   for(let i=0;i<pos.length;i++)pos[i]=(rand()-.5)*36;
   particles.setAttribute('position',new T.BufferAttribute(pos,3));
