@@ -269,16 +269,10 @@ handlers.beachSmoke('peer');remoteTarget.x+=.05;peer._h.after();assert(!peer._h.
 handlers.beachSmoke('peer');handlers.beachSmokeEnd('peer');handlers.beachSmokeEnd('peer');
 assert(!peer._h.smoking&&hiddenSmoke===3);
 console.log('PASS ashtray prompt, nearby action validation, broadcast, movement and pose reset');
-for(const mobile of [true,false]){
- let order;
- const note={before(){order='above'},after(){order='below'}};
- const view={IS_MOBILE:mobile,$:id=>id==='adultNote'?note:{}};
- vm.runInNewContext(client.slice(client.indexOf('function orderEntryButton'),client.indexOf('function autoJoinOk')),view);
- assert.equal(order,mobile?'above':'below');
- view.orderEntryButton(true);assert.equal(order,'above');
- view.orderEntryButton(false);assert.equal(order,mobile?'above':'below');
-}
-console.log('PASS mobile entry and settings button order');
+{const html=read('public/index.html');
+ assert(html.indexOf('id="enter"')<html.indexOf('id="adultNote"'),'enter button should be above adult note');
+ assert(!client.includes('orderEntryButton'),'entry order should not be rearranged by script');}
+console.log('PASS entry button above adult note');
 
 assert.equal(Coast.cars.length,8);
 assert(callRide('모두 해산'));

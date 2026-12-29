@@ -176,12 +176,6 @@ let scenePausedByHidden=false;document.addEventListener('visibilitychange',()=>{
  socket.on('disconnect',()=>{if(document.hidden){try{saveState(true);}catch(e){}}});
 })();
 // 새로 열렸는데(앱이 OS에 의해 종료된 경우) 최근에 입장했었다면 입장 화면 없이 자동 입장
-function orderEntryButton(settings){
- const note=$('adultNote'),button=$('enter');
- if(IS_MOBILE||settings)note.before(button);
- else note.after(button);
-}
-orderEntryButton(false);
 function autoJoinOk(){try{const a=+localStorage.getItem('joinedAt')||0;return !!me.nick&&Date.now()-a<RESUME_MS&&!sessionStorage.getItem('noAuto');}catch(e){return false;}}
 if(autoJoinOk()){$('entry').classList.add('hidden');const tryAuto=()=>{if($('enter').disabled)return setTimeout(tryAuto,200);window.AUTO_JOIN=true;$('enter').onclick();};tryAuto();}
 const SEA_ENTRY=/^\/(sea|beach)\/?$/.test(location.pathname);let seaEntered=false;
@@ -190,9 +184,9 @@ function resumeState(r){me.rollerSkates=!!r.rollerSkates;const m=$('myAvatar');i
  if(r.pos&&Coast.inside(r.pos[0])&&!r.seat?.startsWith('BED-'))camYaw=Math.PI;const s=r.seat&&SEATS.find(x=>x.id===r.seat);if(s){for(const id in others)if(others[id].data&&others[id].data.nick===me.nick&&id!==myId)removeOther(id); /* 재접속 전 내 예전 접속이 자리를 쥔 것처럼 보이는 문제 */mySeat=null;sit(s);}else if(r.pos){mySeat=null;updateWhere();rig.object3D.position.set(...r.pos);if(Number.isFinite(r.rot))myYaw=r.rot;}}
 function nickErr(why){if(why==='kicked')return;$('entry').classList.remove('hidden');$('hud').classList.add('hidden');alert(why==='bad'?'사용할 수 없는 닉네임이에요':'이미 사용 중인 닉네임이에요. 다른 닉네임을 입력해 주세요.');$('nick').focus();}
 function enterOk(){
- buildAvatar($('myAvatar'),{...me,id:myId},true);orderEntryButton(false);$('enter').textContent='입장하기 (소리 켜짐)';userGesture=true;applyMusic(true);
+ buildAvatar($('myAvatar'),{...me,id:myId},true);$('enter').textContent='입장하기 (소리 켜짐)';userGesture=true;applyMusic(true);
  if(window.AUTO_JOIN){window.AUTO_JOIN=false;if(!quietResume)sys('🔄 이어서 입장했어요');}}
-$('setBtn').onclick=()=>{orderEntryButton(true);$('enter').textContent='저장';$('entry').classList.remove('hidden');};
+$('setBtn').onclick=()=>{$('enter').textContent='저장';$('entry').classList.remove('hidden');};
 // 모바일: 채팅/음악 패널은 같은 자리라 하나만 열림 (음악 패널이 채팅을 가리던 문제 수정)
 $('chatToggle').onclick=()=>{const h=$('hud');h.classList.toggle('showChat');if(h.classList.contains('showChat')){h.classList.remove('showMusic');clearTimeout(chatHoldT);chatHold=0;chatBottom(true);}};
 function placeYtWindow(){const yw=$('ytWrap'),btn=$('ytToggle'),m=$('music'),tb=$('topbar');if(!yw||yw.classList.contains('theater')||!yw.classList.contains('shown')){if(yw&&!yw.classList.contains('theater'))yw.style.top='';return;}const below=el=>{if(!el||getComputedStyle(el).display==='none')return;const r=el.getBoundingClientRect();if(r.height>0&&r.top<innerHeight/2)bottom=Math.max(bottom,r.bottom);};let bottom=0;below(btn);below(tb);if(m&&matchMedia('(min-width:701px) and (pointer:fine)').matches)below(m);yw.style.top=Math.round(bottom+8)+'px';}
