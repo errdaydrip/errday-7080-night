@@ -453,19 +453,19 @@ window.Gwangalli=(()=>{
     sea=mix(sea,vec3(.032,.04,.05),smoothstep(62.,101.,z));
     if(period>.5){
      float glint=exp(-abs(x+z*.085+wave*1.4)*.19)*smoothstep(.0,9.,z);
-     vec3 noon=mix(vec3(.08,.81,.82),vec3(.055,.39,.68),smoothstep(0.,62.,z));
+     vec3 noon=mix(vec3(.12,.57,.64),vec3(.09,.28,.43),smoothstep(0.,62.,z));
      vec3 eve=mix(vec3(.21,.21,.36),vec3(.88,.37,.25),smoothstep(0.,80.,z));
-     sea=mix(noon,eve,step(1.5,period))+wave*.026+vec3(1.,.68,.28)*glint*(.31+ripples);
+     sea=mix(noon,eve,step(1.5,period))+wave*.012+vec3(1.,.68,.28)*glint*(period<1.5?.045:.23)*(1.+ripples);
     }
     float foam=1.-smoothstep(.02,.25,abs(edge-.18-.07*wave));
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
    }`});
-  NightStreet.observe(v=>{
-   const day=v==='day',night=v==='night';
-   fill.intensity=day?1.18:night?.78:.72;fill.color.set(day?0xe1f6ff:night?0xffeaff:0xffccb2);
-   key.color.set(day?0xfff5e5:night?0xffdeb0:0xff8438);key.intensity=night?.63:day?1.45:1.02;
-   key.position.set(day?-3:4,day?9:night?9:1.8,night?4:10);
+  NightStreet.observe((v,inside)=>{
+   const day=v==='day',night=v==='night',localNight=night||inside;
+   fill.intensity=localNight?.78:day?.62:.62;fill.color.set(localNight?0xffeaff:day?0xe1ecf1:0xffccb2);
+   key.color.set(localNight?0xffdeb0:day?0xfff5e5:0xff944d);key.intensity=localNight?.63:day?.52:.65;
+   key.position.set(localNight?4:day?-3:4,localNight||day?9:1.8,localNight?4:10);
    water.uniforms.period.value=day?1:night?0:2;
   });
   const ocean=new T.Mesh(new T.PlaneGeometry(420,170),water);ocean.position.set(180,.015,133);ocean.rotation.x=-pi/2;root.add(ocean);
@@ -481,21 +481,33 @@ window.Gwangalli=(()=>{
     +.045*Math.cos(32*angle)+.023*Math.sin(75*angle+j)+.012*Math.cos(177*angle);
    return 477-(1-j*.23)*(11+channel*(230+67*Math.sin(angle)**2))*peaks;
   };
-  for(let layer=0;layer<3;layer++){
-   skyPen.beginPath();skyPen.moveTo(0,512);
-   for(let px=0;px<=4096;px+=2)skyPen.lineTo(px,ridge((px/2048-1)*pi,layer));
-   skyPen.lineTo(4096,512);skyPen.closePath();
-   skyPen.fillStyle=['#171717','#101010','#090909'][layer];skyPen.fill();
-  }
   let seed=7080;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const hillLights=[];
   for(let i=0;i<3400;i++){
    const u=rand()*2-1;if(Math.abs(u)<.065)continue;
    const y=478-110*rand()**2;if(y<ridge(u*pi,2)+6)continue;
-   skyPen.fillStyle=rand()<.62?'#edba83':'#82a7d6';skyPen.fillRect((1+u)*2048,y,1.35,1.25);
+   hillLights.push([(1+u)*2048,y,rand()<.62?'#edba83':'#82a7d6']);
   }
-  const hazeMap=new T.CanvasTexture(haze);hazeMap.colorSpace=T.SRGBColorSpace;
-  hazeMap.wrapS=T.RepeatWrapping;
+  const hazeMap=new T.CanvasTexture(haze);hazeMap.colorSpace=T.SRGBColorSpace;hazeMap.wrapS=T.RepeatWrapping;
+  let hillPeriod;
+  NightStreet.observe(v=>{
+   if(hillPeriod===v)return;hillPeriod=v;
+   skyPen.clearRect(0,0,4096,512);
+   const colors=v==='day'?['#9daeb8','#879ba6','#778c95']:v==='sunset'?['#7e7179','#6e626f','#5c5666']:['#171717','#101010','#090909'];
+   for(let layer=0;layer<3;layer++){
+    skyPen.beginPath();skyPen.moveTo(0,512);
+    for(let px=0;px<=4096;px+=2)skyPen.lineTo(px,ridge((px/2048-1)*pi,layer));
+    skyPen.lineTo(4096,512);skyPen.closePath();
+    skyPen.fillStyle=colors[layer];skyPen.fill();
+   }
+   if(v!=='day'){
+    skyPen.globalAlpha=v==='sunset'?.38:1;
+    for(const [x,y,c] of hillLights){skyPen.fillStyle=c;skyPen.fillRect(x,y,1.35,1.25)}
+    skyPen.globalAlpha=1;
+   }
+   hazeMap.needsUpdate=true;
+  });
   const hills=new T.Mesh(new T.CylinderGeometry(162,162,72,160,1,true,-pi,2*pi),new T.MeshBasicMaterial({
    map:hazeMap,side:T.BackSide,alphaTest:.4,fog:false,toneMapped:false
   }));
@@ -503,17 +515,25 @@ window.Gwangalli=(()=>{
   // A single facade atlas for all four sides of every distant apartment.
   const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
   const paint=atlas.getContext('2d');
-  paint.fillStyle='#112039';paint.fillRect(0,0,1024,1024);
-  for(let col=0;col<64;col++){
-   paint.fillStyle=col%5?'#1e3350':'#35506b';paint.fillRect(16*col,0,1.5,1024);
-   for(let row=0;row<64;row++){
-    const lit=rand();
-    paint.fillStyle=lit<.56?'#213754':lit<.72?'#ffc88c':lit<.89?'#85cffa':'#fff1d3';
-    paint.fillRect(col*16+3,row*16+4,10,8);
-    if(lit>.8){paint.fillStyle='#51718e';paint.fillRect(col*16+7,row*16+4,1.4,8);}
-   }
-  }
+  const windows=new Float32Array(64*64);
+  for(let col=0;col<64;col++)for(let row=0;row<64;row++)windows[col*64+row]=rand();
   const facadeMap=new T.CanvasTexture(atlas);facadeMap.colorSpace=T.SRGBColorSpace;
+  let facadePeriod;
+  NightStreet.observe(v=>{
+   if(facadePeriod===v)return;facadePeriod=v;
+   const day=v==='day',night=v==='night';
+   paint.fillStyle=day?'#949da0':night?'#112039':'#626571';paint.fillRect(0,0,1024,1024);
+   for(let col=0;col<64;col++){
+    paint.fillStyle=day?(col%5?'#a7aead':'#858f94'):(col%5?'#1e3350':'#35506b');paint.fillRect(16*col,0,1.5,1024);
+    for(let row=0;row<64;row++){
+     const lit=windows[col*64+row];
+     paint.fillStyle=day?(lit<.56?'#657680':lit<.8?'#8a9a9d':'#b0b6b0'):lit<.56?'#213754':lit<.72?'#ffc88c':lit<.89?'#85cffa':'#fff1d3';
+     paint.fillRect(col*16+3,row*16+4,10,8);
+     if(lit>.8){paint.fillStyle=day?'#7a8589':'#51718e';paint.fillRect(col*16+7,row*16+4,1.4,8);}
+    }
+   }
+   facadeMap.needsUpdate=true;
+  });
   const verts=[],uvs=[],faces=[];
   function facade(x,z,x2,z2,y,h){
    const n=verts.length/3,u=rand()*.65,v=rand()*.25;
@@ -1066,6 +1086,7 @@ window.Gwangalli=(()=>{
    const mesh=new T.InstancedMesh(geo,lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),list.length);
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
    mesh.frustumCulled=false;root.add(mesh);
+   if(lit)NightStreet.observe(v=>mesh.material.color.set(v==='day'?0x999c9d:0xffffff));
   }
  }
  const vec=new T.Vector3(),facing=new T.Vector3();
