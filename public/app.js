@@ -63,6 +63,18 @@ let adminAccess=false,adminAccessPending=!!adminToken,rollerPreview=null;
 window.ROLLER_OPEN=true;window.IN_ROLLER=false;window.IN_ARCADE=false;window.ARCADE_PLAYING=false;
 const SKATE_ANIMATION={idle:'Idle_Loop',skate:'Skate_Loop',run:'Skate_Run',jump:'Skate_Jump'};
 SkiResort.connect(socket);
+let worldTime='night';
+socket.on('worldTime',mode=>{worldTime=mode;$('worldTime').value=mode;NightStreet.setTime(mode)});
+$('worldTime').onchange=function(){
+ const mode=this.value;
+ if(!socket.connected){this.value=worldTime;sys('서버에 다시 연결한 뒤 변경해 주세요');return}
+ this.disabled=true;
+ socket.timeout(25000).emit('setWorldTime',{mode,token:adminToken},(err,res)=>{
+  this.disabled=false;this.value=worldTime;
+  if(err&&worldTime!==mode)sys('서버 응답이 늦어지고 있습니다');
+  else if(!err&&!res?.ok)sys('시간대 변경 실패 · 관리자 연결을 확인해 주세요');
+ });
+};
 const others={};const scene=document.querySelector('a-scene');
 /* 3D 화면 하얗게 비는 현상 대비: 그래픽 연결이 끊기면(webglcontextlost) 안내 → 몇 초 안에 안 돌아오면 자동 새로고침(닉네임·위치 유지) */
 (function(){const G=window.GLGuard;if(!G)return;let rec=null;const setup=()=>{if(rec||!scene.canvas||!scene.renderer)return;let gl=null;try{gl=scene.renderer.getContext();}catch(e){}
@@ -465,7 +477,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(!snow)SkiResort.tick(p,dt);
  Gwangalli.tick(p,dt);
  if(snow)SkiResort.tick(p,dt);
- SkiResort.section(p);
+ SkiResort.section(p);NightStreet.fogTime(scene.object3D.fog);
  const onBoat=walkOnBoat(p,dt);
  if(!onBoat&&joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
  const ride=Gwangalli.ride(mySeat);
