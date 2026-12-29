@@ -293,6 +293,7 @@ function tableVenue(o,venue){const r={};for(const k in o)if(venue==='ski'?k[0]==
 }
 // Seats in the resort share the club seat protocol. One attendant serves tables in order.
 const snowSeats={},snowMeals={};const snowPending=[];
+for(const x of [22,36])for(const i of [-1,1])snowSeats['SNOWREST-'+x+'-'+(i+1)]=[-500+x+i*.73,-181.7];
 for(let i=0;i<3;i++){
  snowSeats['SNOWCAB-'+(i+1)]=[-495+(i?-.6:.35),273+(i===1?-.38:.38)];
  for(const side of [-1,1])snowSeats['SNOWCAFE-'+i+'-'+(side+1)]=[-483+side*1.08,255+i*4];
@@ -1189,7 +1190,7 @@ io.on('connection',s=>{
   const pl=players[s.id],now=Date.now();
   if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<400)return;
   if(dir==='trick'){
-   const ok=(pl.skiKit==='ski'&&[1,3,4].includes(side))||(pl.skiKit==='board'&&[2,3,4].includes(side));
+   const ok=(pl.skiKit==='ski'&&[1,3,4,5,6,7,8,9].includes(side))||(pl.skiKit==='board'&&[2,3,4,5,6,7,10,11].includes(side));
    if(!ok)return;
    const d=Number.isFinite(dur)?Math.max(.3,Math.min(.72,dur)):.72;
    s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',[s.id,0,0,side,d]);return;
@@ -1256,7 +1257,7 @@ io.on('connection',s=>{
   const pl=players[s.id];if(!pl)return;
   if(seat&&(venueOf(pl)==='ski'||String(seat).startsWith('SNOW'))){
    const pt=Object.hasOwn(snowSeats,seat)&&snowSeats[seat];
-   if(!pt||venueOf(pl)!=='ski'||Math.hypot(pt[0]-pl.pos[0],pt[1]-pl.pos[2])>4||
+   if(!pt||venueOf(pl)!=='ski'||(seat.startsWith('SNOWREST-')&&Math.abs(pl.pos[1]-120)>2)||Math.hypot(pt[0]-pl.pos[0],pt[1]-pl.pos[2])>4||
      Object.entries(players).some(([id,u])=>id!==s.id&&!u.gone&&u.seat===seat)){
     s.emit('seatRejected',{seat,error:'가까운 빈자리를 선택하세요'});return;
    }
@@ -1276,6 +1277,9 @@ io.on('connection',s=>{
    pl.pos=[target.x,target.y,target.z];dirty.add(s.id);
   }
   if(seat)endSmokeIfMoved();
+  if(pl.carry&&/^(TAXI|CAB|SNOWCAB)-/.test(seat)){
+   pl.carry=null;io.emit('carry',{id:s.id,kind:null});
+  }
   s.data.boatStart=0;driverInput.delete(s.id);pl.seat=seat;refreshMeals();io.emit('seat',{id:s.id,seat});
  });
  s.emit('glasses',glassPub());
