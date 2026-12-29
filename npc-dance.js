@@ -58,7 +58,7 @@ function recorder(socket,players,isAdmin,npc,store){
  function stop(){
   if(!demo)return;
   clearInterval(demo.timer);
-  demo=null;publish();
+  demo=null;socket.data.motionRec=false;publish();
  }
  function persist(){
   if(!store)return;
@@ -97,7 +97,7 @@ function recorder(socket,players,isAdmin,npc,store){
   }
   if(demo){notify('진행 중인 녹화를 먼저 멈춰 주세요');return true;}
   if(kind==='기차'&&!players[socket.id]?.rollerSkates){notify('롤라장에서 스케이트를 신고 시작해 주세요');return true;}
-  demo={kind,frames:[],end:Date.now()+(kind==='춤'?30000:60000),timer:setInterval(sample,100)};publish();
+  socket.data.motionRec=true;demo={kind,frames:[],end:Date.now()+(kind==='춤'?30000:60000),timer:setInterval(sample,100)};publish();
   sample();notify(kind==='춤'?'30초 동안 나이트 안에서 자유롭게 춤춰 주세요':'60초 동안 롤라장에서 선두 동작을 보여 주세요');
   return true;
  }

@@ -164,9 +164,16 @@ let lastSaved='',lastSavedAt=0; /* 상태가 그대로면 디스크에 매초 �
 function saveState(force){if(!joined||window.BYE)return;try{const p=rig.object3D.position,m=$('myAvatar');if(!Number.isFinite(p.x+p.y+p.z))return;const body=JSON.stringify({worldVersion:5,pos:[p.x,p.y,p.z],rot:myYaw,seat:mySeat,rollerSkates:!!me.rollerSkates,carry:myCarry||null,drinks:(m._h&&m._h.drinks)||[]});const now=Date.now();if(force!==true&&body===lastSaved&&now-lastSavedAt<30000)return;lastSaved=body;lastSavedAt=now;localStorage.setItem('lastState',JSON.stringify({t:now,...JSON.parse(body)}));}catch(e){}}
 setInterval(()=>{if(!document.hidden)saveState();},1000);addEventListener('pagehide',()=>saveState(true));addEventListener('freeze',()=>saveState(true));
 // 돌아왔을 때: 소켓 즉시 재연결 + 음악 위치 다시 맞춤
-function wake(){if(!socket.connected)socket.connect();if(joined){setTimeout(()=>{applyMusic(true);},300);}}
+function wake(){if(document.hidden||window.BYE||kickedOut)return; /* 숨겨진 동안엔 다시 붙지 않음 (장기 이탈로 끊긴 경우 포함) */if(!socket.connected)socket.connect();if(joined){setTimeout(()=>{applyMusic(true);},300);}}
 /* 다른 탭/화면 꺼짐: 3D 그리기만 멈춤 (소켓·음악은 그대로), 돌아오면 바로 재개 */
 let scenePausedByHidden=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){saveState(true);try{if(scene.isPlaying&&scene.pause){scene.pause();scenePausedByHidden=true;}}catch(e){}}else{if(scenePausedByHidden){scenePausedByHidden=false;try{scene.play();}catch(e){}}wake();}});addEventListener('pageshow',e=>{if(e.persisted)wake();});addEventListener('resume',wake);addEventListener('focus',wake);
+/* 장기 이탈: 숨김/복귀를 서버에 알림. 숨김이 5분 넘게 이어지면 서버가 연결을 끊고, 돌아오면 위의 wake()가 다시 붙음 */
+(function(){let last=null,lastAt=0;
+ function report(force){if(!socket.connected||window.BYE)return;const h=!!document.hidden,now=Date.now();if(!force&&h===last&&now-lastAt<1000)return;last=h;lastAt=now;socket.emit('pageVis',h);}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState(true);report();});
+ socket.on('connect',()=>{last=null;report(true);});
+ socket.on('disconnect',()=>{if(document.hidden){try{saveState(true);}catch(e){}}});
+})();
 // 새로 열렸는데(앱이 OS에 의해 종료된 경우) 최근에 입장했었다면 입장 화면 없이 자동 입장
 function orderEntryButton(settings){
  const note=$('adultNote'),button=$('enter');

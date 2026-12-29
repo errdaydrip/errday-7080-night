@@ -178,6 +178,7 @@ setInterval(()=>{
  for(const id of [...chatSectionSeen.keys()])if(!io.sockets.sockets.get(id))chatSectionSeen.delete(id);
 },700).unref();
 const GRACE_MS=+process.env.GRACE_MS||30000;
+const HIDDEN_LEAVE_MS=+process.env.HIDDEN_LEAVE_MS||5*60*1000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
 const glasses={};const glassPub=()=>{const o={};for(const k in glasses)o[k]=glasses[k].type||'whiskey';return o;};
 const DRINKS=['soju','beer','whiskey','cocktail','cola','cider','coffee'];
@@ -1146,6 +1147,14 @@ io.on('connection',s=>{
   if(s.data.adminToken)sendNpcIds(s);
  });
  const danceCommand=require('./npc-dance').recorder(s,players,isAdmin,npc,motionStore);
+ // 장기 이탈: 화면이 숨겨진 채 HIDDEN_LEAVE_MS(기본 5분) 넘게 이어지면 연결을 끊음. 관리자·동작 녹화 중은 제외. 보이는 화면은 건드리지 않음
+ {const clearAway=()=>{if(s.data.awayTimer){clearTimeout(s.data.awayTimer);s.data.awayTimer=null;}};
+  const awayExempt=()=>isAdmin(s.data.adminToken)||!!s.data.motionRec;
+  const armAway=()=>{clearAway();s.data.awayTimer=setTimeout(()=>{s.data.awayTimer=null;if(!s.data.awayHidden||!s.connected)return;if(awayExempt())return armAway();s.data.awayCut=true;s.disconnect(true);},HIDDEN_LEAVE_MS);};
+  let visN=0,visT=0;
+  s.on('pageVis',h=>{const now=Date.now();if(now-visT>10000){visT=now;visN=0;}if(++visN>30)return; /* 가벼운 남용 제한 */
+   h=h===true||h===1;if(h===!!s.data.awayHidden)return;s.data.awayHidden=h;if(h)armAway();else clearAway();});
+  s.on('disconnect',clearAway);}
  // 스키장 매점: 기존 테이블 주문 방식. 주문하면 직원이 자리로 가져다 테이블에 놓음(6회 사용).
  const SNOW_MENU=['ramen','tteokbokki','coffee','cola'];
  s.on('snowOrder',()=>{});
