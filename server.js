@@ -5,6 +5,7 @@ const {parsePlaylistHtml}=require('./yt-playlist');
 const links=require('./links');
 const ytFail=require('./yt-fail');
 const Coast=require('./public/coast.js');
+const skiPark=require('./public/ski-park');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
 const renderTraffic=require('./render-traffic').create(process.env);
 const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
@@ -576,7 +577,7 @@ setInterval(()=>{
   if(slot===1){g.mode='lift';g.ride=.3;skiKit(id,g.gear+'Lift');}
   else if(slot===4){g.mode='lift2';g.ride=.45;skiKit(id,g.gear+'Lift');}
   else if(slot===2){g.mode='down';g.course=34;g.speed2=skiRnd(7,10);g.weave=Math.random()*6;g.amp=skiRnd(.45,.75);g.freq=skiRnd(.05,.08);
-   p.pos=[SKX+34+skiRnd(-3,3),0,skiRnd(-90,90)];p.pos[1]=skiGround3(p.pos[2]);dirty.add(id);}
+   p.pos=[SKX+34+skiRnd(-3,3),0,skiRnd(-90,90)];p.pos[1]=skiGround3(p.pos[2])+skiPark.flagHeight(p.pos[0]-SKX,p.pos[2]);dirty.add(id);}
   else if(slot===5){g.mode='down';g.course=Math.random()<.5?-26:0;g.speed2=skiRnd(6,9);g.weave=Math.random()*6;g.amp=skiRnd(.45,.8);g.freq=skiRnd(.05,.09);
    p.pos=[SKX+g.course+skiRnd(-3,3),0,skiRnd(110,180)];p.pos[1]=skiGround(p.pos[2])+skiPipe(p.pos[0]-SKX,p.pos[2]);dirty.add(id);}
   else skiGoLift(g);
@@ -619,6 +620,12 @@ function skiStartMeal(g){
  g.mode='meal';g.path=null;g.goalKey=null;skiMealHold.add(g.id);return true;
 }
 // 100ms 하강 틱에서 설면 위의 높이와 기술 이벤트를 함께 갱신한다.
+function npcFlagLine(x,z){
+ const block=skiPark.flagBlocks.find(b=>b.z>=z-1&&b.z<z+9);
+ if(!block||Math.abs(x-block.x)>block.half+1.2)return x;
+ const side=Math.sign(x-block.x)||Math.sign(34-block.x)||1;
+ return block.x+side*(block.half+1.2);
+}
 function skiNpcTrick(g,p){
  const z=p.pos[2];
  if(!g.airTick){
@@ -691,8 +698,15 @@ setInterval(()=>{
   if(g.mode==='down'){
    g.speed2=Math.min(13,g.speed2+.25);g.weave+=g.freq||.07;
    const limit=g.course===-26?7.5:(g.course===34?8.5:9),cx=SKX+g.course+Math.sin(g.weave)*limit*(g.amp||.6);
-   const dz=g.speed2*.1*Math.sqrt(1-.1),dx=Math.max(-.45,Math.min(.45,(cx-p.pos[0])*.12));
+   const flag=g.course===34,z0=p.pos[2];
+   const targetX=flag?SKX+npcFlagLine(cx-SKX,z0):cx;
+   const dz=g.speed2*.1*Math.sqrt(1-.1),dx=Math.max(-.45,Math.min(.45,(targetX-p.pos[0])*.12));
    p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=g.course===34?skiGround3(p.pos[2]):skiGround(p.pos[2]);if(g.course===-26){const ph=skiPipe(p.pos[0]-SKX,p.pos[2]);p.pos[1]+=ph+(ph>0?.085:0);}p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
+   if(flag){
+    const x=p.pos[0]-SKX,z=p.pos[2];
+    p.pos[1]+=skiPark.flagHeight(x,z);
+    if(!g.airTick&&skiPark.flags.some(j=>z0<j.lip&&z>=j.lip&&Math.abs(x-j.x)<j.half))g.nextJump=z;
+   }
    skiNpcTrick(g,p);
    if(p.pos[2]>=250){g.mode='glide';g.gs=g.speed2*.8;g.gyaw=Math.atan2(dx,dz)*.5;}
    continue;
