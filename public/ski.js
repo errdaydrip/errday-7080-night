@@ -1003,7 +1003,6 @@ window.SkiResort=(()=>{
   let left,nv=vy;
   if(leap)left=leap.T-leap.t-.08;
   else{
-   if(pipeAir&&!pipeFlipped)return;
    if(rig.object3D.position.z+speed*.8>=base+4)return;
    left=(vy+Math.sqrt(vy*vy+28*air))/14;
    if(left<FLIP_DUR+.05){nv=Math.max(vy,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+28*air))/14}
@@ -1173,11 +1172,13 @@ window.SkiResort=(()=>{
   p.z+=fwd*dt*Math.sqrt(1-.38*turn*turn);
   if(isExpert){
    const off=p.x-X-course;
-   // 마지막으로 뒤로 돈 같은 벽에서는 다시 뛰지 않고 벽을 따라 살짝 안쪽으로 미끄러져 탐
+   // 하프파이프 벽 끝: 자동 뒤로 돌기 없이 높이 점프만. 공중에서 좌우 회전·두 번째 점프 기술은 직접 조작
+   // 한 번 뛴 같은 벽 끝에 머무는 동안은 다시 뛰지 않고 살짝 안쪽으로 미끄러져 내려오게 함(안쪽으로 내려오면 해제)
    if(lastPipe&&off*lastPipe>6.5&&!air&&z>PIPE0+PIPE_FADE&&z<PIPE1-PIPE_FADE)slide-=lastPipe*(off*lastPipe-6.5)*30*dt;
+   if(lastPipe&&off*lastPipe<6.5&&!air)lastPipe=0;
    if(Math.abs(x-course)>8.4&&Math.sign(x-course)!==lastPipe&&Math.sign(lateral)===Math.sign(x-course)&&!air&&z>PIPE0+PIPE_FADE&&z<PIPE1-PIPE_FADE){
-    // 몸 방향은 벽을 타고 오르던 자세 그대로 유지하고, 어느 쪽 벽인지 기록
-    vy=5.8;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=-Math.sign(lateral)*9;pipeAir=true;pipeFlipped=false;
+    // 몸 방향은 벽을 타고 오르던 자세 그대로 유지
+    vy=8.2;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=-Math.sign(lateral)*9;pipeAir=true;pipeFlipped=false;spin=spinV=0;lastPipe=flipSide;
    }
   }
   if(isUpper){
@@ -1197,7 +1198,17 @@ window.SkiResort=(()=>{
    flyYaw+=d*Math.min(1,dt*9);
   }
   wasAir=flying;
-  myYaw=pipeAir&&flying?pipeYaw:flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
+  if(pipeAir&&flying){
+   // 건물 점프 때와 같이 좌우 입력으로 캐릭터만 휙휙 회전, 손을 떼거나 착지 직전이면 원래 방향으로 정리
+   const left=(vy+Math.sqrt(Math.max(0,vy*vy+28*air)))/14,TA=Math.abs(r)>.2&&left>.3;
+   spinV+=((TA?-r*10:0)-spinV)*(1-Math.exp(-dt*(TA?10:6)));
+   if(TA)spin+=spinV*dt;
+   else{
+    const ahead=spin+spinV*.12,goal=Math.round(ahead/(2*Math.PI))*2*Math.PI;
+    spin+=(goal-spin)*(1-Math.exp(-dt*(left<.3?14:7)));
+   }
+  }
+  myYaw=pipeAir&&flying?pipeYaw+spin:flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
   if(p.z>=base+4){
    phase='base';flipT=-1;path=null;turn=slide=spin=0;wasAir=false;merge=false;
    coast=speed;coastYaw=myYaw;speed=0;
@@ -1324,15 +1335,6 @@ window.SkiResort=(()=>{
     // 키커 비행 중 착지 직전 낙하 속도를 줄여 부드럽게 내려앉음
     if(kickAir&&air>0&&vy<0&&air<-vy*dt*3)vy=Math.max(vy,-Math.max(2.5,air/(dt*3)));
     if(!air){vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
-    else if(pipeAir&&!pipeFlipped&&air>.25&&course===expert&&phase==='run'){
-     // 하프파이프 벽을 타고 충분히 떴을 때만, 한 번의 공중에 한 번 뒤로 돌기
-     pipeFlipped=true;
-     if(flipT<0){
-      // 기존 돌기 버튼과 같은 방식으로, 회전(.72초)이 착지 전에 끝나도록 체공만 조금 확보
-      if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
-      flipT=0;trick=0;flipDir=-1;lastPipe=flipSide;flyYaw=pipeYaw;myYaw=pipeYaw;socket.emit('skiFlip','back',flipSide);
-     }
-    }
     if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
