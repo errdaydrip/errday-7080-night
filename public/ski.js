@@ -54,6 +54,9 @@ window.SkiResort=(()=>{
  const PARTS={ski:[['top','판 상판'],['bind','바인딩'],['pole','폴']],board:[['top','데크 윗면'],['graphic','그래픽 포인트'],['bind','바인딩']]};
  const PACK=4096; // 새 부분별 색 표식: PACK | 상판 | 둘째<<4 | 셋째<<8 (0~5는 예전 단일 색, 하위호환)
  const packKit=(a,b,c)=>PACK|a|(b<<4)|(c<<8);
+ const leftRiders=new Set();
+ let leftForward=false;
+ try{leftForward=localStorage.getItem('snowStance')==='left'}catch{}
  const DEFAULT_KIT={ski:packKit(4,10,7),board:packKit(0,2,10)};
  const tint={ski:DEFAULT_KIT.ski,board:DEFAULT_KIT.board},shades=new Map(),seats=[],plates=new Map();
  let extras,worker,meals={},path=null,course=0,slide=0,spin=0,lastTrip=null,serving=null;
@@ -726,14 +729,15 @@ window.SkiResort=(()=>{
   const g=lx>=21.5?grade3:onPlaza?0:loc.z<upperEnd?grade2:grade;
   const bank=down&&lx<-15&&(local?!air:lift_<.5)?Math.atan((feature(lx+.1,loc.z)-feature(lx-.1,loc.z))*5):0;
   c.root.rotation.set(down&&loc.z<base?Math.atan(g)*Math.cos(el.object3D.rotation.y):0,c.root.rotation.y,down?bank+(local?turn*.14:0):0);
-  c.hips.rotation.y=type==='board'?1.28:0;
+  const stance=(local?leftForward:leftRiders.has(id))?-1:1;
+  c.hips.rotation.y=type==='board'?stance*1.28:0;
   c.hips.position.y=.49;c.torso.rotation.x=down?.22:.05;
-  if(type==='board'){c.head.rotation.y=-1.15;c.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*.61)}
+  if(type==='board'){c.head.rotation.y=-1.15*stance;c.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*.61)}
   else c.arms.forEach(a=>a.rotation.x=-.48);
   const poseOnly=move===1||move===2||move>=8;
   const hold=poseOnly?smooth(Math.min(flipA,1-flipA)/.32):0;
-  walkPose(el,c,id,local,type,down,poseOnly?0:flipA,type==='ski'?hold:0,move);
-  if(type==='board')methodPose(c,hold,move);
+  walkPose(el,c,id,local,type,down,poseOnly?0:flipA,type==='ski'?hold:0,move,stance);
+  if(type==='board')methodPose(c,hold,move,stance);
   if(poseOnly)return;
   if(flipA>0){
    const k=flipA*flipA*(3-2*flipA),bend=Math.sin(Math.PI*flipA);
@@ -757,7 +761,7 @@ window.SkiResort=(()=>{
   }
  }
  // 평지 이동: 스키는 좌우 엇갈려 밀고 팔·폴은 반대로, 보드는 뒷발로 땅을 밀기
- function walkPose(el,c,id,local,type,down,flipA,spread=0,move=0){
+ function walkPose(el,c,id,local,type,down,flipA,spread=0,move=0,stance=1){
   const g=c.snowGear;if(!g)return;
   const flat=!down&&!type.endsWith('Lift')&&!(local&&(mySeat||phase==='lift'));
   const want=flat&&striding(el,id,local)?1:0;
@@ -803,39 +807,40 @@ window.SkiResort=(()=>{
     pole.scale.y=clamp((pole.position.y-.012)/(.72*Math.cos(angle)),.86,1.07);
    });
   }else{
-   // Hips face +X. Local -X is the leading foot, local +Z points off the toe edge.
+   // Model index 0 is the right foot (-X), 1 the left (+X). Both stances ride towards +Z.
    const u=(clock*1.12)%1,contact=u<.6;
    const travel=contact?u/.6:(1-u)/.4;
    const reach=(-.12+.44*travel)*amp;
    const lift=contact?0:.115*Math.sin(Math.PI*travel)*amp;
-   const rear=c.legs[1],front=c.legs[0];
-   c.hips.rotation.y=Math.PI/2;c.head.rotation.y=-1.32;
-   front.rotation.set(0,0,-.40);
-   rear.rotation.set(-.72*amp,0,.40*(1-amp)+reach);
+   const [front,rear]=stance===1?c.legs:[c.legs[1],c.legs[0]];
+   front.position.y=front.position.z=0;
+   c.hips.rotation.y=stance*Math.PI/2;c.head.rotation.y=-1.32*stance;
+   front.rotation.set(0,0,-.40*stance);
+   rear.rotation.set(-.72*amp,0,stance*(.40*(1-amp)+reach));
    rear.position.z=.015*amp;
    rear.position.y=lift-.14*amp;
    c.hips.position.y=.47-.02*amp;
-   c.torso.rotation.z=-.09*amp*(1-travel);
+   c.torso.rotation.z=-.09*stance*amp*(1-travel);
    c.torso.rotation.x=.09+.12*amp+.18*tuck;
-   c.arms.forEach((a,i)=>a.rotation.set((i?1:-1)*.26*Math.sin(2*Math.PI*u)*amp,0,(i?1:-1)*(.58-.3*tuck)));
+   c.arms.forEach((a,i)=>a.rotation.set(stance*(i?1:-1)*.26*Math.sin(2*Math.PI*u)*amp,0,(i?1:-1)*(.58-.3*tuck)));
   }
  }
  const tv=new T.Vector3(),tv2=new T.Vector3();
  // 보드 메서드 그랩: 데크를 몸 옆(뒤꿈치 쪽)으로 끌어올리고, 다리는 바인딩에 붙은 채 따라감
- function methodPose(c,e,move){
+ function methodPose(c,e,move,stance){
   const g=c.snowGear;if(!g)return;
   g.position.set(0,0,0);g.rotation.set(0,0,0);
   if(!e){c.hips.position.x=0;c.legs[0].scale.y=c.legs[1].scale.y=1;return}
   // 메서드 / 노즈 / 테일. 바인딩에서 무릎 방향을 역산한다.
   const end=move===10?1:move===11?-1:0;
-  g.rotation.set((end?-.84*end:.12)*e,0,(end?.24:-.85)*e);
-  g.position.set((end?.12:-.3)*e,.2*e,-end*.12*e);
+  g.rotation.set((end?-.84*end:.12)*e,0,stance*(end?.24:-.85)*e);
+  g.position.set(stance*(end?.12:-.3)*e,.2*e,-end*.12*e);
   g.updateMatrix();
-  c.hips.position.x=.06*e;
+  c.hips.position.x=.06*e*stance;
   c.hips.updateMatrix();
   const inv=c.hips.matrix.clone().invert();
   c.legs.forEach((l,i)=>{
-   const zs=i<1?.27:-.27;
+   const zs=(i===0?.27:-.27)*stance;
    // 평소 발 위치에서 바인딩 위로
    const bind=new T.Vector3(0,.07,zs).applyMatrix4(g.matrix).applyMatrix4(inv);
    const dir=bind.sub(l.position),len=dir.length();
@@ -843,13 +848,14 @@ window.SkiResort=(()=>{
    l.quaternion.slerp(q,Math.min(1,e*1.6));
    l.scale.y=1+(clamp(len/.4,.7,1.25)-1)*Math.min(1,e*1.6);
   });
-  c.torso.rotation.x+=.3*e;c.torso.rotation.z-=.12*e;
-  c.arms[0].rotation.set(-.5*e,0,-.58+1.1*e);
-  c.arms[1].rotation.set(.9*e,0,.58-.3*e);
+  c.torso.rotation.x+=.3*e;c.torso.rotation.z-=.12*e*stance;
+  const [lead,trail]=stance===1?c.arms:[c.arms[1],c.arms[0]];
+  lead.rotation.set(-.5*e,0,stance*(-.58+1.1*e));
+  trail.rotation.set(.9*e,0,stance*(.58-.3*e));
   if(end){
-   c.torso.rotation.z+=end*.58*e;
-   c.arms[end>0?0:1].rotation.set(-.36*e,0,-end*(.58-.42*e));
-   c.arms[end>0?1:0].rotation.set(.6*e,0,end*(.58+.8*e));
+   c.torso.rotation.z+=stance*end*.58*e;
+   (end>0?lead:trail).rotation.set(-.36*e,0,-stance*end*(.58-.42*e));
+   (end>0?trail:lead).rotation.set(.6*e,0,stance*end*(.58+.8*e));
   }
  }
  const backAxis=new T.Vector3(),backQ=new T.Quaternion(),through=new Map();
@@ -865,17 +871,20 @@ window.SkiResort=(()=>{
   return true;
  }
  function connect(sock){
-  sock.on('skiKit',(id,k,color=0)=>{kits.set(id,k);shades.set(id,color)});
+  sock.on('skiKit',(id,k,color=0,left=false)=>{
+   kits.set(id,k);shades.set(id,color);
+   if(left)leftRiders.add(id);else leftRiders.delete(id);
+  });
   sock.on('skiFlip',(id,back,side,m,dur)=>{if(id===myId)return;
    if(m>=1&&m<=11){flips.set(id,{t:performance.now(),dir:1,side:0,m,d:clamp(+dur||FLIP_DUR,.3,FLIP_DUR)});return}
    if(back&&side!==1&&side!==-1){const o=others[id]?.el?.object3D.position;side=o&&o.x-X<expert?-1:1}
    flips.set(id,{t:performance.now(),dir:back?-1:1,side:back?side:0})});
-  sock.on('leave',id=>{kits.delete(id);shades.delete(id);flips.delete(id);through.delete(id)});
+  sock.on('leave',id=>{kits.delete(id);leftRiders.delete(id);shades.delete(id);flips.delete(id);through.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
-  sock.on('connect',()=>{flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
+  sock.on('connect',()=>{leftRiders.clear();flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
  }
- function sendKit(){socket.emit('skiKit',gear+(phase==='lift'?'Lift':''),tint[gear]||0)}
+ function sendKit(){socket.emit('skiKit',gear+(phase==='lift'?'Lift':''),tint[gear]||0,gear==='board'&&leftForward)}
  function enter(){
   if(!mySeat?.match(/^(TAXI|CAB)-/))return;
   stand();transfer([X,0,259],0);
@@ -954,6 +963,17 @@ window.SkiResort=(()=>{
  }
  function renderCustom(){
   const kind=customKind;if(!kind)return;
+  const stance=$('boardStance');
+  stance.classList.toggle('hidden',kind!=='board');
+  stance.textContent=leftForward?'⇄ 왼발 앞':'⇄ 오른발 앞';
+  stance.setAttribute('aria-label',leftForward?'현재 왼발 앞, 오른발 앞으로 변경':'현재 오른발 앞, 왼발 앞으로 변경');
+  stance.onclick=e=>{
+   e.stopPropagation();
+   if(!panel||customKind!=='board')return;
+   leftForward=!leftForward;
+   try{localStorage.setItem('snowStance',leftForward?'left':'right')}catch{}
+   renderCustom();sendKit();
+  };
   const kit=kitParts(kind,tint[kind]);
   PARTS[kind].forEach(([part,label],pi)=>{
    const row=$('skiPart'+pi);if(!row)return;
