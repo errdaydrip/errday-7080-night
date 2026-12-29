@@ -391,8 +391,9 @@ window.Gwangalli=(()=>{
    const copy=obj.clone();copy.position.x+=180;copy.position.z+=20;
    // Share the nightclub sky geometry and material unchanged.
    root.add(copy);
+   if(obj.renderOrder===-100)NightStreet.domeTime(copy);
   }
-  root.add(new T.HemisphereLight(0xffeaff,0x8f7594,.78));
+  const fill=new T.HemisphereLight(0xffeaff,0x8f7594,.78);root.add(fill);
   const key=new T.DirectionalLight(0xffdeb0,.63);key.position.set(4,9,4);root.add(key);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,24),orb=new T.SphereGeometry(.5,10,7);
   const batches=new Map(),temp=new T.Object3D();
@@ -429,9 +430,9 @@ window.Gwangalli=(()=>{
   B(180,-.22,49,264,.42,20.1,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
   const bridgeZ=108;
-  water=new T.ShaderMaterial({uniforms:{t:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
+  water=new T.ShaderMaterial({uniforms:{t:{value:0},period:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
    vertexShader:'varying vec2 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xz;gl_Position=projectionMatrix*viewMatrix*v;}',
-   fragmentShader:`varying vec2 p;uniform float t;
+   fragmentShader:`varying vec2 p;uniform float t,period;
    void main(){
     float x=p.x-180.,z=p.y-50.,w=sin(x*.6+t*.9)+.45*sin(x*1.7-t*.7);
     // Curve the bay outside the walkable beach. Sand continues under the surf.
@@ -450,10 +451,23 @@ window.Gwangalli=(()=>{
     float ripples=pow(max(0.,sin(x*.47+wave*.37)),12.)*smoothstep(-.15,1.4,wave);
     sea+=mix(vec3(.17,.32,.52),vec3(.56,.36,.16),.5+.5*sin(x*.23))*coastLight*ripples*smoothstep(5.,62.,z);
     sea=mix(sea,vec3(.032,.04,.05),smoothstep(62.,101.,z));
+    if(period>.5){
+     float glint=exp(-abs(x+z*.085+wave*1.4)*.19)*smoothstep(.0,9.,z);
+     vec3 noon=mix(vec3(.08,.81,.82),vec3(.055,.39,.68),smoothstep(0.,62.,z));
+     vec3 eve=mix(vec3(.21,.21,.36),vec3(.88,.37,.25),smoothstep(0.,80.,z));
+     sea=mix(noon,eve,step(1.5,period))+wave*.026+vec3(1.,.68,.28)*glint*(.31+ripples);
+    }
     float foam=1.-smoothstep(.02,.25,abs(edge-.18-.07*wave));
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
    }`});
+  NightStreet.observe(v=>{
+   const day=v==='day',night=v==='night';
+   fill.intensity=day?1.18:night?.78:.72;fill.color.set(day?0xe1f6ff:night?0xffeaff:0xffccb2);
+   key.color.set(day?0xfff5e5:night?0xffdeb0:0xff8438);key.intensity=night?.63:day?1.45:1.02;
+   key.position.set(day?-3:4,day?9:night?9:1.8,night?4:10);
+   water.uniforms.period.value=day?1:night?0:2;
+  });
   const ocean=new T.Mesh(new T.PlaneGeometry(420,170),water);ocean.position.set(180,.015,133);ocean.rotation.x=-pi/2;root.add(ocean);
   // Far shore. The open channel stays between the two bridge towers.
   const bankZ=bridgeZ+10;
