@@ -4,9 +4,9 @@ const vm=require('node:vm');
 const source=require('node:fs').readFileSync(require.resolve('../public/ski.js'),'utf8');
 const events=[];
 const ctx={
- window:{},document:{readyState:'loading',addEventListener(){}},
+ window:{SkiPark:require('../public/ski-park')},document:{readyState:'loading',addEventListener(){}},
  THREE:{Vector3:class{},Quaternion:class{}},
- mySeat:null,rig:{object3D:{position:{z:70}}},
+ mySeat:null,myYaw:0,rig:{object3D:{position:{z:70}}},
  socket:{emit(...args){events.push(args)}}
 };
 // Use the public input functions with a controlled start to each flight.
@@ -16,6 +16,13 @@ vm.runInNewContext(source.replace('return {get descending()',`
   flipT=-1;trick=jumpCount=pendingTricks=0;lastTrick=lastTurn=0;
  };
  window.finish=()=>{flipT=-1;trick=0;air=.5;vy=-4;chainStep()};
+ window.pass=(x,z,flag,alt=0)=>{
+  course=flag?longCourse:upper;speed=14;air=alt;vy=turn=slide=hop=0;
+  leap=null;merge=kickAir=pipeAir=false;
+  const p={x:X+x,z:z-.7,y:height(x,z-.7)};
+  downhill(p,.06,0,0,false);
+  return {x:p.x-X,vy,speed,kickAir};
+ };
  window.slope={top2,BIG,height,JUMPS,exit(x,v){
   speed=v;
   startLeap({z:BIG.lip,y:height(x,BIG.lip)},x);
@@ -89,4 +96,23 @@ for(const gear of ['ski','board']){
   if(z>=241)assert.equal(p.pos[1],0);
  }
  assert.deepEqual(npcMoves.slice(0,2),[3,gear==='ski'?1:2]);
+}
+
+const park=ctx.window.SkiPark;
+const lanes=[0,0,0];
+for(const j of park.free)lanes[j.x<-15?0:j.x<0?1:2]++;
+assert.deepEqual(lanes,[6,6,6]);
+for(const flag of [false,true]){
+ const ramps=flag?park.flags:park.free,blocks=flag?park.flagBlocks:park.freeBlocks;
+ for(const j of ramps){
+  const pass=ctx.window.pass(j.x,j.lip,flag);
+  assert.ok(pass.kickAir&&pass.vy>4);
+  assert.ok(!ctx.window.pass(j.x+6,j.lip,flag).kickAir);
+ }
+ for(const b of blocks){
+  const hit=ctx.window.pass(b.x,b.z,flag);
+  assert.ok(hit.speed<12&&Math.abs(hit.x-b.x)>b.half);
+  assert.ok(ctx.window.pass(b.x,b.z,flag,1.5).speed>13);
+  for(const j of ramps)assert.ok(b.z-j.lip>17||b.z-j.lip< -8||Math.abs(b.x-j.x)>j.half+b.half+2);
+ }
 }
