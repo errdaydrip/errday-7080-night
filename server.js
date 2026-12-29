@@ -1166,9 +1166,15 @@ io.on('connection',s=>{
    s.emit('albaDone',{id:order.id,by:order.by,ok:slot>=0,kind,table:tb});
   },start+1875-now).unref();
  };
- s.on('skiFlip',(dir,side)=>{
+ s.on('skiFlip',(dir,side,dur)=>{
   const pl=players[s.id],now=Date.now();
   if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<400)return;
+  if(dir==='trick'){
+   const ok=(pl.skiKit==='ski'&&[1,3,4].includes(side))||(pl.skiKit==='board'&&[2,3,4].includes(side));
+   if(!ok)return;
+   const d=Number.isFinite(dur)?Math.max(.3,Math.min(.72,dur)):.72;
+   s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',[s.id,0,0,side,d]);return;
+  }
   s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',dir!=='back'?[s.id]:side===1||side===-1?[s.id,1,side]:[s.id,1]);
  });
  s.on('skiKit',(kit,color=0)=>{

@@ -82,7 +82,7 @@ window.SkiResort=(()=>{
   const legacy=colors[v]?.[1]??null;
   return {top:legacy??(board?0xff4b39:0x0066c5),accent:gold,bind:navy,idx:null,legacy:true};
  }
- let flipT=-1,flipDir=1,flipSide=0,pipeYaw=0,pipeAir=false,pipeFlipped=false,leap=null,merge=false,mergeZ=0,baseVel=0,lastPipe=0,hop=0;const flips=new Map();const FLIP_DUR=.72;
+ let flipT=-1,flipDir=1,flipSide=0,pipeYaw=0,pipeAir=false,pipeFlipped=false,leap=null,merge=false,mergeZ=0,baseVel=0,lastPipe=0,hop=0,trick=0,lastTrick=0,trickDur=.72,spinV=0;const flips=new Map();const FLIP_DUR=.72;
  let shadow,root,sky,flakes,hud,fog,active=false,phase='base',gear='',speed=0,turn=0,air=0,vy=0,clock=0,ride=0;
  let oldPitch,oldDist,panel=false,tab='',previous='';
  let flyYaw=0,wasAir=false,kickAir=false,cabLock=false,seatLock=false,stillT=0,cabHold=false,customKind='';const dishes=new Map();
@@ -584,7 +584,7 @@ window.SkiResort=(()=>{
   if(c.snowType===type&&c.shade===shade)return;c.shade=shade;
   if(c.snowGear){c.root.remove(c.snowGear);c.snowGear=null}
   c.root.position.set(0,0,0);
-  c.legs.forEach(l=>{l.position.y=0;l.position.z=0});
+  c.legs.forEach(l=>{l.position.y=0;l.position.z=0;l.scale.y=1});c.hips.position.x=0;
   c.head.rotation.y=0;c.hips.rotation.y=0;c.hips.position.z=0;c.snowType=type;c.root.rotation.set(0,0,0);
   if(!type)return;
   if(!models.has(key)){
@@ -652,9 +652,9 @@ window.SkiResort=(()=>{
   mount(c,type,local?tint[gear]:shades.get(id));if(!type)return;
   // 앞돌기: 진행 방향 기준 앞으로 360°, 몸 중심을 축으로 회전
   let flipA=0;
-  let flipSign=1,side=0;
-  if(local){if(flipT>=0&&phase==='run'){flipA=flipT/FLIP_DUR;flipSign=flipDir;side=flipSide}}
-  else if(flips.has(id)){const f=flips.get(id),e=(performance.now()-f.t)/1000;if(e<FLIP_DUR){flipA=e/FLIP_DUR;flipSign=f.dir;side=f.side}else flips.delete(id);}
+  let flipSign=1,side=0,move=0;
+  if(local){if(flipT>=0&&phase==='run'){const D=trick?trickDur:FLIP_DUR;flipA=flipT/D;flipSign=flipDir;side=flipSide;move=trick}}
+  else if(flips.has(id)){const f=flips.get(id),e=(performance.now()-f.t)/1000,D=f.d||FLIP_DUR;if(e<D){flipA=e/D;flipSign=f.dir;side=f.side;move=f.m||0}else flips.delete(id);}
   c.root.position.set(0,0,0);
   if(type.endsWith('Lift')){
    // 의자에 앉아 다리를 앞으로 자연스럽게 내리고 발바닥에 장비가 붙도록 자세 조정
@@ -675,10 +675,16 @@ window.SkiResort=(()=>{
   c.hips.position.y=.49;c.torso.rotation.x=down?.22:.05;
   if(type==='board'){c.head.rotation.y=-1.15;c.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*.61)}
   else c.arms.forEach(a=>a.rotation.x=-.48);
-  walkPose(el,c,id,local,type,down,flipA);
+  const hold=move===1||move===2?smooth(Math.min(flipA,1-flipA)/.32):0;
+  walkPose(el,c,id,local,type,down,hold?0:flipA,type==='ski'&&move===1?hold:0);
+  if(type==='board')methodPose(c,move===2?hold:0);
+  if(move===1||move===2)return;
   if(flipA>0){
    const k=flipA*flipA*(3-2*flipA),bend=Math.sin(Math.PI*flipA);
-   if(flipSign<0&&side){
+   if(move===3||move===4){
+    c.torso.rotation.x+=(move===3?-.1:.2)*bend;
+    c.root.quaternion.premultiply(backQ.setFromAxisAngle(move===3?backAxis.set(-1,0,0):backAxis.set(0,0,1),2*Math.PI*k));
+   }else if(flipSign<0&&side){
     // 하프파이프 뒤로 돌기: 몸 방향은 그대로, 벽을 거슬러 오른 가로 방향(±X)에 수직인 수평축(월드 Z)으로
     // 머리가 파이프 안쪽(-side)으로 먼저 넘어가게 월드 기준으로 회전
     const yaw=el.object3D.rotation.y;
@@ -695,7 +701,7 @@ window.SkiResort=(()=>{
   }
  }
  // 평지 이동: 스키는 좌우 엇갈려 밀고 팔·폴은 반대로, 보드는 뒷발로 땅을 밀기
- function walkPose(el,c,id,local,type,down,flipA){
+ function walkPose(el,c,id,local,type,down,flipA,spread=0){
   const g=c.snowGear;if(!g)return;
   const flat=!down&&!type.endsWith('Lift')&&!(local&&(mySeat||phase==='lift'));
   const want=flat&&striding(el,id,local)?1:0;
@@ -708,18 +714,31 @@ window.SkiResort=(()=>{
    c.torso.rotation.y=sw*.08;
    c.legs.forEach((l,i)=>{
     const step=(i?1:-1)*sw;
-    l.rotation.set(-step*.38,0,0);
-    sides[i].position.set(0,.37*(1-Math.cos(step*.38)),.37*Math.sin(step*.38));
+    const out=(i?1:-1)*.78*spread;
+    l.rotation.set(-step*.38,0,out);
+    if(spread){
+     // 다리 벌리기: 각 스키가 발밑에 붙은 채 V자로 벌어짐
+     const sx=(i?1:-1)*.112;
+     c.hips.updateMatrix();l.updateMatrix();
+     const foot=tv.set(0,-.37,.035).applyMatrix4(l.matrix).applyMatrix4(c.hips.matrix);
+     sides[i].rotation.set(0,(i?1:-1)*.35*spread,out*.8);
+     const sk=tv2.set(sx,.1,.035).applyEuler(sides[i].rotation);
+     sides[i].position.copy(foot).sub(sk).multiplyScalar(Math.min(1,spread*3));
+    }else{
+     sides[i].rotation.set(0,0,0);
+     sides[i].position.set(0,.37*(1-Math.cos(step*.38)),.37*Math.sin(step*.38));
+    }
    });
+   if(spread)c.torso.rotation.x-=.12*spread;
    c.arms.forEach((a,i)=>{
     const step=(i?1:-1)*sw;
-    a.rotation.set(-.83+step*.53-.24*tuck,0,(i?1:-1)*.06);
+    a.rotation.set(-.83+step*.53-.24*tuck+.6*spread,0,(i?1:-1)*(.06+1.15*spread));
     const pole=g.userData.poles[i],hand=a.children[0];
     // Match the actual hand in character space, including shoulder lean.
     pole.position.set(0,-.24,0);
     for(let node=hand;node&&node!==c.root;node=node.parent){node.updateMatrix();pole.position.applyMatrix4(node.matrix)}
     const angle=(down?.49:.2)+step*.31+.45*tuck;
-    pole.rotation.x=angle;
+    pole.rotation.set(angle,0,(i?1:-1)*.7*spread);
     pole.scale.y=clamp((pole.position.y-.012)/(.72*Math.cos(angle)),.86,1.07);
    });
   }else{
@@ -740,6 +759,32 @@ window.SkiResort=(()=>{
    c.arms.forEach((a,i)=>a.rotation.set((i?1:-1)*.26*Math.sin(2*Math.PI*u)*amp,0,(i?1:-1)*(.58-.3*tuck)));
   }
  }
+ const tv=new T.Vector3(),tv2=new T.Vector3();
+ // 보드 메서드 그랩: 데크를 몸 옆(뒤꿈치 쪽)으로 끌어올리고, 다리는 바인딩에 붙은 채 따라감
+ function methodPose(c,e){
+  const g=c.snowGear;if(!g)return;
+  g.position.set(0,0,0);g.rotation.set(0,0,0);
+  if(!e){c.hips.position.x=0;c.legs[0].scale.y=c.legs[1].scale.y=1;return}
+  const roll=-.85*e;
+  g.rotation.set(.12*e,0,roll);
+  g.position.set(-.3*e,.2*e,0);
+  g.updateMatrix();
+  c.hips.position.x=.06*e;
+  c.hips.updateMatrix();
+  const inv=c.hips.matrix.clone().invert();
+  c.legs.forEach((l,i)=>{
+   const zs=i<1?.27:-.27;
+   // 평소 발 위치에서 바인딩 위로
+   const bind=new T.Vector3(0,.07,zs).applyMatrix4(g.matrix).applyMatrix4(inv);
+   const dir=bind.sub(l.position),len=dir.length();
+   const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,-1,0),dir.normalize());
+   l.quaternion.slerp(q,Math.min(1,e*1.6));
+   l.scale.y=1+(clamp(len/.4,.7,1.25)-1)*Math.min(1,e*1.6);
+  });
+  c.torso.rotation.x+=.3*e;c.torso.rotation.z-=.12*e;
+  c.arms[0].rotation.set(-.5*e,0,-.58+1.1*e);
+  c.arms[1].rotation.set(.9*e,0,.58-.3*e);
+ }
  const backAxis=new T.Vector3(),backQ=new T.Quaternion(),through=new Map();
  // 다른 유저 하강 자세: 2차 정상에서 1차 정상 광장을 지나 이어 내려오는 동안도 하강으로 봄
  function remoteDown(id,lx,z,up){
@@ -754,13 +799,14 @@ window.SkiResort=(()=>{
  }
  function connect(sock){
   sock.on('skiKit',(id,k,color=0)=>{kits.set(id,k);shades.set(id,color)});
-  sock.on('skiFlip',(id,back,side)=>{if(id===myId)return;
+  sock.on('skiFlip',(id,back,side,m,dur)=>{if(id===myId)return;
+   if(m>=1&&m<=4){flips.set(id,{t:performance.now(),dir:1,side:0,m,d:clamp(+dur||FLIP_DUR,.3,FLIP_DUR)});return}
    if(back&&side!==1&&side!==-1){const o=others[id]?.el?.object3D.position;side=o&&o.x-X<expert?-1:1}
    flips.set(id,{t:performance.now(),dir:back?-1:1,side:back?side:0})});
   sock.on('leave',id=>{kits.delete(id);shades.delete(id);flips.delete(id);through.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
-  sock.on('connect',()=>{if(active){closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
+  sock.on('connect',()=>{flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
  }
  function sendKit(){socket.emit('skiKit',gear+(phase==='lift'?'Lift':''),tint[gear]||0)}
  function enter(){
@@ -773,7 +819,7 @@ window.SkiResort=(()=>{
   updateWhere();saveState(true);refreshAct(true);
  }
  function leave(sea){
-  releaseChair();leap=null;merge=false;air=vy=0;kickAir=false;gear='';panel=false;closeCustom();
+  releaseChair();flipT=-1;trick=0;spinV=0;leap=null;merge=false;air=vy=0;kickAir=false;gear='';panel=false;closeCustom();
   stand();
   if(sea)Gwangalli.unlock();
   transfer(sea?[Coast.taxiArrive[0],0,Coast.taxiArrive[1]]:[6.6,0,22.2],sea?Math.PI:0);
@@ -787,7 +833,7 @@ window.SkiResort=(()=>{
   p.set(X,0,259);leap=null;merge=false;air=vy=0;kickAir=false;resetRollerMovement();sendKit();cullOthers();updateWhere();
  }
  function clear(){
-  releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';leap=null;merge=false;air=vy=0;kickAir=false;closeCustom();
+  releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';flipT=-1;trick=0;spinV=0;flips.clear();leap=null;merge=false;air=vy=0;kickAir=false;closeCustom();
   document.body.classList.remove('skiView','skiLift','skiRun');
   scene.object3D.fog=fog;$('world').object3D.visible=true;
   camDist=oldDist;camPitch=oldPitch;camYaw=Coast.inside(rig.object3D.position.x)?Math.PI:-1.57;camGoal=null;
@@ -799,7 +845,7 @@ window.SkiResort=(()=>{
   boardedChair=-1;
  }
  function phaseTo(v){
-  flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
+  trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
   document.body.classList.toggle('skiLift',v==='lift');
   sendKit();refreshAct(true);
  }
@@ -944,13 +990,37 @@ window.SkiResort=(()=>{
  // A single press launches the jump on snow or uses the remaining airtime.
  function flip(){
   if(phase!=='run'||mySeat||flipT>=0||rig.object3D.position.z+speed*.8>=base+4)return;
-  if(!air&&vy<=0)jump();
+  if(!air&&vy<=0)vy=6.3;
+  trick=0;
   if(leap){if(leap.T-leap.t<FLIP_DUR)return;flipT=0;flipDir=1;flipSide=0;socket.emit('skiFlip');return}
   if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
   flipT=0;flipDir=1;flipSide=0;socket.emit('skiFlip');
  }
+ // 공중에서 점프를 한 번 더: 앞돌기를 뺀 무작위 기술
+ const TRICKS={ski:[1,3,4],board:[2,3,4]};
+ function doTrick(){
+  if(!TRICKS[gear]||panel||mySeat||flipT>=0||phase!=='run')return;
+  let left,nv=vy;
+  if(leap)left=leap.T-leap.t-.08;
+  else{
+   if(pipeAir&&!pipeFlipped)return;
+   if(rig.object3D.position.z+speed*.8>=base+4)return;
+   left=(vy+Math.sqrt(vy*vy+28*air))/14;
+   if(left<FLIP_DUR+.05){nv=Math.max(vy,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+28*air))/14}
+   left-=.06;
+  }
+  if(left<.4)return;
+  vy=nv;
+  const pool=TRICKS[gear].filter(m=>m!==lastTrick);
+  trick=lastTrick=pool[Math.floor(Math.random()*pool.length)];
+  trickDur=Math.min(FLIP_DUR,Math.floor(left*100)/100);
+  flipT=0;flipDir=1;
+  socket.emit('skiFlip','trick',trick,trickDur);
+ }
  function jump(){
-  if(panel||mySeat||phase==='lift'||phase==='liftWait'||air>0||vy>0)return;
+  if(panel||mySeat||phase==='lift'||phase==='liftWait')return;
+  if(air>0||vy>0){if(phase==='run')doTrick();return}
+  trick=0;
   vy=phase==='run'?6.3:5;
  }
  function plaza(p,dt,f,r,fast){
@@ -1023,7 +1093,7 @@ window.SkiResort=(()=>{
   const T_=(z1-z0-R*(s0+sp)/2)/sp+R,gg=8,y0=Math.max(p.y-.07,height(x,z0)),y1=height(x1,z1);
   const v0=(y1-y0+.5*gg*T_*T_)/T_;
   leap={x0:x,x1,z0,z1,y0,v0,gg,T:T_,t:0,next,sp,s0,R};
-  vy=v0;air=Math.max(air,.01);kickAir=false;slide=0;
+  vy=v0;air=Math.max(air,.01);kickAir=false;slide=0;spin=spinV=0;
  }
  function leapAt(G,t){
   if(t<=G.R){const v=G.s0+(G.sp-G.s0)*t/G.R;return [G.z0+(G.s0+v)/2*t,v]}
@@ -1037,7 +1107,16 @@ window.SkiResort=(()=>{
    p.x=X+G.x0+(G.x1-G.x0)*smooth(u/.8);
    turn*=Math.exp(-dt*4);slide=0;
    if(flipT<0)flyYaw+=(Math.atan2((p.x-ox)/Math.max(dt,1e-4),G.sp)-flyYaw)*Math.min(1,dt*6);
-   myYaw=flyYaw;
+   // 좌우 조향: 궤적은 그대로 두고 캐릭터만 휙휙 회전. 손을 떼거나 착지 직전이면 정면으로 정리
+   const left=G.T-G.t,TA=Math.abs(r)>.2&&left>.45;
+   spinV+=((TA?-r*10:0)-spinV)*(1-Math.exp(-dt*(TA?10:6)));
+   if(TA)spin+=spinV*dt;
+   else{
+    const ahead=spin+spinV*.12,goal=Math.round(ahead/(2*Math.PI))*2*Math.PI;
+    spin+=(goal-spin)*(1-Math.exp(-dt*(left<.45?14:7)));
+    if(left<=0||left<1e-6)spin=0;
+   }
+   myYaw=flyYaw+spin;
    wasAir=true;
    return;
   }
@@ -1208,11 +1287,11 @@ window.SkiResort=(()=>{
     const G=leap,gy=G.y0+G.v0*G.t-.5*G.gg*G.t*G.t;
     vy=G.v0-G.gg*G.t;
     air=G.t>=G.T?0:Math.max(.01,gy-height(p.x-X,p.z));
-    if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR)flipT=-1}
+    if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0}}
     if(!air){
      // 위치·속도는 그대로 두고 아래 코스로 이어서 하강
      course=G.next;speed=G.sp;mergeZ=G.z1;leap=null;merge=true;
-     vy=spin=0;flipT=-1;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;
+     vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
     }
    }else if(air||vy){
     const surface=feature(p.x-X,p.z)+kicker(p.x-X,p.z);
@@ -1222,17 +1301,17 @@ window.SkiResort=(()=>{
     air=Math.max(0,air+dt*vy+(previousTerrain-surface));
     // 키커 비행 중 착지 직전 낙하 속도를 줄여 부드럽게 내려앉음
     if(kickAir&&air>0&&vy<0&&air<-vy*dt*3)vy=Math.max(vy,-Math.max(2.5,air/(dt*3)));
-    if(!air){vy=spin=0;flipT=-1;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
+    if(!air){vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
     else if(pipeAir&&!pipeFlipped&&air>.25&&course===expert&&phase==='run'){
      // 하프파이프 벽을 타고 충분히 떴을 때만, 한 번의 공중에 한 번 뒤로 돌기
      pipeFlipped=true;
      if(flipT<0){
       // 기존 돌기 버튼과 같은 방식으로, 회전(.72초)이 착지 전에 끝나도록 체공만 조금 확보
       if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
-      flipT=0;flipDir=-1;lastPipe=flipSide;flyYaw=pipeYaw;myYaw=pipeYaw;socket.emit('skiFlip','back',flipSide);
+      flipT=0;trick=0;flipDir=-1;lastPipe=flipSide;flyYaw=pipeYaw;myYaw=pipeYaw;socket.emit('skiFlip','back',flipSide);
      }
     }
-    if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR){flipT=-1;if(flipDir<0)flyYaw=pipeYaw}}
+    if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
    baseVel=fv;
