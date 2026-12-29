@@ -1222,7 +1222,7 @@ io.on('connection',s=>{
  };
  s.on('skiFlip',(dir,side,dur)=>{
   const pl=players[s.id],now=Date.now();
-  if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<400)return;
+  if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<220)return;
   if(dir==='trick'){
    const ok=(pl.skiKit==='ski'&&[1,3,4,5,6,7,8,9].includes(side))||(pl.skiKit==='board'&&[2,3,4,5,6,7,10,11].includes(side));
    if(!ok)return;

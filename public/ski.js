@@ -922,7 +922,7 @@ window.SkiResort=(()=>{
  }
  function phaseTo(v){
   restLock=false;restView=null;
-  trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;jumpCount=pendingTricks=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
+  trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;queued=liftN=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
   document.body.classList.toggle('skiLift',v==='lift');
   sendKit();refreshAct(true);
  }
@@ -1080,21 +1080,26 @@ window.SkiResort=(()=>{
   const target=phase==='base'&&seats.find(s=>!seatTaken(s)&&Math.hypot(hit.x-s.x,hit.z-s.z)<.94);
   path=target?{x:target.x,z:target.z,target}:{x:hit.x,z:hit.z};
  }
- // 두 번씩 입력을 묶고, 회전 시작 전에 누른 한 번은 제외한다. 점프대 이륙은 버튼 입력으로 세지 않는다.
- let jumpCount=0,lastTurn=0,pendingTricks=0;
+ // 기술 버튼(E): 무작위 기술. 땅에선 알아서 점프하며 기술. 공중 점프 입력: 돌기. 연타는 다른 동작으로 이어짐(대기 1개까지)
+ let lastTurn=0,queued=0,liftN=0; // queued 1=기술 2=돌기, liftN=이번 공중에서 늘려 준 체공 횟수
  const TURNS=[5,3,4,6,7],TRICKS={ski:[1,8,9],board:[2,10,11]};
- function flip(){doTrick(true)}
- function doTrick(turning=false){
-  if(!TRICKS[gear]||panel||mySeat||flipT>=0||phase!=='run')return;
-  let left,nv=turning&&!air&&vy<=0?6.3:vy;
+ function flip(){requestMove(1)}
+ function requestMove(kind){
+  if(!TRICKS[gear]||panel||mySeat||phase!=='run')return;
+  if(flipT>=0){queued=kind;return}
+  startMove(kind);
+ }
+ function startMove(kind){
+  const turning=kind===2,grounded=!air&&vy<=0&&!leap;
+  if(grounded&&turning)return;
+  let left,nv=grounded?6.3:vy;
   if(leap)left=leap.T-leap.t-.08;
   else{
    if(rig.object3D.position.z+speed*.8>=base+4)return;
-   if(pipeAir)left=(vy+Math.sqrt(vy*vy+2*PIPE_G*air))/PIPE_G;
-   else{
-    left=(vy+Math.sqrt(vy*vy+28*air))/14;
-    if(left<FLIP_DUR+.05){nv=Math.max(vy,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+28*air))/14}
-   }
+   const g=pipeAir?PIPE_G:14;
+   left=(nv+Math.sqrt(nv*nv+2*g*air))/g;
+   // 체공이 모자라면 조금 늘려 주되, 한 번의 공중에서 2번까지만(연타로 계속 떠 있지 않게). 하프파이프·건물 점프는 늘리지 않음
+   if(!pipeAir&&liftN<2&&left<FLIP_DUR+.05){nv=Math.max(nv,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+2*g*air))/g;liftN++}
    left-=.06;
   }
   if(left<.4)return;
@@ -1102,31 +1107,27 @@ window.SkiResort=(()=>{
   const pool=(turning?TURNS:TRICKS[gear]).filter(m=>m!==(turning?lastTurn:lastTrick));
   trick=pool[Math.floor(Math.random()*pool.length)];
   if(turning)lastTurn=trick;else lastTrick=trick;
-  if(turning)jumpCount=0;
   trickDur=Math.min(FLIP_DUR,Math.floor(left*100)/100);
   flipT=0;flipDir=1;
   socket.emit('skiFlip','trick',trick,trickDur);
  }
  function chainStep(){
-  if(phase!=='run'){pendingTricks=0;return}
-  if(pendingTricks&&flipT<0&&(air||vy>0||leap)){
-   pendingTricks--;
-   doTrick();
+  if(phase!=='run'){queued=0;return}
+  if(queued&&flipT<0&&(air||vy>0||leap)){
+   const k=queued;queued=0;
+   startMove(k);
   }
  }
  function jump(){
   if(panel||mySeat||phase==='lift'||phase==='liftWait')return;
   if(air>0||vy>0||leap){
-   if(phase==='run'&&++jumpCount===2){
-    jumpCount=0;
-    pendingTricks++;
-    chainStep();
-   }
+   if(phase==='run')requestMove(2);
    return;
   }
-  pendingTricks=0;jumpCount=1;
+  queued=0;liftN=0;
   trick=0;
   vy=phase==='run'?6.3:5;
+
  }
  // 2차 정상 리프트 승강장: 뒤로 갈수록 좁은 쐐기 모양으로 막아, 가장자리로 다가가면 양옆 코스 입구로 미끄러져 나가게 함
  const FLAG_L=longCourse-10.4,WEDGE_C=17.7,WEDGE_Z=top2-13,WEDGE_A=upperRight-.4,WEDGE_B=FLAG_L+.4;
@@ -1337,7 +1338,17 @@ window.SkiResort=(()=>{
     spin+=(goal-spin)*(1-Math.exp(-dt*(left<.3?14:7)));
    }
   }
-  myYaw=pipeAir&&flying?pipeYaw+spin:flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
+  if(flying&&!pipeAir&&(flipT>=0||spin||spinV)){
+   // 돌기·기술 중에도 건물 점프처럼 좌우 입력으로 캐릭터만 회전, 끝나면 원래 방향으로 정리
+   const gl=pipeAir?PIPE_G:14,left=(vy+Math.sqrt(Math.max(0,vy*vy+2*gl*air)))/gl,TA=flipT>=0&&Math.abs(r)>.2&&left>.3;
+   spinV+=((TA?-r*10:0)-spinV)*(1-Math.exp(-dt*(TA?10:6)));
+   if(TA)spin+=spinV*dt;
+   else{
+    const ahead=spin+spinV*.12,goal=Math.round(ahead/(2*Math.PI))*2*Math.PI;
+    spin+=(goal-spin)*(1-Math.exp(-dt*(left<.3?14:7)));
+   }
+  }
+  myYaw=pipeAir&&flying?pipeYaw+spin:flying&&(flipT>=0||spin)?flyYaw+spin:flying?flyYaw:Math.atan2(lateral,speed);
   if(p.z>=base+4){
    phase='base';flipT=-1;path=null;turn=slide=spin=0;wasAir=false;merge=false;
    coast=speed;coastYaw=myYaw;speed=0;
@@ -1469,7 +1480,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 위치·속도는 그대로 두고 아래 코스로 이어서 하강
      course=G.next;speed=G.sp;mergeZ=G.z1;leap=null;merge=true;
-     jumpCount=pendingTricks=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
+     queued=liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
     }
    }else if(air||vy){
     const surface=feature(p.x-X,p.z)+kicker(p.x-X,p.z);
@@ -1482,7 +1493,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 하프파이프 점프 착지: 파이프 안쪽(벽 아래)으로 속도를 이어 내려감
      if(pipeHop&&pipeAir){slide=-pipeHop.side*5;turn=0;pipeHop=null}
-     jumpCount=pendingTricks=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
+     queued=liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
     if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
