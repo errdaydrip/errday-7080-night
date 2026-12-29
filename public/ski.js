@@ -75,7 +75,7 @@ window.SkiResort=(()=>{
   const legacy=colors[v]?.[1]??null;
   return {top:legacy??(board?0xff4b39:0x0066c5),accent:gold,bind:navy,idx:null,legacy:true};
  }
- let flipT=-1,flipDir=1,pipeAir=false,pipeFlipped=false;const flips=new Map();const FLIP_DUR=.72;
+ let flipT=-1,flipDir=1,pipeYaw=0,pipeAir=false,pipeFlipped=false;const flips=new Map();const FLIP_DUR=.72;
  let shadow,root,sky,flakes,hud,fog,active=false,phase='base',gear='',speed=0,turn=0,air=0,vy=0,clock=0,ride=0;
  let oldPitch,oldDist,panel=false,tab='',previous='';
  let flyYaw=0,wasAir=false,kickAir=false,cabLock=false,seatLock=false,stillT=0,cabHold=false,customKind='';const dishes=new Map();
@@ -964,7 +964,7 @@ window.SkiResort=(()=>{
     vy=5+speed*.20;air=Math.max(0,feature(x,lip)-feature(x,z));
    }
    if(Math.abs(x-course)>8.4&&Math.sign(lateral)===Math.sign(x-course)&&!air&&z>106&&z<159){
-    vy=5.8;slide=-Math.sign(lateral)*9;pipeAir=true;
+    vy=5.8;pipeYaw=Math.atan2(lateral,speed);slide=-Math.sign(lateral)*9;pipeAir=true;
    }
   }
   // 키커 끝을 넘으면 점프 키 없이 속도에 비례해 이륙 (일반 점프 vy 6.3 보다 확실히 높게)
@@ -983,7 +983,7 @@ window.SkiResort=(()=>{
    flyYaw+=d*Math.min(1,dt*9);
   }
   wasAir=flying;
-  myYaw=flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
+  myYaw=flipT>=0?(flipDir<0?pipeYaw:Math.atan2(lateral,speed)):flying?flyYaw:Math.atan2(lateral,speed);
   if(isUpper&&p.z>=base2){
    // 상단 슬로프 끝 = 1차 정상. 위치는 그대로 두고 정상 광장으로 전환
    const cs=speed,cy=myYaw;
@@ -1107,10 +1107,10 @@ window.SkiResort=(()=>{
      if(flipT<0){
       // 기존 돌기 버튼과 같은 방식으로, 회전(.72초)이 착지 전에 끝나도록 체공만 조금 확보
       if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
-      flipT=0;flipDir=-1;socket.emit('skiFlip','back');
+      flipT=0;flipDir=-1;flyYaw=pipeYaw;myYaw=pipeYaw;socket.emit('skiFlip','back');
      }
     }
-    if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR)flipT=-1}
+    if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR){flipT=-1;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
    p.y=height(p.x-X,p.z)+air+(course===expert&&phase==='run'?.084:.038);
