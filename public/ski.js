@@ -101,7 +101,7 @@ window.SkiResort=(()=>{
    [0,66,30,1.1,34],[17,5,259,1.3,22],[SHOP_X,5,265,1.3,24],[0,34,150,.7,60],
    [24,126,-176,1.2,36],[34,66,40,.8,70]
   ]){
-   const lamp=new T.PointLight(0xffd9a0,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);nightLights.push(lamp);
+   const lamp=new T.PointLight(0xffd9a0,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);nightLights.push([lamp,pw]);
   }
   // Batch the static scenery by shape. No per-tree tick or material allocation.
   const shapes={box:new T.BoxGeometry(),cone:new T.ConeGeometry(1,1,8),pole:new T.CylinderGeometry(1,1,1,10),ball:new T.SphereGeometry(1,12,8)};
@@ -187,14 +187,14 @@ window.SkiResort=(()=>{
    const panelMesh=new T.InstancedMesh(new T.BoxGeometry(1.36,.4,.05),new T.MeshBasicMaterial({color:0xfff5d6}),floods.length);
    floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+6.42,z+.17);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();panelMesh.setMatrixAt(i,tmp.matrix)});
    root.add(panelMesh);
-   NightStreet.observe(v=>panelMesh.material.color.set(v==='day'?0x64717a:0xfff5d6));
+   NightStreet.observe(v=>panelMesh.material.color.set(v==='day'?0x64717a:v==='sunset'?0x9a8d77:0xd4b991));
    // 투광등 아래 눈 위의 따뜻한 금빛 빛 풀 (슬로프 경사에 맞춰 눕힘)
    const pc=document.createElement('canvas');pc.width=pc.height=128;
    const pa=pc.getContext('2d'),pg=pa.createRadialGradient(64,64,2,64,64,64);
    pg.addColorStop(0,'rgba(255,232,175,0.52)');pg.addColorStop(.5,'rgba(255,215,145,0.18)');pg.addColorStop(1,'rgba(255,215,145,0)');
    pa.fillStyle=pg;pa.fillRect(0,0,128,128);
    const poolTex=new T.CanvasTexture(pc);poolTex.colorSpace=T.SRGBColorSpace;
-   const poolMesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:poolTex,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),floods.length);
+   const poolMesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:poolTex,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.NormalBlending,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),floods.length);
    floods.forEach(([x,y,z,inward],i)=>{
     const cx=x+inward*7,tilt=Math.atan2(height(cx,z-1)-height(cx,z+1),2);
     // 자유 코스(일반 코스)는 투광등이 양쪽 20m 간격으로 촘촘해 26×34 빛 풀이 서로 겹쳐 슬로프 전체가 밝아졌음
@@ -203,7 +203,7 @@ window.SkiResort=(()=>{
     tmp.position.set(cx,height(cx,z)+.1,z);tmp.rotation.set(-Math.PI/2+tilt,0,0);tmp.scale.set(freeCourse?17:26,freeCourse?19:34,1);tmp.updateMatrix();poolMesh.setMatrixAt(i,tmp.matrix);
    });
    root.add(poolMesh);
-   NightStreet.observe(v=>{poolMesh.visible=v!=='day'});
+   NightStreet.observe(v=>{poolMesh.visible=v!=='day';poolMesh.material.opacity=v==='night'?.30:v==='sunset'?.12:0});
   }
   // 투광등 실제 광원: 코스 핵심 구간에만 따뜻한 전구색 (모바일 성능 보호)
   for(const [x,z,pw,dist] of [
@@ -213,7 +213,7 @@ window.SkiResort=(()=>{
    [longCourse,-100,2.2,70],[longCourse,40,2.2,70],[longCourse,180,2.2,70],
    [4,-188,1.8,60]
   ]){
-   const lamp=new T.PointLight(0xffe1a8,pw,dist,1);lamp.position.set(x,height(x,z)+7,z);root.add(lamp);nightLights.push(lamp);
+   const lamp=new T.PointLight(0xffe1a8,pw,dist,1);lamp.position.set(x,height(x,z)+7,z);root.add(lamp);nightLights.push([lamp,pw]);
   }
   // 1차 정상 코스 입구 간판(예전 위치 기준 복원)
   for(const [x,title,bg] of [[0,'자유 코스','#116979'],[expert,'◆ 최상급  ·  점프 & 하프파이프','#292e49']]){
@@ -439,10 +439,10 @@ window.SkiResort=(()=>{
   NightStreet.observe(v=>{
    const day=v==='day',night=v==='night';
    hemi.color.set(day?0xe1f6ff:night?0x9fb4ee:0xffceba);
-   hemi.intensity=night?.78:day?.69:.59;
+   hemi.intensity=night?.70:day?.69:.53;
    sun.color.set(day?0xfff6df:night?0xc6d4ff:0xff9154);
-   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=night?.58:day?.53:.65;
-   for(const lamp of nightLights)lamp.visible=!day;
+   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=night?.49:day?.53:.40;
+   for(const [lamp,power] of nightLights){lamp.intensity=power*(night?.36:day?0:.13);lamp.visible=!day;}
   });
   const particles=new T.BufferGeometry(),pos=new Float32Array(3*(IS_MOBILE?380:800));
   for(let i=0;i<pos.length;i++)pos[i]=(rand()-.5)*36;
