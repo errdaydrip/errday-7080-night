@@ -58,6 +58,7 @@ app.post('/link',addLink);app.post('/youtube',addLink);
 const {advance}=require('./playback');
 // 투네이션 후원 전광판: 최근 후원 목록을 모두에게
 const DON=require('./donations');let donList=[],tickerIdle='',tickerUrl=process.env.TOONATION_TICKER_URL||DON.DEFAULT_URL,donTicker=null;
+let worldTime="night";
 let clubOpen=true,rollerOpen=true;let rankUrl=DON.RANK_URL,rankData=null,rankWs=null,boards={ticker:true,rank:true};
 const boardsPub=()=>({...boards,idle:tickerIdle});
 function startRank(){if(rankWs)rankWs.stop();rankWs=process.env.TICKER_OFF||!boards.rank?null:DON.startRank({url:rankUrl,clean:t=>cleanText(t),onRank:r=>{rankData=r;save();io.emit('ranking',rankData);},log:m=>console.log(m)});}
@@ -97,8 +98,8 @@ app.post('/upload',(req,res,next)=>isAdmin(req.get('x-admin-token'))?next():res.
  music.playlist.push(t); if(music.index<0){music.index=music.playlist.length-1;music.playing=true;music.startedAt=Date.now();}
  broadcastMusic(); res.json(t);
 }));
-function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
-function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
+function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,worldTime,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
+function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(['day','sunset','night'].includes(j.worldTime))worldTime=j.worldTime;Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);if(j.npc)global.__npcSaved=j.npc;
  arcadeScores.restore(j.arcadeScores);
  try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,50);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
@@ -1080,6 +1081,12 @@ io.on('connection',s=>{
   io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님이 강퇴되었습니다',section:chatSectionOf(pl)});bcOnline();ack({ok:true});});
  s.on('adminList',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,me:s.id,list:Object.entries(players).filter(([,p])=>!p.gone).map(([id,p])=>({id,nick:p.nick+(p.isNpc?' 🤖':''),npc:!!p.isNpc}))});});
  s.emit('arcadeRankings',arcadeScores.publicScores());
+ s.emit('worldTime',worldTime);
+ s.on('setWorldTime',(d,ack)=>{
+  if(typeof ack!=='function')return;
+  if(!isAdmin(d?.token)||!['day','sunset','night'].includes(d?.mode))return ack({ok:false});
+  worldTime=d.mode;save();io.emit('worldTime',worldTime);ack({ok:true});
+ });
  s.emit('init',{id:s.id,build:delivery.version,players:pub(),music:state()});s.emit('chatHistory',historyFor(chatSectionOf(players[s.id])));
  const touch=()=>{const pl=players[s.id];if(pl)pl.seen=Date.now();};s.onAny(touch);s.conn.on('packet',touch);s.conn.on('heartbeat',touch);
  s.on('adminCleanup',(tok,ack)=>{if(typeof ack!=='function')ack=()=>{};if(!isAdmin(tok))return ack({ok:false,error:'관리자만 가능'});
