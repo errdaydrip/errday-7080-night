@@ -313,7 +313,7 @@ function refreshMeals(){
 function syncVenue(sock,venue){
  if(venue==='ski')sock.emit('snowMeals',snowMeals,Date.now());
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
-  if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0);
+  if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0,p.snowLeft===true);
  }
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
   // 스키장으로 들어온 접속자에게 스키장 캐릭터(스키장 NPC 포함) 정보를 보냄
@@ -1231,10 +1231,11 @@ io.on('connection',s=>{
   }
   s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',dir!=='back'?[s.id]:side===1||side===-1?[s.id,1,side]:[s.id,1]);
  });
- s.on('skiKit',(kit,color=0)=>{
+ s.on('skiKit',(kit,color=0,left=false)=>{
   const pl=players[s.id];
-  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||!((color>=0&&color<=5)||((color&4096)!==0&&color<8192&&[color&15,(color>>4)&15,(color>>8)&15].every(i=>i<11)))||(pl.skiKit===kit&&pl.snowColor===color))return;
-  pl.skiKit=kit;pl.snowColor=color;emitVenue('ski',false,'skiKit',[s.id,kit,color]);
+  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||!((color>=0&&color<=5)||((color&4096)!==0&&color<8192&&[color&15,(color>>4)&15,(color>>8)&15].every(i=>i<11)))||(pl.skiKit===kit&&pl.snowColor===color&&!!pl.snowLeft===(kit.startsWith('board')&&left===true)))return;
+  pl.skiKit=kit;pl.snowColor=color;pl.snowLeft=kit.startsWith('board')&&left===true;
+  emitVenue('ski',false,'skiKit',[s.id,kit,color,pl.snowLeft]);
  });
  s.on('move',m=>{
   const pl=players[s.id];
