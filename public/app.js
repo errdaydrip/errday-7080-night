@@ -477,7 +477,9 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(!snow)SkiResort.tick(p,dt);
  Gwangalli.tick(p,dt);
  if(snow)SkiResort.tick(p,dt);
- SkiResort.section(p);NightStreet.fogTime(scene.object3D.fog);
+ SkiResort.section(p);
+ const indoor=!snow&&(ARCADE.at(p.x).inside(p.x,p.z)||(!Coast.inside(p.x)&&(p.z<=12||THEATER.inside(p.x,p.z)||ROLLER.inside(p.x,p.z))));
+ NightStreet.setIndoor(indoor);NightStreet.fogTime(scene.object3D.fog);
  const onBoat=walkOnBoat(p,dt);
  if(!onBoat&&joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
  const ride=Gwangalli.ride(mySeat);
