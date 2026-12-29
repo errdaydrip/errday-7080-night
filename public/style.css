@@ -617,7 +617,7 @@ body.coastView.chatStage #hud #actBar button{min-height:28px}
 #skiHud strong{display:block;font:700 17px system-ui;margin:3px 0}
 #skiHud span{font:12px system-ui;color:#d9edff}
 body.skiView #hud #actBar button{background:#0b2845;color:white;border:1px solid #ceeaff;border-radius:13px;box-shadow:0 2px 9px #12344f42;padding:10px 15px}
-body.skiView #hud #actBar button:first-child{background:#e75533;border-color:#ffe2ac}
+body.skiView #hud #actBar button:first-child:not([data-act="ski-night"]){background:#e75533;border-color:#ffe2ac}
 body.skiView #hud :is(#jumpBtn,#runBtn,#mob){background-color:#133559b8;border-color:#d3fbff}
 body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMode #skiHud{display:none!important}
 @media(max-width:700px),(pointer:coarse){
