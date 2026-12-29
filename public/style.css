@@ -761,3 +761,8 @@ body.skiView.skiRun #flipBtn{background-color:#275f51df;color:white}
 @media (min-width:701px) and (pointer:fine){
  body.skiView.skiRun #flipBtn small::after{content:" · E"}
 }
+
+/* PC에서 E키로 실행되는 동작 버튼 표시 (모바일·터치 제외) */
+@media (min-width:701px) and (pointer:fine){
+ #actBar button.eKey::after{content:" · E";font-size:.85em;opacity:.85;margin-left:2px}
+}

@@ -344,10 +344,7 @@ let jumpV=null;function jump(){if(joined&&rig.object3D.position.x < -400)return 
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump();}
- if(e.code==='KeyE'&&rig.object3D.position.x < -400){e.preventDefault();if(!e.repeat){if(SkiResort.descending)SkiResort.flip();else actions()[0]?.[1]?.()}return;}
- if(e.code==='KeyE'&&window.IN_ARCADE){const m=nearestArcadeMachine();if(m){window.openArcadeGame(m.id);return;}}
- if(e.code==='KeyE'&&!mySeat&&joined&&nearestDart()>=0){e.preventDefault();if(!e.repeat)window.dartAim(nearestDart());return;}
- if(e.code==='KeyE'){mySeat?stand():(()=>{const s=nearestSeat(1.6);if(s)sit(s);})();}if(e.code==='Escape')stand();});
+ if(e.code==='KeyE'){e.preventDefault();if(!e.repeat)runEKey();return;}if(e.code==='Escape')stand();});
 window.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 // 포인터: 드래그=회전, 짧은 탭=이동, 두 손가락=줌
 const ptrs=new Map();let down=null,pinch0=0,dist0=0,zoom0=1,thZoom=1;const inThSeat=()=>!!(mySeat&&mySeat.startsWith('TH-'));
@@ -839,7 +836,7 @@ function actions(){const A=[];
   });
   return A;
  }
- if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return A;const m=nearestArcadeMachine();if(m)if(ARCADE.GAMES[m.game].maintenance)A.push(['🔧 '+ARCADE.GAMES[m.game].name+' · 점검중',()=>window.openArcadeGame(m.id),'arcade-play']);else A.push(['🎮 '+ARCADE.GAMES[m.game].name+' 플레이'+(IS_MOBILE?'':' · E'),()=>window.openArcadeGame(m.id),'arcade-play']);return A;}
+ if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return A;const m=nearestArcadeMachine();if(m)if(ARCADE.GAMES[m.game].maintenance)A.push(['🔧 '+ARCADE.GAMES[m.game].name+' · 점검중',()=>window.openArcadeGame(m.id),'arcade-play']);else A.push(['🎮 '+ARCADE.GAMES[m.game].name+' 플레이',()=>window.openArcadeGame(m.id),'arcade-play']);return A;}
  if(window.IN_ROLLER&&window.ROLLER_ALBA&&near(window.ROLLER_ALBA,2))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  if(window.IN_ROLLER&&!mySeat){
   if(near(ROLLER.CHANGE,2.2))A.push(['🛼 롤러 교체',()=>openRollerSelection(),'roller-style']);
@@ -851,7 +848,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(t
  if(inBarZone()){A.push(['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  const nt=nearTable();if(myCarry&&nt)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);
- {const DB=nearestDart();if(DB>=0)A.push([IS_MOBILE?'🎯 다트게임':'🎯 다트게임 [E]',()=>window.dartAim(nearestDart()),'dart']);}
+ {const DB=nearestDart();if(DB>=0)A.push(['🎯 다트게임',()=>window.dartAim(nearestDart()),'dart']);}
  {const TS=SEATS.filter(q=>q.table==='TAXI');if(TS.length&&TS.some(q=>near({x:q.x,z:q.z-.9},1.9))){const f=TS.find(q=>!seatTaken(q));if(f)A.push(['🚕 택시 타기',()=>{const g=TS.find(q=>!seatTaken(q));g&&sit(g);},'taxi']);else A.push(['🚕 만석',null,'lbl']);}}
  if(window.POOLT&&!mySeat){const pp=rig.object3D.position;let bi=-1,bd=2.6;POOLT.forEach((q,i)=>{const d=Math.hypot(q.x-pp.x,q.z-pp.z);if(d<bd){bd=d;bi=i;}});if(bi>=0)A.push([POOLT[bi].kind==='carom'?'🔴 4구 치기':'🎱 포켓볼 치기',()=>poolOpen(bi),'pool']);}
  if(near(window.FRIDGE,1.6))for(const k of ['soju','beer'])A.push([ITEM_SHORT[k]+' 꺼내기',()=>socket.emit('pickup',k),'p-'+k,0,k]);
@@ -859,15 +856,44 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(t
  if(near({x:-11.6,z:20.5},2.2))A.push([ITEM_SHORT.chicken,()=>socket.emit('pickup','chicken'),'p-chicken',0,'chicken']);if(near({x:-11.6,z:15},2.2))A.push([ITEM_SHORT.hoe,()=>socket.emit('pickup','hoe'),'p-hoe',0,'hoe']);
  if(myCarry&&!A.length)A.push(['들고 있음: '+ITEM_NAME[myCarry],null,'lbl']);
  return A;}
-let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey)return;actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
- for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);if(id==='ski-ski'||id==='ski-board')b.classList.toggle('skiOn',window.SkiResort?.worn===id.slice(4));}
+// PC E키: 지금 E로 실행되는 동작 하나. {id: 버튼 data-act, run}
+function eKeyAction(){
+ if(!joined)return null;
+ const p=rig.object3D.position;
+ if(p.x < -400){
+  if(SkiResort.descending)return {id:'flip',run:()=>SkiResort.flip()};
+  const a=actions()[0];return a&&a[1]?{id:a[2],run:a[1]}:null;
+ }
+ if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return null;const m=nearestArcadeMachine();return m?{id:'arcade-play',run:()=>window.openArcadeGame(m.id)}:null;}
+ if(!mySeat&&nearestDart()>=0)return {id:'dart',run:()=>window.dartAim(nearestDart())};
+ if(mySeat)return {id:'getoff',run:stand,stand:true};
+ const A=actions();
+ // 바이킹·디스코팡팡·택시: 버튼이 보이는 곳에서 E로 탑승
+ const rides=A.filter(a=>/^ride[01]$/.test(a[2])&&a[1]);
+ if(rides.length){rides.sort((a,b)=>Math.hypot(p.x-Coast.rides[+a[2].slice(4)].x,p.z-Coast.rides[+a[2].slice(4)].z)-Math.hypot(p.x-Coast.rides[+b[2].slice(4)].x,p.z-Coast.rides[+b[2].slice(4)].z));return {id:rides[0][2],run:rides[0][1]};}
+ const cab=A.find(a=>(a[2]==='cab'||a[2]==='taxi')&&a[1]);
+ if(cab)return {id:cab[2],run:cab[1]};
+ const s=nearestSeat(1.6);return s?{id:null,run:()=>sit(s)}:null;
+}
+function runEKey(){const a=eKeyAction();if(a)a.run();}
+function markEKey(){
+ const a=eKeyAction(),bar=$('actBar');let done=false;
+ for(const b of bar.querySelectorAll('button')){
+  const on=!!a&&!done&&b._eOk&&(a.stand?b.dataset.act==='getoff'||b.dataset.act==='stand':b.dataset.act===a.id);
+  b.classList.toggle('eKey',on);if(on)done=true;
+ }
+}
+let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey){markEKey();return}actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
+ for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);b._eOk=!!f;if(id==='ski-ski'||id==='ski-board')b.classList.toggle('skiOn',window.SkiResort?.worn===id.slice(4));}
  // 단일 상황 버튼·스키 대여소 스키/스노보드는 우측 제일 하단(달리기 밑)으로. 반납은 점프 위 유지
  {const kids=[...bar.children],seated=document.body.classList.contains('seated'),special=bar.classList.contains('taxiDest')||bar.classList.contains('bumperRide');
   if(!seated&&!special){const rental=kids.some(b=>/^ski-(ski|board)$/.test(b.dataset.act));
    if(rental)kids.forEach(b=>{if(/^ski-(ski|board)$/.test(b.dataset.act))b.classList.add('dockLow');});
    else if(kids.length===1)kids[0].classList.add('dockLow');}
   const low=b=>b.classList.contains('dockLow')||b.classList.contains('mainAction');
-  if(kids.some(low)&&kids.some(b=>!low(b))){const g=document.createElement('div');g.className='dockLowGroup';kids.filter(low).forEach(b=>g.appendChild(b));bar.appendChild(g);}}}
+  if(kids.some(low)&&kids.some(b=>!low(b))){const g=document.createElement('div');g.className='dockLowGroup';kids.filter(low).forEach(b=>g.appendChild(b));bar.appendChild(g);}}
+ markEKey();
+}
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------
 let music={playlist:[],index:-1,playing:false},offset=0,userGesture=false;const audio=$('audio');

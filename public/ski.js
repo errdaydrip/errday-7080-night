@@ -2,7 +2,7 @@
 window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-166,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
- const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=268;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=273,BASE_BACK_Z=276;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
  const expert=-26,ramps=[78,188,222],width=9;
@@ -103,7 +103,8 @@ window.SkiResort=(()=>{
  }
 
  function baseBlocked(a,b){
-  return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
+  // 뒤쪽(z>269.2)은 대여샵 동쪽(택시 쪽)에서만 걸을 수 있음
+  return (b>269.2&&a<=SHOP_X+4.45)||(Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
    (Math.abs(a-17)<2.26&&b<252.62)||
    (Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91))||
    (Math.abs(a-SHOP_X)<4.45&&b>267.8);
@@ -894,7 +895,7 @@ window.SkiResort=(()=>{
    dx=(path.x-p.x)*Math.min(1,factor/d);dz=(path.z-p.z)*Math.min(1,factor/d);
   }
   const xMin=peak2?-30:(peak?-36:-37),xMax=peak2?45:(peak?21:46);
-  const zMin=peak2?-185:(peak?29:249.5),zMax=peak2?-165:(peak?49:269.2);
+  const zMin=peak2?-185:(peak?29:249.5),zMax=peak2?-165:(peak?49:(phase==='base'?BASE_BACK_Z:269.2));
   const x=clamp(p.x-X+dx,xMin,xMax);
   const z=clamp(p.z+dz,zMin,zMax);
   const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b+182)<.68)||(a>14.3&&a<21.1&&b>-168.9)):
