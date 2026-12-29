@@ -1164,10 +1164,10 @@ io.on('connection',s=>{
    s.emit('albaDone',{id:order.id,by:order.by,ok:slot>=0,kind,table:tb});
   },start+1875-now).unref();
  };
- s.on('skiFlip',()=>{
+ s.on('skiFlip',dir=>{
   const pl=players[s.id],now=Date.now();
   if(!pl||venueOf(pl)!=='ski'||now-(s.data.skiFlipAt||0)<400)return;
-  s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',[s.id]);
+  s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',dir==='back'?[s.id,1]:[s.id]);
  });
  s.on('skiKit',(kit,color=0)=>{
   const pl=players[s.id];
