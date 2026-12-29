@@ -480,10 +480,10 @@ const seaNpc=require('./npc').create({section:'sea',ai:npc.ai,io,players,dirty,o
 seaNpc.restore(npc.settings());
 setInterval(()=>{const a=npc.settings(),b=seaNpc.settings();if(a.enabled!==b.enabled||a.target!==b.target)seaNpc.setConfig({enabled:a.enabled,target:a.target});},2000).unref();
 const skiMealHold=new Set();
-// 스키장 NPC: 나이트·바다와 같은 AI 두뇌 NPC 시스템(npc.js)을 스키장 구역 전용으로 하나 더 돌림(목표 6명). 채팅·기록·대화 맥락은 구역별로 분리.
+// 스키장 NPC: 나이트·바다와 같은 AI 두뇌 NPC 시스템(npc.js)을 스키장 구역 전용으로 하나 더 돌림(나이트와 같은 목표 인원, 기본 6~8명). 채팅·기록·대화 맥락은 구역별로 분리.
 const skiNpc=require('./npc').create({section:'ski',ai:npc.ai,io,players,dirty,onRoster:()=>broadcastNpcIds(),look,cleanText,chatHist,getSong:()=>liveMusicOn?'유튜브 라이브 방송':((music.playlist[music.index]||{}).title||''),getLive:()=>!!(liveMusicOn||ytLivePub().active),getClubOpen:()=>true,getRollerOpen:()=>false,getMusicPlaying:()=>!!(music.playing||liveMusicOn),holdMeal:id=>skiMealHold.has(id),log:m=>console.log(m)});
-skiNpc.restore({...npc.settings(),target:6});
-setInterval(()=>{const a=npc.settings(),b=skiNpc.settings();if(a.enabled!==b.enabled)skiNpc.setConfig({enabled:a.enabled});if(b.target!==6)skiNpc.setConfig({target:6});},2000).unref();
+skiNpc.restore(npc.settings());
+setInterval(()=>{const a=npc.settings(),b=skiNpc.settings();if(a.enabled!==b.enabled||a.target!==b.target)skiNpc.setConfig({enabled:a.enabled,target:a.target});},2000).unref();
 // 스키장 NPC 이동: 스키·보드 착용 → 리프트 → 정상 → 슬로프 카빙 하강 → 하단 활주, 가끔 매점 테이블에서 휴식
 const skiGuests=[],SNOW_NPC_MENU=['ramen','tteokbokki','coffee','cola'];
 const SKX=-500,skiGround=z=>.3*Math.max(0,Math.min(200,248-z)),skiGround3=z=>120*Math.max(0,Math.min(1,(248-z)/414));

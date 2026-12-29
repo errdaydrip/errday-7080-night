@@ -1476,8 +1476,14 @@ function updateTone(key,recognized,utterance){
   const n={id,identity,persona:P.key,P,zone:bornRoller?'pocha':zone,spot:bornRoller?idxOf('pocha','rdoor')[0]:si,seat:null,act:'idle',plan:[{t:'wait',ms:rnd(1500,5000)}],cur:null,zoneT:Date.now(),lastReply:0,food:null};npcs.set(id,n);if(bornRoller&&getRollerOpen()){leaveZone(n,'roller');n.plan.push({t:'route',zone:'roller',to:pick(idxOf('roller','oval'))});}else if(bornRoller){n.zone='pocha';}
   io.emit('player',pubOf(id));sys(nick+' 님 입장!');ensureLoop();try{onRoster();}catch(e){}return id;}
  function despawn(id,quiet){if(train?.user)train.ids=train.ids.filter(k=>k!==id);else if(train&&train.ids[0]===id)endTrain();const p=players[id];npcs.delete(id);for(const [k,t] of pending)if(t.npc===id)cancelJob(k,t);if(!p||!p.isNpc)return;delete players[id];dirty.delete(id);io.emit('leave',id);if(!quiet)sys(p.nick+' 님 퇴장');try{onRoster();}catch(e){}}
- function want(){if(!S.enabled)return 0;return Math.max(0,S.target);} // 설정값 = NPC 수 그대로(사람이 들어와도 NPC 수는 줄지 않음)
- function sync(){CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone&&inSec(p)).length;
+ // 구역별 실제 사람 수: 4명부터 한 명씩 NPC 를 줄임(4명 -1, 5명 -2 … 최소 0). 잠깐 끊김·재접속·구역 이동에 출렁이지 않게 인원 변화가 일정 시간 유지될 때만 반영.
+ let crowdUsed=0,crowdPend=null,crowdPendAt=0,lastWant=null;
+ function crowdTick(){const c=realIds().length,now=Date.now(),delay=env.NPC_CROWD_DELAY_MS!=null?+env.NPC_CROWD_DELAY_MS:20000;
+  if(c===crowdUsed){crowdPend=null;return;}
+  if(crowdPend!==c){crowdPend=c;crowdPendAt=now;return;}
+  if(now-crowdPendAt>=delay){crowdUsed=c;crowdPend=null;}}
+ function want(){if(!S.enabled)return 0;const base=Math.max(0,S.target);if(base<=0)return 0;return Math.max(0,base-Math.max(0,crowdUsed-3));}
+ function sync(){crowdTick();{const w0=want();if(lastWant!=null&&w0!==lastWant)resetRotation();lastWant=w0;}CROWD_TOTAL=Object.values(players).filter(p=>p&&!p.gone&&inSec(p)).length;
   proactive();trainTick(Date.now());
   for(const id of [...npcs.keys()])if(!players[id])npcs.delete(id);
   const realNicks=new Set(realIds().map(id=>String(players[id].nick||'').trim().toLowerCase()));
@@ -1487,7 +1493,7 @@ function updateTone(key,recognized,utterance){
   watchHumans();
   const w=want();if(w>0&&!SEA&&!SKI)spawnRobot();const have=npcs.size+spawnQ+gapPending;
   if(have<w){const k=w-have,first=npcs.size===0;for(let i=0;i<k;i++){spawnQ++;const t=setTimeout(()=>{spawnQ--;if(npcs.size+gapPending<want()){spawn();}},first&&i===0?150:300+i*rnd(500,1200));t.unref?.();}}
-  else if(npcs.size>w){const ids=[...npcs.values()].filter(n=>!n.robot&&!mealBusy(n)).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
+  else if(npcs.size>w){const all=[...npcs.values()].filter(n=>!n.robot&&!mealBusy(n)),idle=all.filter(canRotate);const ids=(idle.length?idle:all).sort((a,b)=>((a.with?1e14:0)+a.lastReply)-((b.with?1e14:0)+b.lastReply)).map(n=>n.id);if(ids[0])despawn(ids[0]);}
   ensureLoop();scheduleChurn();}
  // ---------- 사람 쪽으로: 들어오거나 다른 구역으로 가면 1~2명이 자연스럽게 다가옴 ----------
  const seenReal=new Map();
@@ -3166,8 +3172,8 @@ function updateTone(key,recognized,utterance){
   sync();return status();}
  function zones(){const z={club:0,pocha:0,roller:0};for(const n of npcs.values())z[n.zone]++;return z;}
  function status(){return {enabled:S.enabled,targetCount:S.target,activeCount:npcs.size,realCount:realCount(),zones:zones(),aiMode:aiMode(env),ai:ai.status(),tiers:{smart:0,light:npcs.size,lastTier:ai.status().lastTier},mem:memory.status(),news:newsF.status(),replies:stats.replies,aiReplies:stats.ai,builtinReplies:stats.builtin,orders:stats.orders,eats:stats.eats};}
- function settings(){return {enabled:S.enabled,target:S.target,v8:true};}
- function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */if(SKI)S.target=6;}
+ function settings(){return {enabled:S.enabled,target:S.target,v8:true,v68:true};}
+ function restore(s){if(!s||env.NPC_OFF)return;if(typeof s.enabled==='boolean')S.enabled=s.enabled;if(Number.isFinite(+s.target))S.target=Math.max(0,Math.min(10,+s.target));if(!s.v8&&env.NPC_TARGET==null)S.target=8; /* 기본 8명으로 한 번 맞춤 */if(!s.v68&&S.target!==0&&(S.target<6||S.target>8))S.target=7; /* 구역별 기본 6~8명: 범위 밖 저장값은 한 번만 7명으로 맞춤(0명·끄기는 유지) */}
  function debug(){return [...npcs.values()].map(n=>({id:n.id,with:n.with||null,nick:players[n.id]&&players[n.id].nick,persona:n.persona,typing:typing(n),cmd:n.cmd&&n.cmd.t,ready:!!n.ready,readyPhase:n.ready&&n.ready.phase,carry:players[n.id]&&players[n.id].carry,zone:n.zone,act:n.act,seat:n.seat&&n.seat.id,skates:!!(players[n.id]&&players[n.id].rollerSkates),pos:players[n.id]&&players[n.id].pos,food:n.food}));}
  const syncT=setInterval(sync,2000);syncT.unref?.();
  return {ai,isUserTrainLeader:uid=>train?.user===uid,stopUserTrain:uid=>{if(train?.user!==uid)return false;endTrain();return true;},rememberTrain,resetTrain,motionSnapshot,restoreMotions,rememberDance,resetDance,sync,onChat,setConfig,aiUsage:()=>ai.usage(),status,settings,restore,realCount,debug,isNpc:id=>npcs.has(id),stop(){resetTrain();for(const finish of flights)finish();resetRotation();cancelPublic();clearInterval(syncT);clearInterval(moveT);S.enabled=false;sceneWriter.cancel();clearTimeout(churnT);for(const j of pending.values()){j.abort?.abort();clearTimeout(j.timer);j.releaseTyping?.();}pending.clear();}};
