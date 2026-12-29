@@ -1190,9 +1190,26 @@ window.SkiResort=(()=>{
   }
  }
 
+ // 스키장 카메라: 최소 각도와 카메라 위치의 지면 위 0.6m 유지
+ function limitCamera(x,y,z,pitch,yaw,dist){
+  const a=Math.max(.05,pitch),sx=Math.sin(yaw),sz=Math.cos(yaw);
+  const safe=v=>y+Math.sin(v)*dist>=height(x-X+sx*Math.cos(v)*dist,z+sz*Math.cos(v)*dist)+.6;
+  if(safe(a))return a;
+  for(let prev=a;prev<1.2;){
+   const next=Math.min(1.2,prev+.025);
+   if(safe(next)){
+    let lo=prev,hi=next;
+    for(let i=0;i<8;i++){const mid=(lo+hi)/2;if(safe(mid))hi=mid;else lo=mid;}
+    return hi;
+   }
+   prev=next;
+  }
+  return Math.max(a,1.2);
+ }
+ function cameraClearanceY(x,y,z){return Math.max(y,height(x-X,z)+.6)}
  function section(p){
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
  }
- return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},inside,connect,enter,tap,tick,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
+ return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},inside,connect,enter,tap,tick,limitCamera,cameraClearanceY,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
 })();

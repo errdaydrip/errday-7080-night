@@ -270,7 +270,7 @@ function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id]
  clearTimeout(b._t);b._t=setTimeout(()=>b.setAttribute('visible',false),Math.min(15000,10000+text.length*150));}
 // ---------- 3인칭 카메라 · 이동 · 클릭 이동 · 자동 앉기 ----------
 const rig=$('rig'),cam=$('cam'),myAv=$('myAvatar'),marker=$('marker');
-const keys={};let camGoal=null,myDance=0,idleT=0,camYaw=0,camPitch=.4,camDist=IS_MOBILE?5.5:4.5,myYaw=Math.PI,goal=null,goalSeat=null,stillT=0,moving=false;
+const keys={};let skiCamDist=null,camGoal=null,myDance=0,idleT=0,camYaw=0,camPitch=.4,camDist=IS_MOBILE?5.5:4.5,myYaw=Math.PI,goal=null,goalSeat=null,stillT=0,moving=false;
 function taxiTrip(sea){
  if(!mySeat?.startsWith(sea?'TAXI-':'CAB-'))return;
  if(sea)Gwangalli.unlock();
@@ -356,7 +356,7 @@ scene.addEventListener('loaded',()=>{const c=scene.canvas;
   if(ptrs.size===1)down={x:e.clientX,y:e.clientY,t:performance.now(),moved:0};else{down=null;const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);dist0=camDist;zoom0=thZoom;}});
  c.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch0){if(inThSeat())thZoom=Math.max(.6,Math.min(1.8,zoom0*pinch0/d));else camDist=Math.max(2,Math.min(10,dist0*pinch0/d));}return;}
-  if(down){down.moved+=Math.abs(dx)+Math.abs(dy);if(down.moved>8){camGoal=null;const T=e.pointerType==='touch',sg=T?1.3:1;camYaw-=dx*.006*sg;camPitch=Math.max(mySeat&&mySeat.startsWith('TH-')?-.4:window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER?-.42:.05,Math.min(1.2,camPitch+dy*.005*sg));}}});
+  if(down){down.moved+=Math.abs(dx)+Math.abs(dy);if(down.moved>8){camGoal=null;const T=e.pointerType==='touch',sg=T?1.3:1;camYaw-=dx*.006*sg;if(rig.object3D.position.x< -400){const q=rig.object3D.position,qy=mySeat?.startsWith('BED-')?1.1:q.y+(mySeat?.95:1.1)+(mySeat&&mySeat.startsWith('TH-')?THEATER.CAM_LIFT:0),cd=skiCamDist??camDist;const start=SkiResort.limitCamera(q.x,qy,q.z,camPitch,camYaw,cd);camPitch=SkiResort.limitCamera(q.x,qy,q.z,Math.min(1.2,start+dy*.005*sg),camYaw,cd);}else camPitch=Math.max(mySeat&&mySeat.startsWith('TH-')?-.4:window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER?-.42:.05,Math.min(1.2,camPitch+dy*.005*sg));}}});
  const up=e=>{ptrs.delete(e.pointerId);if(down&&e.type==='pointerup'&&down.moved<=8&&performance.now()-down.t<600)tapAt(e.clientX,e.clientY);if(ptrs.size===0)down=null;pinch0=0;};
  c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
  c.addEventListener('wheel',e=>{e.preventDefault();if(inThSeat()){thZoom=Math.max(.6,Math.min(1.8,thZoom*(1+e.deltaY*.001)));return;}camDist=Math.max(2,Math.min(10,camDist+e.deltaY*.004));},{passive:false});});
@@ -529,7 +529,12 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const orbit=skyTilt?0:camPitch;
  const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
  {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=snow?d+1:Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
- const cx=tx+dir.x*d,cy=ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
+ if(snow){
+  skiCamDist=d;
+  const limited=SkiResort.limitCamera(tx,ty,tz,camPitch,camYaw,d);
+  if(limited!==camPitch){camPitch=limited;dir.set(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch));}
+ }else skiCamDist=null;
+ const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
