@@ -56,6 +56,62 @@
   for(const x of [100,660]){c.shadowColor='#ff925c';c.shadowBlur=28;c.fillStyle='#ffdaa0';c.fillRect(x,854,9,75);}
   c.shadowBlur=0;
  }
+ // A shared sky material for every daytime dome. Use the camera-relative
+ // direction so the sun stays on the horizon all the way down the slope.
+ let mode='night',dayMaterial,lunarMap,nightMaterial;
+ const observers=[],originalFog=new WeakMap();
+ function observe(fn){observers.push(fn);fn(mode)}
+ function setTime(value){
+  if(!['day','sunset','night'].includes(value))return;
+  mode=value;
+  if(dayMaterial)dayMaterial.uniforms.dusk.value=mode==='sunset'?1:0;
+  for(const fn of observers)fn(mode);
+ }
+ function daylight(){
+  if(!dayMaterial)dayMaterial=new THREE.ShaderMaterial({
+   side:THREE.BackSide,depthWrite:false,toneMapped:false,uniforms:{dusk:{value:mode==='sunset'?1:0}},
+   vertexShader:`varying vec3 ray;
+    void main(){ray=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec3 ray;uniform float dusk;
+    void main(){
+     vec3 d=normalize(ray);
+     float y=max(d.y,0.);
+     vec3 sun=normalize(mix(vec3(-.31,.59,1.),vec3(-.085,.142,1.),dusk));
+     float r=length(d-sun);
+     vec3 noon=mix(vec3(.71,.91,1.),vec3(.026,.30,.89),smoothstep(0.,.76,y));
+     vec3 eve=mix(vec3(1.,.28,.057),vec3(.69,.16,.225),smoothstep(.02,.29,y));
+     eve=mix(eve,vec3(.035,.046,.19),smoothstep(.18,.62,y));
+     vec3 col=mix(noon,eve,dusk);
+     float mist=sin(15.*d.x+2.*sin(d.y*27.+d.z*9.))+sin(108.*d.y+8.*d.z+1.3*sin(d.x*9.)+.25*sin(d.x*27.));
+     col+=vec3(.115,.071,.049)*smoothstep(.35,1.9,mist)*exp(-8.*abs(y-.21));
+     col+=mix(vec3(.62,.69,.76),vec3(1.,.48,.084),dusk)*(exp(-6.*r)+.48*exp(-24.*r));
+     float radius=mix(.036,.058,dusk);
+     col=mix(col,vec3(1.,1.,.79),1.-smoothstep(radius-.002,radius+.002,r));
+     gl_FragColor=vec4(col,1.);
+     #include <colorspace_fragment>
+    }`
+  });
+  return dayMaterial;
+ }
+ function domeTime(obj,night=nightMaterial){
+  observe(v=>{obj.material=v==='night'?night:daylight()});
+ }
+ function snowSky(obj){
+  const moonSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:lunarMap,fog:false,toneMapped:false,depthWrite:false}));
+  moonSprite.position.set(-60,62,-124);moonSprite.scale.set(33,33,1);obj.add(moonSprite);
+  domeTime(obj,obj.material);observe(v=>{moonSprite.visible=v==='night'});
+ }
+ let lastFog,lastMode;
+ function fogTime(fog){
+  if(!fog||!fog.color||(lastFog===fog&&lastMode===mode))return;
+  lastFog=fog;lastMode=mode;
+  if(!originalFog.has(fog))originalFog.set(fog,[fog.color.clone(),fog.density]);
+  const [old,density]=originalFog.get(fog);
+  if(mode==='night')fog.color.copy(old);
+  else fog.color.set(mode==='day'?0xc2e5ff:0xec916d);
+  if(density!==undefined)fog.density=mode==='night'?density:Math.min(density,.005);
+ }
  function build(E,obstacles,T){
   const host=E('a-entity',{id:'nightStreet'});
   const texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;return t;};
@@ -96,6 +152,20 @@
   const cv=canvas(512,512),map=texture(cv);
   const lunar=new THREE.Sprite(new THREE.SpriteMaterial({map,fog:false,toneMapped:false,depthWrite:false}));
   lunar.scale.set(37,37,1);lunar.position.set(-100,96,96);host.object3D.add(lunar);
+  lunarMap=map;nightMaterial=dome.material;
+  if(typeof window!=='undefined'){
+   domeTime(dome);
+   const stars=host.object3D.children.find(o=>o.isPoints);
+   const fill=new THREE.HemisphereLight(0xfffbef,0xafa2a6,0),sun=new THREE.DirectionalLight(0xffedcf,0);
+   host.object3D.add(fill,sun);
+   observe(v=>{
+    const night=v==='night',day=v==='day';
+    lunar.material.visible=night;if(stars)stars.material.visible=night;
+    fill.intensity=night?0:day?1.05:.48;
+    sun.intensity=night?0:day?1.22:.96;
+    sun.color.set(day?0xfff6dd:0xff8542);sun.position.set(-3,day?7:1.3,10);
+   });
+  }
   let today;
   function refresh(){
    const day=dayAt(Date.now()+(root.SERVER_OFFSET||0));
@@ -116,6 +186,6 @@
   block(.1,-.34,3.35,.2,.85,'#5c4454');
   obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
  }
- const api={build,phase,dayAt,moon,facade};
+ const api={setTime,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
  if(typeof module==='object')module.exports=api;else root.NightStreet=api;
 })(globalThis);
