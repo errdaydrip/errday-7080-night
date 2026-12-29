@@ -4,7 +4,7 @@ const read=f=>fs.readFileSync(require.resolve('../'+f),'utf8');
 const server=read('server.js'),app=read('public/app.js'),beach=read('public/gwangalli.js');
 const players={user:{pos:[1,0,3],rot:1},npc:{pos:[2,0,4],rot:0,dance:3},gone:{gone:true}};
 let tick;
-const sent=[],env={players,io:{volatile:{emit(...args){sent.push(args);}}},setInterval(fn,ms){
+const sent=[],env={players,io:{emit(...args){sent.push(args)},volatile:{emit(...args){sent.push(args);}}},setInterval(fn,ms){
  assert.equal(ms,100);tick=fn;return {unref(){}};
 }};
 vm.runInNewContext(server.slice(server.indexOf('const skateTimes='),server.indexOf('const bans='))+'this.changed=dirty;',env);
