@@ -12,27 +12,7 @@ window.SkiResort=(()=>{
  // 2차 정상 → 1차 정상 상단 슬로프 = 프리스타일 점프 코스(깃발 코스 반대편, 왼쪽). 2단 리프트(x≈16~19)보다 왼쪽만 사용
  const upper=-4,upperRight=13;
  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
- // 코스 폭 전체에 지그재그로 흩어 놓은 작은 프리스타일 눈 점프대
- // deck: lip 뒤 평평한 테이블 길이, land: 착지 경사 길이, up: 테이블 높이 비율
- const JUMPS=[
-  [6,-295,3,.85,1,.8],[-4,-281,3.3,1,.8,1],[-16,-267,3.1,1.05,1,1],
-  [-23,-253,3,.95,1,.9],[-13,-239,3.4,1.2,1.3,1],[-2,-225,3.1,1,.9,1],
-  [7,-211,3,.95,1,.8],[-4,-197,3.3,1.15,1.1,1],[-14,-183,3.2,1,.8,1],[-4,-169,3.3,1,1,1],
-  [6,-155,3.0,.85,1.0,.8],[-7,-142,2.8,1.0,.6,1.1],[-21,-129,3.2,.9,1.4,.85],
-  [-6,-116,3.0,1.05,.8,1],[6,-103,3.1,.9,1.2,.8],[-8,-90,2.8,1.0,.6,1.1],
-  [-22,-77,3.2,1.0,1.2,.9],[-5,-63,3.3,1.05,1.0,.85]
- ].map(([x,lip,half,h,deck,up],i)=>({x,lip,half,h,deck,up,len:4.2+(i%2)*.6,land:2.8,end:lip+.6+deck+2.8,pop:5.0+(i%3)*.25}));
- const JTAPER=1.6;
- function jumpOne(J,x,z){
-  const q=Math.abs(x-J.x);if(q>=J.half+JTAPER||z<=J.lip-J.len||z>=J.end)return 0;
-  const side=smooth((J.half+JTAPER-q)/(JTAPER+.8));
-  const d=z-J.lip;let k;
-  if(d<=0){const t=(d+J.len)/J.len;k=t*t}
-  else if(d<.6)k=1+(J.up-1)*smooth(d/.6);
-  else if(d<.6+J.deck)k=J.up;
-  else k=J.up*(1-smooth((d-.6-J.deck)/J.land));
-  return J.h*k*side;
- }
+ const {free:JUMPS,flags:flagJumps,freeBlocks,flagBlocks,taper:JTAPER,surface:jumpOne,flagHeight}=window.SkiPark;
  // 아래쪽 대형 점프대: 상단 슬로프 전폭. 1차 정상 전망대·쉼터 위로 날아감
  const BIG={lip:-18,len:18,h:3.8,land:50,split:-15}; // split보다 -x쪽은 하프파이프, +x쪽은 자유 코스
  function bigOne(x,z){
@@ -42,6 +22,7 @@ window.SkiResort=(()=>{
   return BIG.h*side*(1-smooth((z-BIG.lip)/8));
  }
  function kicker(x,z){
+  if(x>=21.5)return flagHeight(x,z);
   if(z<top2+5||z>-9||x<-38||x>18)return 0;
   let v=bigOne(x,z);
   for(const J of JUMPS)v=Math.max(v,jumpOne(J,x,z));
@@ -62,7 +43,7 @@ window.SkiResort=(()=>{
   return ground(z);
  }
  function height(x,z){
-  if(x>=21.5)return ground3(z);
+  if(x>=21.5)return ground3(z)+flagHeight(x,z);
   if(z<=top2)return h2;
   if(z<upperEnd)return h1+grade2*(upperEnd-z)+kicker(x,z);
   return ground(z)+feature(x,z);
@@ -267,7 +248,7 @@ window.SkiResort=(()=>{
   }
   // 최상급 코스(1번): 코스 전체가 하프파이프
   const snowMat=new T.MeshLambertMaterial({color:0xcce7fb,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  const upperN=new T.Vector3(0,Math.cos(slope2),Math.sin(slope2)),snowN=new T.Vector3(0,Math.cos(slope),Math.sin(slope)),vn=new T.Vector3();
+  const flagN=new T.Vector3(0,Math.cos(slope3),Math.sin(slope3)),upperN=new T.Vector3(0,Math.cos(slope2),Math.sin(slope2)),snowN=new T.Vector3(0,Math.cos(slope),Math.sin(slope)),vn=new T.Vector3();
   // 지형 위 눈 조형물. 가장자리는 설면 아래로 살짝 묻어 이음매가 보이지 않게 함
   function snowPatch(x0,x1,z0,z1,fn,step=.7){
    const nx=Math.max(2,Math.ceil((x1-x0)/step)),nz=Math.max(2,Math.ceil((z1-z0)/step));
@@ -281,7 +262,7 @@ window.SkiResort=(()=>{
    const nn=geo.attributes.normal;
    for(let i=0;i<v.count;i++){
     const e=fn(v.getX(i),v.getZ(i));if(e>=.2)continue;
-    vn.fromBufferAttribute(nn,i).lerp(z0<upperEnd?upperN:snowN,1-smooth(e/.2)).normalize();nn.setXYZ(i,vn.x,vn.y,vn.z);
+    vn.fromBufferAttribute(nn,i).lerp(x0>21.5?flagN:z0<upperEnd?upperN:snowN,1-smooth(e/.2)).normalize();nn.setXYZ(i,vn.x,vn.y,vn.z);
    }
    root.add(new T.Mesh(geo,snowMat));
   }
@@ -298,9 +279,8 @@ window.SkiResort=(()=>{
    }
    for(let z=PIPE0+PIPE_FADE;z<PIPE1-PIPE_FADE;z+=4)box(0x2689c2,expert+side*8.6,height(expert+side*8.6,z)+.08,z,.16,.06,4.25,slope);
   }
-  // 작은 프리스타일 눈 점프대
-  for(const [index,J] of JUMPS.entries()){
-   const stripe=index%2?0x007f99:0xe84e2e;
+  for(const [index,J] of [...JUMPS,...flagJumps].entries()){
+   const stripe=J.flag?0x1763bf:index%2?0x007f99:0xe84e2e;
    for(const side of [-1,1]){
     const edge=J.x+side*J.half;
     for(let j=0;j<8;j++){
@@ -316,12 +296,24 @@ window.SkiResort=(()=>{
    snowPatch(J.x-J.half-JTAPER-.3,J.x+J.half+JTAPER+.3,J.lip-J.len-.3,J.end+.3,(x,z)=>jumpOne(J,x,z),.4);
    for(let dx=-J.half+1;dx<=J.half-1+.01;dx+=1){const x=J.x+dx;box(stripe,x,height(x,J.lip)+.07,J.lip,.75,.04,.13)}
   }
-  for(const x of [0,12]){
-   box(navy,x,h2+2.22,top2-.8,.32,4.44,.32);
-   box(0xe84e2e,x,h2+.69,top2-.8,.54,1.38,.54);
+  // 스펀지 펜스, 쿠션 기둥, 낮은 레일. 기존 인스턴스 배치에 포함한다.
+  for(const {x,z,half,h,kind} of [...freeBlocks,...flagBlocks]){
+   const y=floorAt(x,z),color=x>21?0xe74637:0x007c91;
+   if(kind===0){
+    box(color,x,y+h/2,z,half*2,h,.54);
+    box(navy,x,y+.085,z,half*2+.04,.17,.59);
+    for(let i=-2;i<=2;i++)box(snow,x+i*.56,y+.46,z-.281,.22,.49,.035,0,0,-.52);
+   }else if(kind===1){
+    post(navy,x,y+.11,z,half,.22);
+    post(0xff8a19,x,y+.62,z,.47,1);
+    for(const v of [.43,.86])post(snow,x,y+v,z,.48,.14);
+    post(navy,x,y+h-.055,z,.49,.11);
+   }else{
+    for(const side of [-1,1])box(navy,x+side*.93,y+.25,z,.2,.5,.43);
+    box(0xff982d,x,y+h-.1,z,half*2,.2,.44);
+    for(const side of [-1,1])box(navy,x+side*1.08,y+h-.1,z,.16,.21,.45);
+   }
   }
-  box(navy,6,h2+4.34,top2-.8,12.35,.28,.35);
-  sign('프리스타일',6,h2+4.35,top2-1.01,6.5,1.16,'#c64126',Math.PI);
   // 눈 바닥 코스 안내: +z로 내려오는 사람이 읽도록 글자 위쪽=+z, 글자 오른쪽=-x
   const marks=[];
   function floorMark(title,color,x,z,w,d,arrow,tilt){
@@ -330,11 +322,12 @@ window.SkiResort=(()=>{
    a.lineJoin='round';a.textAlign='center';a.textBaseline='middle';
    const paint=(fill,fn)=>{fn();a.lineWidth=H*.045;a.strokeStyle='#ffffff';a.stroke();a.fillStyle=fill;a.fill()};
    if(arrow){
-    const cy=H*.27,hh=H*.21;
+    const cy=H*(title?.27:.5),hh=H*(title?.21:.42);
     a.save();a.translate(W/2,cy);a.rotate(-arrow*.5);
     paint(color,()=>{a.beginPath();a.moveTo(0,-hh);a.lineTo(hh*.95,0);a.lineTo(hh*.33,0);a.lineTo(hh*.33,hh);a.lineTo(-hh*.33,hh);a.lineTo(-hh*.33,0);a.lineTo(-hh*.95,0);a.closePath()});
     a.restore();
    }
+   if(!title)return floorDecal(c,x,z,w,d,tilt);
    a.font='900 '+Math.round(H*(arrow?.34:.6))+'px sans-serif';
    const ty=arrow?H*.74:H*.5;
    a.lineWidth=H*.06;a.strokeStyle='#ffffff';a.strokeText(title,W/2,ty,W*.92);
@@ -358,8 +351,8 @@ window.SkiResort=(()=>{
    floorDecal(c,BIG.split,-46,.5,18,slope2);
   }
   // 2차 하차 시 카메라는 +Z를 향한다. 화면 왼쪽이 +X.
-  floorMark('깃발 코스','#076aa7',28.7,top2-3.7,5.1,4.6,Math.PI,0);
-  floorMark('프리스타일','#d73d22',23.3,top2-3.7,5.1,4.6,-Math.PI,0);
+  floorMark('','#076aa7',28.7,top2-3.7,5.1,4.6,Math.PI,0);
+  floorMark('','#d73d22',23.3,top2-3.7,5.1,4.6,-Math.PI,0);
   // 1차 정상 코스 입구 앞 바닥
   floorMark('하프파이프','#ff5a1f',expert,40,10,9,1e-3,0);
   floorMark('자유 코스','#0a8fc4',0,40,10,9,1e-3,0);
@@ -1213,6 +1206,19 @@ window.SkiResort=(()=>{
   if(t<=G.R){const v=G.s0+(G.sp-G.s0)*t/G.R;return [G.z0+(G.s0+v)/2*t,v]}
   return [G.z0+G.R*(G.s0+G.sp)/2+G.sp*(t-G.R),G.sp];
  }
+ // Sweep the leading edge once, even if the frame spans the whole obstacle.
+ function avoidBlocks(p,x,z,flag){
+  for(const b of flag?flagBlocks:freeBlocks){
+   const front=b.z-.6;
+   if(z>=front||p.z<front||air>b.h+.04)continue;
+   const dx=x+(p.x-X-x)*(front-z)/(p.z-z)-b.x;
+   if(Math.abs(dx)>b.half+.33)continue;
+   const side=Math.sign(dx)||Math.sign((flag?longCourse:upper)-b.x)||1;
+   p.x=X+b.x+side*(b.half+.44);
+   slide=side*3.2;speed=Math.max(3,speed*.73);
+   break;
+  }
+ }
  function downhill(p,dt,f,r,fast){
   if(leap){
    const G=leap;G.t=Math.min(G.T,G.t+dt);
@@ -1275,12 +1281,13 @@ window.SkiResort=(()=>{
     pipeHop={side:flipSide,x:p.x,z:p.z};
    }
   }
-  if(isUpper){
-   if(p.z>=BIG.lip){startLeap(p,p.x-X);flyYaw=Math.atan2(lateral*(.4),speed);return}
+  if(isUpper||isLong){
+   avoidBlocks(p,x,z,isLong);
+   if(isUpper&&p.z>=BIG.lip){startLeap(p,p.x-X);flyYaw=Math.atan2(lateral*(.4),speed);return}
    // 점프대 끝을 넘으면 점프 키 없이 속도에 비례해 이륙
-   if(air<.1)for(const J of JUMPS){
+   if(air<.1&&vy<=0)for(const J of (isLong?flagJumps:JUMPS)){
     if(z<J.lip&&p.z>=J.lip){
-     const lipH=jumpOne(J,x,J.lip);
+     const lipH=jumpOne(J,p.x-X,J.lip);
      if(lipH>J.h*.3){vy=J.pop+Math.min(speed,16)*.03;air=Math.max(air,.01);kickAir=true;break}
     }
    }
