@@ -15,6 +15,7 @@ vm.runInNewContext(source.replace('return {get descending()',`
   phase='run';gear=kit;speed=10;air=ramp?1:0;vy=ramp?3:0;
   flipT=-1;trick=jumpCount=pendingTricks=0;lastTrick=lastTurn=0;
  };
+ window.stride=walkPose;
  window.finish=()=>{flipT=-1;trick=0;air=.5;vy=-4;chainStep()};
  window.pass=(x,z,flag,alt=0)=>{
   course=flag?longCourse:upper;speed=14;air=alt;vy=turn=slide=hop=0;
@@ -115,4 +116,20 @@ for(const flag of [false,true]){
   assert.ok(ctx.window.pass(b.x,b.z,flag,1.5).speed>13);
   for(const j of ramps)assert.ok(b.z-j.lip>17||b.z-j.lip< -8||Math.abs(b.x-j.x)>j.half+b.half+2);
  }
+}
+
+// The model stores right limbs at index 0. Switching stance must also reset
+// any offsets left by the pushing foot in the previous animation frame.
+const joint=()=>({position:{},rotation:{set(x,y,z){Object.assign(this,{x,y,z})}}});
+const avatar={snowGear:{userData:{amp:1}},hips:joint(),head:joint(),torso:joint(),arms:[joint(),joint()],legs:[joint(),joint()]};
+Object.assign(ctx,{moving:true,performance:{now:()=>100}});
+start('board',false);
+for(const sign of [1,-1,1]){
+ ctx.window.stride(null,avatar,null,true,'board',false,0,0,0,sign);
+ const front=avatar.legs[sign===1?0:1],rear=avatar.legs[sign===1?1:0];
+ assert.equal(front.position.y,0);
+ assert.equal(front.position.z,0);
+ assert.equal(front.rotation.x,0);
+ assert.ok(rear.rotation.x<-.6&&rear.position.y<0);
+ assert.equal(avatar.hips.rotation.y,sign*Math.PI/2);
 }
