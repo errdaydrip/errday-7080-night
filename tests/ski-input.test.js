@@ -13,8 +13,14 @@ const ctx={
 vm.runInNewContext(source.replace('return {get descending()',`
  window.start=(kit,ramp)=>{
   phase='run';gear=kit;speed=10;air=ramp?1:0;vy=ramp?3:0;
-  flipT=-1;trick=jumpCount=0;lastTrick=lastTurn=0;
+  flipT=-1;trick=jumpCount=pendingTricks=0;lastTrick=lastTurn=0;
  };
+ window.finish=()=>{flipT=-1;trick=0;air=.5;vy=-4;chainStep()};
+ window.slope={top2,BIG,height,JUMPS,exit(x,v){
+  speed=v;
+  startLeap({z:BIG.lip,y:height(x,BIG.lip)},x);
+  return leap;
+ }};
  return {get descending()`),ctx);
 const {start,SkiResort:{jump,flip}}=ctx.window;
 for(const kit of ['ski','board'])for(const ramp of [false,true]){
@@ -34,4 +40,53 @@ for(const kit of ['ski','board'])for(const ramp of [false,true]){
    assert.ok(events[0][3]>0&&events[0][3]<=.72);
   });
  }
+}
+// The first complete pair during a flip, another queued pair, then a pair
+// straddling the animation boundary all trigger separate equipment tricks.
+for(const kit of ['ski','board']){
+ start(kit,false);
+ events.length=0;
+ flip();
+ jump();jump();jump();jump();jump();
+ assert.equal(events.length,1);
+ ctx.window.finish();
+ ctx.window.finish();
+ jump();
+ ctx.window.finish();
+ ctx.window.finish();
+ assert.equal(events.length,4);
+ for(const [,kind,id] of events.slice(1)){
+  assert.equal(kind,'trick');
+  assert.ok((kit==='ski'?[1,8,9]:[2,10,11]).includes(id));
+ }
+}
+const {top2,BIG,height,JUMPS}=ctx.window.slope;
+assert.ok(BIG.lip-top2>280);
+for(const j of JUMPS)assert.ok(height(j.x,j.lip)>height(j.x+6,j.lip)+.5);
+for(const x of [-24,-7,7])assert.equal(height(x,32.3),60);
+for(const x of [22,36])assert.equal(height(x,top2-15.7),120);
+
+// The choice remains open up to the lip, and the jump clears the lodge.
+for(const v of [16,18,20])for(const x of [-16,-14]){
+ const flight=ctx.window.slope.exit(x,v);
+ assert.equal(flight.next,x<BIG.split?-26:0);
+ const t=flight.T*(25-flight.z0)/(flight.z1-flight.z0);
+ assert.ok(flight.y0+flight.v0*t-.5*flight.gg*t*t>74);
+}
+
+const server=require('node:fs').readFileSync(require.resolve('../server.js'),'utf8');
+const npcMoves=[];
+const sandbox={skiRnd:()=>35,skiPick:arr=>arr[0],emitVenue:(section,vol,event,args)=>npcMoves.push(args[3])};
+vm.runInNewContext(server.slice(server.indexOf('function skiNpcTrick('),server.indexOf('setInterval(',server.indexOf('function skiNpcTrick('))),sandbox);
+for(const gear of ['ski','board']){
+ const guest={gear,course:0,rotateNext:true};
+ npcMoves.length=0;
+ for(let z=55;z<250;z++){
+  const p={pos:[-500,0,z]};
+  sandbox.skiNpcTrick(guest,p);
+  assert.ok(p.pos[1]>=0&&p.pos[1]<=1.51);
+  if(z===66)assert.ok(p.pos[1]>1);
+  if(z>=241)assert.equal(p.pos[1],0);
+ }
+ assert.deepEqual(npcMoves.slice(0,2),[3,gear==='ski'?1:2]);
 }
