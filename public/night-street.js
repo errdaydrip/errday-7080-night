@@ -83,13 +83,13 @@
      float y=max(d.y,0.);
      vec3 sun=normalize(mix(vec3(-.31,.59,1.),vec3(-.085,.142,1.),dusk));
      float r=length(d-sun);
-     vec3 noon=mix(vec3(.43,.61,.73),vec3(.055,.24,.51),smoothstep(0.,.76,y));
+     vec3 noon=mix(vec3(.55,.76,.94),vec3(.10,.38,.80),smoothstep(0.,.80,y));
      vec3 eve=mix(vec3(1.,.28,.057),vec3(.69,.16,.225),smoothstep(.02,.29,y));
      eve=mix(eve,vec3(.035,.046,.19),smoothstep(.18,.62,y));
      vec3 col=mix(noon,eve,dusk);
      float mist=sin(15.*d.x+2.*sin(d.y*27.+d.z*9.))+sin(108.*d.y+8.*d.z+1.3*sin(d.x*9.)+.25*sin(d.x*27.));
-     col+=vec3(.115,.071,.049)*smoothstep(.35,1.9,mist)*exp(-8.*abs(y-.21));
-     col+=mix(vec3(.22,.27,.31),vec3(1.,.48,.084),dusk)*(exp(-6.*r)+.48*exp(-24.*r));
+     col+=mix(vec3(.10,.10,.10),vec3(.115,.071,.049),dusk)*smoothstep(mix(1.05,.35,dusk),1.9,mist)*exp(-8.*abs(y-.21));
+     col+=mix(vec3(.16,.15,.11),vec3(1.,.48,.084),dusk)*(exp(-6.*r)+.48*exp(-24.*r));
      float radius=mix(.036,.058,dusk);
      col=mix(col,vec3(1.,1.,.79),1.-smoothstep(radius-.002,radius+.002,r));
      gl_FragColor=vec4(col,1.);
@@ -114,7 +114,7 @@
   if(!originalFog.has(fog))originalFog.set(fog,[fog.color.clone(),fog.density]);
   const [old,density]=originalFog.get(fog);
   if(period==='night')fog.color.copy(old);
-  else fog.color.set(period==='day'?0xa8b7bf:0xc48368);
+  else fog.color.set(period==='day'?0xbcdcf6:0xc48368);
   if(density!==undefined)fog.density=period==='night'?density:Math.min(density,.006);
  }
  function dayFixtures(root,includeRoot=true){
@@ -187,8 +187,8 @@
    observe((v,inside)=>{
     const night=v==='night',day=v==='day';
     lunar.material.visible=night;if(stars)stars.material.visible=night;
-    fill.intensity=night||inside?0:day?.34:.28;
-    sun.intensity=night||inside?0:day?.48:.48;
+    fill.intensity=night||inside?0:day?.62:.28;
+    sun.intensity=night||inside?0:day?.80:.48;
     sun.color.set(day?0xfff8ec:0xff995a);sun.position.set(-3,day?7:1.3,10);
    });
   }

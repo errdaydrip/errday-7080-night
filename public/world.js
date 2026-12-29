@@ -73,10 +73,10 @@ window.SEATS=[];window.OBSTACLES=[]; // {x,z,r} 원형 / {x0,x1,z0,z1} 사각
  NightStreet.observe((v,inside)=>{
   const day=v==='day'&&!inside;if(dayOutside===day)return;dayOutside=day;
   roomAmbient.setAttribute('light','color',day?'#adb4ba':'#6a3a50');
-  roomAmbient.setAttribute('light','intensity',day?.38:.9);
+  roomAmbient.setAttribute('light','intensity',day?.62:.9);
   roomHemisphere.setAttribute('light','color',day?'#dde5e9':'#ff9ad5');
   roomHemisphere.setAttribute('light','groundColor',day?'#776f65':'#2a0010');
-  roomHemisphere.setAttribute('light','intensity',day?.30:.5);
+  roomHemisphere.setAttribute('light','intensity',day?.48:.5);
  });
  texMesh(E('a-plane',{rotation:'-90 0 0',width:24,height:24,material:'roughness:1'}),TEX.carpet());
  [['0 4 -12','0 0 0',24],['-12 4 0','0 90 0',24],['12 4 0','0 -90 0',24]].forEach(([p,r,w])=>texMesh(E('a-plane',{position:p,rotation:r,width:w,height:8,material:'roughness:.9'}),TEX.wall()));
@@ -1514,7 +1514,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
    batch.computeBoundingSphere();W.object3D.add(batch);
   }
   NightStreet.observe(v=>{
-   groundMat.color.set(v==='day'?0x777d7a:v==='sunset'?0x67615f:0x1b1b20);
+   groundMat.color.set(v==='day'?0x8e948c:v==='sunset'?0x67615f:0x1b1b20);
    windowMat.color.set(v==='day'?0x6d777d:v==='sunset'?0xc6ad96:0xedd1a3);
   });
  }

@@ -453,7 +453,7 @@ window.Gwangalli=(()=>{
     sea=mix(sea,vec3(.032,.04,.05),smoothstep(62.,101.,z));
     if(period>.5){
      float glint=exp(-abs(x+z*.085+wave*1.4)*.19)*smoothstep(.0,9.,z);
-     vec3 noon=mix(vec3(.12,.57,.64),vec3(.09,.28,.43),smoothstep(0.,62.,z));
+     vec3 noon=mix(vec3(.09,.72,.76),vec3(.06,.36,.62),smoothstep(0.,62.,z));
      vec3 eve=mix(vec3(.21,.21,.36),vec3(.88,.37,.25),smoothstep(0.,80.,z));
      sea=mix(noon,eve,step(1.5,period))+wave*.012+vec3(1.,.68,.28)*glint*(period<1.5?.045:.23)*(1.+ripples);
     }
@@ -463,8 +463,8 @@ window.Gwangalli=(()=>{
    }`});
   NightStreet.observe((v,inside)=>{
    const day=v==='day',night=v==='night',localNight=night||inside;
-   fill.intensity=localNight?.78:day?.62:.62;fill.color.set(localNight?0xffeaff:day?0xe1ecf1:0xffccb2);
-   key.color.set(localNight?0xffdeb0:day?0xfff5e5:0xff944d);key.intensity=localNight?.63:day?.52:.65;
+   fill.intensity=localNight?.78:day?.95:.62;fill.color.set(localNight?0xffeaff:day?0xe1ecf1:0xffccb2);
+   key.color.set(localNight?0xffdeb0:day?0xfff5e5:0xff944d);key.intensity=localNight?.63:day?.88:.65;
    key.position.set(localNight?4:day?-3:4,localNight||day?9:1.8,localNight?4:10);
    water.uniforms.period.value=day?1:night?0:2;
   });
@@ -495,11 +495,16 @@ window.Gwangalli=(()=>{
    if(hillPeriod===v)return;hillPeriod=v;
    skyPen.clearRect(0,0,4096,512);
    const colors=v==='day'?['#9daeb8','#879ba6','#778c95']:v==='sunset'?['#7e7179','#6e626f','#5c5666']:['#171717','#101010','#090909'];
+   // 주간: 먼 산(layer 0)은 옅고 푸른 초록, 가까운 산(layer 2)은 진한 초록, 산마다 위아래로 부드럽게
+   const greens=[['#a9d3bf','#7fb79f'],['#6fb287','#468f63'],['#4a9a5e','#26693c']];
    for(let layer=0;layer<3;layer++){
     skyPen.beginPath();skyPen.moveTo(0,512);
-    for(let px=0;px<=4096;px+=2)skyPen.lineTo(px,ridge((px/2048-1)*pi,layer));
+    let top=512;
+    for(let px=0;px<=4096;px+=2){const ry=ridge((px/2048-1)*pi,layer);skyPen.lineTo(px,ry);if(ry<top)top=ry;}
     skyPen.lineTo(4096,512);skyPen.closePath();
-    skyPen.fillStyle=colors[layer];skyPen.fill();
+    if(v==='day'){const g=skyPen.createLinearGradient(0,top,0,512);g.addColorStop(0,greens[layer][0]);g.addColorStop(1,greens[layer][1]);skyPen.fillStyle=g;}
+    else skyPen.fillStyle=colors[layer];
+    skyPen.fill();
    }
    if(v!=='day'){
     skyPen.globalAlpha=v==='sunset'?.38:1;
@@ -522,14 +527,14 @@ window.Gwangalli=(()=>{
   NightStreet.observe(v=>{
    if(facadePeriod===v)return;facadePeriod=v;
    const day=v==='day',night=v==='night';
-   paint.fillStyle=day?'#949da0':night?'#112039':'#626571';paint.fillRect(0,0,1024,1024);
+   paint.fillStyle=day?'#cfc3b2':night?'#112039':'#626571';paint.fillRect(0,0,1024,1024);
    for(let col=0;col<64;col++){
-    paint.fillStyle=day?(col%5?'#a7aead':'#858f94'):(col%5?'#1e3350':'#35506b');paint.fillRect(16*col,0,1.5,1024);
+    paint.fillStyle=day?(col%5?'#e0d6c6':'#b3a89a'):(col%5?'#1e3350':'#35506b');paint.fillRect(16*col,0,1.5,1024);
     for(let row=0;row<64;row++){
      const lit=windows[col*64+row];
-     paint.fillStyle=day?(lit<.56?'#657680':lit<.8?'#8a9a9d':'#b0b6b0'):lit<.56?'#213754':lit<.72?'#ffc88c':lit<.89?'#85cffa':'#fff1d3';
+     paint.fillStyle=day?(lit<.56?'#6f9cc4':lit<.8?'#8fb6d6':'#b9d6ea'):lit<.56?'#213754':lit<.72?'#ffc88c':lit<.89?'#85cffa':'#fff1d3';
      paint.fillRect(col*16+3,row*16+4,10,8);
-     if(lit>.8){paint.fillStyle=day?'#7a8589':'#51718e';paint.fillRect(col*16+7,row*16+4,1.4,8);}
+     if(lit>.8){paint.fillStyle=day?'#e8eef2':'#51718e';paint.fillRect(col*16+7,row*16+4,1.4,8);}
     }
    }
    facadeMap.needsUpdate=true;
@@ -1086,7 +1091,7 @@ window.Gwangalli=(()=>{
    const mesh=new T.InstancedMesh(geo,lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),list.length);
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
    mesh.frustumCulled=false;root.add(mesh);
-   if(lit)NightStreet.observe(v=>mesh.material.color.set(v==='day'?0x999c9d:0xffffff));
+   if(lit)NightStreet.observe(v=>mesh.material.color.set(v==='day'?0xf2f2f2:0xffffff));
   }
  }
  const vec=new T.Vector3(),facing=new T.Vector3();

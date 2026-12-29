@@ -2,7 +2,7 @@
 window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-166,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
- const SHOP_X=-6,SHOP_Z=271,CAB_X=-16,CAB_Z=267;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=-16,CAB_Z=269;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
  const expert=-26,ramps=[78,188,222],width=9;
@@ -187,7 +187,7 @@ window.SkiResort=(()=>{
    const panelMesh=new T.InstancedMesh(new T.BoxGeometry(1.36,.4,.05),new T.MeshBasicMaterial({color:0xfff5d6}),floods.length);
    floods.forEach(([x,y,z],i)=>{tmp.position.set(x,y+6.42,z+.17);tmp.rotation.set(0,0,0);tmp.scale.set(1,1,1);tmp.updateMatrix();panelMesh.setMatrixAt(i,tmp.matrix)});
    root.add(panelMesh);
-   NightStreet.observe(v=>panelMesh.material.color.set(v==='day'?0x64717a:v==='sunset'?0x9a8d77:0xd4b991));
+   NightStreet.observe(v=>panelMesh.material.color.set(v==='day'?0x64717a:0xd4b991));
    // 투광등 아래 눈 위의 따뜻한 금빛 빛 풀 (슬로프 경사에 맞춰 눕힘)
    const pc=document.createElement('canvas');pc.width=pc.height=128;
    const pa=pc.getContext('2d'),pg=pa.createRadialGradient(64,64,2,64,64,64);
@@ -203,7 +203,7 @@ window.SkiResort=(()=>{
     tmp.position.set(cx,height(cx,z)+.1,z);tmp.rotation.set(-Math.PI/2+tilt,0,0);tmp.scale.set(freeCourse?17:26,freeCourse?19:34,1);tmp.updateMatrix();poolMesh.setMatrixAt(i,tmp.matrix);
    });
    root.add(poolMesh);
-   NightStreet.observe(v=>{poolMesh.visible=v!=='day';poolMesh.material.opacity=v==='night'?.30:v==='sunset'?.12:0});
+   NightStreet.observe(v=>{poolMesh.visible=v!=='day';poolMesh.material.opacity=v==='day'?0:.30});
   }
   // 투광등 실제 광원: 코스 핵심 구간에만 따뜻한 전구색 (모바일 성능 보호)
   for(const [x,z,pw,dist] of [
@@ -439,10 +439,10 @@ window.SkiResort=(()=>{
   NightStreet.observe(v=>{
    const day=v==='day',night=v==='night';
    hemi.color.set(day?0xe1f6ff:night?0x9fb4ee:0xffceba);
-   hemi.intensity=night?.70:day?.69:.53;
+   hemi.intensity=day?.69:.70;
    sun.color.set(day?0xfff6df:night?0xc6d4ff:0xff9154);
-   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=night?.49:day?.53:.40;
-   for(const [lamp,power] of nightLights){lamp.intensity=power*(night?.36:day?0:.13);lamp.visible=!day;}
+   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=day?.53:.49;
+   for(const [lamp,power] of nightLights){lamp.intensity=power*(day?0:.36);lamp.visible=!day;}
   });
   const particles=new T.BufferGeometry(),pos=new Float32Array(3*(IS_MOBILE?380:800));
   for(let i=0;i<pos.length;i++)pos[i]=(rand()-.5)*36;

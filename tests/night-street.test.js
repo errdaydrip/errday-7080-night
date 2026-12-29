@@ -35,7 +35,7 @@ observe((v,inside)=>states.push([v,inside]));
 setIndoor(true);setTime('day');fogTime(fog);
 assert.equal(color.value,0x12020c);assert.equal(fog.density,.03);
 setIndoor(false);fogTime(fog);
-assert.equal(color.value,0xa8b7bf);assert.equal(fog.density,.006);
+assert.equal(color.value,0xbcdcf6);assert.equal(fog.density,.006);
 setIndoor(true);fogTime(fog);
 assert.equal(color.value,0x12020c);assert.equal(fog.density,.03);
 assert.deepEqual(states.slice(-3),[['day',true],['day',false],['day',true]]);
