@@ -83,6 +83,9 @@ window.SkiResort=(()=>{
   return {top:legacy??(board?0xff4b39:0x0066c5),accent:gold,bind:navy,idx:null,legacy:true};
  }
  let flipT=-1,flipDir=1,flipSide=0,pipeYaw=0,pipeAir=false,pipeFlipped=false,leap=null,merge=false,mergeZ=0,baseVel=0,lastPipe=0,hop=0,trick=0,lastTrick=0,trickDur=.72,spinV=0;const flips=new Map();const FLIP_DUR=.72;
+ // 하프파이프 벽 끝 점프: 뜬 자리 위로 약 4m 올랐다가 같은 벽 립 바로 안쪽에 내려앉음. 공중에서는 중력을 약하게 해 오래 떠 있게 함
+ const PIPE_G=9.8,PIPE_VY=Math.sqrt(8*PIPE_G),PIPE_IN=.35,PIPE_FWD=1.6,PIPE_SAFE_Z=PIPE1-PIPE_FADE-1;
+ let pipeHop=null;
  let shadow,root,sky,flakes,hud,fog,active=false,phase='base',gear='',speed=0,turn=0,air=0,vy=0,clock=0,ride=0;
  let oldPitch,oldDist,panel=false,tab='',previous='';
  let flyYaw=0,wasAir=false,kickAir=false,cabLock=false,seatLock=false,stillT=0,cabHold=false,customKind='';const dishes=new Map();
@@ -993,7 +996,7 @@ window.SkiResort=(()=>{
   if(!air&&vy<=0)vy=6.3;
   trick=0;
   if(leap){if(leap.T-leap.t<FLIP_DUR)return;flipT=0;flipDir=1;flipSide=0;socket.emit('skiFlip');return}
-  if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
+  if(!pipeAir&&(vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
   flipT=0;flipDir=1;flipSide=0;socket.emit('skiFlip');
  }
  // 공중에서 점프를 한 번 더: 앞돌기를 뺀 무작위 기술
@@ -1004,8 +1007,11 @@ window.SkiResort=(()=>{
   if(leap)left=leap.T-leap.t-.08;
   else{
    if(rig.object3D.position.z+speed*.8>=base+4)return;
-   left=(vy+Math.sqrt(vy*vy+28*air))/14;
-   if(left<FLIP_DUR+.05){nv=Math.max(vy,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+28*air))/14}
+   if(pipeAir)left=(vy+Math.sqrt(vy*vy+2*PIPE_G*air))/PIPE_G;
+   else{
+    left=(vy+Math.sqrt(vy*vy+28*air))/14;
+    if(left<FLIP_DUR+.05){nv=Math.max(vy,5.6-air/.8);left=(nv+Math.sqrt(nv*nv+28*air))/14}
+   }
    left-=.06;
   }
   if(left<.4)return;
@@ -1178,7 +1184,8 @@ window.SkiResort=(()=>{
    if(lastPipe&&off*lastPipe<6.5&&!air)lastPipe=0;
    if(Math.abs(x-course)>8.4&&Math.sign(x-course)!==lastPipe&&Math.sign(lateral)===Math.sign(x-course)&&!air&&z>PIPE0+PIPE_FADE&&z<PIPE1-PIPE_FADE){
     // 몸 방향은 벽을 타고 오르던 자세 그대로 유지
-    vy=14.2;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=-Math.sign(lateral)*9;pipeAir=true;pipeFlipped=false;spin=spinV=0;lastPipe=flipSide;
+    vy=PIPE_VY;pipeYaw=myYaw;flipSide=Math.sign(x-course);slide=0;pipeAir=true;pipeFlipped=false;spin=spinV=0;lastPipe=flipSide;air=Math.max(air,.6);
+    pipeHop={side:flipSide,x:p.x,z:p.z};
    }
   }
   if(isUpper){
@@ -1191,6 +1198,14 @@ window.SkiResort=(()=>{
     }
    }
   }
+  if(pipeHop&&pipeAir&&(air>0||vy>0)){
+   // 진입 속도·방향키와 상관없이 정해진 작은 이동: 살짝 안쪽, 파이프 길이 방향으로 조금
+   const H=pipeHop;
+   H.x-=H.side*PIPE_IN*dt;
+   if((H.x-X-course)*H.side<7.3)H.x=X+course+H.side*7.3;
+   if(H.z<PIPE_SAFE_Z)H.z=Math.min(PIPE_SAFE_Z,H.z+PIPE_FWD*dt);
+   p.x=H.x;p.z=H.z;
+  }
   const flying=air>0||vy>0;
   if(flying&&!wasAir)flyYaw=pipeAir?pipeYaw:Math.atan2(lateral,speed);
   if(flying&&flipT<0&&!(pipeAir&&flipSide)&&Math.hypot(f,r)>.2){
@@ -1200,7 +1215,7 @@ window.SkiResort=(()=>{
   wasAir=flying;
   if(pipeAir&&flying){
    // 건물 점프 때와 같이 좌우 입력으로 캐릭터만 휙휙 회전, 손을 떼거나 착지 직전이면 원래 방향으로 정리
-   const left=(vy+Math.sqrt(Math.max(0,vy*vy+28*air)))/14,TA=Math.abs(r)>.2&&left>.3;
+   const left=(vy+Math.sqrt(Math.max(0,vy*vy+2*PIPE_G*air)))/PIPE_G,TA=Math.abs(r)>.2&&left>.3;
    spinV+=((TA?-r*10:0)-spinV)*(1-Math.exp(-dt*(TA?10:6)));
    if(TA)spin+=spinV*dt;
    else{
@@ -1330,11 +1345,14 @@ window.SkiResort=(()=>{
     const surface=feature(p.x-X,p.z)+kicker(p.x-X,p.z);
     // 경사가 바뀌는 1차 정상 구간에서 공중 궤적이 끊기지 않게 바닥 속도 변화를 상쇄
     if(wasFlying&&onSummitZone&&phase==='run')vy-=fv-baseVel;
-    vy-=14*dt;
+    vy-=(pipeAir?PIPE_G:14)*dt;
     air=Math.max(0,air+dt*vy+(previousTerrain-surface));
     // 키커 비행 중 착지 직전 낙하 속도를 줄여 부드럽게 내려앉음
     if(kickAir&&air>0&&vy<0&&air<-vy*dt*3)vy=Math.max(vy,-Math.max(2.5,air/(dt*3)));
-    if(!air){vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
+    if(!air){
+     // 하프파이프 점프 착지: 파이프 안쪽(벽 아래)으로 속도를 이어 내려감
+     if(pipeHop&&pipeAir){slide=-pipeHop.side*5;turn=0;pipeHop=null}
+     vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
     if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
