@@ -2,7 +2,7 @@
 window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-166,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
- const SHOP_X=-6,SHOP_Z=271;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=-16,CAB_Z=267;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
  const expert=-26,ramps=[78,188,222],width=9;
@@ -85,7 +85,7 @@ window.SkiResort=(()=>{
  }
 
  function baseBlocked(a,b){
-  return (Math.abs(a-9)<2.49&&Math.abs(b-263)<1.2)||
+  return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
    (Math.abs(a-17)<2.26&&b<252.62)||
    (Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91))||
    (Math.abs(a-SHOP_X)<4.45&&b>267.8);
@@ -331,12 +331,12 @@ window.SkiResort=(()=>{
 
   // 베이스 테라스, 카운터, 택시
   extras=document.createElement('a-entity');scene.appendChild(extras);
-  window.beachTaxi(extras,{x:X+9,z:263});
+  window.beachTaxi(extras,{x:X+CAB_X,z:CAB_Z});
   function seat(id,table,x,z,y,yaw,standAt,side){
    const s={id,table,x:X+x,z,y,yaw,stand:[X+standAt[0],standAt[1]],side};
    SEATS.push(s);seats.push(s);
   }
-  [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('SNOWCAB-'+(i+1),'SNOWCAB',9+dx,263+dz,.22,Math.PI/2,[9+dx,261.4]));
+  [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('SNOWCAB-'+(i+1),'SNOWCAB',CAB_X+dx,CAB_Z+dz,.22,Math.PI/2,[CAB_X+dx,CAB_Z-1.6]));
   for(let j=0;j<33;j++)box(j%2?0x98654d:0x88563c,17,.012,252+j*.39,7,.046,.385);
   box(wood,17,.57,252,4,1.1,.66);box(navy,17,1.16,252,4.26,.13,.78);
   for(let i=0;i<3;i++){
@@ -480,6 +480,8 @@ window.SkiResort=(()=>{
   const key=type+shade;
   if(c.snowType===type&&c.shade===shade)return;c.shade=shade;
   if(c.snowGear){c.root.remove(c.snowGear);c.snowGear=null}
+  c.root.position.set(0,0,0);
+  c.legs.forEach(l=>{l.position.y=0;l.position.z=0});
   c.head.rotation.y=0;c.hips.rotation.y=0;c.hips.position.z=0;c.snowType=type;c.root.rotation.set(0,0,0);
   if(!type)return;
   if(!models.has(key)){
@@ -513,8 +515,8 @@ window.SkiResort=(()=>{
     }
     if(!liftOn){
      const sx=x*3.14;
-     part(deck,kit.bind,sx,.32,-.24,.022,.91,.022,.72);
-     part(deck,kit.accent,sx,.053,-.48,.123,.022,.11);
+     part(deck,kit.bind,sx,-.32,0,.022,.80,.022);
+     part(deck,kit.accent,sx,-.68,0,.10,.022,.095);
     }
    }
    g.traverse(m=>{if(m.isMesh){m.geometry.userData.shared=true;m.material.userData.shared=true}});
@@ -530,6 +532,7 @@ window.SkiResort=(()=>{
   const deck=g.children.find(o=>o.isGroup);if(!deck)return;
   const L=new T.Group(),R=new T.Group(),PL=new T.Group(),PR=new T.Group();
   for(const m of deck.children.slice())(Math.abs(m.position.x)>.25?(m.position.x<0?PL:PR):(m.position.x<0?L:R)).add(m);
+  for(const pole of [PL,PR])for(const child of pole.children)child.position.x=0;
   deck.add(L,R,PL,PR);g.userData.sides=[L,R];g.userData.poles=[PL,PR];
  }
  const stridePrev=new Map();
@@ -548,10 +551,7 @@ window.SkiResort=(()=>{
   let flipA=0;
   if(local){if(flipT>=0&&phase==='run')flipA=flipT/FLIP_DUR;}
   else if(flips.has(id)){const e=(performance.now()-flips.get(id))/1000;if(e<FLIP_DUR)flipA=e/FLIP_DUR;else flips.delete(id);}
-  if(flipA>0&&!type.endsWith('Lift')){
-   const k=flipA*flipA*(3-2*flipA),ang=-Math.PI*2*k,cy=.62;
-   c.root.rotation.x+=ang;c.root.position.set(0,cy-cy*Math.cos(ang),-cy*Math.sin(ang));
-  }else if(c.root.position.y||c.root.position.z)c.root.position.set(0,0,0);
+  c.root.position.set(0,0,0);
   if(type.endsWith('Lift')){
    // 의자에 앉아 다리를 앞으로 자연스럽게 내리고 발바닥에 장비가 붙도록 자세 조정
    c.hips.position.set(0,.52,.06);
@@ -570,34 +570,60 @@ window.SkiResort=(()=>{
   c.hips.position.y=.49;c.torso.rotation.x=down?.22:.05;
   if(type==='board'){c.head.rotation.y=-1.15;c.arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*.61)}
   else c.arms.forEach(a=>a.rotation.x=-.48);
-  walkPose(el,c,id,local,type,down);
+  walkPose(el,c,id,local,type,down,flipA);
+  if(flipA>0){
+   const k=flipA*flipA*(3-2*flipA),bend=Math.sin(Math.PI*flipA);
+   c.torso.rotation.x+=.36*bend;
+   // +Z is forward. Rotate the entire rig about a fixed centre, after the slope pose.
+   c.root.rotation.x+=2*Math.PI*k;
+   c.root.position.set(0,-.68,0).applyQuaternion(c.root.quaternion);
+   c.root.position.y+=.68;
+  }
  }
  // 평지 이동: 스키는 좌우 엇갈려 밀고 팔·폴은 반대로, 보드는 뒷발로 땅을 밀기
- function walkPose(el,c,id,local,type,down){
+ function walkPose(el,c,id,local,type,down,flipA){
   const g=c.snowGear;if(!g)return;
   const flat=!down&&!type.endsWith('Lift')&&!(local&&(mySeat||phase==='lift'));
   const want=flat&&striding(el,id,local)?1:0;
   const dt=Math.min(.05,(performance.now()-(g.userData.pt||performance.now()))/1000);g.userData.pt=performance.now();
   let amp=g.userData.amp||0;amp+=(want-amp)*Math.min(1,dt*(want?8:5));if(amp<.01&&!want)amp=0;g.userData.amp=amp;
-  const sides=g.userData.sides;
-  if(!amp){if(sides)sides.forEach(s=>{s.position.set(0,0,0);s.rotation.x=0});if(g.userData.poles)g.userData.poles.forEach(s=>{s.position.set(0,0,0);s.rotation.x=0});if(g.userData.boardPush){c.legs[1].position.z=0;c.legs[1].rotation.z=0;g.userData.boardPush=false}return}
-  const w=clock*7.2;
+  const sides=g.userData.sides,w=clock*7.2;
+  const tuck=Math.sin(Math.PI*flipA);
   if(type==='ski'){
-   const sw=Math.sin(w);
-   if(sides)sides.forEach((s,i)=>{const k=i?1:-1;s.position.z=k*sw*.24*amp;s.position.y=Math.max(0,k*sw)*.035*amp;});
-   c.legs.forEach((l,i)=>{const k=i?1:-1;l.rotation.x=k*sw*.42*amp;l.rotation.z=0});
-   c.arms.forEach((a,i)=>{const k=i?1:-1;a.rotation.x=-.48+k*sw*.5*amp;a.rotation.z=(i?1:-1)*.08});
-   if(g.userData.poles)g.userData.poles.forEach((q,i)=>{const k=i?1:-1;q.position.z=-k*sw*.16*amp;q.rotation.x=k*sw*.22*amp});
-   c.torso.rotation.y=sw*.08*amp;
-  }else if(type==='board'){
-   const u=(w*.8)%(Math.PI*2),push=Math.max(0,Math.sin(u)),back=Math.cos(u);
-   g.userData.boardPush=true;
-   c.legs[0].rotation.x*=1-amp;c.legs[1].rotation.x=c.legs[1].rotation.x*(1-amp)+(-.15-.35*push)*amp;
-   c.legs[1].rotation.z=.55*push*amp;c.legs[1].position.z=-.22*back*push*amp-.05*push*amp;
-   c.legs[0].rotation.z=0;
-   c.arms.forEach((a,i)=>{const s=i?1:-1;a.rotation.z=s*(.61+.22*push*amp);a.rotation.x=-.1*push*amp+(i?-.12:.08)*amp});
-   c.torso.rotation.z=-.08*push*amp;c.torso.rotation.x=.05+.08*push*amp;
-   c.hips.position.y=.49-.03*push*amp;
+   const sw=Math.sin(w)*amp;
+   c.torso.rotation.y=sw*.08;
+   c.legs.forEach((l,i)=>{
+    const step=(i?1:-1)*sw;
+    l.rotation.set(-step*.38,0,0);
+    sides[i].position.set(0,.37*(1-Math.cos(step*.38)),.37*Math.sin(step*.38));
+   });
+   c.arms.forEach((a,i)=>{
+    const step=(i?1:-1)*sw;
+    a.rotation.set(-.83+step*.53-.24*tuck,0,(i?1:-1)*.06);
+    const pole=g.userData.poles[i],hand=a.children[0];
+    // Match the actual hand in character space, including shoulder lean.
+    pole.position.set(0,-.24,0);
+    for(let node=hand;node&&node!==c.root;node=node.parent){node.updateMatrix();pole.position.applyMatrix4(node.matrix)}
+    const angle=(down?.49:.2)+step*.31+.45*tuck;
+    pole.rotation.x=angle;
+    pole.scale.y=clamp((pole.position.y-.012)/(.72*Math.cos(angle)),.86,1.07);
+   });
+  }else{
+   // Hips face +X. Local -X is the leading foot, local +Z points off the toe edge.
+   const u=(clock*1.12)%1,contact=u<.6;
+   const travel=contact?u/.6:(1-u)/.4;
+   const reach=(-.12+.44*travel)*amp;
+   const lift=contact?0:.115*Math.sin(Math.PI*travel)*amp;
+   const rear=c.legs[1],front=c.legs[0];
+   c.hips.rotation.y=Math.PI/2;c.head.rotation.y=-1.32;
+   front.rotation.set(0,0,-.40);
+   rear.rotation.set(-.72*amp,0,.40*(1-amp)+reach);
+   rear.position.z=.015*amp;
+   rear.position.y=lift-.14*amp;
+   c.hips.position.y=.47-.02*amp;
+   c.torso.rotation.z=-.09*amp*(1-travel);
+   c.torso.rotation.x=.09+.12*amp+.18*tuck;
+   c.arms.forEach((a,i)=>a.rotation.set((i?1:-1)*.26*Math.sin(2*Math.PI*u)*amp,0,(i?1:-1)*(.58-.3*tuck)));
   }
  }
  function connect(sock){
@@ -606,7 +632,7 @@ window.SkiResort=(()=>{
   sock.on('leave',id=>{kits.delete(id);shades.delete(id);flips.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
-  sock.on('connect',()=>{if(active){releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;air=vy=0;refreshAct(true)}});
+  sock.on('connect',()=>{if(active){closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;air=vy=0;refreshAct(true)}});
  }
  function sendKit(){socket.emit('skiKit',gear+(phase==='lift'?'Lift':''),tint[gear]||0)}
  function enter(){
@@ -645,7 +671,7 @@ window.SkiResort=(()=>{
   boardedChair=-1;
  }
  function phaseTo(v){
-  phase=v;resetRollerMovement();air=vy=0;turn=speed=0;
+  flipT=-1;phase=v;resetRollerMovement();air=vy=0;turn=speed=0;
   document.body.classList.toggle('skiLift',v==='lift');
   sendKit();refreshAct(true);
  }
@@ -674,10 +700,13 @@ window.SkiResort=(()=>{
   worker.play(job&&q<1?'Walk_Loop':'Idle_Loop');
  }
  // 롤라장 커스텀 설정창(부분별 색 줄 + 동그란 팔레트)을 기본 베이스로 한 스키·보드 부분별 커스텀
+ let preview=null;
  function openCustom(kind){
   if(!kind)return;customKind=kind;panel=true;
   const m=$('skiCustom');if(!m)return;
   $('skiCustomTitle').textContent=kind==='board'?'나만의 스노보드':'나만의 스키';
+  if(!preview)preview={camPitch,camDist,camYaw,myYaw};
+  path=null;coast=0;camGoal=null;camPitch=.79;camDist=4.1;camYaw=2.58;myYaw=0;
   renderCustom();
   m.classList.remove('hidden');
  }
@@ -699,7 +728,7 @@ window.SkiResort=(()=>{
    });
   });
  }
- function closeCustom(){panel=false;customKind='';$('skiCustom')?.classList.add('hidden')}
+ function closeCustom(){if(preview){({camPitch,camDist,camYaw,myYaw}=preview);preview=null}panel=false;customKind='';$('skiCustom')?.classList.add('hidden')}
  const bindCustomClose=()=>{const b=$('skiCustomClose');if(b&&!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',e=>{e.stopPropagation();closeCustom();refreshAct(true)});}};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindCustomClose);else bindCustomClose();
  function rent(kind){
@@ -727,7 +756,9 @@ window.SkiResort=(()=>{
  }
  function take(s){
   if(!s||seatTaken(s))return;
-  path=null;closeCustom();sit(s);
+  path=null;closeCustom();
+  if(s.table==='SNOWCAB')socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw});
+  sit(s);
   if(s.table==='SNOWCAB'){
    cabHold=true;for(const key in keys)keys[key]=false;
    joyId=null;joyX=joyY=0;if($('joyKnob'))$('joyKnob').style.transform='';
@@ -737,7 +768,7 @@ window.SkiResort=(()=>{
  function up(){if(mySeat?.startsWith('SNOWCAB'))cabLock=true;if(mySeat?.startsWith('SNOWCAFE'))seatLock=true;stand();sendKit();refreshAct(true)}
  function snowTable(){const m=/^SNOWCAFE-(d)-/.exec(mySeat||'');return m?'S'+(+m[1]+1):null}
  function actions(p){
-  if(!active)return [];
+  if(!active||panel)return [];
   const button=(label,fn,id)=>[label,fn,'ski-'+id];
   if(phase==='lift'||phase==='liftWait')return [button('정상 바로 도착',()=>arriveTop(p),'skip')];
   const x=p.x-X,z=p.z;
@@ -758,6 +789,10 @@ window.SkiResort=(()=>{
    A.push(['🛎 주문',()=>openOrder(),'order']);
    return A;
   }
+  if(Math.hypot(x-CAB_X,z-CAB_Z)<3.75&&!air)return [button('🚕 택시 타기',()=>{
+   const free=seats.filter(s=>s.table==='SNOWCAB'&&!seatTaken(s)).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+   if(free)take(free);else sys('지금은 택시가 만석이에요');
+  },'taxi')];
   const nearShop=Math.abs(x-SHOP_X)<5&&z>263.2,nearLift=Math.abs(x-10)<3.4&&z<255;
   if(nearShop){
    const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k));
@@ -768,7 +803,7 @@ window.SkiResort=(()=>{
   return [];
  }
  function tap(x,y){
-  if(!active||!joined||!['base','summit','summit2'].includes(phase)||!$('entry').classList.contains('hidden'))return;
+  if(panel||!active||!joined||!['base','summit','summit2'].includes(phase)||!$('entry').classList.contains('hidden'))return;
   const r=scene.canvas.getBoundingClientRect();
   ray.setFromCamera(new T.Vector2((x-r.left)/r.width*2-1,1-2*(y-r.top)/r.height),scene.camera);
   const hit=new T.Vector3();
@@ -778,13 +813,15 @@ window.SkiResort=(()=>{
   const target=phase==='base'&&seats.find(s=>!seatTaken(s)&&Math.hypot(hit.x-s.x,hit.z-s.z)<.94);
   path=target?{x:target.x,z:target.z,target}:{x:hit.x,z:hit.z};
  }
- // 돌기: 하강 중 공중에 떠 있을 때만 앞으로 한 바퀴 (지상에서는 무시)
+ // A single press launches the jump on snow or uses the remaining airtime.
  function flip(){
-  if(phase!=='run'||mySeat||!(air>0||vy>0)||flipT>=0)return;
+  if(phase!=='run'||mySeat||flipT>=0||rig.object3D.position.z+speed*.8>=base+4)return;
+  if(!air&&vy<=0)jump();
+  if((vy+Math.sqrt(vy*vy+28*air))/14<FLIP_DUR)vy=Math.max(vy,5.6-air/.8);
   flipT=0;socket.emit('skiFlip');
  }
  function jump(){
-  if(mySeat||phase==='lift'||phase==='liftWait'||air>0||vy>0)return;
+  if(panel||mySeat||phase==='lift'||phase==='liftWait'||air>0||vy>0)return;
   vy=phase==='run'?6.3:5;
  }
  function plaza(p,dt,f,r,fast){
@@ -863,14 +900,14 @@ window.SkiResort=(()=>{
   }
   const flying=air>0||vy>0;
   if(flying&&!wasAir)flyYaw=Math.atan2(lateral,speed);
-  if(flying&&Math.hypot(f,r)>.2){
+  if(flying&&flipT<0&&Math.hypot(f,r)>.2){
    const want=Math.atan2(-r,f);let d=want-flyYaw;d=Math.atan2(Math.sin(d),Math.cos(d));
    flyYaw+=d*Math.min(1,dt*9);
   }
   wasAir=flying;
-  myYaw=flying?flyYaw:Math.atan2(lateral,speed);
+  myYaw=flipT>=0?Math.atan2(lateral,speed):flying?flyYaw:Math.atan2(lateral,speed);
   if(p.z>=base+4){
-   phase='base';path=null;turn=slide=spin=0;wasAir=false;
+   phase='base';flipT=-1;path=null;turn=slide=spin=0;wasAir=false;
    coast=speed;coastYaw=myYaw;speed=0;
   }
  }
@@ -879,8 +916,8 @@ window.SkiResort=(()=>{
   if(phase!=='base'||!joined)return;
   const x=p.x-X,z=p.z;
   const cab=seats.filter(s=>s.table==='SNOWCAB');
-  const nearCab=Math.hypot(Math.max(0,Math.abs(x-9)-2.1),Math.max(0,Math.abs(z-263)-.8))<1.15;
-  if(Math.abs(x-9)>2.4||Math.abs(z-263)>2.4)cabLock=false;
+  const nearCab=Math.hypot(Math.max(0,Math.abs(x-CAB_X)-2.1),Math.max(0,Math.abs(z-CAB_Z)-.8))<1.15;
+  if(Math.abs(x-CAB_X)>2.4||Math.abs(z-CAB_Z)>2.4)cabLock=false;
   const cafe=seats.filter(s=>s.side);
   const near=cafe.map(s=>[s,Math.hypot(s.x-p.x,s.z-z)]).sort((a,b)=>a[1]-b[1])[0];
   if(!near||near[1]>1.9)seatLock=false;
@@ -912,7 +949,7 @@ window.SkiResort=(()=>{
   if(!active)focus(p,dt);
   const prevClock=clock;
   clock+=dt;serve();autoSeat(p,dt);showTables();
-  const can=joined&&$('entry').classList.contains('hidden')&&!typing();
+  const can=!panel&&joined&&$('entry').classList.contains('hidden')&&!typing();
   const f=can?clamp(-joyY+Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),-1,1):0;
   const r=can?clamp(joyX+Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),-1,1):0;
   const fast=can&&(window.RUN_HOLD||keys.ShiftLeft||keys.ShiftRight);
@@ -931,7 +968,7 @@ window.SkiResort=(()=>{
    });
   }
 
-  if(phase==='base'||phase==='summit'||phase==='summit2')plaza(p,dt,f,r,fast);
+  if(panel){moving=false}else if(phase==='base'||phase==='summit'||phase==='summit2')plaza(p,dt,f,r,fast);
   else if(phase==='liftWait'){
    // 이동 입력을 주면 탑승 대기 취소
    if(Math.hypot(f,r)>.25){
@@ -978,7 +1015,7 @@ window.SkiResort=(()=>{
     air=Math.max(0,air+dt*vy+(previousTerrain-surface));
     if(!air){vy=spin=0;flipT=-1}
     else if(flipT>=0){flipT+=dt;if(flipT>=FLIP_DUR)flipT=-1}
-    else if(flipT<0&&vy<0&&air<.25)flipT=-1;
+
    }
    p.y=height(p.x-X,p.z)+air+(course===expert&&phase==='run'?.084:.038);
   }
@@ -1105,5 +1142,5 @@ window.SkiResort=(()=>{
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
  }
- return {get inSession(){return active&&phase!=='base'},get worn(){return gear},inside,connect,enter,tap,tick,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
+ return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},inside,connect,enter,tap,tick,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift':kits.get(id)?.endsWith('Lift')};
 })();
