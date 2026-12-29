@@ -58,14 +58,18 @@
  }
  // A shared sky material for every daytime dome. Use the camera-relative
  // direction so the sun stays on the horizon all the way down the slope.
- let mode='night',dayMaterial,lunarMap,nightMaterial;
+ let mode='night',indoor=false,dayMaterial,lunarMap,nightMaterial;
  const observers=[],originalFog=new WeakMap();
- function observe(fn){observers.push(fn);fn(mode)}
+ function observe(fn){observers.push(fn);fn(mode,indoor)}
+ function setIndoor(value){
+  value=!!value;if(indoor===value)return;indoor=value;
+  for(const fn of observers)fn(mode,indoor);
+ }
  function setTime(value){
   if(!['day','sunset','night'].includes(value))return;
   mode=value;
   if(dayMaterial)dayMaterial.uniforms.dusk.value=mode==='sunset'?1:0;
-  for(const fn of observers)fn(mode);
+  for(const fn of observers)fn(mode,indoor);
  }
  function daylight(){
   if(!dayMaterial)dayMaterial=new THREE.ShaderMaterial({
@@ -79,13 +83,13 @@
      float y=max(d.y,0.);
      vec3 sun=normalize(mix(vec3(-.31,.59,1.),vec3(-.085,.142,1.),dusk));
      float r=length(d-sun);
-     vec3 noon=mix(vec3(.71,.91,1.),vec3(.026,.30,.89),smoothstep(0.,.76,y));
+     vec3 noon=mix(vec3(.43,.61,.73),vec3(.055,.24,.51),smoothstep(0.,.76,y));
      vec3 eve=mix(vec3(1.,.28,.057),vec3(.69,.16,.225),smoothstep(.02,.29,y));
      eve=mix(eve,vec3(.035,.046,.19),smoothstep(.18,.62,y));
      vec3 col=mix(noon,eve,dusk);
      float mist=sin(15.*d.x+2.*sin(d.y*27.+d.z*9.))+sin(108.*d.y+8.*d.z+1.3*sin(d.x*9.)+.25*sin(d.x*27.));
      col+=vec3(.115,.071,.049)*smoothstep(.35,1.9,mist)*exp(-8.*abs(y-.21));
-     col+=mix(vec3(.62,.69,.76),vec3(1.,.48,.084),dusk)*(exp(-6.*r)+.48*exp(-24.*r));
+     col+=mix(vec3(.22,.27,.31),vec3(1.,.48,.084),dusk)*(exp(-6.*r)+.48*exp(-24.*r));
      float radius=mix(.036,.058,dusk);
      col=mix(col,vec3(1.,1.,.79),1.-smoothstep(radius-.002,radius+.002,r));
      gl_FragColor=vec4(col,1.);
@@ -104,13 +108,35 @@
  }
  let lastFog,lastMode;
  function fogTime(fog){
-  if(!fog||!fog.color||(lastFog===fog&&lastMode===mode))return;
-  lastFog=fog;lastMode=mode;
+  const period=indoor?'night':mode;
+  if(!fog||!fog.color||(lastFog===fog&&lastMode===period))return;
+  lastFog=fog;lastMode=period;
   if(!originalFog.has(fog))originalFog.set(fog,[fog.color.clone(),fog.density]);
   const [old,density]=originalFog.get(fog);
-  if(mode==='night')fog.color.copy(old);
-  else fog.color.set(mode==='day'?0xc2e5ff:0xec916d);
-  if(density!==undefined)fog.density=mode==='night'?density:Math.min(density,.005);
+  if(period==='night')fog.color.copy(old);
+  else fog.color.set(period==='day'?0xa8b7bf:0xc48368);
+  if(density!==undefined)fog.density=period==='night'?density:Math.min(density,.006);
+ }
+ function dayFixtures(root,includeRoot=true){
+  const fixtures=[...(includeRoot?[root]:[]),...root.querySelectorAll('[light],[material]')];
+  function init(e){
+   if(e._dayFixture)return;
+   const light=e.components?.light?.data,material=e.components?.material?.data;
+   const emissive=material?.emissive;
+   const glowing=emissive&&emissive!=='#000'&&emissive!=='#000000'&&emissive!=='black';
+   if(!light&&!glowing)return;
+   e._dayFixture=true;
+   const power=light?.intensity??1,em=material?.emissiveIntensity??1;
+   let lastDay;observe(v=>{
+    const day=v==='day';if(day===lastDay)return;lastDay=day;
+    if(light)e.setAttribute('light','intensity',day?0:power);
+    if(glowing)e.setAttribute('material','emissiveIntensity',day?em*.08:em);
+   });
+  }
+  for(const e of fixtures){
+   if(e.hasLoaded)init(e);
+   else e.addEventListener('loaded',event=>{if(event.target===e)init(e)},{once:true});
+  }
  }
  function build(E,obstacles,T){
   const host=E('a-entity',{id:'nightStreet'});
@@ -158,12 +184,12 @@
    const stars=host.object3D.children.find(o=>o.isPoints);
    const fill=new THREE.HemisphereLight(0xfffbef,0xafa2a6,0),sun=new THREE.DirectionalLight(0xffedcf,0);
    host.object3D.add(fill,sun);
-   observe(v=>{
+   observe((v,inside)=>{
     const night=v==='night',day=v==='day';
     lunar.material.visible=night;if(stars)stars.material.visible=night;
-    fill.intensity=night?0:day?1.05:.48;
-    sun.intensity=night?0:day?1.22:.96;
-    sun.color.set(day?0xfff6dd:0xff8542);sun.position.set(-3,day?7:1.3,10);
+    fill.intensity=night||inside?0:day?.34:.28;
+    sun.intensity=night||inside?0:day?.48:.48;
+    sun.color.set(day?0xfff8ec:0xff995a);sun.position.set(-3,day?7:1.3,10);
    });
   }
   let today;
@@ -186,6 +212,6 @@
   block(.1,-.34,3.35,.2,.85,'#5c4454');
   obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
  }
- const api={setTime,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
+ const api={setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
  if(typeof module==='object')module.exports=api;else root.NightStreet=api;
 })(globalThis);
