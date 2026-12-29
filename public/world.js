@@ -67,8 +67,17 @@ function texMesh(el,tex,extra={}){el.addEventListener('loaded',()=>{const m=el.g
 window.SEATS=[];window.OBSTACLES=[]; // {x,z,r} 원형 / {x0,x1,z0,z1} 사각
 // ---------- 공간 ----------
 (function build(){
- E('a-entity',{light:'type:ambient;color:#6a3a50;intensity:0.9'});
- E('a-entity',{light:'type:hemisphere;color:#ff9ad5;groundColor:#2a0010;intensity:0.5'});
+ const roomAmbient=E('a-entity',{light:'type:ambient;color:#6a3a50;intensity:0.9'});
+ const roomHemisphere=E('a-entity',{light:'type:hemisphere;color:#ff9ad5;groundColor:#2a0010;intensity:0.5'});
+ let dayOutside;
+ NightStreet.observe((v,inside)=>{
+  const day=v==='day'&&!inside;if(dayOutside===day)return;dayOutside=day;
+  roomAmbient.setAttribute('light','color',day?'#adb4ba':'#6a3a50');
+  roomAmbient.setAttribute('light','intensity',day?.38:.9);
+  roomHemisphere.setAttribute('light','color',day?'#dde5e9':'#ff9ad5');
+  roomHemisphere.setAttribute('light','groundColor',day?'#776f65':'#2a0010');
+  roomHemisphere.setAttribute('light','intensity',day?.30:.5);
+ });
  texMesh(E('a-plane',{rotation:'-90 0 0',width:24,height:24,material:'roughness:1'}),TEX.carpet());
  [['0 4 -12','0 0 0',24],['-12 4 0','0 90 0',24],['12 4 0','0 -90 0',24]].forEach(([p,r,w])=>texMesh(E('a-plane',{position:p,rotation:r,width:w,height:8,material:'roughness:.9'}),TEX.wall()));
  texMesh(E('a-plane',{rotation:'90 0 0',position:'0 8 0',width:24,height:24}),TEX.ceiling());
@@ -1435,7 +1444,7 @@ function hand(v,o={}){return `value:${v};color:${o.c||'#fff'};glow:${o.g||''};bg
 // The sedan faces +X. Align the arcade-side tarp edge with its rear bumper.
 const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
 (function buildOutside(){
- const W=document.getElementById('world');const dl=DOOR.x-DOOR.w/2,dr=DOOR.x+DOOR.w/2;
+ const W=document.getElementById('world'),preStreet=new Set(W.children);const dl=DOOR.x-DOOR.w/2,dr=DOOR.x+DOOR.w/2;
  // 앞벽을 문 구멍 있게 다시 만듦 (원래 앞벽 숨김)
  // 앞벽(z=12)은 아래에서 문 구멍 있게 생성
  const seg=(x0,x1,y0,y1,inside)=>{const w=x1-x0,h=y1-y0,el=E('a-plane',{position:`${(x0+x1)/2} ${(y0+y1)/2} ${inside?11.99:12.01}`,rotation:inside?'0 180 0':'0 0 0',width:w,height:h,material:inside?'roughness:.9':'color:#3b3532;roughness:1'});
@@ -1457,6 +1466,59 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  // 바닥(아스팔트) + 하늘 + 주변 건물
  texMesh(E('a-plane',{rotation:'-90 0 0',position:'0 0 19.05',width:26,height:14.1,material:'roughness:1'}),TEX.asphalt());
  NightStreet.build(E,OBSTACLES,ARCADE.T);
+ // Continuous terrain under all buildings and access roads. Keep the decorative
+ // neighborhood outside the existing movement boundaries and main entrances.
+ {
+  const T=THREE,groundMat=new T.MeshBasicMaterial({color:0x252429}),pavingTex=TEX.asphalt();
+  pavingTex.repeat.set(19,26);const roadMat=new T.MeshStandardMaterial({map:pavingTex,roughness:1});
+  const ground=new T.Mesh(new T.PlaneGeometry(372,372),groundMat),district=new T.Mesh(new T.PlaneGeometry(82,100),roadMat);
+  ground.rotation.x=district.rotation.x=-Math.PI/2;ground.position.set(0,-.23,20);district.position.set(4,-.075,22);
+  W.object3D.add(ground,district);
+  const parts=[],windows=[],geo=new T.BoxGeometry(),m=new T.Object3D();
+  const add=(list,x,y,z,w,h,d,c,rx=0,ry=0,rz=0)=>{
+   m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz);m.updateMatrix();list.push([m.matrix.clone(),new T.Color(c)]);
+  };
+  let seed=7180;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  const walls=[0x9a8b7d,0xa59783,0x8c9596,0xa99885,0x8a7669],roofs=[0x4e565c,0x795549,0x566153,0x55595b];
+  function home(x,z){
+   const w=4.1+rand()*1.65,d=4.1+rand()*1.65,h=2.8+Math.floor(rand()*3)*1.35;
+   const wall=walls[Math.floor(rand()*walls.length)],roof=roofs[Math.floor(rand()*roofs.length)];
+   add(parts,x,.02,z,w+1.25,.12,d+1.25,0x797b77);
+   add(parts,x,h/2,z,w,h,d,wall);
+   add(parts,x,h+.11,z,w+.42,.24,d+.42,roof);
+   // Low gabled roofs and rooftop utility rooms recall older Korean neighborhoods.
+   if(rand()<.73)for(const side of [-1,1])add(parts,x+side*w*.25,h+.73,z,w*.60,.19,d+.55,roof,0,0,-side*.41);
+   else {add(parts,x,h+.55,z,w*.36,1,d*.37,wall);add(parts,x,h+1.10,z,w*.40,.14,d*.41,roof);}
+   for(let level=0;level<Math.max(1,Math.floor(h/1.42));level++)for(const side of [-1,1]){
+    const y=.95+level*1.40;
+    for(const u of [-.26,.26]){
+     add(parts,x+u*w,y,z+side*(d/2+.016),.98,.81,.05,0x615d57);
+     add(windows,x+u*w,y,z+side*(d/2+.046),.78,.65,.05,rand()<.43?0xcbaf83:0x637782);
+     add(parts,x+side*(w/2+.016),y,z+u*d,.05,.8,.94,0x615d57);
+     add(windows,x+side*(w/2+.046),y,z+u*d,.05,.64,.76,0x758992);
+    }
+   }
+   add(parts,x+.4,1.0,z+d/2+.05,.86,1.93,.11,0x4e4943);
+   // A concrete yard wall with a small opening facing the road.
+   add(parts,x-w*.5-.48,.35,z,.13,.7,d+1.2,0x89877d);
+  }
+  for(const side of [-1,1])for(let row=0;row<2;row++)for(let i=0;i<10;i++)
+   home(side<0?-23-row*9:34+row*9,-21+i*9+row*3);
+  for(const x of [-19,29,-41,50])add(parts,x,-.01,21,1.4,.09,91,0x90918b);
+  for(const z of [-18,59])add(parts,3,-.01,z,54,.09,1.4,0x90918b);
+  for(const z of [-23,-33,64,74])for(let x=-13;x<=24;x+=9)home(x,z);
+  const wallMat=new T.MeshLambertMaterial(),windowMat=new T.MeshBasicMaterial();
+  for(const [list,mat] of [[parts,wallMat],[windows,windowMat]]){
+   const batch=new T.InstancedMesh(geo,mat,list.length);
+   list.forEach(([matrix,color],i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,color)});
+   batch.computeBoundingSphere();W.object3D.add(batch);
+  }
+  NightStreet.observe(v=>{
+   groundMat.color.set(v==='day'?0x777d7a:v==='sunset'?0x67615f:0x1b1b20);
+   windowMat.color.set(v==='day'?0x6d777d:v==='sunset'?0xc6ad96:0xedd1a3);
+  });
+ }
+
  const bld=(x,z,w,h,d,ry,col,sign)=>{const b=E('a-box',{position:`${x} ${h/2} ${z}`,rotation:`0 ${ry} 0`,width:w,height:h,depth:d,material:'roughness:1'});{const ft=TEX.facade(w,h,col);texMesh(b,ft,{emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.55});}
   if(sign){const s=E('a-entity',{position:`${x} ${sign[1]} ${z}`,rotation:`0 ${ry} 0`});E('a-entity',{position:`0 0 ${d/2+.06}`,ktext:hand(sign[0],{c:'#fff',g:sign[2],bg:'#1a1a1a',s:70,w:sign[3]||2.6})},s);}};
  // 천막 뒤는 열린 거리: 인도 + 차선
@@ -1526,6 +1588,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   for(let s=0;s<4;s++){const a=s*Math.PI/2,sx=tx+Math.cos(a)*.78,sz=tz+Math.sin(a)*.78,yaw=Math.atan2(tx-sx,tz-sz),seatId=id+'-'+s;
    const el=E('a-entity',{position:`${sx} 0 ${sz}`});E('a-cylinder',{position:'0 .2 0',radius:.17,'radius-bottom':.2,height:.4,'segments-radial':10,material:'color:#d01e1e;roughness:.5'},el);
    el.dataset.seat=seatId;el.classList.add('seat');SEATS.push({id:seatId,table:id,x:sx,z:sz,yaw,el});}});
+ for(const el of W.children)if(!preStreet.has(el))NightStreet.dayFixtures(el);
 })();
 AFRAME.registerComponent('steam',{schema:{i:{default:0}},tick(t){const o=this.el.object3D,k=((t/1800+this.data.i/6)%1);o.position.y=1.35+k*1.1;o.scale.setScalar(.5+k*1.4);const m=this.el.getObject3D('mesh');if(m)m.material.opacity=.22*(1-k);}});
 if(document.fonts)document.fonts.load('64px "Nanum Pen Script"').then(()=>document.querySelectorAll('[ktext]').forEach(e=>{const k=e.components.ktext;if(k&&/Nanum/.test(k.data.font))k.update();})).catch(()=>{});
@@ -1558,6 +1621,7 @@ window.WAITERS=[];
 
 // ---------- 80년대 거리 보강: 낮은 상가 + 주차된 자동차 ----------
 (function street80(){
+ const W=document.getElementById('world'),preStreet=new Set(W.children);
  // 영업중 가게(샷다 올림, 내부 보임)
  const openShop=window.openStreetShop=(x,z,w,h,d,ry,col,sign,sc,kind,parent)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`},parent);const F=d/2;
   const ft=TEX.facade(w,h,col);
@@ -1645,8 +1709,9 @@ window.WAITERS=[];
    E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();
   };
   createTaxiDriver(TX,TZ);
-  window.beachTaxi=(parent,{x,z}=Coast.taxi)=>{car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);};
+  window.beachTaxi=(parent,{x,z}=Coast.taxi)=>{const prev=new Set(parent.children);car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);for(const el of parent.children)if(!prev.has(el))NightStreet.dayFixtures(el);};
  }car(arcadeSedan.x,24.1,90,'#8a1e1e');
+ for(const el of W.children)if(!preStreet.has(el))NightStreet.dayFixtures(el);
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------
 window.createCook=async function(C,parent){const holder=E('a-entity',{position:`${C.x+.4} 0 ${C.z-1.05}`},parent);
