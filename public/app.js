@@ -332,7 +332,7 @@ let jumpV=null;function jump(){if(joined&&rig.object3D.position.x < -400)return 
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump();}
- if(e.code==='KeyE'&&rig.object3D.position.x < -400){if(!e.repeat)actions()[0]?.[1]?.();return;}
+ if(e.code==='KeyE'&&rig.object3D.position.x < -400){e.preventDefault();if(!e.repeat){if(SkiResort.descending)SkiResort.flip();else actions()[0]?.[1]?.()}return;}
  if(e.code==='KeyE'&&window.IN_ARCADE){const m=nearestArcadeMachine();if(m){window.openArcadeGame(m.id);return;}}
  if(e.code==='KeyE'&&!mySeat&&joined&&nearestDart()>=0){e.preventDefault();if(!e.repeat)window.dartAim(nearestDart());return;}
  if(e.code==='KeyE'){mySeat?stand():(()=>{const s=nearestSeat(1.6);if(s)sit(s);})();}if(e.code==='Escape')stand();});
@@ -806,6 +806,7 @@ function actions(){const A=[];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
  if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
   const pos=rig.object3D.position;
+  if(Math.hypot(pos.x-Coast.taxi.x,pos.z-Coast.taxi.z)<3.55)A.push(['🚕 택시 타기',()=>{Gwangalli.board('CAB-');if(mySeat?.startsWith('CAB-')){for(const key in keys)keys[key]=false;joyX=joyY=0;joyId=null;$('joyKnob').style.transform=''}},'cab']);
   if(Coast.nearAshtray(pos.x,pos.y,pos.z)&&!$('myAvatar')._h?.smoking)
    A.push(['담배',()=>socket.emit('beachSmoke'),'smoke']);
   const [bx,bz]=Coast.booths[0];
