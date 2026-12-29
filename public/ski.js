@@ -2,7 +2,7 @@
 window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-166,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
- const SHOP_X=-6,SHOP_Z=271,CAB_X=-16,CAB_Z=269;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=268;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
  const expert=-26,ramps=[78,188,222],width=9;
