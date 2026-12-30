@@ -422,7 +422,7 @@ const NightSeats={
 };
 let jumpV=null,spinT=-1,spinBase=0,spinType=0,trickUsed=false;const pangTricks=new Map();function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
  // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
- if(jumpV!==null&&spinT<0&&!trickUsed&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;trickUsed=true;spinBase=myYaw;spinType=Math.floor(Math.random()*5);jumpV=Math.max(jumpV,3.5);socket.emit('pangTrick',spinType);return;}
+ if(jumpV!==null&&spinT<0&&!trickUsed&&Coast.onDisc(rig.object3D.position.x,rig.object3D.position.z)){spinT=0;trickUsed=true;spinBase=myYaw;spinType=Math.floor(Math.random()*5);jumpV=Math.max(jumpV,3.5);socket.emit('pangTrick',spinType);return;}
  if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
