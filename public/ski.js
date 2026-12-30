@@ -535,6 +535,18 @@ window.SkiResort=(()=>{
     for(let k=0;k<60;k++){const w=over();if(w<=0)break;const s=Math.max(2,w*.8);x+=dx/n*s;z+=dz/n*s;}
    }
    const y=ground(clamp(z,top,base))-10;
+   // Clear the flag finish, runout and chase camera by trimming only the overlapping flank.
+   if(x>0&&x<=46&&z>298)z=Math.max(z,299+62*(.5-10/(h*1.7)));
+   if(x>46&&z>173&&z<324){
+    const H=h*1.7;
+    let clearance=0;
+    for(let zz=192;zz<=298;zz++){
+     const r=Math.max(0,62*(.5+(y-ground3(Math.min(zz,base)))/H));
+     const dx=Math.sqrt(Math.max(0,r*r-(zz-z)**2));
+     if(dx>0)clearance=Math.max(clearance,51+dx-x);
+    }
+    x+=clearance;
+   }
    put('cone',i%2?0x58769c:0x455b84,x,y,z,62,h*1.7,62,0,a);
    put('cone',ice,x,y+h*.542,z,23.5,h*.64,23.5,0,a);
   }
@@ -594,11 +606,6 @@ window.SkiResort=(()=>{
   box(cedar,14.95,3.99,249.64,12.43,.14,5.46);
   box(0xffdc91,14.95,3.91,252.31,12.31,.055,.09);
   box(cedar,14.96,4.48,252.38,.13,1.02,.08);
-  for(const x of [9.25,14.15]){
-   box(frame,x,2,248,.26,4,.32);
-   box(cedar,x,1.95,248.18,.15,3.9,.06);
-   box(frame,x,.31,248,.38,.62,.45);
-  }
   const arch=t=>5.08+1.43*(1-t*t);
   for(let i=0;i<20;i++){
    const a=i/10-1,b=a+.1,x=14.95+6.2*(a+.05),dy=arch(b)-arch(a);
@@ -1338,8 +1345,10 @@ window.SkiResort=(()=>{
   if(!preview)preview={camPitch,camDist,camYaw,myYaw};
   path=null;coast=0;camGoal=null;// Look in from the plaza, never through the station or the opposite shop.
   const station=rig.object3D.position.x-X>14.55;
-  camPitch=station?.94:.79;camDist=station?3.55:4.1;camYaw=station?.48:2.58;
-  myYaw=station?(kind==='board'?-.88:-.12):0;
+  const portrait=innerWidth<innerHeight;
+  camPitch=portrait?.39:.28;camDist=portrait?3.08:2.42;
+  myYaw=station?0:Math.PI;
+  camYaw=myYaw-(kind==='board'?.96:.80);
   renderCustom();
   m.classList.remove('hidden');
  }
