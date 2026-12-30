@@ -5,6 +5,7 @@ const {parsePlaylistHtml}=require('./yt-playlist');
 const links=require('./links');
 const ytFail=require('./yt-fail');
 const Coast=require('./public/coast.js');
+const NightStreet=require('./public/night-street.js');
 const skiPark=require('./public/ski-park');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
 const renderTraffic=require('./render-traffic').create(process.env);
@@ -140,6 +141,7 @@ function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
  if(Coast.inside(p[0]))return '바닷가';
  if(p[0]>-2&&p[0]<22&&p[2]>29.7&&p[2]<51.7)return '롤라장';
  if(p[0]>14.2&&p[0]<24.8&&p[2]>12.8&&p[2]<23.4)return '극장';
+ if(NightStreet.alley.contains(p[0],p[2]))return '골목';
  if(p[2]>12)return '포차';
  return '나이트';}
 function bcOnline(force){
@@ -265,7 +267,7 @@ const dirty=new class extends Set {
 }();
 const r2=v=>Math.round(v*100)/100;
 // 나이트 문 닫힘 때 막는 클럽 안 위치. 바닷가 오락실과 스키장은 제외
-const inClosedClub=pos=>pos[2]<12&&!ARCADE.beach.inside(pos[0],pos[2])&&!(pos[0]<-400);
+const inClosedClub=pos=>pos[2]<12&&!NightStreet.alley.contains(pos[0],pos[2])&&!ARCADE.beach.inside(pos[0],pos[2])&&!(pos[0]<-400);
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
@@ -339,6 +341,7 @@ function syncVenue(sock,venue){
   if(timed)samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
  if(a.length)sock.emit('m',a);
+ for(const other of venueTargets(venue))if(other.id!==sock.id&&other.data.smokeOrigin&&other.data.smokeVenue===venue)sock.emit('beachSmoke',other.id,venue);
  if(venue==='ski'){sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));return;}
  if(skaters.length)sock.emit('m',skaters,samples);
  sock.emit('tableUses',tableVenue(usesPub(),venue));sock.emit('table',tableVenue(tablePub(),venue));
@@ -1265,24 +1268,22 @@ io.on('connection',s=>{
 });
 io.on('connection',s=>{
  s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
- function notifySmoke(event){
-  for(const [id,client] of io.sockets.sockets){
-   const pos=players[id]?.pos;
-   if(pos&&Coast.inside(pos[0]))client.emit(event,s.id);
-  }
- }
+ function notifySmoke(event,venue){emitVenue(venue,false,event,[s.id,venue]);}
  function endSmokeIfMoved(pos){
-  const start=s.data.smokeOrigin;
+  const start=s.data.smokeOrigin,venue=s.data.smokeVenue;
   if(!start||pos&&Math.hypot(pos[0]-start[0],pos[1]-start[1],pos[2]-start[2])<=.02)return;
-  s.data.smokeOrigin=null;
-  notifySmoke('beachSmokeEnd');
+  s.data.smokeOrigin=null;s.data.smokeVenue=null;
+  if(venue)notifySmoke('beachSmokeEnd',venue);
  }
  s.on('beachSmoke',()=>{
   const pl=players[s.id],now=Date.now();
-  if(!pl?.pos||pl.seat||!Coast.nearAshtray(...pl.pos)||now-(s.data.lastSmoke||0)<500)return;
-  s.data.lastSmoke=now;s.data.smokeOrigin=pl.pos.slice();
-  notifySmoke('beachSmoke');
+  if(!pl?.pos||pl.seat||s.data.smokeOrigin||now-(s.data.lastSmoke||0)<500)return;
+  const venue=venueOf(pl);
+  if(!(venue==='sea'?Coast.nearAshtray(...pl.pos):venue==='night'&&NightStreet.alley.near(...pl.pos)))return;
+  s.data.lastSmoke=now;s.data.smokeOrigin=pl.pos.slice();s.data.smokeVenue=venue;
+  pl.dance=0;dirty.add(s.id);notifySmoke('beachSmoke',venue);
  });
+ s.on('beachSmokeStop',()=>endSmokeIfMoved());
  s.on('beachHorn',()=>{
   const pl=players[s.id];if(!pl||!/^FUN2-[0-7]$/.test(pl.seat||''))return;
   const now=Date.now();if(now-(pl.lastHorn||0)<600)return;pl.lastHorn=now;
@@ -1437,9 +1438,10 @@ io.on('connection',s=>{
   const pl=players[s.id];
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
   if(rollerSocial.isFollowing(s.id)||carIndex(pl.seat)>=0)return;
+  endSmokeIfMoved(m.pos);
   const admin=isAdmin(s.data.adminToken),wasRoller=ROLLER.inside(pl.pos[0],pl.pos[2]),willRoller=ROLLER.inside(m.pos[0],m.pos[2]);
   if(!clubOpen&&!admin&&inClosedClub(m.pos)){
-   if(pl.pos[2]<12&&!(pl.pos[0]<-400))ejectClubPlayer(s.id);
+   if(inClosedClub(pl.pos))ejectClubPlayer(s.id);
    else{pl.seat=null;io.emit('seat',{id:s.id,seat:null});s.emit('accessPosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});}
    return;
   }
@@ -1462,7 +1464,6 @@ io.on('connection',s=>{
   }
   const wasArcade=ARCADE.inside(pl.pos[0],pl.pos[2]),willArcade=ARCADE.inside(m.pos[0],m.pos[2]);
   if(wasArcade!==willArcade){const d=ARCADE.DOOR,through=Math.abs(m.pos[0]-d.x)<d.half-.2&&Math.abs(m.pos[2]-d.z)<1.2&&Math.hypot(pl.pos[0]-d.x,pl.pos[2]-d.z)<3.5;if(!through){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:!!pl.rollerSkates});return;}}
-  endSmokeIfMoved(m.pos);
   pl.pos=pl.skiKit==='sled'&&m.pos[0]<-400?skiSledPos(m.pos):m.pos;
   if(switching){
    life.cancel(s.id);

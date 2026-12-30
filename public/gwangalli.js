@@ -1,7 +1,6 @@
 // Gwangalli, built only on the first visit. Coordinates are shared with the server.
 window.Gwangalli=(()=>{
  const C=Coast,T=THREE,pi=Math.PI,tau=2*pi;
- let smokePose;
  let extras,root,active=false,boat,disc,cars=[],water,seaAudio,previousFog,clock=0;
  const mounts=new Map(),seats=C.seats.map(s=>({...s}));
  SEATS.push(...seats);
@@ -941,73 +940,11 @@ window.Gwangalli=(()=>{
    const a=n*tau/3;
    D(ax+.166*Math.cos(a),.962,az+.166*Math.sin(a),.055,.016,ink);
   }
-  smokePose=h=>{
-    // Preserve both original sleeves, cuffs and round hands.
-    const joint=h.chibi.arms[1],arm=joint.children[0];
-    const stick=new T.Group();arm.add(stick);
-    stick.position.set(0,-.24,0);
-    B(0,0,-.105,.022,.022,.055,'#ac7546',stick);
-    B(0,0,-.003,.021,.021,.155,cream,stick);
-    const ember=B(0,0,.082,.022,.022,.02,'#ff652c',stick,true);
-    const cigTip=new T.Vector3(),vTmp=new T.Vector3(),axis=new T.Vector3(0,0,1);
-    const aim=new T.Vector3(),tip=new T.Vector3(),hand=new T.Vector3();
-    const wrist=new T.Quaternion();
-    const wisps=Array.from({length:5},()=>{
-     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
-     h.root.add(wisp);return wisp;
-    });
-    const puffs=Array.from({length:6},()=>{
-     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#e7eef8',transparent:true,depthWrite:false}));
-     h.root.add(wisp);return wisp;
-    });
-    const home=joint.position.clone(),headYaw=h.chibi.head.rotation.y;
-    const hide=()=>{stick.visible=false;for(const w of [...wisps,...puffs])w.visible=false;
-     joint.position.copy(home);h.chibi.head.rotation.y=headYaw;};
-    return {hide,draw(phase,c){
-     stick.visible=true;
-     // 0-1.1 raise, 1.1-2.5 puff at mouth, 2.5-3.6 lower, then lowered and exhale.
-     let draw=0;
-     if(phase<1.1)draw=phase/1.1;
-     else if(phase<2.5)draw=1;
-     else if(phase<3.6)draw=1-(phase-2.5)/1.1;
-     draw=draw*draw*(3-2*draw);
-     // Mirror the relaxed pose, then lift the shoulder and turn the head slightly.
-     c.head.rotation.x=.22*draw;c.head.rotation.y=.29*draw;
-     joint.position.set(.2,.43+.108*draw,.086*draw);
-     const rest=c.arms[0].rotation;
-     joint.rotation.set(rest.x*(1-draw)-1.99*draw,0,-rest.z*(1-draw)-.50*draw);
-     c.head.localToWorld(tip.set(0,.15,.295));
-     arm.localToWorld(hand.set(0,-.24,0));
-     aim.copy(hand).sub(tip).normalize();
-     vTmp.set(.38,-.42,.82).transformDirection(c.torso.matrixWorld);
-     aim.lerp(vTmp,1-draw).normalize();
-     arm.getWorldQuaternion(wrist);
-     stick.quaternion.setFromUnitVectors(axis,aim).premultiply(wrist.invert());
-     ember.scale.set(.022,.022,.018+.009*draw);
-     ember.getWorldPosition(cigTip);h.root.worldToLocal(cigTip);
-     wisps.forEach((w,i)=>{
-      const a=(phase-1.3-i*.16)/1.4;
-      w.visible=draw>.6&&a>=0&&a<1;if(!w.visible)return;
-      w.position.set(cigTip.x+.03*Math.sin(8*a+i),cigTip.y+.05+a*.28,cigTip.z);
-      w.scale.setScalar(.04+.16*a);w.material.opacity=.22*(1-a);
-     });
-     // Exhale from the mouth, drifting out in front of the face along the head's forward axis.
-     puffs.forEach((w,i)=>{
-      const a=(phase-3.7-i*.18)/1.6;
-      w.visible=phase>3.7&&draw<.35&&a>=0&&a<1;if(!w.visible)return;
-      const wp=c.head.localToWorld(vTmp.set(0,.145,.34+.16*a));
-      h.root.worldToLocal(wp);
-      w.position.set(wp.x+.02*Math.sin(7*a+i),wp.y+.05*a+.10*a*a,wp.z);
-      w.scale.setScalar(.06+.20*a);w.material.opacity=.55*(1-a*.85);
-     });
-
-    }};
-  };
   for(const side of [-1,1]){
    const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
    makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{
     HUMANS.add(h);h.play('Idle_Loop');
-    const pose=smokePose(h);
+    const pose=NightStreet.smokePose(h);
     h.after=(t,c)=>pose.draw((t+side*1.8+8)%7.2,c);
    });
   }
@@ -1183,23 +1120,6 @@ window.Gwangalli=(()=>{
    seat.x=vec.x;seat.y=vec.y;seat.z=vec.z;seat.yaw=Math.atan2(facing.x,facing.z);
   }
  }
- function smoke(el,position){
-  const h=el?._h;
-  if(!active||!smokePose||!h?.chibi||h.smoking)return;
-  const prev=h.after,pose=h.smokePose??=smokePose(h);
-  const start=performance.now(),origin=position.clone();
-  h.smoking=true;
-  h.stopSmoke=()=>{
-   pose.hide();h.smoking=false;h.after=prev;h.stopSmoke=null;
-  };
-  h.after=(t,c)=>{
-   const phase=(performance.now()-start)/1000;
-   if(!active||origin.distanceTo(position)>.02){
-    h.stopSmoke();
-   }else if(h.dT>=0)pose.hide();
-   else pose.draw(phase%7.2,c);
-   prev?.(t,c);
-  };
- }
+ function smoke(el,position){NightStreet.startSmoke(el,position,()=>active);}
  return {smoke,audioContext:()=>seaAudio?.ctx,deckBlocked,deckHeight,spin,tick,board,ride,unlock,camera,sync,auto,leave,rest};
 })();

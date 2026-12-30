@@ -264,6 +264,116 @@
   obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
  }
  if(typeof window!=='undefined'&&typeof ROLLER!=='undefined')installDaylight();
- const api={setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
+ // The nightclub side alley is a narrow passage opening into a small paved
+ // recess. Coordinates are shared by movement, camera and server validation.
+ const alley={
+  entrance:[13.05,13.05],turn:[13.05,5.75],
+  ashtray:{x:15.2,z:3.4},
+  locals:[{x:13.3,z:2.3,yaw:40},{x:15.9,z:1.8,yaw:-55},{x:17.5,z:3.3,yaw:-75,seated:true}],
+  walls:[
+   [12.10,0,.35,19.10,2.6,.55],
+   [18.85,0,.55,19.10,2.6,6.55],
+   [14.00,0,6.55,18.85,2.6,6.75],
+   [13.95,0,6.55,14.15,2.6,12.6]
+  ]
+ };
+ alley.contains=(x,z)=>x>=12.35&&z>=.80&&z<=13.05&&(z<=6.25?x<=18.60:x<=13.69);
+ alley.near=(x,y,z)=>Math.abs(y)<.12&&alley.contains(x,z)&&z<6.25&&Math.hypot(x-alley.ashtray.x,z-alley.ashtray.z)<2.3;
+ alley.outside=(x,z)=>z>12||alley.contains(x,z);
+ // Route around the corner instead of sending click-to-move through the theater.
+ alley.waypoints=(x,z,toX,toZ)=>{
+  const from=alley.contains(x,z),to=alley.contains(toX,toZ),points=[];
+  if(from&&!to){if(z<6.25)points.push(alley.turn);points.push(alley.entrance);}
+  else if(!from&&to){points.push(alley.entrance);if(toZ<6.25)points.push(alley.turn);}
+  else if(from&&to&&(z<6.25)!==(toZ<6.25))points.push(alley.turn);
+  return points;
+ };
+ const alleyCam=[[11.6,0,-12.2,12.10,8.2,12.1],...alley.walls];
+ function smokePose(h){
+   const T=THREE,box=new T.BoxGeometry(),orb=new T.SphereGeometry(.5,10,7),cream="#fff0c2";
+   const B=(x,y,z,w,height,d,color,parent,lit=false)=>{
+    const mesh=new T.Mesh(box,lit?new T.MeshBasicMaterial({color}):new T.MeshLambertMaterial({color}));
+    mesh.position.set(x,y,z);mesh.scale.set(w,height,d);parent.add(mesh);return mesh;
+   };
+    // Preserve both original sleeves, cuffs and round hands.
+    const joint=h.chibi.arms[1],arm=joint.children[0];
+    const stick=new T.Group();arm.add(stick);
+    stick.position.set(0,-.24,0);
+    B(0,0,-.105,.022,.022,.055,'#ac7546',stick);
+    B(0,0,-.003,.021,.021,.155,cream,stick);
+    const ember=B(0,0,.082,.022,.022,.02,'#ff652c',stick,true);
+    const cigTip=new T.Vector3(),vTmp=new T.Vector3(),axis=new T.Vector3(0,0,1);
+    const aim=new T.Vector3(),tip=new T.Vector3(),hand=new T.Vector3();
+    const wrist=new T.Quaternion();
+    const wisps=Array.from({length:5},()=>{
+     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#dce4f0',transparent:true,depthWrite:false}));
+     h.root.add(wisp);return wisp;
+    });
+    const puffs=Array.from({length:6},()=>{
+     const wisp=new T.Mesh(orb,new T.MeshBasicMaterial({color:'#e7eef8',transparent:true,depthWrite:false}));
+     h.root.add(wisp);return wisp;
+    });
+    const home=joint.position.clone(),headYaw=h.chibi.head.rotation.y;
+    const hide=()=>{stick.visible=false;for(const w of [...wisps,...puffs])w.visible=false;
+     joint.position.copy(home);h.chibi.head.rotation.y=headYaw;};
+    hide();
+    return {hide,draw(phase,c){
+     stick.visible=true;
+     // 0-1.1 raise, 1.1-2.5 puff at mouth, 2.5-3.6 lower, then lowered and exhale.
+     let draw=0;
+     if(phase<1.1)draw=phase/1.1;
+     else if(phase<2.5)draw=1;
+     else if(phase<3.6)draw=1-(phase-2.5)/1.1;
+     draw=draw*draw*(3-2*draw);
+     // Mirror the relaxed pose, then lift the shoulder and turn the head slightly.
+     c.head.rotation.x=.22*draw;c.head.rotation.y=.29*draw;
+     joint.position.set(.2,.43+.108*draw,.086*draw);
+     const rest=c.arms[0].rotation;
+     joint.rotation.set(rest.x*(1-draw)-1.99*draw,0,-rest.z*(1-draw)-.50*draw);
+     c.head.localToWorld(tip.set(0,.15,.295));
+     arm.localToWorld(hand.set(0,-.24,0));
+     aim.copy(hand).sub(tip).normalize();
+     vTmp.set(.38,-.42,.82).transformDirection(c.torso.matrixWorld);
+     aim.lerp(vTmp,1-draw).normalize();
+     arm.getWorldQuaternion(wrist);
+     stick.quaternion.setFromUnitVectors(axis,aim).premultiply(wrist.invert());
+     ember.scale.set(.022,.022,.018+.009*draw);
+     ember.getWorldPosition(cigTip);h.root.worldToLocal(cigTip);
+     wisps.forEach((w,i)=>{
+      const a=(phase-1.3-i*.16)/1.4;
+      w.visible=draw>.6&&a>=0&&a<1;if(!w.visible)return;
+      w.position.set(cigTip.x+.03*Math.sin(8*a+i),cigTip.y+.05+a*.28,cigTip.z);
+      w.scale.setScalar(.04+.16*a);w.material.opacity=.22*(1-a);
+     });
+     // Exhale from the mouth, drifting out in front of the face along the head's forward axis.
+     puffs.forEach((w,i)=>{
+      const a=(phase-3.7-i*.18)/1.6;
+      w.visible=phase>3.7&&draw<.35&&a>=0&&a<1;if(!w.visible)return;
+      const wp=c.head.localToWorld(vTmp.set(0,.145,.34+.16*a));
+      h.root.worldToLocal(wp);
+      w.position.set(wp.x+.02*Math.sin(7*a+i),wp.y+.05*a+.10*a*a,wp.z);
+      w.scale.setScalar(.06+.20*a);w.material.opacity=.55*(1-a*.85);
+     });
+
+    }};
+ }
+ function startSmoke(el,position,active=()=>true){
+  const h=el?._h;
+  if(!active()||!h?.chibi||h.smoking)return;
+  const prev=h.after,pose=h.smokePose??=smokePose(h);
+  const start=performance.now(),origin=position?.clone();
+  h.smoking=true;
+  h.stopSmoke=()=>{
+   pose.hide();h.smoking=false;h.after=prev;h.stopSmoke=null;
+  };
+  h.after=(t,c)=>{
+   prev?.(t,c);
+   if(!active()||(origin&&origin.distanceTo(position)>.02)){
+    h.stopSmoke();
+   }else if(h.dT>=0)pose.hide();
+   else pose.draw(((performance.now()-start)/1000)%7.2,c);
+  };
+ }
+ const api={alley,alleyCam,smokePose,startSmoke,setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
  if(typeof module==='object')module.exports=api;else root.NightStreet=api;
 })(globalThis);

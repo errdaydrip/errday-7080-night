@@ -264,7 +264,7 @@ function avatarSection(p){
  if(ROLLER.inside(p.x,p.z))return 'roller';
  if(ARCADE.inside(p.x,p.z))return 'arcade';
  if(THEATER.inside(p.x,p.z))return 'theater';
- return isOut(p.z)?'outdoor':'club';
+ return isOut(p.z,p.x)?'outdoor':'club';
 }
 function setAvatarVisible(o,vis,d){
  // Keep the name tag visible at any distance; hide only the body model.
@@ -304,10 +304,12 @@ AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();i
      h.root.quaternion.setFromAxisAngle(new THREE.Vector3(...ax),Math.PI*2*k);
      h.root.position.set(0,-.68,0).applyQuaternion(h.root.quaternion);h.root.position.y+=.68;}}}
   if(!h||h.culled)continue;
+ if(o.smokeVenue){const venue=o.smokeVenue,nearSmoke=()=>{const q=o.target;return !o.seat&&(venue==='night'?NightStreet.alley.near(q.x,q.y,q.z):Coast.nearAshtray(q.x,q.y,q.z));};
+  if(nearSmoke())NightStreet.startSmoke(o.el,null,()=>o.smokeVenue===venue&&nearSmoke());}
  Gwangalli.rest(h,o.seat);
  if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
- else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
+ else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance&&!h.smoking?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
  b.setAttribute('cbubble',{value:text.slice(0,200)});b.setAttribute('visible',true);
@@ -451,7 +453,7 @@ function tapAt(x,y){if(rig.object3D.position.x < -400){SkiResort.tap(x,y);return
  if(window.IN_ROLLER)for(const h of [ROLLER.DJ.operatorH,ROLLER.DJ.h]){const rp=new THREE.Vector3();if(ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-h),rp)&&Math.abs((ROLLER.floorAt(rp.x,rp.z)??-1)-h)<.01){pt.copy(rp);onStage=true;break;}}
  if(!onStage&&ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-STAGE.h),sp)&&heightAt(sp.x,sp.z)>=STAGE.h-.01){pt.copy(sp);onStage=true;}
  if(!onStage&&!ray.ray.intersectPlane(floorPlane,pt))return;
- if(mySeat)stand();goalSeat=null;setRoute(clampX(pt.x),clampZ(pt.z));}
+ if(mySeat)stand();goalSeat=null;setRoute(NightStreet.alley.contains(pt.x,pt.z)&&!Coast.inside(rig.object3D.position.x)?pt.x:clampX(pt.x),clampZ(pt.z));}
 // 무대 ↔ 바닥 이동은 계단을 거쳐서
 let route=[];
 function setRoute(x,z){
@@ -485,15 +487,18 @@ function setRoute(x,z){
  const p=rig.object3D.position,onSt=(X,Z)=>X>=STAGE.x0-.3&&X<=STAGE.x1+.3&&Z<=STAGE.sz1&&heightAt(X,Z)>.35,up=onSt(x,z),me_up=onSt(p.x,p.z);route=[];
  const bottom=new THREE.Vector3(0,0,STAGE.sz1+.35),top=new THREE.Vector3(0,0,STAGE.sz0-.35);
  if(up&&!me_up)route=[bottom,top];else if(!up&&me_up)route=[top,bottom];
- if(isOut(z)!==isOut(p.z)){const D0=window.DOOR,D1=THEATER.CLUB_DOOR,dd=d=>Math.abs(p.x-d.x)+Math.abs(x-d.x),D=dd(D1)<dd(D0)?D1:D0,a=new THREE.Vector3(D.x,0,11.1),b=new THREE.Vector3(D.x,0,12.9);if(isOut(z))route.push(a,b);else route.push(b,a);}
+ const alley=NightStreet.alley,fromAlley=alley.contains(p.x,p.z),toAlley=alley.contains(x,z),alleyRoute=alley.waypoints(p.x,p.z,x,z).map(([ax,az])=>new THREE.Vector3(ax,0,az));
+ if(fromAlley&&!toAlley)route.push(...alleyRoute);
+ if(isOut(z,x)!==isOut(p.z,p.x)){const D0=window.DOOR,D1=THEATER.CLUB_DOOR,dd=d=>Math.abs(p.x-d.x)+Math.abs(x-d.x),D=dd(D1)<dd(D0)?D1:D0,a=new THREE.Vector3(D.x,0,11.1),b=new THREE.Vector3(D.x,0,12.9);if(isOut(z,x))route.push(a,b);else route.push(b,a);}
+ if(toAlley)route.push(...alleyRoute);
  {const inZ=(X,Z)=>{const B=window.BAR_ZONE;return B&&X>=B.x0-.1&&X<=B.x1&&Z>=B.z0&&Z<=B.z1;},N=(p.z+z)/2<2.25,A=new THREE.Vector3(9.9,0,N?-2.4:6.8),Bv=new THREE.Vector3(11.02,0,N?-2.4:6.8);
   if(inZ(x,z)&&!inZ(p.x,p.z))route.push(A,Bv);else if(!inZ(x,z)&&inZ(p.x,p.z))route.push(Bv,A);}
  route.push(new THREE.Vector3(x,0,z));goal=route.shift();showMarker(x,z,heightAt(x,z));}
 function showMarker(x,z,y=0){marker.object3D.position.set(x,y+.06,z);marker.setAttribute('visible',true);}
 const BOUND={x0:-11.4,x1:13.4,z0:-11.4,z1:51.2},ROOM_IN={x0:-11.8,x1:11.8,z0:-11.8,z1:11.8,y1:7.8},ROOM_ROLLER={...ROLLER.T,y1:5.8},ROOM_ARCADE={...ARCADE.T,y1:6.0},ROOM_OUT={x0:-13.5,x1:25.5,z0:12.2,z1:30.2,y1:14};let ROOM=ROOM_IN;
-const isOut=z=>z>12;
+const isOut=(z,x)=>NightStreet.alley.outside(x,z);
 // 앞벽(문 구멍 제외)은 사각 장애물
-{const D=window.DOOR,dl=D.x-D.w/2,dr=D.x+D.w/2;OBSTACLES.push({x0:11.6,x1:14,z0:-12.5,z1:12.15},{x0:-12.5,x1:dl,z0:11.85,z1:12.15},{x0:dr,x1:THEATER.CLUB_DOOR.x-THEATER.CLUB_DOOR.w/2,z0:11.85,z1:12.15},{x0:THEATER.CLUB_DOOR.x+THEATER.CLUB_DOOR.w/2,x1:12.5,z0:11.85,z1:12.15});}
+{const D=window.DOOR,dl=D.x-D.w/2,dr=D.x+D.w/2;OBSTACLES.push({x0:11.6,x1:12.10,z0:-12.5,z1:12.15},{x0:-12.5,x1:dl,z0:11.85,z1:12.15},{x0:dr,x1:THEATER.CLUB_DOOR.x-THEATER.CLUB_DOOR.w/2,z0:11.85,z1:12.15},{x0:THEATER.CLUB_DOOR.x+THEATER.CLUB_DOOR.w/2,x1:12.10,z0:11.85,z1:12.15});}
 // 카메라 충돌: 벽·바·무대 구조물을 상자(AABB)로 근사해 머리→카메라 광선 검사 (모바일에서도 가벼움)
 const CAM_OCC=[[10-.65,0,-1.65,10+.65,1.3,6.15],[9.4,1.2,6,10.6,2.3,6.15],[9.45,0,7.45,10.55,1.3,7.75],[11.4,0,-1.6,12.5,3.9,7.6],[-3.6,0,-11.8,3.6,4.9,-11.45],[-5.6,.7,-11.6,-3.5,5.5,-11.05],[3.5,.7,-11.6,5.6,5.5,-11.05],[-5.6,4.8,-11.4,5.6,5.5,-11],[1.65,.7,-9.45,4.35,1.95,-8.55],[TENT.x0-.1,TENT.e-.1,TENT.z0-.1,TENT.x1+.1,TENT.r+.2,TENT.z1+.1],[TENT.x0,.4,TENT.z1-.1,TENT.x1,TENT.e,TENT.z1+.1],[-.6,0,15.3,2.2,1.1,16.7],THEATER.camOcc[THEATER.camOcc.length-1]];const CAM_SKIP=new Set([3]); // 벽은 카메라를 막지 않음 (대신 가리는 벽을 숨김)
 function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1]];
@@ -504,12 +509,14 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
  }
  if(window.IN_ARCADE){const d=dr.z<0?(ARCADE.DOOR.z-oz)/dr.z:Infinity,through=dr.z<0&&Math.abs(ox+dr.x*d-ARCADE.DOOR.x)<ARCADE.DOOR.half;lim.push([dr.x,ox,ARCADE.T.x0+1.42,ARCADE.T.x1-1.42],[dr.z,oz,through?ARCADE.T.z0-5:ARCADE.T.z0+.3,ARCADE.T.z1-.3]);}
  for(const [v,o,a,b] of lim){if(v>1e-6)t=Math.min(t,(b-o)/v);else if(v<-1e-6)t=Math.min(t,(a-o)/v);}
- const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
+ const O=[ox,oy,oz],D=[dr.x,dr.y,dr.z];for(const bx of (NightStreet.alley.contains(ox,oz)?CAM_OCC.concat(THEATER.camOcc,NightStreet.alleyCam):window.IN_THEATER?CAM_OCC.concat(THEATER.camOcc):CAM_OCC)){if(bx===CAM_OCC[3]||(bt&&bx===CAM_OCC[0]))continue;let t0=0,t1=t,ok=true;for(let i=0;i<3&&ok;i++){const lo=bx[i],hi=bx[i+3];
   if(Math.abs(D[i])<1e-6){if(O[i]<lo||O[i]>hi)ok=false;}else{let a=(lo-O[i])/D[i],b=(hi-O[i])/D[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)ok=false;}}
   if(ok&&t0>0)t=Math.min(t,t0);}return t;}
 const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,127.1,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
  if(Coast.inside(x))return Gwangalli.deckBlocked(rig.object3D.position,x,z)||Coast.blocked(x,z,jumpV!==null||rig.object3D.position.y>.3?rig.object3D.position.y:0)||Coast.arcadeBlocked(ARCADE.beach,x,z);
+ // Only the marked alley is opened behind the nightclub front line.
+ if(z<=12.15&&x>12.35&&!NightStreet.alley.contains(x,z))return true;
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
 const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
@@ -583,7 +590,7 @@ function applyArcadeCulling(){
 /* 나이트 안에 있을 때 포차 쪽 작은 소품은 숨겨 흐릿하게(큰 천막·건물·조명만 남김) — 버벅임 완화 */
 function applyClubCulling(){
  const p=rig.object3D.position,W=$('world');if(!W)return;
- const inside=p.z<12.5&&Math.abs(p.x)<13&&!window.IN_ROLLER&&!window.IN_ARCADE&&!window.IN_THEATER;
+ const inside=!isOut(p.z,p.x)&&Math.abs(p.x)<13&&!window.IN_ROLLER&&!window.IN_ARCADE&&!window.IN_THEATER;
  for(const child of W.children){
   if(child.id==='rollerWorld')continue;
   const cp=child.object3D.position,inPocha=cp.z>13.8&&cp.x<13.5;
@@ -608,7 +615,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  Gwangalli.tick(p,dt);window.ResortLife?.tick(p,dt);
  if(snow)SkiResort.tick(p,dt);
  SkiResort.section(p);
- const indoor=!snow&&(ARCADE.at(p.x).inside(p.x,p.z)||(!Coast.inside(p.x)&&(p.z<=12||THEATER.inside(p.x,p.z)||ROLLER.inside(p.x,p.z))));
+ const indoor=!snow&&(ARCADE.at(p.x).inside(p.x,p.z)||(!Coast.inside(p.x)&&(!isOut(p.z,p.x)||THEATER.inside(p.x,p.z)||ROLLER.inside(p.x,p.z))));
  NightStreet.setIndoor(indoor);NightStreet.fogTime(scene.object3D.fog);
  const onBoat=walkOnBoat(p,dt);
  if(!onBoat&&joined&&!mySeat&&Coast.inside(p.x)&&!window.ARCADE_PLAYING)Gwangalli.auto(p);
@@ -636,7 +643,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
   if(!following&&!mySeat&&!moving&&!goal&&jumpV===null){stillT+=dt;if(stillT>NightSeats.wait){const s=NightSeats.idle(p,SEATS);if(s)sit(s);stillT=0;}}else stillT=0;
   if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;trickUsed=false;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
- if(moving||mySeat||jumpV!==null)myAv._h?.stopSmoke?.();
+ if((moving||mySeat||jumpV!==null)&&myAv._h?.smoking){myAv._h.stopSmoke?.();socket.emit("beachSmokeStop");}
  if(!snow&&!myAv._h?.smoking&&!onBoat&&!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
  let rollerMotion='idle';
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
@@ -661,13 +668,13 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();applyRollerCulling(roller);}
  if(roller&&joined&&!me.rollerSkates&&!rollerSelectOpen&&!rollerTravelPending)ensureRollerEntry();
  if(me.rollerSkates&&rollerMotion!==lastRollerMotion){lastRollerMotion=rollerMotion;if(!following)socket.emit('rollerMotion',rollerMotion);}
- if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!Coast.inside(p.x)&&!SkiResort.inside(p.x)&&!isOut(p.z)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=Coast.inside(p.x)||isOut(p.z);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
+ if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!Coast.inside(p.x)&&!SkiResort.inside(p.x)&&!isOut(p.z,p.x)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=Coast.inside(p.x)||isOut(p.z,p.x);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
  const tx=p.x,ty=mySeat?.startsWith('BED-')?1.1:p.y+(mySeat?.95:1.1)+(mySeat&&mySeat.startsWith('TH-')?THEATER.CAM_LIFT:0),tz=p.z;let d=camDist;
  if(camGoal){let d=camGoal.yaw-camYaw;d=Math.atan2(Math.sin(d),Math.cos(d));const k=1-Math.exp(-dt*5);camYaw+=d*k;camPitch+=(camGoal.pitch-camPitch)*k;if(Math.abs(d)<.002&&Math.abs(camGoal.pitch-camPitch)<.002)camGoal=null;}
  const skyTilt=window.OUTSIDE&&!window.IN_ARCADE&&!window.IN_ROLLER&&!window.IN_THEATER&&camPitch<0?camPitch:0;
  const orbit=skyTilt?0:camPitch;
  const dir=new THREE.Vector3(Math.sin(camYaw)*Math.cos(orbit),Math.sin(orbit),Math.cos(camYaw)*Math.cos(orbit));
- {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=snow?d+1:Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const want=Math.max(1.0,Math.min(d,hit-.3));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
+ {const bt=!mySeat&&p.x>10.45&&p.x<11.6&&p.z>-2.2&&p.z<7.5;const hit=snow?d+1:Coast.inside(tx)?Gwangalli.camera(tx,ty,tz,dir,d):camHit(tx,ty,tz,dir,d,bt);const inAlley=NightStreet.alley.contains(tx,tz);const want=Math.max(inAlley?.18:1.0,Math.min(d,hit-(inAlley?.08:.3)));if(this.cd===undefined||want<this.cd)this.cd=want;else this.cd+=(want-this.cd)*Math.min(1,dt*6);d=this.cd;}
  if(snow){
   skiCamDist=d;
   const limited=SkiResort.limitCamera(tx,ty,tz,camPitch,camYaw,d);
@@ -951,12 +958,15 @@ socket.on('disconnect',()=>{onlineRows=[];paintOnline();});
 socket.on('npcIds',a=>{if(!adminToken)return;npcSet=new Set(Array.isArray(a)?a:[]);paintOnline();}); /* 관리자에게만 오는 NPC 목록 */
 // ---------- 네트워크 ----------
 socket.on('beachCars',Gwangalli.sync);
-socket.on('beachSmoke',id=>{
- // My avatar is a child of the moving rig. Remote avatars follow network targets.
- if(id===myId)Gwangalli.smoke(myAv,rig.object3D.position);
- else if(others[id])Gwangalli.smoke(others[id].el,others[id].target);
+socket.on('beachSmoke',(id,venue='sea')=>{
+ // This event also carries the nightclub alley action; the server validates the spot.
+ if(id===myId){myDance=0;idleT=0;NightStreet.startSmoke(myAv,rig.object3D.position);}
+ else if(others[id]){others[id].smokeVenue=venue;others[id].dance=0;}
 });
-socket.on('beachSmokeEnd',id=>(id===myId?myAv:others[id]?.el)?._h?.stopSmoke?.());
+socket.on('beachSmokeEnd',id=>{
+ if(others[id])others[id].smokeVenue=null;
+ (id===myId?myAv:others[id]?.el)?._h?.stopSmoke?.();
+});
 socket.on('init',d=>{myId=d.id;if(Coast.inside(rig.object3D.position.x))socket.emit('beachSync');clearOthers();for(const id in d.players)upsertOther({id,...d.players[id]});setMusic(d.music);if(joined){saveState();socket.emit('join',{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){joined=false;nickErr(r.error);}});}});
 socket.on('rekey',({old,id})=>{if(id===myId){if(others[old])removeOther(old);return;}if(!others[old])return;others[id]=others[old];delete others[old];});
 socket.on('disconnect',clearOthers);
@@ -1080,6 +1090,10 @@ function actions(){const A=[];
 if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(true),'sea'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🏠 집으로',()=>goHome(),'home']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
   else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
+ {const p=rig.object3D.position,smoking=!!myAv._h?.smoking;
+  if(NightStreet.alley.near(p.x,p.y,p.z))
+   A.push([smoking?'담배 끄기':'담배',()=>socket.emit(smoking?'beachSmokeStop':'beachSmoke'),'smoke',0,null,smoking]);
+ }
  if(inBarZone()){A.push(['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
  const nt=nearTable();if(myCarry&&nt)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);
@@ -1105,7 +1119,8 @@ function eKeyAction(){
  if(window.IN_ARCADE){if(window.ARCADE_PLAYING)return null;const m=nearestArcadeMachine();return m?{id:'arcade-play',run:()=>window.openArcadeGame(m.id)}:null;}
  if(!mySeat&&nearestDart()>=0)return {id:'dart',run:()=>window.dartAim(nearestDart())};
  if(mySeat)return {id:'getoff',run:stand,stand:true};
- const A=actions();
+ const A=actions(),smoke=A.find(a=>a[2]==='smoke'&&a[1]);
+ if(smoke)return {id:'smoke',run:smoke[1]};
  // 바이킹·디스코팡팡·택시: 버튼이 보이는 곳에서 E로 탑승
  const rides=A.filter(a=>/^ride[01]$/.test(a[2])&&a[1]);
  if(rides.length){rides.sort((a,b)=>Math.hypot(p.x-Coast.rides[+a[2].slice(4)].x,p.z-Coast.rides[+a[2].slice(4)].z)-Math.hypot(p.x-Coast.rides[+b[2].slice(4)].x,p.z-Coast.rides[+b[2].slice(4)].z));return {id:rides[0][2],run:rides[0][1]};}
@@ -1398,7 +1413,7 @@ function collectWalls(){const L=[];const sc=document.querySelector('a-scene').ob
 window.isWallBox=(sx,sy,sz)=>sy>=1.9&&Math.min(sx,sz)<=3.2&&Math.max(sx,sz)>=1.2&&!(sx>3.2&&sz>3.2);
 function hideWalls(tx,ty,tz,cx,cy,cz){const n=performance.now();if(!WALLS||(n-_wallsAt>4000&&n<60000)){if(document.querySelector('a-scene').hasLoaded){WALLS=collectWalls();_wallsAt=n;}else return;}
  _ray.origin.set(tx,ty,tz);_hv.set(cx-tx,cy-ty,cz-tz);const len=_hv.length();if(len<1e-4)return;_ray.direction.copy(_hv).divideScalar(len);
- const TT=THEATER.T,inTh=!!window.IN_THEATER;for(const w of WALLS){if(inTh&&w.b.max.x>TT.x0-.6&&w.b.min.z<TT.z1+.2&&w.b.max.z>TT.z0-.2){if(w.h){w.h=false;w.o.visible=true;}continue;}const pt=_ray.intersectBox(w.b,_hv);const hit=!!pt&&_ray.origin.distanceTo(pt)<len+.3&&!w.b.containsPoint(_ray.origin);if(hit!==w.h){w.h=hit;w.o.visible=!hit;}}}
+ const TT=THEATER.T,inTh=!!window.IN_THEATER,inAlley=NightStreet.alley.contains(tx,tz);for(const w of WALLS){if(inAlley||(inTh&&w.b.max.x>TT.x0-.6&&w.b.min.z<TT.z1+.2&&w.b.max.z>TT.z0-.2)){if(w.h){w.h=false;w.o.visible=true;}continue;}const pt=_ray.intersectBox(w.b,_hv);const hit=!!pt&&_ray.origin.distanceTo(pt)<len+.3&&!w.b.containsPoint(_ray.origin);if(hit!==w.h){w.h=hit;w.o.visible=!hit;}}}
 
 // 극장 좌석: 화면 비율(세로/가로 폰)에 맞춰 스크린 전체가 여유 있게 들어오도록 시야각 조절 (+두 손가락/휠 줌)
 let _fovNow=0;function theaterFov(cx,cy,cz){const o=scene.camera;if(!o||!o.isPerspectiveCamera)return;const base=window.BASE_FOV||70;let want=base;
@@ -1611,7 +1626,7 @@ function applyRollerPosition(d){
  if(jump>0.6){resetRollerMovement();pp.set(...d.pos);}
  me.rollerSkates=!!d.rollerSkates;
  if(myAv._h)myAv._h.setSkates(me.rollerSkates);
- window.IN_ROLLER=ROLLER.inside(d.pos[0],d.pos[2]);window.OUTSIDE=isOut(d.pos[2]);
+ window.IN_ROLLER=ROLLER.inside(d.pos[0],d.pos[2]);window.OUTSIDE=isOut(d.pos[2],d.pos[0]);
 applyVolume();updateWhere();saveState();
 }
 function rollerTravel(direction){
