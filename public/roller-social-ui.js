@@ -39,7 +39,7 @@
   train.setAttribute('aria-pressed',String(armed||active));back.setAttribute('aria-pressed',String(!!m.backwards));
   if(document.body.classList.contains('chatStage')){train.textContent=active?'기차 해제':'기차';back.textContent='뒤로';}
   if(follows(m)){
-   resetRollerMovement();p.lerp(new THREE.Vector3(...m.pos),1-Math.exp(-dt*16));myYaw=m.rot;
+   resetRollerMovement();p.lerp(new THREE.Vector3(...m.pos),1-Math.exp(-dt*10));myYaw=m.rot;
    moving=['skate','run','jump'].includes(m.motion);
    return true;
   }

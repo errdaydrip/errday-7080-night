@@ -1,6 +1,6 @@
 // Shared rink social state is transient. Each follower uses the leader's travelled path.
 const R = require('./public/roller');
-const GAP = .85;
+const GAP = .55;
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[2]-b[2]);
 function eligible(player) {
  return player && !player.gone && !player.seat && player.rollerSkates &&
@@ -108,7 +108,17 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
    if(!eligible(p)||!eligible(leader)){leave(id);return;}
    const goal=target(m.leader);if(!goal)return;
    const before=p.pos;
-   let next=nextStep(before,goal.pos,dt);
+   // Smooth exponential approach to the goal instead of snapping onto it,
+   // which read as stutter and let the follower jump ahead at turns/stops.
+   let next=null;
+   {
+    const k=1-Math.exp(-dt*14);
+    const cand=before.map((v,i)=>v+(goal.pos[i]-v)*k);
+    const step=distance(before,cand),cap=10*dt;
+    const scaled=step>cap?before.map((v,i)=>v+(cand[i]-v)*cap/step):cand;
+    if(clearPath(before,scaled))next=scaled;
+   }
+   if(!next)next=nextStep(before,goal.pos,dt);
    if(!next){
     const trail=paths.get(m.leader)||[];
     // Prefer reachable points along the travelled path, not a straight line through an obstacle.
@@ -130,8 +140,8 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
   for(const id of modes.keys())follow(id);
   for(const [id,m] of modes)if(!eligible(players[id])){if(m.leader||hasFollowers(id)||isNpcTrainLeader(id))leave(id);m.backwards=false;}
  }
- let previous=Date.now(),frames=0;
- const timer=setInterval(()=>{const t=Date.now();tick(Math.min(.1,(t-previous)/1000));previous=t;if(frames++%2===0)broadcast();},50);timer.unref();
+ let previous=Date.now();
+ const timer=setInterval(()=>{const t=Date.now();tick(Math.min(.1,(t-previous)/1000));previous=t;broadcast();},50);timer.unref();
  function attach(socket) {
   socket.emit('rollerSocialState',publicState());
   socket.on('rollerTrainJoin',(leader,ack)=>{
