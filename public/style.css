@@ -784,3 +784,15 @@ body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"])
 @media (max-width:700px),(pointer:coarse){
  #hud #actBar,body.chatStage #hud #actBar,body.chatStage.seated #hud #actBar{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;overflow-y:auto!important;overflow-x:hidden!important}
 }
+
+/* 모바일: 점프 위 상황 버튼은 우측에서 세로 1열 (뒤쪽 'Bottom action dock' 규칙이 body:is(...)로 더 구체적이라 가로로 되돌아가던 것을 같은 구체성으로 덮음) */
+@media (max-width:700px),(pointer:coarse){
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar,
+ body:is(.chatStage,:not(.chatStage)) #hud #actBar.taxiDest{
+  flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;overflow-x:hidden!important;
+ }
+ body.chatStage:not(.seated) #hud #actBar{max-height:calc(var(--chat-stage-h) - 89px)!important;overflow-y:auto!important}
+ /* BAR 스툴 착석 중 [주문] 버튼은 다른 착석 주문 버튼처럼 우측 하단 */
+ body.barseat:is(.chatStage,:not(.chatStage)) #hud #actBar,
+ body.barseat:is(.chatStage,:not(.chatStage)) #hud #actBar:has(> :not(.mainAction):not(.dockLow)){bottom:var(--dock-y)!important}
+}

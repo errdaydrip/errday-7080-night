@@ -533,7 +533,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   const limited=SkiResort.limitCamera(tx,ty,tz,camPitch,camYaw,d);
   if(limited!==camPitch){camPitch=limited;dir.set(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch));}
  }else skiCamDist=null;
- const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(Coast.inside(p.x))window.ResortLife?.track(cam.object3D);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
+ const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
@@ -1181,7 +1181,7 @@ function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:
 $('orderClose').onclick=e=>{e.stopPropagation();$('orderMenu').classList.add('hidden');};
 socket.on('beachAlbaJob',j=>{window.BEACH_ALBA_JOB=j;});socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
 socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);if(!d.ok)orderNote('자리가 꽉 차서 못 놨어요');refreshAct(true);}});
-setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0])))$('orderMenu').classList.add('hidden');},300);
+setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0]))&&!isBarSeat()&&!(window.ResortLife?.menuOpen?.()==='cart'))$('orderMenu').classList.add('hidden');},300);
 
 // ---------- 재생목록 프리셋 3개 (관리자) : 모바일=버튼만, PC=버튼+이름/주소 편집 ----------
 let PRESETS=[];

@@ -564,10 +564,6 @@ window.SkiResort=(()=>{
     seat('SNOWCAFE-'+i+'-'+(side+1),'SNOWCAFE'+i,x,z,.07,-side*Math.PI/2,[x,z+1.12],side);
    }
   }
-  for(const z of [253,257,261,265]){
-   post(navy,20.2,1.6,z,.068,3.2);
-   put('ball',0xffcd69,20.2,3.19,z,.23,.28,.23);
-  }
   const staff=new T.Group();root.add(staff);staff.position.set(17,0,252.75);
   makeHuman({object3D:staff},{...LOOKS.resolve({gender:'f',style:'basic',hair:'f9',top:'#bf3842',bottom:'#282f42'}),skin:'#ffc593'}).then(h=>{worker=h;HUMANS.add(h)});
 

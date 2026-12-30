@@ -1,24 +1,24 @@
 window.ResortLife=(()=>{
- const T=THREE,items=new Map(),menu=document.createElement('dialog');
+ const T=THREE,items=new Map();
  const drinks={whiskey:{name:'위스키'},cocktail:{name:'칵테일'}};
  const colors=[0xff5266,0xffcb58,0x56e9e1,0xab87ff,0xff86c8,0x62bdff];
  let pending,job,bar,stall,worker,mode,ac;
- menu.style.cssText='max-height:82dvh;overflow:auto;width:min(308px,80vw);padding:20px;border:1px solid #fbd373;border-radius:22px;background:linear-gradient(145deg,#251737,#0c142a);color:#ffe19a;box-shadow:0 14px 50px #0009;font:bold 19px sans-serif';
- document.body.append(menu);
- for(const event of ['pointerdown','pointerup','keydown','click'])menu.addEventListener(event,e=>e.stopPropagation());
+ // 포차 주문 메뉴(#orderMenu)와 같은 디자인으로 표시
+ const menu=document.getElementById('orderMenu');
+ function closeMenu(){if(mode){mode=null;menu.classList.add('hidden');}}
  function order(atBar){
   mode=atBar?mySeat:'cart';
-  menu.replaceChildren(document.createTextNode(atBar?'BAR  ·  음료 주문':'폭죽/불꽃놀이'));
+  menu.querySelector('.ohead').firstChild.textContent=atBar?'🍸 BAR 음료 주문 ':'🎆 폭죽/불꽃놀이 ';
+  const L=menu.querySelector('.olist');L.replaceChildren();
   const choices=atBar?drinks:Coast.fireworks;
-  for(const k of [...Object.keys(choices),'close']){
-   const b=document.createElement('button');
-   b.textContent=choices[k]?.name||'닫기';
-   b.style.cssText='display:block;width:100%;margin-top:10px;padding:12px;color:white;background:#ffffff12;border:1px solid #ffffff32;border-radius:12px;font:bold 16px sans-serif';
-   b.onclick=()=>{menu.close();if(k!=='close')socket.emit(atBar?'barOrder':'sparkOrder',k)};
-   menu.append(b);
+  for(const k of Object.keys(choices)){
+   const b=document.createElement('button');b.type='button';b.textContent=choices[k].name;
+   b.onclick=e=>{e.stopPropagation();closeMenu();socket.emit(atBar?'barOrder':'sparkOrder',k)};
+   L.append(b);
   }
-  menu.showModal();
+  menu.classList.remove('hidden');
  }
+ menu.querySelector('#orderClose').addEventListener('click',()=>{mode=null});
  socket.on('barQueued',seat=>{pending=seat;refreshAct(true)});
  socket.on('barJob',data=>{
   job=data&&{...data,z:-.5+1.4*Number(data.seat.slice(4)),start:performance.now(),from:bar?.position.z??2.3};
@@ -28,13 +28,15 @@ window.ResortLife=(()=>{
   if(old?.prop)old.prop.removeFromParent();
   items.delete(id);
  }
- socket.on('disconnect',()=>{pending=null;job=null;for(const id of items.keys())clear(id);menu.close()});
- socket.on('sparkItem',({id,kind,elapsed})=>{
+ socket.on('disconnect',()=>{pending=null;job=null;for(const id of items.keys())clear(id);closeMenu()});
+ socket.on('sparkItem',({id,kind,elapsed,shots})=>{
   if(!kind)clear(id);
   else {
    const it=items.get(id)||{kind};
    it.start=elapsed==null?null:performance.now()-elapsed;
-   it.shots=0;it.last=-1;items.set(id,it);
+   if(it.kind!==kind){it.kind=kind;it.shown=0;}
+   if(kind==='volley')it.shots=shots||0;else it.shots=0;
+   it.last=-1;items.set(id,it);
   }
   if(id===myId)refreshAct(true);
  });
@@ -44,8 +46,9 @@ window.ResortLife=(()=>{
   if(mySeat||myCarry||!Coast.inside(p.x))return;
   const it=items.get(myId);
   if(!it)return Coast.atCart(p.x,p.z)?[['주문',()=>order(false),'fire-order']]:null;
-  const label=Coast.fireworks[it.kind].name+(it.kind==='volley'?' '+(6-it.shots)+'/6':'');
-  return [[label,it.start===null?()=>{
+  const volley=it.kind==='volley',left=6-(it.shots||0);
+  const label=Coast.fireworks[it.kind].name+(volley?' '+left+'발':'');
+  return [[label,(it.start===null||(volley&&left>0))?()=>{
    try{ac=Gwangalli.audioContext()||ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}
    socket.emit('ignite');
   }:null,'fire-use']];
@@ -179,6 +182,17 @@ window.ResortLife=(()=>{
     }
    }else{
     const rocket=k==='rocket';
+    if(k==='volley'){
+     // 누를 때마다 서버가 올린 shots 만큼만 한 발씩 발사
+     it.shown=it.shown||0;
+     while(it.shown<(it.shots||0)){
+      const i=it.shown++;
+      if(!gain)continue;
+      sound('pop',gain*.47);
+      const light=flare.clone();light.visible=true;shotCloud.add(light);
+      flights.push({origin:tip.clone(),id,t0:t,rocket:false,i,gain,light});
+     }
+    } else
     while(it.shots<(rocket?1:6)&&age>=it.shots*.65){
      const i=it.shots++,delay=age-i*.65;
      if(rocket)it.shell.visible=false;
@@ -217,7 +231,7 @@ window.ResortLife=(()=>{
  function tick(p,dt){
   if(!bar){build();scene.object3D.add(cloud,shotCloud)}
   const sea=Coast.inside(p.x),t=performance.now();
-  if(menu.open&&(mode==='cart'?(mySeat||myCarry||!Coast.atCart(p.x,p.z)):mode!==mySeat||GLASSES[mode]))menu.close();
+  if(mode&&(mode==='cart'?(mySeat||myCarry||!Coast.atCart(p.x,p.z)):mode!==mySeat||GLASSES[mode]))closeMenu();
   if(mySeat!==pending||GLASSES[pending])pending=null;
   bar.visible=p.x>-400&&!sea;stall.visible=sea;
   if(seller)seller.culled=!sea;
@@ -225,6 +239,7 @@ window.ResortLife=(()=>{
    worker.culled=!bar.visible;
    const u=job?Math.min(1,(t-job.start)/job.walk):1;
    if(job)bar.position.z=job.from+(job.z-job.from)*u;
+   bar.position.y=window.heightAt?window.heightAt(bar.position.x,bar.position.z):(window.BAR_PLAT?.h??.6); // 단상(0.6m) 위에 서 있고, 끝 계단에서는 계단 높이
    const anim=u<1?'Walk_Loop':'Idle_Loop';
    if(worker.cur!==anim)worker.play(anim);
    bar.rotation.y=u<1?(job.z>job.from?Math.PI/2:-Math.PI/2):0;
@@ -233,5 +248,5 @@ window.ResortLife=(()=>{
   if(sea)effects(p,t,dt);
   else{focus=null;cloud.visible=false;if(flights.length)shotCloud.clear();particles.length=flights.length=0}
  }
- return {actions,pose,tick,track};
+ return {actions,pose,tick,track,menuOpen:()=>mode};
 })();
