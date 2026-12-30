@@ -527,16 +527,6 @@ function wardrobeFabric(style,part,col,f,skin){
      }
      if(f){rect('#babfcb',253,76,6,175);dot(256,85,6,'#eeeef1')}
      else{band(200,44,'#422d29');band(200,4,'#785949');for(const x of [199,303])rect('#389aa9',x,199,10,46)}
-    }else if(['1a1a1a','000000'].includes(colKey(col))){
-     c.save();c.scale(1,f?1.6:1);
-     for(const s of [-1,1]){
-      c.save();c.translate(256,0);c.scale(s,1);
-      poly(f?'#90264f':dark,32,0,66,0,-27,105,-46,96);
-      poly('#fff7ee',32,0,44,0,-35,101,-46,96);c.restore();
-     }
-     c.restore();
-     if(f)band(219,37,'#fff9e8');
-     else rect(dark,227,95,3,161);
     }else{
      c.save();c.scale(1,f?1:.53);
      // 동정은 안깃 위로 겉깃이 이어지도록 저고리 표면에 그린다.
@@ -684,29 +674,6 @@ function patrolCap(head,M,f){
  add(G.sph(.024),blue,[0,.139,.42]);
  add(G.sph(.016),gold,[0,.2,.411]);
 }
-function plainHanbok(part,col,f){
- return shareMat('plainHanbok/'+colKey(col)+'/'+part+'/'+f,()=>{
-  const white=new THREE.Color(col).r>.5;
-  const map=canvasTex(512,256,c=>{
-   c.fillStyle=col;c.fillRect(0,0,512,256);
-   const trim=white?'#dadada':'#303030';
-   c.fillStyle=trim;
-   if(part==='body'){
-    c.save();c.scale(1,f?1.65:1);
-    c.strokeStyle=trim;c.lineWidth=18;
-    c.beginPath();c.moveTo(199,0);c.lineTo(289,104);c.moveTo(311,0);c.lineTo(219,106);c.stroke();
-    c.fillRect(214,100,84,13);c.fillRect(270,105,15,106);
-    c.translate(276,103);c.rotate(.32);c.fillRect(-6,0,12,77);c.restore();
-    c.fillRect(0,240,512,7);
-   }else if(part==='arm')c.fillRect(0,214,512,7);
-   else if(f){
-    c.globalAlpha=.45;for(let i=0;i<512;i+=16)c.fillRect(i,0,4,256);
-    c.globalAlpha=1;c.fillRect(0,236,512,5);
-   }
-  },1,1);
-  return new THREE.MeshLambertMaterial({map});
- });
-}
 // Keep the original thick ribbon edges and fit the back of each tail to the garment.
 function skirtRibbon(side){
  const key='jeogoriTail/'+side;
@@ -735,15 +702,18 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
  const whiteTop=silk&&['f5f5f5','ffffff'].includes(colKey(col));
- const fabric=(part,color)=>whiteTop&&part!=='lower'?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
+ const fabric=(part,color)=>wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
  torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
- if(silk&&!whiteTop){
-  const knot=M.T(f?'#882257':'#48281e'),y=f?.342:.4;
+ if(silk){
+  const knot=M.T(whiteTop?'#ffffff':f?'#882257':'#48281e'),y=f?.342:.367;
   torso.add(mesh(G.box(.122,.048,.035),knot,[-.025,y,.168],null,[0,0,-.07]));
   for(const s of [-1,1]){
    if(f)torso.add(mesh(skirtRibbon(s),knot));
-   else torso.add(mesh(G.box(.037,s<0?.32:.235,.022),knot,[-.084+s*.024,y-(s<0?.148:.102),.177],null,[.02,0,-.13]));
+   else{
+    const length=s<0?.28:.205;
+    torso.add(mesh(G.box(.037,length,.022),knot,[-.084+s*.024,y+.013-length/2,.177],null,[.02,0,-.13]));
+   }
   }
  }
  const lower=fabric('lower',bcol);
@@ -754,7 +724,7 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
  }
  else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
- const solidSleeve=silk&&f&&!whiteTop&&colKey(col)!==colKey(LOOKS.DEF.f.hanbok[0]);
+ const solidSleeve=silk&&f&&colKey(col)!==colKey(LOOKS.DEF.f.hanbok[0]);
  const armMat=blackSleeves||solidSleeve?M.T(col):fabric('arm',col);
  return {
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},
