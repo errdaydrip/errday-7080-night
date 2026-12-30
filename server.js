@@ -513,7 +513,7 @@ const SKI_BASE=[W(-6,254.5),W(-9,257),W(-8.5,260),W(-10,261),W(-2,257),W(3,256),
 const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-486,38]];
 // 장애물 + 안전 여유(약 0.5m) — 렌탈샵(-6,271) 남쪽 위치 반영
 function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&Math.abs(b-32.2)<1.1):
-(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b))||(!peak&&b<=248.6&&Math.abs(a+51)<12.4)||(!peak&&b<=249&&Math.abs(a+45)<2.8);}
+(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b))||(!peak&&b<=248.6&&Math.abs(a+51)<12.4)||(!peak&&b<=249.4&&Math.abs(a+37.6)<1.9);}
 // 쇼트트랙 스케이트장(대여샵 서쪽, x -56.5~-12.5, z 268~290) 보드. 앞쪽 가운데 입구와 앞쪽 양쪽 모서리 입구만 통과
 function skiRinkFence(a,b){const x0=-56.5,x1=-12.5,z0=268,z1=290,r=11,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2-r,hz=(z1-z0)/2-r;
  const qx=Math.abs(a-cx)-hx,qz=Math.abs(b-cz)-hz,d=Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r;
@@ -521,7 +521,7 @@ function skiRinkFence(a,b){const x0=-56.5,x1=-12.5,z0=268,z1=290,r=11,cx=(x0+x1)
  const s=a>cx?1:-1,t=Math.atan2(b-cz,a-(cx+s*hx));
  return !((a-cx)*s>hx&&Math.abs(t-(s>0?-Math.PI/4:-Math.PI*3/4))<.27);}
 // 눈썰매 탑승 중 위치는 썰매장(x -62~-40, z 48~248) 안으로 제한
-function skiSledPos(pos){const z=Math.max(48,Math.min(248,pos[2]));return [SKX+Math.max(-62,Math.min(-40,pos[0]-SKX)),skiGround(z)+.06,z];}
+function skiSledPos(pos){const z=Math.max(48,Math.min(248,pos[2]));const g=skiGround(z)+.06;return [SKX+Math.max(-62,Math.min(-40,pos[0]-SKX)),Math.max(g,Math.min(g+4,pos[1])),z];}
 function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
  (a>=-58&&a<=45&&b<=293&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
