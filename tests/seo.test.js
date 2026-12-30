@@ -69,8 +69,8 @@ function get(p){return new Promise((ok,no)=>{
   const mf=await get('/manifest.webmanifest');
   a.strictEqual(mf.status,200);
   const man=JSON.parse(mf.body.toString('utf8'));
-  a.strictEqual(man.name,'얼데이나이트');
-  a.strictEqual(man.short_name,'얼데이나이트');
+  a.strictEqual(man.name,'얼데이드립');
+  a.strictEqual(man.short_name,'얼데이드립');
 
   a.match(html,/rel="canonical" href="https:\/\/errday-7080-night\.onrender\.com\/"/);
   a.match(html,/property="og:image" content="https:\/\/errday-7080-night\.onrender\.com\/og-image\.png"/);
