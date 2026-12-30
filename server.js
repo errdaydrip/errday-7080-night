@@ -521,7 +521,7 @@ function skiRinkFence(a,b){const x0=-56.5,x1=-12.5,z0=268,z1=290,r=11,cx=(x0+x1)
  const s=a>cx?1:-1,t=Math.atan2(b-cz,a-(cx+s*hx));
  return !((a-cx)*s>hx&&Math.abs(t-(s>0?-Math.PI/4:-Math.PI*3/4))<.27);}
 // 눈썰매 탑승 중 위치는 썰매장(x -62~-40, z 48~248) 안으로 제한
-function skiSledPos(pos){const z=Math.max(48,Math.min(248,pos[2]));const g=skiGround(z)+.06;return [SKX+Math.max(-62,Math.min(-40,pos[0]-SKX)),Math.max(g,Math.min(g+4,pos[1])),z];}
+function skiSledPos(pos){const z=Math.max(48,Math.min(248,pos[2]));const g=skiGround(z)+.06;return [SKX+Math.max(-62,Math.min(-40,pos[0]-SKX)),Math.max(g,Math.min(g+6,pos[1])),z];}
 function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
  (a>=-58&&a<=45&&b<=293&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);

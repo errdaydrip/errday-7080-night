@@ -135,7 +135,11 @@ window.SkiResort=(()=>{
   return false;
  }
  function rinkFence(a,b){return Math.abs(rinkDist(a,b))<.5&&!rinkDoor(a,b);}
- const sledY=z=>ground(z);
+ // 눈썰매장 물결 경사: 원래 설면 위로만 솟아 지형이 뚫고 나오지 않음. 출발·도착 구간은 평평
+ const WAVE_L=22,WAVE_H=1.7;
+ const sledWave=z=>WAVE_H*.5*(1-Math.cos(2*Math.PI*(z-SLED.zTop-8)/WAVE_L))*smooth((z-SLED.zTop-8)/18)*smooth((SLED.zBot-14-z)/18);
+ const sledY=z=>ground(z)+sledWave(z);
+ const camFloor=(x,z)=>Math.abs(x-SLED.x)<SLED.half+2&&z>SLED.zTop&&z<SLED.zBot?sledY(z):height(x,z);
  let glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0;
  function syncPos(p){socket.emit('move',{pos:p.toArray(),rot:myYaw,dance:0})}
  function startSled(p){
@@ -165,26 +169,18 @@ window.SkiResort=(()=>{
   }
   if(air>0||vy>0){vy-=14*dt;air+=vy*dt;if(air<=0){air=0;vy=0;}}
   if(sledGo){
-   const fx=Math.sin(sledYaw),fz=Math.cos(sledYaw),left=SLED.end-p.z,brake=smooth(1-left/24);
-   // 경사 중력 + 바라보는 방향 추진
-   svz+=(7.5*(1-brake))*dt;
-   if(f>0){svx+=fx*f*9*dt;svz+=fz*f*9*dt;}
-   if(f<0){const k=Math.exp(dt*f*2.2);svx*=k;svz*=k;}
-   // 진행 방향을 바라보는 쪽으로 조금 끌어줌
-   const sp=Math.hypot(svx,svz);
-   if(sp>.5&&!air){const k=1-Math.exp(-dt*1.3);svx+=(fx*sp-svx)*k;svz+=(fz*sp-svz)*k;}
-   const drag=Math.exp(-dt*.36);svx*=drag;svz*=drag;
-   // 옆이나 위를 봐도 결국 아래로 내려가게
-   const minDown=lerpN(2.5,4,brake);
-   if(svz<minDown&&f>=0)svz+=(minDown-svz)*(1-Math.exp(-dt*1.5));
-   if(brake>0){const cap=lerpN(24,6,brake),s2=Math.hypot(svx,svz);if(s2>cap){const k=Math.max(cap/s2,1-dt*4);svx*=k;svz*=k;}}
-   const s3=Math.hypot(svx,svz);if(s3>24){svx*=24/s3;svz*=24/s3;}
+   const left=SLED.end-p.z,brake=smooth(1-left/24);
+   // 내려가는 속도는 바라보는 방향과 무관. 앞으로 밀면 조금 더 빨라짐
+   const want=lerpN(19+Math.max(0,f)*5,6,brake);
+   svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.2)));
+   // 좌우 입력으로 옆으로 이동
+   svx+=(-turn*7-svx)*(1-Math.exp(-dt*3));
    let x=p.x-X+svx*dt,z=p.z+svz*dt;
    const lo=SLED.x-SLED.edge,hi=SLED.x+SLED.edge;
    if(x<lo||x>hi){x=clamp(x,lo,hi);svx=-svx*.35;}
    if(z<SLED.zTop+1){z=SLED.zTop+1;svz=Math.abs(svz)*.35;}
    p.x=X+x;p.z=Math.min(SLED.end,z);
-   speed=Math.hypot(svx,svz);
+   speed=svz;
   }else speed=0;
   p.y=sledY(p.z)+.06+air;
   if(p.z>=SLED.end)endSled(p,true);
@@ -664,15 +660,35 @@ window.SkiResort=(()=>{
   }
 
   { // 눈썰매장: 넓게 다듬은 흰 슬로프 + 양쪽 둥근 눈 둔덕 + 정상 출발대 + 아래 입구 통로
-   const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot,zm=(zT+zB)/2,k=Math.hypot(1,grade),len=(zB-zT)*k;
-   box(0xf4fbff,c,ground(zm)+.0,zm,w,.1,len,slope);
-   for(let i=-3;i<=3;i++)box(0xe2f1fb,c+i*2.8,ground(zm)+.055,zm,.35,.01,len,slope);
-   // 둥근 눈 둔덕: 경사를 따라 누운 긴 원통 + 양끝 둥근 마감
+   const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot;
+   {
+    const n=Math.round((zB-zT)/.8),pos=[],col=[],idx=[];
+    const hiC=new T.Color(0xf7fcff),loC=new T.Color(0xa9c6e3),cc=new T.Color();
+    for(let i=0;i<=n;i++){
+     const z=zT+(zB-zT)*i/n,y=sledY(z)+.05;
+     const g=(sledY(z-.5)-sledY(z+.5));
+     cc.copy(hiC).lerp(loC,clamp((g-grade)/.2,0,1)*.9+clamp((grade-g)/.2,0,1)*.15);
+     for(const sx of [-1,1]){pos.push(c+sx*SLED.half,y,z);col.push(cc.r,cc.g,cc.b);}
+     if(i<n){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
+    root.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})));
+   }
+   // 둥근 눈 둔덕: 물결 경사를 따라감
    for(const sx of [-1,1]){
-    const bx=c+sx*(SLED.half+.5);
-    const be=sx>0?zB-3:zB,bm=(zT+be)/2;
-    put('pole',0xeaf5fd,bx,ground(bm)+.05,bm,1.1,(be-zT)*k,.7,slope+Math.PI/2);
-    for(let zz=zT;zz<=be;zz+=4){const j=(zz/4)%2;put('ball',j?0xf2f9ff:0xe4f1fb,bx+sx*(j?.15:0),ground(zz)+.12,zz,1.25,.85+(j?.12:0),2.6,slope);}
+    const bx=c+sx*(SLED.half+.5),be=sx>0?zB-3:zB,pos=[],idx=[],S=8;
+    const n=Math.ceil((be-zT)/1.5);
+    for(let i=0;i<=n;i++){
+     const z=zT+(be-zT)*i/n,y=sledY(z),base0=ground(z)-.3,topY=y+.85+.08*Math.sin(z*.8);
+     for(let s=0;s<=S;s++){
+      const a=Math.PI*s/S;
+      pos.push(bx+Math.cos(a)*1.2,base0+(topY-base0)*Math.pow(Math.sin(a),.6),z);
+     }
+     if(i<n)for(let s=0;s<S;s++){const q=i*(S+1)+s,r=q+S+1;idx.push(q,r,q+1,q+1,r,r+1);}
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+    root.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0xeaf5fd,side:T.DoubleSide})));
+    for(const zz of [zT,be])put('ball',0xeaf5fd,bx,sledY(zz)+.1,zz,1.2,.8,1.3);
    }
    // 정상 출발대: 평평한 출발 매트와 양옆 기둥, 높은 출발 현수막
    box(0xd9c3a0,c,h1+.03,zT-1.2,w-1,.06,2.4);
@@ -909,7 +925,7 @@ window.SkiResort=(()=>{
     for(const x of [-.39,.39])part(tube,0x223240,x,.33,.15,.08,.058,.19);
    }
    c.tube.rotation.x=0;c.sledTilt=true;
-   const yaw=el.object3D.rotation.y,tilt=here.z>top&&here.z<base?Math.atan(grade):0;
+   const yaw=el.object3D.rotation.y,tilt=here.z>top&&here.z<base?Math.atan2(sledY(here.z-.5)-sledY(here.z+.5),1):0;
    c.root.position.set(0,0,0);
    c.root.rotation.set(tilt*Math.cos(yaw),0,tilt*Math.sin(yaw));
    c.hips.position.set(0,.36,-.08);c.hips.rotation.y=0;
@@ -1868,7 +1884,7 @@ window.SkiResort=(()=>{
  // 스키장 카메라: 최소 각도와 카메라 위치의 지면 위 0.6m 유지
  function limitCamera(x,y,z,pitch,yaw,dist){
   const a=Math.max(.05,pitch),sx=Math.sin(yaw),sz=Math.cos(yaw);
-  const safe=v=>y+Math.sin(v)*dist>=height(x-X+sx*Math.cos(v)*dist,z+sz*Math.cos(v)*dist)+.6;
+  const safe=v=>y+Math.sin(v)*dist>=camFloor(x-X+sx*Math.cos(v)*dist,z+sz*Math.cos(v)*dist)+.6;
   if(safe(a))return a;
   for(let prev=a;prev<1.2;){
    const next=Math.min(1.2,prev+.025);
@@ -1881,7 +1897,7 @@ window.SkiResort=(()=>{
   }
   return Math.max(a,1.2);
  }
- function cameraClearanceY(x,y,z){return Math.max(y,height(x-X,z)+.6)}
+ function cameraClearanceY(x,y,z){return Math.max(y,camFloor(x-X,z)+.6)}
  function section(p){
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
