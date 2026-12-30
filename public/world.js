@@ -787,46 +787,74 @@ function royalKit(f,col,bcol,M,torso,hips){
  };
 }
 function royalHead(head,M,f){
- const black=M.T('#21191d'),gold=M.T('#f6c85d'),ruby=M.T('#d4313a'),jade=M.T('#299b83');
- const bead=(m,x,y,z,a,b=a,d=a)=>head.add(mesh(G.sph(1,18,12),m,[x,y,z],[a,b,d]));
+ const {sin,cos,PI}=Math,tau=2*PI;
+ const cloth=(key,color)=>shareMat('court/'+key,()=>new THREE.MeshStandardMaterial({color,roughness:.78,side:THREE.DoubleSide}));
+ const gold=M.T('#efc66a'),ruby=M.T('#c52b47'),jade=M.T('#4c9661');
+ const oval=(m,x,y,z,a,b=a,d=a,roll=0)=>head.add(mesh(G.sph(1,20,14),m,[x,y,z],[a,b,d],[0,0,roll]));
+ // Cache each interwoven strand once across avatars.
+ function strand(id,m,n,r,point,closed=true){
+  const key='court/strand/'+id;
+  if(!GEOCACHE.has(key)){
+   const pts=Array.from({length:n+(closed?0:1)},(_,i)=>new THREE.Vector3(...point(i/n)));
+   const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,closed),n,r,8,closed);
+   g.userData.shared=true;GEOCACHE.set(key,g);
+  }
+  head.add(mesh(GEOCACHE.get(key),m));
+ }
  if(!f){
   gatHair(head);
-  const ink=M.T('#14191f'),edge=M.T('#252c32');
-  // 익선관의 둥근 앞턱, 뒤쪽으로 높은 관체와 두 개의 망사 날개
-  head.add(mesh(G.cyl(.252,.315,.368,40),ink,[0,.63,-.079],[1,1,.82],[-.09,0,0]));
-  bead(ink,0,.798,-.095,.253,.084,.205);
-  head.add(mesh(new THREE.SphereGeometry(1,36,14,0,Math.PI*2,0,Math.PI/2),edge,[0,.453,.012],[.351,.245,.316]));
-  head.add(mesh(G.cyl(.351,.354,.029,40),ink,[0,.445,.01],[1,1,.91]));
-  const gauze=shareMat('royal/gauze',()=>{
-   const map=canvasTex(128,128,c=>{
-    c.fillStyle='#252c32';
-    for(let i=6;i<128;i+=16){c.fillRect(i,0,4,128);c.fillRect(0,i,128,4)}
-   },1,1);
-   return new THREE.MeshLambertMaterial({map,alphaTest:.4,side:THREE.DoubleSide});
-  });
-  for(const side of [-1,1]){
-   const wing=new THREE.Group();head.add(wing);
-   wing.position.set(side*.103,.826,-.213);wing.rotation.z=side*.16;
-   wing.add(mesh(new THREE.TorusGeometry(.096,.009,6,24),ink,[0,0,0],[1,1.35,1]));
-   wing.add(mesh(new THREE.CircleGeometry(.096,24),gauze,[0,0,0],[1,1.35,1]));
+  const plum=cloth('silkCap',0x392532),rim=cloth('capRim',0x452d3e),cord=cloth('cord',0x603e50);
+  // Rounded crown and lower domed front with two solid folded wings.
+  const profile=[[.435,.33],[.52,.328],[.72,.304],[.78,.285],[.818,.251],[.855,.176],[.876,.09],[.88,0]];
+  head.add(mesh(new THREE.LatheGeometry(profile.map(([y,r])=>new THREE.Vector2(r,y)),40),plum,[0,0,-.034],[1,1,.91]));
+  head.add(mesh(new THREE.SphereGeometry(1,40,16,0,tau,0,PI*.5),rim,[0,.435,.047],[.355,.251,.338]));
+  head.add(mesh(G.cyl(.356,.354,.013,40),plum,[0,.433,.047],[1,1,.95]));
+  for(const s of [-1,1]){
+   oval(plum,s*.111,.852,-.133,.122,.079,.06,-s*.31);
+   for(const j of [-1,1]){
+    strand('twist'+s+'/'+j,cord,96,.010,t=>{
+     const a=t*tau*9,y=.64+.24*sin(t*PI/2);
+     const z=.258*Math.pow(cos(t*PI/2),.67)-.018;
+     return [s*.019+j*.008*cos(a),y+j*.008*sin(a)*t,z+j*.008*sin(a)*(1-t)];
+    },false);
+    if(s===1)strand('tie'+j,cord,80,.012,t=>[(t-.5)*.216,.656+j*.009*cos(t*tau*8),.264+j*.009*sin(t*tau*8)-.019*(2*t-1)**2],false);
+   }
   }
   return;
  }
- salon(head,M,'chignon');
- for(let i=-5;i<=5;i++){
-  const a=i*.39;
-  bead(black,.337*Math.sin(a),.286+.327*Math.cos(a),-.081,.118,.117,.181);
+ const hair=cloth('braids',0x291f26),silk=cloth('plumRibbon',0x993e70);
+ salon(head,M,'chignon',hair);
+ oval(hair,0,.212,-.218,.272,.188,.151);
+ // Three strands cross over and under, rising over the crown and converging at the nape.
+ function braid(id,turns,r,curve){
+  for(let i=0;i<3;i++)strand(id+i,hair,turns*(IS_MOBILE?14:20),r,t=>{
+   const a=t*tau,b=a*turns+i*tau/3;
+   return curve(a,r*1.1*sin(b),r*.61*sin(2*b));
+  });
  }
- function blossom(x,y,z,r){
-  for(let i=0;i<6;i++)bead(gold,x+Math.cos(i*Math.PI/3)*r,y+Math.sin(i*Math.PI/3)*r,z,r*.65,r*.65,r*.45);
-  bead(ruby,x,y,z+.012,r*.78);
+ braid('outer',8,.052,(a,u,v)=>[(.359+v)*sin(a),.36+(.35+v)*cos(a),-.136+.193*cos(a)+u]);
+ braid('inner',7,.043,(a,u,v)=>[(.309+v)*sin(a),.37+(.322+v)*cos(a),-.241+.176*cos(a)+u]);
+ oval(hair,0,.108,-.361,.165,.131,.122);
+ braid('knot',4,.032,(a,u,v)=>[(.109+v)*sin(a),.106+(.086+v)*cos(a),-.433+u]);
+ oval(silk,0,.612,.015,.111,.107,.251);
+ // A horizontal gold-tipped binyeo just below the braided knot.
+ function pin(m,x,len,r,end=r){
+  head.add(mesh(G.cyl(r,end,len,16),m,[x,.073,-.395],null,[0,0,-PI/2]));
  }
- blossom(0,.618,.168,.058);
- for(const side of [-1,1]){
-  blossom(side*.341,.383,.143,.046);
-  bead(gold,side*.348,.204,.092,.009,.058,.009);
-  bead(jade,side*.348,.14,.092,.022,.033,.022);
+ pin(M.T('#765037'),0,.68,.011);pin(gold,-.386,.104,.014,.005);pin(gold,.363,.09,.018,.012);
+ oval(gold,.409,.088,-.395,.043,.023,.023,.47);
+ oval(gold,.394,.119,-.395,.043,.011,.013,.48);
+ oval(ruby,.426,.084,-.414,.014);
+ function flower(x,y,z,r){
+  oval(jade,x,y,z,r,r,.022);
+  for(let i=0;i<6;i++){
+   const a=i*PI/3;oval(gold,x+.75*r*cos(a),y+.75*r*sin(a),z+.014,.28*r,.19*r,.013,a);
+  }
+  oval(gold,x,y,z+.022,.51*r,.51*r,.019);
+  oval(ruby,x,y,z+.038,.34*r,.34*r,.018);
  }
+ flower(0,.738,.157,.063);
+ for(const s of [-1,1])flower(s*.326,.452,.154,.065);
 }
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='special')return (col===LOOKS.SPECIAL[f?'f':'m'][1][0]?royalKit:policeKit)(f,col,bcol,M,torso,hips);
@@ -1138,10 +1166,10 @@ function retroCut(head,M,k){
   add(lock,Math.abs(i)===1?honey:hair);
  }
 }
-function salon(head,M,k){
+function salon(head,M,k,material){
  if(k==='m9'||k==='m12')return retroCut(head,M,k);
  const P=Math.PI,cos=Math.cos,sin=Math.sin;
- const mat=shareMat('salon',()=>new THREE.MeshStandardMaterial({color:0x41271e,side:THREE.DoubleSide,roughness:.68}));
+ const mat=material||shareMat('salon',()=>new THREE.MeshStandardMaterial({color:0x41271e,side:THREE.DoubleSide,roughness:.68}));
  const add=(g,p,s,r)=>head.add(mesh(g,mat,p,s,r));
  const tied=['f5','f6','f7','f8'].includes(k),bob=k==='formalF'||k==='clubF',afro=k==='clubM';
  const parted=['formalF','formalM','m11','f7','f8','chignon'].includes(k);
