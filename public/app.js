@@ -289,7 +289,7 @@ function cullOthers(){
 }
 window.cullOthers=cullOthers;
 socket.on('pangTrick',(id,type)=>{if(id!==myId)pangTricks.set(id,{t:performance.now(),type});});
-AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);applyClubCulling();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);applyClubCulling();applyArcadeCulling();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  const pose=o.skating?.sample(now);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
@@ -568,6 +568,18 @@ function applyRollerCulling(inside){
  }
 }
 window.applyRollerCulling=applyRollerCulling;
+/* 게임랜드 안에 있을 때 바깥 구역은 숨겨 흐릿하게(가까운 풍경·조명만 남김) */
+function applyArcadeCulling(){
+ const W=$('world');if(!W)return;
+ for(const child of W.children){
+  if(child.id==='arcadeWorld')continue;
+  if(window.IN_ARCADE){
+   const p=child.object3D.position,near=Math.hypot(p.x+7.6,p.z-42.7)<30;
+   let hasLight=false;child.object3D.traverse(o=>{if(o.isLight)hasLight=true;});
+   if(!near&&!hasLight&&child.object3D.visible){child.object3D.visible=false;child.dataset.arcadeHidden='1';}
+  }else if(child.dataset.arcadeHidden){child.object3D.visible=true;delete child.dataset.arcadeHidden;}
+ }
+}
 /* 나이트 안에 있을 때 포차 쪽 작은 소품은 숨겨 흐릿하게(큰 천막·건물·조명만 남김) — 버벅임 완화 */
 function applyClubCulling(){
  const p=rig.object3D.position,W=$('world');if(!W)return;
