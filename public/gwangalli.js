@@ -295,9 +295,9 @@ window.Gwangalli=(()=>{
    lastDrive=cmd;
   }
  }
- let cabLock=false;
+
  function leave(id){
-  if(id.startsWith('CAB-'))cabLock=true;
+
   if(id.startsWith('FUN1-')){delay=performance.now()+950;return;}
   if(id.startsWith('FUN2-')){engine(0,0);lastDrive=null;localCar=null;localCommand=null;}
   if(!id.startsWith('BED-')&&!id.startsWith('FUN2-'))return;
@@ -312,17 +312,6 @@ window.Gwangalli=(()=>{
  }
  function auto(p){
   if(performance.now()<delay)return;
-  if(Math.abs(p.z-C.taxi.z)>2.4||Math.abs(p.x-C.taxi.x)>2)cabLock=false;
-  if(!cabLock&&C.taxiDoor(p.x,p.z)&&jumpV===null){
-   cabLock=true;
-   const side=Math.sign(p.z-C.taxi.z)||1,free=seats.filter(s=>s.table==='CAB'&&!seatTaken(s));
-   const cab=free.find(s=>Math.sign(s.z-C.taxi.z)===side)||free[0];
-   if(!cab){sys('지금은 만석이에요');return;}
-   socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(cab);
-   for(const key in keys)keys[key]=false;
-   joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
-   return;
-  }
   const boatSeat=C.vikingSeat(p,jumpV,seats,seatTaken);
   if(boatSeat){
    socket.emit('move',{pos:[p.x,p.y,p.z],rot:myYaw});sit(boatSeat);
@@ -370,7 +359,8 @@ window.Gwangalli=(()=>{
  function build(){
   root=new T.Group();root.name='광안리';scene.object3D.add(root);
   extras=E('a-entity',{id:'beachExtras'},scene);
-  beachTaxi(extras);
+  NightProps.taxi(extras,C.taxi);
+  for(const s of seats)if(s.table==='CAB')s.el=NightProps.taxiHit(extras,s);
   const shops=E('a-entity',{position:'207.75 0 30',rotation:'0 -90 0'},extras);
   for(const [z,kind,name,color] of [[20.5,'chicken','통닭','#ff5533'],[15,'hoe','횟집','#33aaff']]){
    openStreetShop(-15.1,z,5,4.6,3,90,'#5e5048',name,color,kind,shops);
@@ -837,14 +827,11 @@ window.Gwangalli=(()=>{
   sign('통닭 · 모듬회   |   소주 · 맥주',194,2.73,lip+.09,4.5,.65,gold);
   // Leave the outdoor seating unobstructed by string-light posts or cables.
   for(const {x,z,covered} of C.tables){
-   B(x,.68,z,1.12,.06,1.12,red);
-   for(const dx of [-.48,.48])for(const dz of [-.48,.48])D(x+dx,.34,z+dz,.066,.68,'#a71e11');
+   NightProps.table(extras,x,z);
    if(covered)bulb(x,2.85,z,.24,cream);
   }
   for(const s of seats)if(/^B[0-9]-/.test(s.id)){
-   D(s.x,.21,s.z,.58,.42,'#e83e33');
-   s.el=E('a-box',{position:s.x+' .22 '+s.z,width:.58,height:.44,depth:.58,material:'opacity:0;transparent:true;depthWrite:false'},scene);
-   s.el.dataset.seat=s.id;
+   s.el=NightProps.stool(extras,s.x,s.z,s.id);
   }
   // Smaller board, attached to the back wall between the Viking and Disco Pang Pang.
   B(169.25,3.64,12.87,6.02,7.28,.25,'#1c2030');

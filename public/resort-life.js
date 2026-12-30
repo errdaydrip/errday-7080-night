@@ -42,11 +42,11 @@ window.ResortLife=(()=>{
   if(id===myId)refreshAct(true);
  });
  function actions(){
-  if(isBarSeat()&&!GLASSES[mySeat])return pending===mySeat?[['음료 준비 중',null,'lbl']]:[['주문',()=>order(true),'bar-order']];
+  if(isBarSeat()&&!GLASSES[mySeat])return pending===mySeat?[['음료 준비 중',null,'lbl']]:[['🛎 주문',()=>order(true),'bar-order']];
   const p=rig.object3D.position;
   if(mySeat||myCarry||!Coast.inside(p.x))return;
   const it=items.get(myId);
-  if(!it)return Coast.atCart(p.x,p.z)?[['주문',()=>order(false),'fire-order']]:null;
+  if(!it)return Coast.atCart(p.x,p.z)?[['🛎 주문',()=>order(false),'fire-order']]:null;
   const volley=it.kind==='volley',left=6-(it.shots||0);
   const label=Coast.fireworks[it.kind].name+(volley?' '+left+'발':'');
   return [[label,(it.start===null||(volley&&left>0))?()=>{

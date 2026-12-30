@@ -53,6 +53,7 @@ body:has(#entry:not(.hidden)) #ytWrap:not(.theater){opacity:0;pointer-events:non
 @media (max-width:700px),(pointer:coarse){#music{z-index:8}}
 .a-enter-vr,.a-enter-ar,.a-orientation-modal{display:none!important}
 
+/* All destinations use the nightclub action bar. Keep section rules layout-only. */
 #actBar{position:fixed;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:60vw;z-index:21;pointer-events:auto}#actBar.hidden{display:none}#actBar button,#actBar .lbl{font-size:16px;padding:8px 14px;border-radius:22px;border:2px solid #ffd84a;background:rgba(30,10,40,.85);color:#fff;touch-action:manipulation}#actBar .lbl{border-color:transparent;background:rgba(0,0,0,.5);font-size:14px}
 @media (max-width:700px),(pointer:coarse){#actBar{right:10px;bottom:70px;flex-direction:column;align-items:flex-end;max-width:45vw}#actBar button{font-size:14px;padding:7px 11px}}
 
@@ -566,25 +567,12 @@ body.photoMode > #photoModeBtn{
 }
 
 /* Gwangalli: smoked glass controls with warm brass edges. */
-body.coastView #hud :is(#topbar button,#actBar button,#chatToggle,#photoModeBtn,#orderMenu button,#adminMobBtn){
- background:linear-gradient(160deg,#203044f2,#09101fed);color:#fff3db;
- border:1px solid #ecc584aa;box-shadow:inset 0 1px 0 #ffffff20,0 3px 12px #02081b55;
- font-weight:650;letter-spacing:-.025em
-}
-body.coastView #hud #actBar button{padding:10px 17px;border-radius:14px;min-height:42px}
-body.coastView #hud #actBar button:is(:active,[data-act^=ride],[data-act=order]),body.coastView #hud #orderMenu .olist button:active{
- background:linear-gradient(140deg,#ffe8ad,#efb569);color:#26182a;border-color:#ffedc1
-}
-body.coastView #hud :is(#orderMenu,#chat,#music,#keyHint){
+body.coastView #hud :is(#chat,#music,#keyHint){
  background:linear-gradient(150deg,#16243bf5,#090d19ee);border:1px solid #d4b78499;
  box-shadow:0 8px 32px #01051373;border-radius:16px
 }
-body.coastView #hud #orderMenu{padding:16px;max-height:65dvh;overflow:auto}
-body.coastView #hud #orderMenu .ohead{color:#ffdb99}
 body.coastView #hud :is(#jumpBtn,#runBtn,#mob){border-color:#ffe4adad;box-shadow:inset 0 2px 14px #ffffff16,0 3px 14px #02081544}
 body.coastView #hud #vol{accent-color:#f3ca80}
-body.coastView #hud #actBar button:active{transform:translateY(1px)}
-body.coastView.chatStage #hud #actBar button{min-height:28px}
 
 /* Bottom action dock. All contextual captions stay on one line. */
 #hud #actBar :is(button,.lbl){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
@@ -616,8 +604,6 @@ body.coastView.chatStage #hud #actBar button{min-height:28px}
 #skiHud small{color:#91f5ff;font:bold 10px system-ui;letter-spacing:2px}
 #skiHud strong{display:block;font:700 17px system-ui;margin:3px 0}
 #skiHud span{font:12px system-ui;color:#d9edff}
-body.skiView #hud #actBar button{background:#0b2845;color:white;border:1px solid #ceeaff;border-radius:13px;box-shadow:0 2px 9px #12344f42;padding:10px 15px}
-body.skiView #hud #actBar button:first-child:not([data-act="ski-night"]){background:#e75533;border-color:#ffe2ac}
 body.skiView #hud :is(#jumpBtn,#runBtn,#mob){background-color:#133559b8;border-color:#d3fbff}
 body.skiSled #hud #flipBtn{display:none!important}
 #actBar button[data-act="fire-use"]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -625,7 +611,6 @@ body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMo
 @media(max-width:700px),(pointer:coarse){
  #skiHud{top:calc(64px + env(safe-area-inset-top));padding:6px 12px;max-width:92vw;min-width:min(260px,85vw);white-space:normal}
  #skiHud strong{font-size:14px}#skiHud span{font-size:11px}
- body.skiView #hud #actBar button{padding:8px 10px;font-size:13px}
 }
 @media(orientation:landscape) and (max-height:500px){#skiHud{top:56px;padding:4px 10px}#skiHud small,#skiHud span{display:none}}
 
@@ -642,8 +627,6 @@ body.skiLift #hud :is(#jumpBtn,#runBtn,#mob),body.chatStage #skiHud,body.photoMo
 }
 #skiHud{white-space:normal;min-width:min(268px,85vw)}
 #skiHud strong{font-weight:800}
-#actBar .snowSwatch{box-shadow:inset 0 -3px 0 #0002;border:2px solid white;color:white;text-shadow:0 1px 4px #112b46}
-body.skiView #hud #actBar button[data-act^="ski-swatch"]{background:#142f4c}
 body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";display:inline-block;vertical-align:middle;width:12px;height:12px;margin-right:5px;border:1px solid #ffffff85;border-radius:50%;background:var(--shade,linear-gradient(120deg,#ff4b39 50%,#0066c5 50%))}
 [data-act="ski-swatch1"]{--shade:#00ac99}
 [data-act="ski-swatch2"]{--shade:#fd4b67}
@@ -695,7 +678,6 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 /* 우측 하단 상황 버튼(집으로·스키장으로·주문·음식 등) 크기 확대 */
 @media (max-width:700px),(pointer:coarse){
  body:is(.chatStage,:not(.chatStage)) #hud #actBar :is(button,.lbl){font-size:15px;padding:11px 16px;min-height:46px}
- body.coastView #hud #actBar button,body.skiView #hud #actBar button{font-size:15px;padding:11px 16px;min-height:46px}
  body.chatStage #hud #actBar :is(button,.lbl){font-size:13px;padding:6px 10px;min-height:32px}
 }
 #hud #actBar button,#actBar .lbl{font-size:17px;padding:10px 18px}
@@ -724,9 +706,7 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
 }
 
 
-/* 스키 대여소: 스키·스노보드 버튼 기본색 통일, 착용 중인 장비는 선택색 */
-body.skiView #hud #actBar button[data-act="ski-ski"],body.skiView #hud #actBar button[data-act="ski-board"]{background:#0b2845;border-color:#ceeaff;color:#fff}
-body.skiView #hud #actBar button[data-act="ski-ski"].skiOn,body.skiView #hud #actBar button[data-act="ski-board"].skiOn{background:#e75533;border-color:#ffe2ac;color:#fff}
+#actBar button.skiOn::before{content:"✓ "}
 #skiCustom{width:min(440px,calc(100vw - 28px));max-height:94dvh;overflow:auto}
 #skiCustom .roller-palette button{box-shadow:inset 0 0 0 1px #0004}
 
@@ -779,9 +759,6 @@ body.skiView.skiRun #flipBtn{background-color:#275f51df;color:white}
  #actBar button.eKey::after{content:" · E";font-size:.85em;opacity:.85;margin-left:2px}
 }
 
-/* 스키 대여소: 스키·스노보드·반납은 기본 버튼색, 착용 중인 장비와 누르는 중인 버튼만 선택색 */
-body.skiView #hud #actBar button:first-child:is([data-act="ski-ski"],[data-act="ski-board"],[data-act="ski-return"]){background:#0b2845;border-color:#ceeaff;color:#fff}
-body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"]).skiOn,body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"],[data-act="ski-return"]):active{background:#e75533;border-color:#ffe2ac;color:#fff}
 /* 모바일: 점프 버튼 위 상황 버튼(포차 메뉴·바·냉장고 등 모든 구역)은 세로 한 줄 */
 @media (max-width:700px),(pointer:coarse){
  #hud #actBar,body.chatStage #hud #actBar,body.chatStage.seated #hud #actBar{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;overflow-y:auto!important;overflow-x:hidden!important}

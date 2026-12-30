@@ -402,9 +402,12 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
 {
  const geometry=[],boards=[],bulbs=[],cables=[],extras={},scope={scene:{},ARCADE,C:Coast,seats:Coast.seats,extras,root:{},pi:Math.PI,
   B:(...args)=>geometry.push(args),D(){},bar:(...args)=>cables.push(args),bulb:(...args)=>bulbs.push(args),sign(){},ink:0,cream:1,gold:2,red:3,
-  E:()=>({dataset:{}}),window:{BOARDS:{rank:false},makeRankBoard:(a,p)=>boards.push([a,p])}};
- vm.runInNewContext(sea.slice(sea.indexOf(' const canopy='),sea.indexOf(' function build()'))+
+  E:()=>({dataset:{},classList:{add(){}}}),window:{BOARDS:{rank:false},makeRankBoard:(a,p)=>boards.push([a,p])}};
+ const world=read('public/world.js');
+ vm.runInNewContext(world.slice(world.indexOf('const NightProps='),world.indexOf('function buildTables()'))+
+  sea.slice(sea.indexOf(' const canopy='),sea.indexOf(' function build()'))+
   sea.slice(sea.indexOf('// Keep the original outdoor'),sea.indexOf('// Beach Land. Each mount')),scope);
+ assert.equal(Coast.seats.filter(s=>/^B[0-9]-/.test(s.id)&&s.el?.dataset.seat===s.id).length,36);
  const roof=geometry.filter(b=>b[1]===3.22);
  assert.equal(roof.length,24);
  assert(!geometry.some(b=>b[2]===30.75), 'no string-light posts in outdoor seating');

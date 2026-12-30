@@ -171,6 +171,25 @@ function buildStage(){
  window.heightAt=(x,z)=>{const s=STAGE;if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1)return s.h;if(x>=s.sx0&&x<=s.sx1&&z>s.sz0&&z<=s.sz1)return s.h*(1-(z-s.sz0)/(s.sz1-s.sz0));return 0;};
  window.DJ_SPOT={x:3,y:H,z:Z-.15};
 }
+// Shared night-club props. Placement and seat IDs belong to each map.
+const NightProps={
+ table(parent,x,z,y=0){
+  const g=E('a-entity',{position:[x,y,z].join(' ')},parent);
+  E('a-box',{position:'0 .68 0',width:.9,height:.04,depth:.9,material:'color:#c41a1a;roughness:.5'},g);
+  for(const a of [-.38,.38])for(const b of [-.38,.38])
+   E('a-cylinder',{position:[a,.34,b].join(' '),radius:.03,height:.66,'segments-radial':6,color:'#a81414'},g);
+  return g;
+ },
+ stool(parent,x,z,id,y=0){
+  const el=E('a-entity',{position:[x,y,z].join(' ')},parent);
+  E('a-cylinder',{position:'0 .2 0',radius:.17,'radius-bottom':.2,height:.4,'segments-radial':10,material:'color:#d01e1e;roughness:.5'},el);
+  el.dataset.seat=id;el.classList.add('seat');return el;
+ },
+ taxiHit(parent,s){
+  const el=E('a-box',{position:[s.x,.75,s.z].join(' '),width:.6,height:.6,depth:.6,material:'opacity:0;transparent:true;depthWrite:false'},parent);
+  el.dataset.seat=s.id;el.classList.add('seat');return el;
+ }
+};
 function buildTables(){
  const tables=[[-7,-4],[-7,2],[-7,7.5],[4.5,6],[0,8.5],[-2.5,3.5]];
  tables.forEach(([tx,tz],ti)=>{const id='T'+(ti+1);
@@ -707,21 +726,24 @@ function royalKit(f,col,bcol,M,torso,hips){
    const arc=(x,y,r,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.stroke()};
    for(let i=0;i<32;i++)for(let j=0;j<12;j++)arc(i*32+(j%2)*16,j*46,14,'#ffe3ab26',2);
    if(!f)c.scale(1,.62);
-   c.save();c.translate(512,200);c.scale(.82,1);
-   c.fillStyle=f?'#80252a':'#a51724';c.beginPath();c.arc(0,0,109,0,7);c.fill();
-   arc(0,0,107,'#ffd878',6);arc(0,0,96,'#f5b739',3);
-   for(let i=0;i<18;i++){c.rotate(Math.PI/9);arc(0,83,6,'#ffe099',3)}
-   c.lineCap='round';c.lineWidth=16;c.strokeStyle='#f6c346';c.beginPath();
-   c.moveTo(44,-41);c.bezierCurveTo(-52,-95,-91,8,-7,9);c.bezierCurveTo(83,9,31,86,-42,42);c.stroke();
-   // 용머리와 뿔, 발톱, 여의주
-   c.lineWidth=5;c.strokeStyle='#ffde84';c.beginPath();
-   for(const [x,y,dx,dy] of [[26,-43,-20,-25],[35,-44,-9,-26],[-42,-14,-23,-12],[18,8,28,-17],[-4,52,-13,17]]){
-    c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.moveTo(x+dx*.62,y+dy*.62);c.lineTo(x+dx,y+dy*.3);
+   // The rear centre crosses the texture seam. Paint matching halves at both edges.
+   for(const x of [512,0,1024]){
+    c.save();c.translate(x,x===512?200:174);c.scale(.82,1);
+    c.fillStyle=f?'#80252a':'#a51724';c.beginPath();c.arc(0,0,109,0,7);c.fill();
+    arc(0,0,107,'#ffd878',6);arc(0,0,96,'#f5b739',3);
+    for(let i=0;i<18;i++){c.rotate(Math.PI/9);arc(0,83,6,'#ffe099',3)}
+    c.lineCap='round';c.lineWidth=16;c.strokeStyle='#f6c346';c.beginPath();
+    c.moveTo(44,-41);c.bezierCurveTo(-52,-95,-91,8,-7,9);c.bezierCurveTo(83,9,31,86,-42,42);c.stroke();
+    // 용머리와 뿔, 발톱, 여의주
+    c.lineWidth=5;c.strokeStyle='#ffde84';c.beginPath();
+    for(const [x,y,dx,dy] of [[26,-43,-20,-25],[35,-44,-9,-26],[-42,-14,-23,-12],[18,8,28,-17],[-4,52,-13,17]]){
+     c.moveTo(x,y);c.lineTo(x+dx,y+dy);c.moveTo(x+dx*.62,y+dy*.62);c.lineTo(x+dx,y+dy*.3);
+    }
+    c.stroke();c.fillStyle='#ffe095';c.beginPath();c.ellipse(38,-37,24,15,.46,0,7);c.fill();
+    c.fillStyle='#80252a';c.fillRect(40,-43,7,7);c.fillRect(49,-30,14,4);
+    for(let i=0;i<7;i++)arc(-9+i*6,8+i*i*.38,3,'#fff0b4',2);
+    arc(-24,37,10,'#ffde84',5);c.restore();
    }
-   c.stroke();c.fillStyle='#ffe095';c.beginPath();c.ellipse(38,-37,24,15,.46,0,7);c.fill();
-   c.fillStyle='#80252a';c.fillRect(40,-43,7,7);c.fillRect(49,-30,14,4);
-   for(let i=0;i<7;i++)arc(-9+i*6,8+i*i*.38,3,'#fff0b4',2);
-   arc(-24,37,10,'#ffde84',5);c.restore();
    c.strokeStyle='#fff7da';c.lineWidth=21;
    for(const side of [-1,1]){c.beginPath();c.moveTo(512+side*90,0);c.lineTo(512-side*16,106);c.stroke()}
    if(f)band('#e9bb4f',486,8);
@@ -749,6 +771,14 @@ function royalKit(f,col,bcol,M,torso,hips){
   for(const i of [-2,-1,1,2]){
    const a=i*.65;
    torso.add(mesh(G.cyl(.023,.023,.014,16),gold,[.224*Math.sin(a),.189,.198*Math.cos(a)],null,[Math.PI/2,0,-a]));
+  }
+  // Gold-edged jade plaques follow the back of the belt.
+  const jade=M.T('#f4e8b9');
+  for(let i=-2;i<=2;i++){
+   const a=.325*i;
+   for(const [mat,w,h,r] of [[gold,.069,.052,.198],[jade,.058,.041,.205]]){
+    torso.add(mesh(G.box(w,h,.012),mat,[(r+.026)*Math.sin(a),.189,-r*Math.cos(a)],null,[0,-a,0]));
+   }
   }
   torso.add(mesh(G.box(.089,.054,.019),gold,[0,.189,.201]));
   torso.add(mesh(G.box(.071,.038,.012),M.T('#713323'),[0,.189,.213]));
@@ -1786,13 +1816,10 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  // 플라스틱 빨간 테이블 + 목욕탕 의자
  const tables=[[-7.6,16.4],[-3,16.4],[-7.6,20.2],[-3,20.2],[2.2,19.6]];
  tables.forEach(([tx,tz],ti)=>{const id='Y'+(ti+1);
-  E('a-box',{position:`${tx} .68 ${tz}`,width:.9,height:.04,depth:.9,material:'color:#c41a1a;roughness:.5'});
-  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>E('a-cylinder',{position:`${tx+a*.38} .34 ${tz+b*.38}`,radius:.03,height:.66,'segments-radial':6,color:'#a81414'}));
-  
+  NightProps.table(W,tx,tz);
   OBSTACLES.push({x:tx,z:tz,r:.55});window.POCHA_TABLES=window.POCHA_TABLES||{};POCHA_TABLES[id]=[tx,tz];
   for(let s=0;s<4;s++){const a=s*Math.PI/2,sx=tx+Math.cos(a)*.78,sz=tz+Math.sin(a)*.78,yaw=Math.atan2(tx-sx,tz-sz),seatId=id+'-'+s;
-   const el=E('a-entity',{position:`${sx} 0 ${sz}`});E('a-cylinder',{position:'0 .2 0',radius:.17,'radius-bottom':.2,height:.4,'segments-radial':10,material:'color:#d01e1e;roughness:.5'},el);
-   el.dataset.seat=seatId;el.classList.add('seat');SEATS.push({id:seatId,table:id,x:sx,z:sz,yaw,el});}});
+   const el=NightProps.stool(W,sx,sz,seatId);SEATS.push({id:seatId,table:id,x:sx,z:sz,yaw,el});}});
  for(const el of W.children)if(!preStreet.has(el))NightStreet.dayFixtures(el);
 })();
 AFRAME.registerComponent('steam',{schema:{i:{default:0}},tick(t){const o=this.el.object3D,k=((t/1800+this.data.i/6)%1);o.position.y=1.35+k*1.1;o.scale.setScalar(.5+k*1.4);const m=this.el.getObject3D('mesh');if(m)m.material.opacity=.22*(1-k);}});
@@ -1904,17 +1931,17 @@ window.WAITERS=[];
   E('a-box',{position:`0 .35 ${L/2+.05}`,width:W+.05,height:.12,depth:.1,material:'color:#ccc;metalness:.9'},g);E('a-box',{position:`0 .35 ${-L/2-arcadeSedan.bumper/2}`,width:W+.05,height:.12,depth:arcadeSedan.bumper,material:'color:#ccc;metalness:.9'},g);
   E('a-box',{position:`0 .5 ${L/2+.07}`,width:.5,height:.12,depth:.01,color:'#e8e0a0'},g);
   const c=Math.cos(ry*Math.PI/180),sn=Math.sin(ry*Math.PI/180),hx=Math.abs(c)*W/2+Math.abs(sn)*L/2,hz=Math.abs(sn)*W/2+Math.abs(c)*L/2;OBSTACLES.push({x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz});};
- car(1.6,24.1,90,'#2f5fa8',true);car(6.6,24.1,90,'#f08a24','taxi'); /* 트럭과 자리 바꿈, 뒤 차는 택시 */
+ car(1.6,24.1,90,'#2f5fa8',true); /* 트럭과 자리 바꿈, 뒤 차는 택시 */
  {const TX=6.6,TZ=24.1;window.TAXI={x:TX,z:TZ};
-  /* 손님 3명: 조수석 + 뒷좌석 2 */[['TAXI-1',TX+.35,TZ+.38],['TAXI-2',TX-.6,TZ-.38],['TAXI-3',TX-.6,TZ+.38]].forEach(([id,x,z])=>{const seatEl=E('a-box',{position:`${x} .75 ${z}`,width:.6,height:.6,depth:.6,material:'opacity:0;transparent:true;depthWrite:false'});seatEl.dataset.seat=id;seatEl.classList.add('seat');
+  /* 손님 3명: 조수석 + 뒷좌석 2 */[['TAXI-1',TX+.35,TZ+.38],['TAXI-2',TX-.6,TZ-.38],['TAXI-3',TX-.6,TZ+.38]].forEach(([id,x,z])=>{const seatEl=NightProps.taxiHit(W,{x,z,id});
    SEATS.push({id,table:'TAXI',x,z,y:.22,yaw:Math.PI/2,el:seatEl,stand:[x,TZ-1.6]});});
   window.createTaxiDriver=(TX,TZ,parent)=>{
   E('a-entity',{position:`${TX-.6} 2.35 ${TZ-.9}`,billboard:'',ktext:'value:🚕 택시 타기;color:#fff;glow:#ffb020;size:34;width:.9'},parent);
   (async()=>{/* 기사: 왼쪽 앞자리 + 핸들 */E('a-torus',{position:`${TX+.72} .98 ${TZ-.38}`,rotation:'0 90 -25',radius:.17,'radius-tubular':.022,color:'#222'},parent);E('a-cylinder',{position:`${TX+.8} .9 ${TZ-.38}`,rotation:'0 0 65',radius:.025,height:.25,color:'#333'},parent);const holder=E('a-entity',{position:`${TX+.35} .22 ${TZ-.38}`},parent);const h=await makeHuman(holder,{...LOOKS.resolve({gender:'m',style:'suit',top:'#3a5a8a',bottom:'#2a2a2a',hair:'m2'}),gender:'m',style:'suit',skin:'#e8b890'});HUMANS.add(h);holder.object3D.rotation.y=Math.PI/2;h.play('Sitting_Idle_Loop');
    E('a-entity',{position:'0 1.55 0',billboard:'',ktext:'value:택시 기사;color:#fff;glow:#ffb020;size:28;width:.5'},holder);})();
   };
-  createTaxiDriver(TX,TZ);
-  window.beachTaxi=(parent,{x,z}=Coast.taxi)=>{const prev=new Set(parent.children);car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);for(const el of parent.children)if(!prev.has(el))NightStreet.dayFixtures(el);};
+  NightProps.taxi=(parent,{x,z})=>{const prev=new Set(parent.children);car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);if(parent===W)return;for(const el of parent.children)if(!prev.has(el))NightStreet.dayFixtures(el);};
+  NightProps.taxi(W,window.TAXI);
  }car(arcadeSedan.x,24.1,90,'#8a1e1e');
  for(const el of W.children)if(!preStreet.has(el))NightStreet.dayFixtures(el);
 })();

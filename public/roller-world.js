@@ -96,17 +96,14 @@ AFRAME.registerComponent('roller-sparkle',{
   sign(hall,'콜라 / 사이다 · 테이블에서 주문',8.5,1.8,49.96,3.5,'#39e1d1');
   for(const table of R.tables){
     const x=table.x-R.OFFSET.x,z=table.z-R.OFFSET.z;
-    E('a-cylinder',{position:`${x} .73 ${z}`,radius:.77,height:.08,material:'color:#7b2948;roughness:.5'},hall);
-    E('a-cylinder',{position:`${x} .35 ${z}`,radius:.065,height:.7,color:'#c8b7ad'},hall);
-    E('a-cylinder',{position:`${x} .035 ${z}`,radius:.45,height:.06,color:'#302532'},hall);
-    sign(hall,table.id,x,.55,z-.77,.38,'#ffe184');
-    window.POCHA_TABLES[table.id]=[table.x,table.z,.78,1.8];
+    NightProps.table(hall,x,z);
+    window.POCHA_TABLES[table.id]=[table.x,table.z,.7,1.8];
   }
   for(const seat of R.seats){
     const x=seat.x-R.OFFSET.x,z=seat.z-R.OFFSET.z;
     if(seat.table!=='RB'){
-      E('a-cylinder',{position:`${x} .48 ${z}`,radius:.28,height:.13,color:'#e19b4b'},hall);
-      E('a-cylinder',{position:`${x} .22 ${z}`,radius:.045,height:.44,color:'#aaa3a0'},hall);
+      const el=NightProps.stool(hall,x,z,seat.id);
+      SEATS.push({...seat,el});continue;
     }
     const hit=E('a-box',{position:`${seat.x} .5 ${seat.z}`,width:.6,height:.6,depth:.6,
       material:'opacity:0;transparent:true;depthWrite:false'});
