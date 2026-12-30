@@ -522,6 +522,11 @@ function modernTee(col,variant,part){
 Object.assign(streetProfiles,{
  leotard:[[-.095,0],[-.09,.077],[-.065,.135],[-.018,.173],[.062,.18],[.14,.169],[.22,.174],[.32,.192],[.407,.191],[.456,.16],[.49,.12],[.506,.097],[.506,0]],
  blazer:[[-.038,0],[-.038,.2],[-.023,.21],[.09,.193],[.19,.179],[.34,.197],[.414,.204],[.451,.177],[.487,.108],[.51,.085],[.51,0]],
+ showShirt:[[-.021,0],[-.021,.164],[.05,.175],[.16,.168],[.29,.176],[.405,.195],[.446,.16],[.48,.111],[.511,.087],[.511,0]],
+ showPuffSleeve:[[-.131,0],[-.131,.065],[-.119,.072],[-.087,.077],[-.04,.096],[.006,.103],[.047,.1],[.073,.079],[.09,.036],[.096,0]],
+ showLeatherSleeve:[[-.213,0],[-.213,.06],[-.204,.069],[-.177,.067],[-.162,.073],[-.128,.069],[-.094,.077],[-.059,.078],[-.009,.089],[.033,.08],[.064,.051],[.078,0]],
+ showWrist:[[-.215,0],[-.215,.05],[-.183,.057],[-.143,.061],[-.115,.062],[-.115,0]],
+ showPants:[[-.341,0],[-.341,.087],[-.328,.09],[-.29,.083],[-.245,.08],[-.22,.076],[-.197,.081],[-.15,.075],[-.103,.081],[-.055,.087],[.023,.088],[.065,.08],[.065,0]],
  blouse:[[.012,0],[.012,.184],[.023,.196],[.17,.174],[.33,.195],[.415,.201],[.46,.173],[.504,.089],[.504,0]],
  dragonRobe:[[-.295,0],[-.295,.263],[-.279,.265],[-.16,.251],[0,.231],[.165,.208],[.21,.207],[.33,.216],[.417,.204],[.466,.16],[.51,.088],[.51,0]],
  tunic:[[.012,0],[.012,.217],[.035,.222],[.28,.203],[.42,.201],[.47,.158],[.51,.088],[.51,0]],
@@ -651,6 +656,180 @@ function aerobicKit(col,bcol,M,torso){
   },
   foot(l){l.add(mesh(G.sph(.07,18,12),M.skin,[0,-.377,.03],[1,.6,1.42]))}
  };
+}
+// Black stage outfits. The same shared rig is used for the preview, movement and skating.
+const showCoatRows={
+ m:[[-.054,.22],[-.044,.222],[-.005,.219],[.072,.199],[.16,.19],[.255,.202],[.35,.219],[.414,.223],[.453,.186],[.491,.112],[.51,.092]],
+ f:[[-.029,.232],[-.015,.235],[.026,.219],[.09,.184],[.161,.169],[.208,.173],[.28,.193],[.355,.206],[.418,.204],[.452,.174],[.49,.108],[.51,.089]]
+};
+function showCoatRadius(f,y){
+ const rows=showCoatRows[f?'f':'m'];
+ for(let i=1;i<rows.length;i++){const [a,r]=rows[i-1],[b,q]=rows[i];if(y<=b)return r+(q-r)*Math.max(0,(y-a)/(b-a));}
+ return rows[rows.length-1][1];
+}
+function showCoatHeight(f,v){return .51-(.51-showCoatRows[f?'f':'m'][0][0])*v}
+function showCoatShell(f){
+ return lookSurface('blackShow/coat/'+f,sgN(64,36),sgN(34,20),(u,v)=>{
+  const y=showCoatHeight(f,v),r=showCoatRadius(f,y);
+  const gap=f?.012+.80*sstep(.275,.505,y):.58-.20*sstep(.14,.365,y)+.22*sstep(.42,.51,y);
+  const a=gap+u*(Math.PI*2-2*gap),fold=1+(f?.021:.013)*Math.cos(12*a+9*y)*(1-sstep(.13,.33,y));
+  return [r*fold*Math.sin(a),y,.80*r*fold*Math.cos(a)];
+ });
+}
+function showCoatFront(f,x,y){const r=showCoatRadius(f,y);return .80*Math.sqrt(Math.max(.0003,r*r-x*x));}
+function showLeather(){
+ return shareMat('blackShow/leather',()=>{
+  const map=canvasTex(512,256,(c,w,h)=>{
+   c.fillStyle='#272524';c.fillRect(0,0,w,h);
+   let seed=713;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+   for(let i=0;i<3200;i++){const x=rnd()*w,y=rnd()*h;c.fillStyle=i%3?'#ffffff09':'#00000015';c.fillRect(x,y,1+rnd()*2,1);}
+   // Subtle leather grain and curved creases; actual highlights are from the material.
+   for(const y of [51,137,214]){c.beginPath();c.moveTo(0,y);for(let x=0;x<=w;x+=16)c.lineTo(x,y+3*Math.sin(x/21)+2*Math.cos(x/49));c.strokeStyle='#08070637';c.lineWidth=2;c.stroke();}
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshStandardMaterial({map,roughness:.37,metalness:.09,side:THREE.DoubleSide});
+ });
+}
+function showBrocade(){
+ return shareMat('blackShow/brocade',()=>{
+  const map=canvasTex(512,512,(c,w,h)=>{
+   c.fillStyle='#242223';c.fillRect(0,0,w,h);
+   for(let y=0;y<h;y+=4){c.fillStyle='#ffffff06';c.fillRect(0,y,w,1);}
+   for(let j=-1;j<=7;j++)for(let i=-1;i<=7;i++){
+    const x=i*80+(j%2)*40,y=j*76;
+    c.save();c.translate(x+10,y+12);c.rotate((i+j)%3*.64);
+    c.strokeStyle='#81726a';c.lineWidth=1.8;c.beginPath();c.moveTo(-20,30);c.bezierCurveTo(-18,0,13,-24,24,-34);c.stroke();
+    for(let n=0;n<5;n++){c.save();c.rotate(n*Math.PI*2/5);c.fillStyle=n%2?'#92827a':'#685d59';c.beginPath();c.ellipse(0,-11,5,12,.53,0,Math.PI*2);c.fill();c.restore();}
+    c.fillStyle='#a49a91';c.beginPath();c.arc(0,0,3,0,Math.PI*2);c.fill();
+    for(const [px,py,a] of [[-13,18,-.7],[13,-18,.6],[21,-26,-.3]]){c.save();c.translate(px,py);c.rotate(a);c.fillStyle='#675c58';c.beginPath();c.ellipse(0,0,4,11,0,0,Math.PI*2);c.fill();c.restore();}
+    c.restore();
+   }
+  },1,1);
+  return new THREE.MeshStandardMaterial({map,metalness:.07,roughness:.58,side:THREE.DoubleSide});
+ });
+}
+function showLace(skin){
+ return shareMat('blackShow/lace/'+skin,()=>{
+  const map=canvasTex(256,256,(c,w,h)=>{
+   c.fillStyle=skin;c.fillRect(0,0,w,h);
+   c.strokeStyle='#252022';c.lineWidth=2.6;
+   for(let x=-h;x<=w+h;x+=24)for(const sign of [-1,1]){c.beginPath();c.moveTo(x,0);c.lineTo(x+sign*h,h);c.stroke();}
+   // Larger lace motifs remain legible on the small glove at normal camera distance.
+   for(let j=-1;j<5;j++)for(let i=-1;i<5;i++){
+    c.save();c.translate(i*72+(j%2)*36+12,j*72+9);
+    c.fillStyle='#211c1edb';
+    for(let n=0;n<5;n++){c.save();c.rotate(n*Math.PI*2/5);c.beginPath();c.ellipse(0,7,4,9,0,0,Math.PI*2);c.fill();c.restore();}
+    c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fill();c.restore();
+   }
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
+function showShirtMat(f,skin){
+ return shareMat('blackShow/shirt/'+f+'/'+skin,()=>{
+  const map=canvasTex(512,256,(c,w,h)=>{
+   const poly=(color,pts)=>{c.fillStyle=color;c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.closePath();c.fill()};
+   c.fillStyle='#19191b';c.fillRect(0,0,w,h);
+   poly(skin,[195,0,317,0,256,f?83:104]);
+   for(const s of [-1,1]){c.save();c.translate(256,0);c.scale(s,1);poly('#28272a',[52,0,75,11,8,103,0,104,30,39]);c.restore();}
+   if(!f){c.fillStyle='#343236';c.fillRect(254,104,2,152);}
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
+function showLapels(torso,f,mat){
+ const points=f?[[.482,.036,.11],[.424,.055,.143],[.397,.033,.13],[.371,.026,.141],[.27,.006,.035]]
+ :[[.486,.042,.116],[.433,.071,.174],[.400,.066,.136],[.377,.065,.155],[.171,.088,.113]];
+ for(const s of [-1,1]){
+  const patch=lookSurface('blackShow/lapel/'+f+'/'+s,8,20,(u,v)=>{
+   const t=v*(points.length-1),i=Math.min(points.length-2,Math.floor(t)),mix=t-i,A=points[i],B=points[i+1];
+   const y=A[0]+(B[0]-A[0])*mix,lo=A[1]+(B[1]-A[1])*mix,hi=A[2]+(B[2]-A[2])*mix;
+   const x=s*(lo+(hi-lo)*u);
+   return [x,y,showCoatFront(f,x,y)+.009+.010*Math.sin(Math.PI*u)];
+  });
+  torso.add(mesh(patch,mat));
+ }
+}
+function blackShowKit(f,col,bcol,M,torso,hips){
+ const leather=showLeather(),brocade=f?showBrocade():leather,skin='#'+M.skin.color.getHexString();
+ const lace=f?showLace(skin):null,matte=shareMat('blackShow/matte',()=>new THREE.MeshLambertMaterial({color:'#222123'}));
+ const sole=M.T('#101013'),gold=shareMat('blackShow/gold',()=>new THREE.MeshStandardMaterial({color:0xd7a448,metalness:.28,roughness:.44}));
+ const satin=shareMat('blackShow/trim',()=>new THREE.MeshStandardMaterial({color:0x252226,roughness:.49,side:THREE.DoubleSide}));
+ torso.add(mesh(streetShape('showShirt',true),showShirtMat(f,skin),[0,0,0],[1,1,.77]));
+ torso.add(mesh(showCoatShell(f),brocade));
+ showLapels(torso,f,f?satin:leather);
+ if(f){
+  for(const y of [.273,.21,.147])torso.add(mesh(G.sph(.011,14,10),satin,[.013,y,showCoatFront(f,.013,y)+.006],[1,1,.55]));
+ }else{
+  // Gold buckle and tiny pendant, with the actual coat open over the inner shirt.
+  const belt=mesh(G.cyl(.186,.19,.047,32),satin,[0,.047,0],[1,1,.79]);torso.add(belt);
+  const z=.153,y=.05;
+  for(const s of [-1,1]){
+   torso.add(mesh(G.box(.071,.008,.009),gold,[0,y+s*.02,z]));
+   torso.add(mesh(G.box(.008,.047,.009),gold,[s*.035,y,z]));
+  }
+  torso.add(mesh(G.box(.031,.005,.011),gold,[.008,y,z+.004]));
+  for(const y of [.285,.216,.15])torso.add(mesh(G.sph(.009,12,10),satin,[0,y,.137],[1,1,.55]));
+  const chain=lookSurface('blackShow/chain',16,30,(u,v)=>{
+   const x=(v-.5)*.126,y=.397+.080*Math.pow(Math.abs(2*v-1),1.4),a=u*Math.PI*2;
+   const rows=streetProfiles.showShirt;
+   let r=.13;for(let i=2;i<rows.length-1;i++){const [ya,ra]=rows[i-1],[yb,rb]=rows[i];if(y<=yb){r=ra+(rb-ra)*(y-ya)/(yb-ya);break;}}
+   const z=.77*Math.sqrt(Math.max(.0001,r*r-x*x))+.009;
+   return [x+.0035*Math.cos(a),y,z+.0035*Math.sin(a)];
+  });
+  torso.add(mesh(chain,gold));
+  torso.add(mesh(G.cyl(.018,.018,.009,20),gold,[0,.381,.159],null,[Math.PI/2,0,0]));
+  torso.add(mesh(new THREE.TorusGeometry(.012,.0028,6,20),satin,[0,.381,.165]));
+ }
+ hips.add(mesh(G.sph(.17),f?matte:leather,[0,.022,0],[1.04,.5,.77]));
+ return {
+  arm(a){a.add(mesh(streetShape(f?'showPuffSleeve':'showLeatherSleeve',true),brocade));if(f)a.add(mesh(streetShape('showWrist',true),lace));},
+  hand(a){a.add(mesh(G.sph(.07),f?lace:M.skin,[0,-.24,0]));},
+  leg(l){l.add(mesh(streetShape('showPants',true),f?matte:leather,[0,0,0],[1,1,1.08]));},
+  foot(l){
+   if(f){
+    l.add(mesh(G.sph(.076,20,12),leather,[0,-.374,.034],[.9,.56,1.44]));
+    l.add(mesh(G.box(.065,.035,.065),sole,[0,-.402,-.035]));
+    l.add(mesh(G.cyl(.068,.07,.016,24),sole,[0,-.412,.048],[1,1,1.3]));
+   }else{
+    l.add(mesh(G.cyl(.077,.08,.11,24),leather,[0,-.337,.004],[1,1,.98]));
+    l.add(mesh(G.sph(.078,22,14),leather,[0,-.378,.034],[1,.52,1.48]));
+    l.add(mesh(G.cyl(.079,.082,.025,24),sole,[0,-.407,.031],[1,1,1.39]));
+   }
+  }
+ };
+}
+function blackShowEarrings(head){
+ const gold=shareMat('blackShow/gold',()=>new THREE.MeshStandardMaterial({color:0xd7a448,metalness:.28,roughness:.44}));
+ for(const s of [-1,1]){
+  head.add(mesh(G.sph(.023,16,12),gold,[s*.338,.205,.063],[.8,1,.65]));
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;head.add(mesh(G.sph(.008,10,8),gold,[s*.338+.014*Math.cos(a),.205+.014*Math.sin(a),.077]));}
+ }
+}
+// Full swept 1980s layers. One shaped crown retains a clean forehead and flowing side locks.
+function blackShowHair(head,f){
+ const {PI,sin,cos,abs}=Math;
+ const mat=shareMat('blackShow/hair/'+f,()=>new THREE.MeshStandardMaterial({color:f?0x452b21:0x211917,roughness:.64,side:THREE.DoubleSide}));
+ // One connected, swept 3D shell; shaped waves in the surface avoid floating strands
+ // or skin-coloured gaps. The female cut has a higher crown and longer waved ends.
+ const crown=lookSurface('blackShow/crown/'+f,sgN(140,90),sgN(55,36),(u,v)=>{
+  const a=(u-.5)*2*PI,b=abs(a),side=sstep(.73,1.55,b),back=sstep(1.62,2.72,b);
+  const front=1.03+.18*sin(2*a+.54)+.045*cos(6*a-.8);
+  const end=front*(1-side)+(f?2.13+.45*back:1.85+.38*back)*side+(f?.07:.045)*sin(9*a+1)*side;
+  const t=v*end,w=sin(Math.min(PI/2,t)),d=Math.max(0,t-PI/2);
+  const flow=a+(f?.43:.55)*sin(t*2.4)-.15*sin(3*a+t*2);
+  const wave=(f?.072:.045)*cos((f?10:11)*flow+(f?1.8:1.1)*cos(5*t))+.016*cos(20*flow+t*3);
+  const lift=(f?.22:.14)*(1-sstep(.85,1.95,t));
+  const p=1+lift+.063*sin(t)*cos(a+.8)+wave*sstep(.12,.62,t);
+  const taper=1-(f?.26:.31)*sstep(1.85,2.73,t);
+  const x=.352*p*w*sin(a)*taper,z=.335*p*w*cos(a)*taper;
+  const y=.265+(d?-.305*d:.344*cos(t)*p)+(f?.078:.036)*sstep(.21,.78,1-t/end)
+   +(f?.018:.008)*sin(7*a+t*4)*sin(Math.min(PI,t))*side;
+  return [x,y,z];
+ });
+ head.add(mesh(crown,mat));
 }
 // Special outfit. Share the uniform atlas, keeping the open collar skin-toned.
 function policeKit(f,col,bcol,M,torso,hips){
@@ -932,7 +1111,7 @@ function royalHead(head,M,f){
  for(const s of [-1,1])flower(s*.326,.452,.154,.065);
 }
 function dressChibi(st,f,col,bcol,M,torso,hips){
- if(st==='special')return (col===LOOKS.SPECIAL[f?'f':'m'][1][0]?royalKit:policeKit)(f,col,bcol,M,torso,hips);
+ if(st==='special')return (col===LOOKS.SPECIAL_BLACK?blackShowKit:col===LOOKS.SPECIAL[f?'f':'m'][1][0]?royalKit:policeKit)(f,col,bcol,M,torso,hips);
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
@@ -1036,9 +1215,10 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  else head.add(mesh(new THREE.TorusGeometry(.045,.008,6,14,Math.PI),M.dbrown,[0,.15,.29],null,[0,0,Math.PI]));
  if(BD)beard(head,M,BD,FC);
  hair(head,M,opts,st);
+ if(f&&st==='special'&&col===LOOKS.SPECIAL_BLACK)blackShowEarrings(head);
  if(!f&&!opts.robot&&!opts.dj){
   const k=opts.hair||st;
-  if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&col===LOOKS.SPECIAL.m[1][0]))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
+  if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&(col===LOOKS.SPECIAL.m[1][0]||col===LOOKS.SPECIAL_BLACK)))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
  }
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(boxy?.198:(street||kit)?.177:.2),boxy?.392:(street||kit)?.401:.43,0);torso.add(a);
@@ -1052,7 +1232,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   else arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
   if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee&&!street){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
   if(!kit&&!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));
-  arm.add(mesh(G.sph(.07),M.skin,[0,-.24,0]));return a;});
+  if(kit?.hand)kit.hand(arm);else arm.add(mesh(G.sph(.07),M.skin,[0,-.24,0]));return a;});
  // 다리
  const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*.085,0,0);hips.add(l);
   if(kit)kit.leg(l);
@@ -1158,7 +1338,7 @@ function gatHair(head){
  }
  head.add(mesh(hair,shareMat('gatHair',()=>new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.82}))));
 }
-function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(st==='special')return o.top===LOOKS.SPECIAL[f?'f':'m'][1][0]?royalHead(head,M,f):patrolCap(head,M,f);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&st==='basic')return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
+function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(st==='special')return o.top===LOOKS.SPECIAL_BLACK?blackShowHair(head,f):o.top===LOOKS.SPECIAL[f?'f':'m'][1][0]?royalHead(head,M,f):patrolCap(head,M,f);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&st==='basic')return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
  if(o.dj||st==='disco')return salon(head,M,f?'clubF':'clubM');
  if(st==='aerobic')return aerobicHair(head,f);
  if(st==='suit')return salon(head,M,f?'formalF':'formalM');

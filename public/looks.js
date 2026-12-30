@@ -19,9 +19,10 @@
  // 성별/의상별 기본 상의·하의 색
  const uniform=['#355eb5','#23283e'];
  // Fixed outfits use their top colour as the saved selection key.
+ const SPECIAL_BLACK='#1a1a1a';
  const SPECIAL={
-  m:[[...uniform,'경찰복'],['#c52730','#272129','왕']],
-  f:[[...uniform,'경찰복'],['#93c962','#bd2335','왕비']]
+  m:[[...uniform,'경찰복'],['#c52730','#272129','왕'],[SPECIAL_BLACK,SPECIAL_BLACK,'블랙']],
+  f:[[...uniform,'경찰복'],['#93c962','#bd2335','왕비'],[SPECIAL_BLACK,SPECIAL_BLACK,'블랙']]
  };
  const DEF={m:{basic:['#f5f5f5','#2f7bff'],suit:['#39394c','#39394c'],disco:['#f5f5f5','#26427b'],hanbok:['#29734b','#724a39'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform},
             f:{basic:['#f5f5f5','#2f7bff'],suit:['#747695','#666988'],disco:['#263e76','#263e76'],hanbok:['#a1cf64','#df394d'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform}};
@@ -41,6 +42,6 @@
   }
   const acc=ACC.includes(o.acc)?o.acc:'none';const face=Number.isInteger(+o.face)&&+o.face>=0&&+o.face<FACES?+o.face:0;const beard=g==='m'&&BEARDS.includes(o.beard)?o.beard:'';const hk=g==='m'&&o.hair==='m3'?'m1':o.hair;const hair=HAIR[g].some(h=>h[0]===hk)?hk:'';
   return{gender:g,style:st,top,bottom,acc,hair,face,beard,basicVariant:basicVariant(o.basicVariant)};}
- const api={BASIC_VARIANTS,BASIC_VARIANT_NAMES,basicVariant,nextBasicVariant,SPECIAL,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
+ const api={BASIC_VARIANTS,BASIC_VARIANT_NAMES,basicVariant,nextBasicVariant,SPECIAL,SPECIAL_BLACK,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
  if(typeof module!=='undefined')module.exports=api;else root.LOOKS=api;
 })(typeof window!=='undefined'?window:this);
