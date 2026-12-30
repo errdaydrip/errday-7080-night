@@ -356,7 +356,9 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
   length(){return Math.hypot(this.x,this.y,this.z);}
   normalize(){return this;}
  }
- const periodCallbacks=[];const scope={pi,root,bridgeZ:108,NightStreet:{observe(fn){periodCallbacks.push(fn);fn('night')}},document:{createElement:()=>({getContext:()=>pen})},
+ const bridgeZ=Number(sea.match(/const bridgeZ=(\d+);/)[1]),bankZ=bridgeZ+10;
+ assert.equal(bridgeZ,128,'bridge shifted out to sea');
+ const periodCallbacks=[];const scope={pi,root,bridgeZ,NightStreet:{observe(fn){periodCallbacks.push(fn);fn('night')}},document:{createElement:()=>({getContext:()=>pen})},
   T:{Vector3:Vector,CanvasTexture:class{},PlaneGeometry:class{},CylinderGeometry:class{},MeshBasicMaterial:class{},
    BufferGeometry:class{setAttribute(){}setIndex(){}},Float32BufferAttribute:class{},
    Mesh:class{rotation={};position={set(){}}},Color:class{}},
@@ -366,17 +368,29 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  vm.runInNewContext(sea.slice(sea.indexOf('// Far shore.'),sea.indexOf('// Facing the sea,'))+
   'this.points=verts;this.triangles=faces;this.ridge=ridge;',scope);
  for(const mode of ['day','sunset','night'])for(const cb of periodCallbacks)cb(mode);
- const shores=calls.filter(([x,y,z,w,h,d])=>z===135&&d===34);
+ const shores=calls.filter(([x,y,z,w,h,d])=>z===bankZ+17&&d===34);
  assert.equal(shores.length,2);
- const banks=calls.filter(([x,y,z,w,h,d])=>d===19.75&&h===1.8);
- assert.equal(banks.length,8);
- assert.equal(scope.points.length/48,144+60);
- assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,144);
+ const banks=calls.filter(([x,y,z,w,h,d])=>h===1.8&&(d===19.75||d===bankZ-118));
+ assert.equal(banks.length,10);
+ assert.equal(scope.points.length/48,60+60);
+ assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,60);
+ const facades=[];
+ for(let j=0;j<scope.points.length;j+=48){
+  const v=scope.points.slice(j,j+48),xs=v.filter((_,i)=>i%3===0),ys=v.filter((_,i)=>i%3===1),zs=v.filter((_,i)=>i%3===2);
+  facades.push({x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,
+   nearEdge:Math.min(...xs.map(x=>Math.abs(x-180))),height:Math.max(...ys)-Math.min(...ys)});
+ }
+ const opposite=facades.filter(b=>b.z>=bankZ);
+ assert.equal(opposite.length,6);
+ assert(opposite.every(b=>b.nearEdge>=90&&b.height<=7+1e-6),'no high-rises behind bridge on either bank');
+ assert(opposite.some(b=>b.x<180)&&opposite.some(b=>b.x>180),'retain some buildings outside both approaches');
+ assert.equal(calls.filter(([x,y,z,w,h,d])=>Math.abs(x-180)===18&&Math.abs(z-bridgeZ)===1&&h===14.5).length,4);
+
  assert(sea.includes('Share the nightclub sky geometry and material unchanged.') && !sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
  for(let layer=0;layer<3;layer++)assert(Math.abs(scope.ridge(-pi,layer)-scope.ridge(pi,layer))<.001);
  for(const dir of [-1,1]){
   const strips=banks.filter(([x])=>Math.sign(x-180)===dir);
-  for(let i=0;i<4;i++){
+  for(let i=0;i<5;i++){
    const [x,y,z,w,h,d]=strips[i];
    assert.equal(z-d/2,39+i*19.75);
    assert(Math.abs(x-180)-w/2>80);
@@ -386,7 +400,8 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
     const px=scope.points[j],pz=scope.points[j+2];
     if(Math.abs(px-x)<=w/2&&Math.abs(pz-z)<=d/2)local.push(px);
    }
-   assert.equal(local.length,10);
+   assert.equal(local.length,[10,10,4,3,0][i]);
+   assert.equal(z+d/2,i===4?bankZ:39+(i+1)*19.75,'continuous coastline to the far landing');
   }
   assert(scope.ridge(dir*pi/2,0)<300);
  }
@@ -396,10 +411,10 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
   const road=segments.filter(([a],i)=>i%3===1&&Math.sign(a.x-180)===dir);
   assert.equal(road.length,16);
   assert.equal(road[0][0].x,180+dir*60);
-  assert.equal(road[0][0].z,108);
+  assert.equal(road[0][0].z,bridgeZ);
   for(let i=1;i<road.length;i++)assert.deepEqual(road[i][0],road[i-1][1]);
   const end=road.at(-1)[1];
-  assert.equal(end.z,122);assert(Math.abs(end.y-1.23)<.001);
+  assert.equal(end.z,bridgeZ+14);assert(Math.abs(end.y-1.23)<.001);
   assert(calls.some(([x,y,z,w,h,d])=>x===end.x&&z-d/2===end.z&&Math.abs(y+h/2-end.y)<.001));
  }
  assert(scope.points.length>40*48&&scope.points.every(Number.isFinite));

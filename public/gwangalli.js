@@ -419,7 +419,8 @@ window.Gwangalli=(()=>{
   B(180,-.33,-48,344,.60,174,'#282833');
   B(180,-.22,49,264,.42,20.1,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
-  const bridgeZ=108;
+  // Give the bridge breathing room out across the bay.
+  const bridgeZ=128;
   water=new T.ShaderMaterial({uniforms:{t:{value:0},period:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
    vertexShader:'varying vec2 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xz;gl_Position=projectionMatrix*viewMatrix*v;}',
    fragmentShader:`varying vec2 p;uniform float t,period;
@@ -534,7 +535,9 @@ window.Gwangalli=(()=>{
    uvs.push(u,v,u+du,v,u+du,v+dv,u,v+dv);
    faces.push(n,n+1,n+2,n,n+2,n+3);
   }
-  function highrise(x,z,w,h,style){
+  function highrise(x,z,w,h,style,visible=true){
+   // Keep the seeded facade choices of the remaining (and inland) buildings stable.
+   if(!visible){for(let i=0;i<8;i++)rand();return;}
    const l=x-w/2,r=x+w/2,f=z-w*.43,b=z+w*.43,base=1.15;
    facade(l,f,r,f,base,h);facade(r,f,r,b,base,h);
    facade(r,b,l,b,base,h);facade(l,b,l,f,base,h);
@@ -565,24 +568,29 @@ window.Gwangalli=(()=>{
     B(x,1.82,bankZ+.52,.07,1.32,.07,'#556882');
     bulb(x,2.49,bankZ+.52,.19,d%4<2?amber:cream);
    }
+   // Low landscaped waterfront behind the bridge approaches; keep both bridge views clear.
+   const greenWidth=72-(inner+2),greenX=180+dir*(inner+2+greenWidth/2);
+   B(greenX,1.18,bankZ+13,greenWidth,.06,13.2,'#35504a');
+   B(greenX,1.18,bankZ+25,greenWidth,.06,5.8,'#304641');
    for(let i=0;i<14;i++){
     const d=inner+3+i*5.55;
     if(d>108||Math.abs(d-80)<6)continue;
-    highrise(180+dir*d,bankZ+8,4.1,2.3+rand()*3.5,i);
+    highrise(180+dir*d,bankZ+8,4.1,2.3+rand()*3.5,i,d>=98);
    }
    for(let j=0;j<2;j++)for(let i=0;i<12;i++){
     const d=inner+4+i*6.1+j*2.55;
     if(d>107||Math.abs(d-80)<6)continue;
     const heights=east?[6,9,8,17,21,18,23,16,12,15,9,8]:[4,6,8,9,12,10,14,11,9,8,6,5];
-    highrise(180+dir*d,bankZ+14+j*7,4.1+rand()*1.4,heights[i]+j*2+rand()*1.3,i+j);
+    // Only a few modest buildings remain at the outer ends of the opposite waterfront.
+    highrise(180+dir*d,bankZ+14+j*7,4.1+rand()*1.4,Math.min(7,heights[i]+j*2+rand()*1.3),i+j,j===0&&d>=95&&d<=104);
    }
   }
   // Wrap the distant banks around both sides. Each tier sits on dry ground
   // all the way from the ends of the sand to the opposite boulevard.
   for(const dir of [-1,1]){
-   const coastline=dir>0?[84,90,96,93]:[86,92,99,95];
-   for(let strip=0;strip<4;strip++){
-    const front=39+strip*19.75,depth=19.75;
+   const coastline=dir>0?[84,90,96,93,93]:[86,92,99,95,95];
+   for(let strip=0;strip<coastline.length;strip++){
+    const front=39+strip*19.75,depth=strip===4?bankZ-front:19.75;
     const edge=coastline[strip];
     const wall=180+dir*edge,mid=front+depth/2;
     B(180+dir*(edge+128)/2,.25,mid,128-edge,1.8,depth,'#162941');
@@ -591,21 +599,27 @@ window.Gwangalli=(()=>{
     B(wall+dir*2.65,1.17,mid,4.9,.04,depth,'#263650');
     if(strip){
      const prev=coastline[strip-1];
-     B(180+dir*(prev+edge)/2,1.34,front,Math.abs(prev-edge),.065,.43,amber,root,true);
+     if(prev!==edge)B(180+dir*(prev+edge)/2,1.34,front,Math.abs(prev-edge),.065,.43,amber,root,true);
     }
     for(let k=0;k<7;k++){
      const z=front+(k+.5)*depth/7;
      B(wall+dir*.6,1.94,z,.075,1.58,.075,'#556882');
      bulb(wall+dir*.6,2.76,z,.19,k%3?amber:ice);
     }
+    // Extend the seafront walkway to the recessed bridge without adding a row of towers.
+    if(strip===4){
+     B(wall+dir*12,1.18,mid,12,.06,depth-1,'#35504a');
+     continue;
+    }
     for(let k=0;k<4;k++){
      const z=front+2.5+k*4.9;
-     highrise(wall+dir*(7.7+rand()),z,3.85,2.6+rand()*3.5,k+strip);
+     highrise(wall+dir*(7.7+rand()),z,3.85,2.6+rand()*3.5,k+strip,strip<2||(strip===2?k%2===0:k===0||k===3));
     }
     for(let row=0;row<2;row++)for(let k=0;k<3;k++){
      const z=front+3.25+6.55*k;
      const h=6+rand()*6+row*3+4*Math.sin((strip*3+k)*.83+dir);
-     highrise(wall+dir*(15+row*7+rand()),z,4.45+rand()*.95,h,k+3*row+strip);
+     const visible=strip<2||(row===0&&(strip===2?k!==1:k===1));
+     highrise(wall+dir*(15+row*7+rand()),z,4.45+rand()*.95,strip<2?h:Math.min(h,strip===2?10:6.5),k+3*row+strip,visible);
     }
    }
   }
