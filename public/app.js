@@ -289,7 +289,7 @@ function cullOthers(){
 }
 window.cullOthers=cullOthers;
 socket.on('pangTrick',(id,type)=>{if(id!==myId)pangTricks.set(id,{t:performance.now(),type});});
-AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);applyClubCulling();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  const pose=o.skating?.sample(now);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
@@ -568,6 +568,24 @@ function applyRollerCulling(inside){
  }
 }
 window.applyRollerCulling=applyRollerCulling;
+/* 나이트 안에 있을 때 포차 쪽 작은 소품은 숨겨 흐릿하게(큰 천막·건물·조명만 남김) — 버벅임 완화 */
+function applyClubCulling(){
+ const p=rig.object3D.position,W=$('world');if(!W)return;
+ const inside=p.z<12.5&&Math.abs(p.x)<13&&!window.IN_ROLLER&&!window.IN_ARCADE&&!window.IN_THEATER;
+ for(const child of W.children){
+  if(child.id==='rollerWorld')continue;
+  const cp=child.object3D.position,inPocha=cp.z>13.8&&cp.x<13.5;
+  if(inside&&inPocha){
+   if(child.dataset.clubKeep===undefined){
+    let hasLight=false;child.object3D.traverse(o=>{if(o.isLight)hasLight=true;});
+    let big=false;
+    try{const b=new THREE.Box3().setFromObject(child.object3D),sz=b.getSize(new THREE.Vector3());big=Math.max(sz.x,sz.y,sz.z)>4;}catch(e){}
+    child.dataset.clubKeep=(hasLight||big)?'1':'0';
+   }
+   if(child.dataset.clubKeep==='0'&&child.object3D.visible){child.object3D.visible=false;child.dataset.clubHidden='1';}
+  }else if(child.dataset.clubHidden){child.object3D.visible=true;delete child.dataset.clubHidden;}
+ }
+}
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;let following=false;
  /* 좌표가 NaN/Infinity 가 되면 화면이 통째로 비므로 마지막 정상 위치로 되돌림 */
  if(Number.isFinite(p.x+p.y+p.z)){const g=window.__lastGoodPos||(window.__lastGoodPos=[0,0,6]);g[0]=p.x;g[1]=p.y;g[2]=p.z;}else{const g=window.__lastGoodPos||[0,0,6];p.set(g[0],g[1],g[2]);goal=null;goalSeat=null;route=[];jumpV=null;}
