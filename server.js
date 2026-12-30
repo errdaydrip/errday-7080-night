@@ -1412,6 +1412,11 @@ io.on('connection',s=>{
   }
   s.data.skiFlipAt=now;emitVenue('ski',false,'skiFlip',dir!=='back'?[s.id]:side===1||side===-1?[s.id,1,side]:[s.id,1]);
  });
+ s.on('pangTrick',type=>{
+  const pl=players[s.id],now=Date.now();
+  if(!pl||venueOf(pl)!=='sea'||!Number.isInteger(type)||type<0||type>4||now-(s.data.pangTrickAt||0)<400)return;
+  s.data.pangTrickAt=now;emitVenue('sea',false,'pangTrick',[s.id,type]);
+ });
  s.on('iceSkate',c=>{const pl=players[s.id];if(!pl||venueOf(pl)!=='ski'||!Number.isInteger(c)||c<0||c>7)return;pl.iceColor=c;emitVenue('ski',false,'iceSkate',[s.id,c]);});
  s.on('skiKit',(kit,color=0,left=false)=>{
   const pl=players[s.id];

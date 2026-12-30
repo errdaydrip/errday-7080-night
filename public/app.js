@@ -288,12 +288,22 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
+socket.on('pangTrick',(id,type)=>{if(id!==myId)pangTricks.set(id,{t:performance.now(),type});});
 AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  const pose=o.skating?.sample(now);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
  let r=(pose?pose.rot:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*(pose?1-Math.exp(-.024*(ms||16)):.2);
- const h=o.el._h;if(!h||h.culled)continue;
+ const h=o.el._h;
+  const pt=pangTricks.get(id);
+  if(pt&&h&&h.root){const e=(performance.now()-pt.t)/650;
+   if(e>=1){pangTricks.delete(id);h.root.quaternion.identity();h.root.position.set(0,0,0);}
+   else{const k=e*e*(3-2*e);
+    if(pt.type===0)o.el.object3D.rotation.y+=Math.PI*2*k;
+    else{const ax=pt.type===1?[1,0,0]:pt.type===2?[-1,0,0]:pt.type===3?[0,0,1]:[0,0,-1];
+     h.root.quaternion.setFromAxisAngle(new THREE.Vector3(...ax),Math.PI*2*k);
+     h.root.position.set(0,-.68,0).applyQuaternion(h.root.quaternion);h.root.position.y+=.68;}}}
+  if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
  if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
@@ -410,9 +420,9 @@ const NightSeats={
   return true;
  }
 };
-let jumpV=null,spinT=-1,spinBase=0,spinTurns=1,spinDur=.65;function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
+let jumpV=null,spinT=-1,spinBase=0,spinType=0;const pangTricks=new Map();function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
  // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
- if(jumpV!==null&&spinT<0&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;spinBase=myYaw;spinTurns=(Math.random()<.5?-1:1)*(Math.random()<.35?2:1);spinDur=.65*Math.abs(spinTurns);jumpV=Math.max(jumpV,3.5);return;}
+ if(jumpV!==null&&spinT<0&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;spinBase=myYaw;spinType=Math.floor(Math.random()*5);jumpV=Math.max(jumpV,3.5);socket.emit('pangTrick',spinType);return;}
  if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
@@ -602,7 +612,12 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
  if(jumpV!==null)rollerMotion='jump';
  if(following)rollerMotion=window.rollerSocial.motion();
- if(spinT>=0){spinT+=dt/spinDur;const u=Math.min(1,spinT);myYaw=spinBase+Math.PI*2*spinTurns*(u*u*(3-2*u));if(spinT>=1){spinT=-1;myYaw=spinBase;}}
+ if(spinT>=0){spinT+=dt/.65;const u=Math.min(1,spinT),k=u*u*(3-2*u);
+  if(spinType===0)myYaw=spinBase+Math.PI*2*k;
+  else if(myAv._h&&myAv._h.root){const r=myAv._h.root,ax=spinType===1?[1,0,0]:spinType===2?[-1,0,0]:spinType===3?[0,0,1]:[0,0,-1];
+   r.quaternion.setFromAxisAngle(new THREE.Vector3(...ax),Math.PI*2*k);
+   r.position.set(0,-.68,0).applyQuaternion(r.quaternion);r.position.y+=.68;}
+  if(spinT>=1){spinT=-1;myYaw=spinBase;if(myAv._h&&myAv._h.root){myAv._h.root.quaternion.identity();myAv._h.root.position.set(0,0,0);}}}
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
