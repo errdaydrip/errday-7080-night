@@ -146,7 +146,11 @@ let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)thro
 function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);if(P.c)disposeObj(P.c.root);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
 function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)disposeObj(pv.c.root);pv.cm.position.z=(me.style==="special"||me.style==="hanbok")?4.1:3.6;pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
-function syncOpts(){fillLook();renderPalette();renderHairs();$('nick').value=me.nick;document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
+const nickVal=()=>($('nick').textContent||'').replace(/\u00a0/g,' ');
+const setNick=v=>{if(document.activeElement!==$('nick'))$('nick').textContent=v||'';};
+$('nick').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('nick').blur();}});
+$('nick').addEventListener('input',()=>{const el=$('nick'),t=el.textContent||'';if(t.length>16){el.textContent=t.slice(0,16);const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}});
+function syncOpts(){fillLook();renderPalette();renderHairs();setNick(me.nick);document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
 $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{const d=LOOKS.DEF[me.gender==='f'?'f':'m'][me.style];me.top=d[0];me.bottom=d[1];delete me.outfit;};
@@ -157,7 +161,7 @@ $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{con
   me[b.classList.contains('tp')?'top':'bottom']=b.dataset.v;
   delete me.outfit;
  }
- if(b.classList.contains('h'))me.hair=b.dataset.v;if(b.classList.contains('a'))me.acc=b.dataset.v;me.nick=$('nick').value;syncOpts();});
+ if(b.classList.contains('h'))me.hair=b.dataset.v;if(b.classList.contains('a'))me.acc=b.dataset.v;me.nick=nickVal();syncOpts();});
 // Keep the club entry below mobile chat, admin and darts overlays.
 let nightMarked=false;
 function markNight(){
@@ -179,7 +183,7 @@ addEventListener('popstate',event=>{
  if(confirm('종료하시겠습니까?'))exitNight();
  else markNight();
 });
-$('enter').onclick=()=>{markNight();if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=$('nick').value.trim()||('손님'+Math.floor(Math.random()*1000));$('nick').value=me.nick;localStorage.setItem('profile',JSON.stringify(me));
+$('enter').onclick=()=>{markNight();if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=nickVal().trim()||('손님'+Math.floor(Math.random()*1000));setNick(me.nick);localStorage.setItem('profile',JSON.stringify(me));
  $('entry').classList.add('hidden');$('hud').classList.remove('hidden');chatBottom();
  const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);if(SEA_ENTRY&&!(quietResume&&r?.resume))setTimeout(enterSeaDirect,r&&r.resume?90:20);});};
 // 앱(설치 모드)이 백그라운드에서 종료됐다 다시 열려도 이어서: 위치·자리·들고있는 것까지 localStorage 에 (6시간)

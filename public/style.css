@@ -6,6 +6,8 @@ h1{text-align:center;color:#fff3c4;font-family:Georgia,serif;letter-spacing:0.5p
 .sub{text-align:center;color:#d4a017;margin-bottom:10px}
 #entry .seoIntro{font-size:13px;line-height:1.45;color:#fff3c4;text-align:center;margin:0 0 10px}
 input{background:#2a0020;color:#fff;border:1px solid #d4a017;border-radius:6px;padding:7px;font-size:16px}
+#nick{display:inline-block;min-width:170px;max-width:60vw;background:#2a0020;color:#fff;border:1px solid #d4a017;border-radius:6px;padding:7px;font-size:16px;text-align:left;vertical-align:middle;white-space:nowrap;overflow:hidden;-webkit-user-select:text;user-select:text}
+#nick:empty:before{content:attr(data-ph);opacity:.55}
 button{background:#5a0030;color:#fff;border:1px solid #d4a017;border-radius:8px;padding:6px 10px;margin:2px;cursor:pointer;font-size:15px;touch-action:manipulation}
 button:disabled{opacity:.5}.sel{background:#b0005a}.big{width:100%;padding:13px;font-size:18px;margin-top:10px;background:#b0005a}
 .row{margin:8px 0}.row b{display:inline-block;width:52px}.hint{font-size:12px;opacity:.75}#entry .hint.aiNote{font-size:11px;opacity:.5;margin:8px 0 0}#entry h1{font-size:clamp(26px,7.4vw,36px);white-space:nowrap;letter-spacing:.5px;line-height:1.2}#entry h1 .h1sub{display:block;font-family:Georgia,serif;font-size:clamp(11px,3vw,14px);letter-spacing:.5px;margin-top:3px;opacity:.85;white-space:nowrap}
