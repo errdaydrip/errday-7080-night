@@ -1022,8 +1022,7 @@ window.SkiResort=(()=>{
   if(s.table==='SNOWCAB'||s.table==='SNOWREST')socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw});
   sit(s);
   if(s.table==='SNOWREST'){
-   restView={camDist,camYaw,camPitch};
-   camGoal=null;camYaw=.32;camPitch=.28;camDist=3.95;
+   restView=null; // 벤치에 앉아도 카메라 시점은 그대로
   }
   if(s.table==='SNOWCAB'||s.table==='SNOWREST'){
    cabHold=true;for(const key in keys)keys[key]=false;
