@@ -219,7 +219,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const tag=document.createElement('a-entity');tag.classList.add('tag');tag.setAttribute('position','0 1.78 0');tag.setAttribute('billboard','');
  tag.dataset.nick=p.nick||'';tag.setAttribute('tag-follow','');root.appendChild(tag);
  const bub=document.createElement('a-entity');bub.classList.add('bubble');bub.setAttribute('position','0 2.12 0');bub.setAttribute('billboard','');bub.setAttribute('visible',false);root.appendChild(bub);
- const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);};}
+ const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);window.ResortLife?.pose(c,mine?myId:p.id);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
@@ -263,7 +263,7 @@ AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();i
  let r=(pose?pose.rot:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*(pose?1-Math.exp(-.024*(ms||16)):.2);
  const h=o.el._h;if(!h||h.culled)continue;
  Gwangalli.rest(h,o.seat);
- if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':'Idle_Loop'));
+ if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
  else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
@@ -474,7 +474,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
 
  const snow=p.x < -400;
  if(!snow)SkiResort.tick(p,dt);
- Gwangalli.tick(p,dt);
+ Gwangalli.tick(p,dt);window.ResortLife?.tick(p,dt);
  if(snow)SkiResort.tick(p,dt);
  SkiResort.section(p);
  const indoor=!snow&&(ARCADE.at(p.x).inside(p.x,p.z)||(!Coast.inside(p.x)&&(p.z<=12||THEATER.inside(p.x,p.z)||ROLLER.inside(p.x,p.z))));
@@ -511,7 +511,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
-  if(snow)myAv._h.play(mySeat||SkiResort.sitting(myId)?'Sitting_Idle_Loop':moving?'Walk_Loop':'Idle_Loop');
+  if(snow)myAv._h.play(mySeat||SkiResort.sitting(myId)?'Sitting_Idle_Loop':moving?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop');
   else if(me.rollerSkates&&!mySeat)myAv._h.play(SKATE_ANIMATION[rollerMotion]);
   else myAv._h.play(mySeat?.startsWith('BED-')?'Idle_Loop':mySeat?'Sitting_Idle_Loop':(moving?'Walk_Loop':(myDance?'Dance_'+myDance:'Idle_Loop')));
  }
@@ -533,7 +533,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   const limited=SkiResort.limitCamera(tx,ty,tz,camPitch,camYaw,d);
   if(limited!==camPitch){camPitch=limited;dir.set(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch));}
  }else skiCamDist=null;
- const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
+ const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(Coast.inside(p.x))window.ResortLife?.track(cam.object3D);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){this.last=t;const k=p.x.toFixed(2)+p.z.toFixed(2)+p.y.toFixed(2)+myAv.object3D.rotation.y.toFixed(2)+myDance;if(k!==this.k){this.k=k;socket.emit('move',{pos:[p.x,p.y,p.z],rot:myAv.object3D.rotation.y,dance:myDance});}}}});
 scene.setAttribute('my-sync','');
 // 가상 조이스틱 (모바일): 카메라 기준 방향, 거리=속도
@@ -822,6 +822,7 @@ function actions(){const A=[];
  if(mySeat?.startsWith('BED-'))return [['일어나기',stand,'stand']];
  if(mySeat?.startsWith('FUN2-'))return [['📢 경적',horn,'horn'],['내리기',stand,'getoff']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
+ const extra=window.ResortLife?.actions();if(extra)return extra;
  if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
   const pos=rig.object3D.position;
   if(Math.hypot(pos.x-Coast.taxi.x,pos.z-Coast.taxi.z)<3.55)A.push(['🚕 택시 타기',()=>{Gwangalli.board('CAB-');if(mySeat?.startsWith('CAB-')){for(const key in keys)keys[key]=false;joyX=joyY=0;joyId=null;$('joyKnob').style.transform=''}},'cab']);

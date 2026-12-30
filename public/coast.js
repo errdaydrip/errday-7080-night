@@ -35,7 +35,14 @@
  const walls=[...fence,...rails,[rides[0].x-6.15,rides[0].x+6.15,21,25],...booths.map(([x,z])=>[x-.86,x+.86,z-.7,z+.7]),[taxi.x-2.2,taxi.x+2.2,taxi.z-1,taxi.z+1],[188.2,191,24.45,25.75],[195,196.4,24.95,25.65],[184.65,195.35,13.25,17.8],[125.9,126.7,33.1,49.6]];
  const railHit=(x,z)=>rails.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27);
  const RAIL_TOP=.72;
+ const cart={x:176,z:43};
+ const atCart=(x,z)=>Math.hypot(x-cart.x,z-cart.z)<3.6;
+ const fireworks={
+  wire:{name:'손불꽃',ms:9500},fountain:{name:'분수폭죽',ms:5400},
+  volley:{name:'연발폭죽',ms:5200},rocket:{name:'피리빵',ms:3900}
+ };
  function blocked(x,z,y){
+  if(Math.abs(x-cart.x)<1.42&&Math.abs(z-cart.z)<.8||Math.hypot(x-cart.x-1.56,z-cart.z)<.43)return true;
   if(Math.hypot(x-ashtray.x,z-ashtray.z)<.4)return true;
   if(y>RAIL_TOP&&railHit(x,z)){
    const rest=walls.filter(w=>!rails.includes(w));
@@ -123,6 +130,6 @@
   const lo=Math.ceil(n*.6),hi=Math.floor(n*.7);
   return lo>hi?Math.round(n*.65):lo+Math.floor(Math.random()*(hi-lo+1));
  }
- const api={responseCount,ashtray,nearAshtray,audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
+ const api={atCart,cart,fireworks,responseCount,ashtray,nearAshtray,audibility,vikingRows,boatPose,vikingSeat,taxiDoor,taxiArrive,RAIL_TOP,pickups,cook,fridge,inAlley,onDisc,booths,arcadeBlocked,inside,rides,taxi,arena,tables,seats,blocked,phase,clamp,cars,step,fence,rails};
  if(typeof module==='object')module.exports=api;else root.Coast=api;
 })(globalThis);

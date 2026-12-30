@@ -190,6 +190,7 @@ const GRACE_MS=+process.env.GRACE_MS||30000;
 const HIDDEN_LEAVE_MS=+process.env.HIDDEN_LEAVE_MS||5*60*1000;
 const BZ={x0:10.55,x1:11.4,z0:-1.6,z1:6.75},BAR_Z={};for(let k=0;k<5;k++)BAR_Z['BAR-'+k]=3-3.5+k*1.4;
 const glasses={};const glassPub=()=>{const o={};for(const k in glasses)o[k]=glasses[k].type||'whiskey';return o;};
+const life=require('./resort-service')(io,players,BAR_Z,glasses,glassPub,Coast);
 const DRINKS=['soju','beer','whiskey','cocktail','cola','cider','coffee'];
 const TABLES={Y1:[-7.6,16.4],Y2:[-3,16.4],Y3:[-7.6,20.2],Y4:[-3,20.2],Y5:[2.2,19.6],T1:[-7,-4,2.4],T2:[-7,2,2.4],T3:[-7,7.5,2.4],T4:[4.5,6,2.4],T5:[0,8.5,2.4],T6:[-2.5,3.5,2.4]};for(const t of ROLLER.tables)TABLES[t.id]=[t.x,t.z,1.8];Coast.tables.forEach(({x,z},i)=>TABLES['B'+(i+1)]=[x,z,2]);for(let i=0;i<3;i++)TABLES['S'+(i+1)]=[-483,255+i*4];const tables={};for(const k in TABLES)tables[k]={items:[null,null,null,null],t:0};
 const PICK={soju:{x:-0.7,z:21.5,r:1.8},beer:{x:-0.7,z:21.5,r:1.8}};for(const f of ['dakbal','kkom','fish','squid'])PICK[f]={x:0.8,z:16.0,r:2.4};PICK.chicken={x:-11.6,z:20.5,r:2.4};PICK.hoe={x:-11.6,z:15,r:2.4};
@@ -1259,7 +1260,7 @@ io.on('connection',s=>{
  });
  s.on('skiKit',(kit,color=0,left=false)=>{
   const pl=players[s.id];
-  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift'].includes(kit)||!Number.isInteger(color)||!((color>=0&&color<=5)||((color&4096)!==0&&color<8192&&[color&15,(color>>4)&15,(color>>8)&15].every(i=>i<11)))||(pl.skiKit===kit&&pl.snowColor===color&&!!pl.snowLeft===(kit.startsWith('board')&&left===true)))return;
+  if(!pl||venueOf(pl)!=='ski'||!['','ski','board','skiLift','boardLift','sled'].includes(kit)||!Number.isInteger(color)||!((color>=0&&color<=5)||((color&4096)!==0&&color<8192&&[color&15,(color>>4)&15,(color>>8)&15].every(i=>i<11)))||(pl.skiKit===kit&&pl.snowColor===color&&!!pl.snowLeft===(kit.startsWith('board')&&left===true)))return;
   pl.skiKit=kit;pl.snowColor=color;pl.snowLeft=kit.startsWith('board')&&left===true;
   emitVenue('ski',false,'skiKit',[s.id,kit,color,pl.snowLeft]);
  });
@@ -1295,6 +1296,7 @@ io.on('connection',s=>{
   endSmokeIfMoved(m.pos);
   pl.pos=m.pos;
   if(switching){
+   life.cancel(s.id);
    delete pl.skiKit;
    emitVenue(previous,false,'m',[[s.id,...m.pos,0,0]]);
    const section=venueOf(pl);
@@ -1341,8 +1343,10 @@ io.on('connection',s=>{
   if(pl.carry&&/^(TAXI|CAB|SNOWCAB)-/.test(seat)){
    pl.carry=null;io.emit('carry',{id:s.id,kind:null});
   }
+  if(pl.seat!==seat)life.cancel(s.id);
   s.data.boatStart=0;driverInput.delete(s.id);pl.seat=seat;refreshMeals();io.emit('seat',{id:s.id,seat});
  });
+ life.connect(s);
  s.emit('glasses',glassPub());
  s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
  s.on('drink',type=>{const pl=players[s.id];if(!pl||!pl.seat||!DRINKS.includes(type))return;if(!canDrink(pl.seat,type))return;const n=Date.now();if(n-(pl.lastDrink||0)<2000)return;pl.lastDrink=n;
@@ -1490,14 +1494,14 @@ io.on('connection',s=>{
  s.on('eat',kind=>{const pl=players[s.id];if(!pl||!FOODS.includes(kind))return;const tb=pochaTable(pl.seat);if(!tb||!tables[tb].items.some(i=>i&&i.k===kind))return;const n=Date.now();if(n-(pl.lastEat||0)<2000)return;pl.lastEat=n;useItem(tb,kind);io.emit('eat',{id:s.id,kind});});
  s.on('serve',q=>{const pl=players[s.id];if(!pl||pl.seat)return;const kind=q&&q.kind==='cocktail'?'cocktail':'whiskey';const x=+(q&&q.x),z=+(q&&q.z);if(!(x>=BZ.x0-.2&&x<=BZ.x1+.2&&z>=BZ.z0-.2&&z<=BZ.z1+.2))return;
   const n=Date.now();if(n-(pl.lastServe||0)<3000)return;pl.lastServe=n;s.broadcast.emit('pour',{id:s.id,kind});
-  const seated=Object.values(players).filter(o=>o.seat&&BAR_Z[o.seat]!==undefined&&!glasses[o.seat]).map(o=>o.seat);
-  const cand=seated.length?seated:Object.keys(BAR_Z).filter(k=>!glasses[k]);if(!cand.length)return;
+  const seated=Object.values(players).filter(o=>o.seat&&BAR_Z[o.seat]!==undefined&&!glasses[o.seat]&&!life.busy(o.seat)).map(o=>o.seat);
+  const cand=seated.length?seated:Object.keys(BAR_Z).filter(k=>!glasses[k]&&!life.busy(k));if(!cand.length)return;
   cand.sort((a,b)=>Math.abs(BAR_Z[a]-z)-Math.abs(BAR_Z[b]-z));const seat=cand[0];
-  setTimeout(()=>{glasses[seat]={t:Date.now(),type:kind};io.emit('glasses',glassPub());},1400);});
+  setTimeout(()=>{if(glasses[seat]||life.busy(seat))return;glasses[seat]={t:Date.now(),type:kind};io.emit('glasses',glassPub());},1400);});
  s.on('pickup',kind=>{const pl=players[s.id];if(!pl||pl.seat)return;const p=pl.pos||[0,0,0],sources=Coast.inside(p[0])?Coast.pickups:PICK;
   if(typeof kind!=='string'||!Object.hasOwn(sources,kind))return;
   const src=sources[kind];if(Math.hypot(p[0]-src.x,p[2]-src.z)>src.r)return;
-  const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;pl.carry=kind;io.emit('carry',{id:s.id,kind});});
+  const n=Date.now();if(n-(pl.lastAct||0)<500)return;if(pl.holdingSpark)return;pl.lastAct=n;pl.carry=kind;io.emit('carry',{id:s.id,kind});});
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
