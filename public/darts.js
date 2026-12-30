@@ -132,7 +132,7 @@ window.ErrdayDarts=function(socket){
    menu.hidden=!!mode;$('.stats').hidden=!mode;$('footer').hidden=!mode;
    const rule=$('.rule');
    rule.hidden=!!mode;
-   rule.innerHTML='<b>301</b> 정확히 0점 먼저 만들기 · 넘기면 버스트<br><b>헌터</b> 빛나는 숫자만 명중 · 싱글 25 · 더블 50 · 트리플 75';
+   rule.innerHTML='<b style="color:#ff8cb7">301</b> <span style="color:#fff">: 정확히 0점 먼저 만들기 · 넘기면 버스트</span><br><br><b style="color:#ffda73">헌터</b> <span style="color:#fff">: 빛나는 숫자만 명중 · 싱글 25 · 더블 50 · 트리플 75</span>';
    if(!mode){
     for(const btn of menu.children){
      const count=states.battle?.g.players.length||0;
