@@ -2044,35 +2044,21 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  // 바닥(아스팔트) + 하늘 + 주변 건물
  texMesh(E('a-plane',{rotation:'-90 0 0',position:'0 0 19.05',width:26,height:14.1,material:'roughness:1'}),TEX.asphalt());
  NightStreet.build(E,OBSTACLES,ARCADE.T);
- // Side alley beside the NIGHTCLUB entrance: a small recess behind the theater.
+ // Keep the original open district ground visible.
  {
   const A=NightStreet.alley;
   const g=E('a-entity',{id:'nightAlley'},W);
-  const box=(x,y,z,width,height,depth,color)=>E('a-box',{position:[x,y,z].join(' '),width,height,depth,material:'color:'+color+';roughness:1'},g);
-  texMesh(E('a-plane',{position:'13.05 .008 9.5',rotation:'-90 0 0',width:1.8,height:7.1,material:'roughness:1'},g),TEX.asphalt());
-  texMesh(E('a-plane',{position:'15.5 .008 3.4',rotation:'-90 0 0',width:6.8,height:6.1,material:'roughness:1'},g),TEX.asphalt());
-  for(const [x0,y0,z0,x1,y1,z1] of A.walls){
-   const wall=box((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,'#63534b');
-   texMesh(wall,TEX.brick(Math.max(x1-x0,z1-z0),y1-y0));
-   OBSTACLES.push({x0,x1,z0,z1});
-  }
   const ash=A.ashtray;
   const cyl=(y,r,h,col)=>E('a-cylinder',{position:[ash.x,y,ash.z].join(' '),radius:r,height:h,material:'color:'+col+';metalness:.55;roughness:.5'},g);
   cyl(.08,.34,.16,'#454852');cyl(.47,.23,.78,'#787c83');cyl(.88,.29,.09,'#999da2');cyl(.93,.23,.025,'#27272c');
   OBSTACLES.push({x:ash.x,z:ash.z,r:.30});
-  E('a-box',{position:'14.1 2.36 .67',width:.22,height:.24,depth:.14,material:'color:#ffdb9b;emissive:#df9c4b;emissiveIntensity:.7'},g);
   E('a-entity',{position:'14.1 2.25 1.05',light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
   A.locals.forEach((local,i)=>{
-   const {x,z,yaw,seated}=local;
-   if(seated){
-    const stool=NightProps.stool(g,x,z,'ALLEY-LOCAL');
-    // Occupied permanently by the ambient character, not a player seat.
-    stool.classList.remove('seat');delete stool.dataset.seat;
-   }
+   const {x,z,yaw}=local;
    OBSTACLES.push({x,z,r:.29});
    const holder=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${yaw} 0`},g);
    makeHuman(holder,{gender:'m',style:i===1?'basic':'suit',skin:['#e6b08b','#d9a07a','#f0c39e'][i],outfit:['#403b46','#345473','#674c39'][i],face:i}).then(h=>{
-    HUMANS.add(h);h.play(seated?'Sitting_Idle_Loop':'Idle_Loop');
+    HUMANS.add(h);h.play('Idle_Loop');
     const pose=NightStreet.smokePose(h);
     h.after=(t,c)=>pose.draw((t+i*2.35)%7.2,c);
    });

@@ -515,8 +515,8 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
 const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,127.1,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?-12.35:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
  if(Coast.inside(x))return Gwangalli.deckBlocked(rig.object3D.position,x,z)||Coast.blocked(x,z,jumpV!==null||rig.object3D.position.y>.3?rig.object3D.position.y:0)||Coast.arcadeBlocked(ARCADE.beach,x,z);
- // Only the marked alley is opened behind the nightclub front line.
- if(z<=12.15&&x>12.35&&!NightStreet.alley.contains(x,z))return true;
+ // Invisible perimeter of the open lot.
+ if(NightStreet.alley.beyond(x,z))return true;
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
 const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}

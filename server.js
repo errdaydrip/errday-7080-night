@@ -141,7 +141,7 @@ function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
  if(Coast.inside(p[0]))return '바닷가';
  if(p[0]>-2&&p[0]<22&&p[2]>29.7&&p[2]<51.7)return '롤라장';
  if(p[0]>14.2&&p[0]<24.8&&p[2]>12.8&&p[2]<23.4)return '극장';
- if(NightStreet.alley.contains(p[0],p[2]))return '골목';
+ if(NightStreet.alley.contains(p[0],p[2]))return '공터';
  if(p[2]>12)return '포차';
  return '나이트';}
 function bcOnline(force){
@@ -1455,7 +1455,7 @@ io.on('connection',s=>{
    s.emit('rollerSkateState',{rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
   }
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
-  if(Coast.inAlley(m.pos[0],m.pos[2])){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
+  if(Coast.inAlley(m.pos[0],m.pos[2])||(!Coast.inside(m.pos[0])&&NightStreet.alley.beyond(m.pos[0],m.pos[2]))){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
   const seaDoor=ARCADE.beach.DOOR;
   const previous=venueOf(pl),switching=previous!==chatSectionOf(m);
   if(ARCADE.beach.inside(pl.pos[0],pl.pos[2])!==ARCADE.beach.inside(m.pos[0],m.pos[2])&&

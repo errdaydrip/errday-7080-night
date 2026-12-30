@@ -264,31 +264,25 @@
   obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
  }
  if(typeof window!=='undefined'&&typeof ROLLER!=='undefined')installDaylight();
- // The nightclub side alley is a narrow passage opening into a small paved
- // recess. Coordinates are shared by movement, camera and server validation.
+ // Open lot between club and theater. Only the original buildings obstruct the view.
  const alley={
-  entrance:[13.05,13.05],turn:[13.05,5.75],
+  entrance:[13.05,13.05],turn:[13.05,11.2],
   ashtray:{x:15.2,z:3.4},
-  locals:[{x:13.3,z:2.3,yaw:40},{x:15.9,z:1.8,yaw:-55},{x:17.5,z:3.3,yaw:-75,seated:true}],
-  walls:[
-   [12.10,0,.35,19.10,2.6,.55],
-   [18.85,0,.55,19.10,2.6,6.55],
-   [14.00,0,6.55,18.85,2.6,6.75],
-   [13.95,0,6.55,14.15,2.6,12.6]
-  ]
+  locals:[{x:13.3,z:2.3,yaw:40},{x:15.9,z:1.8,yaw:-55},{x:17.5,z:3.3,yaw:-75}]
  };
- alley.contains=(x,z)=>x>=12.35&&z>=.80&&z<=13.05&&(z<=6.25?x<=18.60:x<=13.69);
- alley.near=(x,y,z)=>Math.abs(y)<.12&&alley.contains(x,z)&&z<6.25&&Math.hypot(x-alley.ashtray.x,z-alley.ashtray.z)<2.3;
+ alley.contains=(x,z)=>x>=12.35&&z>=-11.5&&z<=13.05&&(z<=12.15?x<=24.55:x<=13.64);
+ alley.beyond=(x,z)=>x>=12.35&&z<=12.15&&!alley.contains(x,z);
+ alley.near=(x,y,z)=>Math.abs(y)<.12&&alley.contains(x,z)&&Math.hypot(x-alley.ashtray.x,z-alley.ashtray.z)<2.3;
  alley.outside=(x,z)=>z>12||alley.contains(x,z);
  // Route around the corner instead of sending click-to-move through the theater.
  alley.waypoints=(x,z,toX,toZ)=>{
   const from=alley.contains(x,z),to=alley.contains(toX,toZ),points=[];
-  if(from&&!to){if(z<6.25)points.push(alley.turn);points.push(alley.entrance);}
-  else if(!from&&to){points.push(alley.entrance);if(toZ<6.25)points.push(alley.turn);}
-  else if(from&&to&&(z<6.25)!==(toZ<6.25))points.push(alley.turn);
+  if(from&&!to){if(z<=12.15)points.push(alley.turn);points.push(alley.entrance);}
+  else if(!from&&to){points.push(alley.entrance);if(toZ<=12.15)points.push(alley.turn);}
+  else if(from&&to&&(z<=12.15)!==(toZ<=12.15))points.push(alley.turn);
   return points;
  };
- const alleyCam=[[11.6,0,-12.2,12.10,8.2,12.1],...alley.walls];
+ const alleyCam=[[11.6,0,-12.2,12.10,8.2,12.1]];
  function smokePose(h){
    const T=THREE,box=new T.BoxGeometry(),orb=new T.SphereGeometry(.5,10,7),cream="#fff0c2";
    const B=(x,y,z,w,height,d,color,parent,lit=false)=>{
