@@ -796,7 +796,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  hair(head,M,opts,st);
  if(!f&&!opts.robot&&!opts.dj){
   const k=opts.hair||st;
-  if(k!=='m5')barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 대머리는 구렛나루 없음
+  if(k!=='m5'&&k!=='hanbok')barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 대머리는 구렛나루 없음
  }
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*((street||kit)?.177:.2),(street||kit)?.401:.43,0);torso.add(a);
@@ -889,13 +889,39 @@ function aerobicHair(head,f){
   });
   head.add(mesh(new THREE.CylinderGeometry(.334,.354,.085,48,1,true),band,[0,.44,0],[1.04,1,1],[.12,0,0]));
 }
+// 갓 아래 머리: 귀 둘레를 비우고 목덜미로 갈수록 두께와 색을 옅게 한다.
+function gatHair(head){
+ const {sin,cos,PI,abs}=Math;
+ const hair=lookSurface('gat/nape',96,24,(u,v)=>{
+  const a=(u-.5)*2*PI,b=abs(a);
+  const temple=.29*Math.exp(-(((b-1.2)/.125)**2));
+  const edge=.92+.45*sstep(.64,1.12,b)+temple+.78*sstep(1.54,2.5,b)
+   +.086*sstep(2.25,PI,b);
+  const t=.53+(edge-.53)*v;
+  const strand=.0022*cos(32*a+2*sin(6*a)+3*v)*sstep(1.5,2.2,b);
+  const lift=.018*(1-sstep(.58,1,v))+.005+strand*(1-sstep(.81,1,v));
+  return [(.329+lift)*sin(t)*sin(a),.26+(.298+lift)*cos(t),(.304+lift)*sin(t)*cos(a)];
+ });
+ if(!hair.attributes.color){
+  const tones=[],base=new THREE.Color('#33211c'),fade=new THREE.Color('#88583f');
+  for(let j=0;j<=24;j++)for(let i=0;i<=96;i++){
+   const a=Math.abs(i/48-1)*PI;
+   const blend=sstep(.66,1,j/24)*sstep(.77,1.3,a);
+   tones.push(...base.clone().lerp(fade,blend).toArray());
+  }
+  hair.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+ }
+ head.add(mesh(hair,shareMat('gatHair',()=>new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.82}))));
+}
 function hair(head,M,o,st){const H=M.hair,f=o.gender==='f';if(o.hair&&!o.dj)return hairPick(head,M,H,o.hair);if(st==='special')return patrolCap(head,M,f);if(o.pig)return hairPick(head,M,H,'fp'); /* 여자 기본 = 양갈래 */if(!f&&!o.dj&&st==='basic')return hairPick(head,M,H,'m0'); /* 남자 기본: 짧고 단정 */
  if(o.dj||st==='disco')return salon(head,M,f?'clubF':'clubM');
  if(st==='aerobic')return aerobicHair(head,f);
  if(st==='suit')return salon(head,M,f?'formalF':'formalM');
  if(st==='hanbok'&&f)salon(head,M,'chignon');
+ else if(st==='hanbok')gatHair(head);
  else{
-  const cap=mesh(new THREE.SphereGeometry(st==='hanbok'?.313:.335,36,22,0,Math.PI*2,0,Math.PI*.42),H,[0,.33,0],[1.04,.97,1.02]);head.add(mesh(new THREE.SphereGeometry(.33,32,24,Math.PI,Math.PI),H,[0,.26,-.005],[1.05,.97,1]));if(st==='hanbok'){cap.scale.y=.6;cap.position.y=.382}head.add(cap);
+  head.add(mesh(new THREE.SphereGeometry(.33,32,24,Math.PI,Math.PI),H,[0,.26,-.005],[1.05,.97,1]));
+  head.add(mesh(new THREE.SphereGeometry(.335,36,22,0,Math.PI*2,0,Math.PI*.42),H,[0,.33,0],[1.04,.97,1.02]));
  }
  if(!f&&st==='hanbok'){ // 갓 (차양 넓은 검은 갓 + 높은 모자)
   const gat=new THREE.MeshStandardMaterial({color:'#151515',roughness:.6,transparent:true,opacity:.95});
