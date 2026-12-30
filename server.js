@@ -644,6 +644,15 @@ function skiNpcTrick(g,p){
 setInterval(()=>{
  for(const g of skiGuests){
   const p=players[g.id];if(!p||p.gone)continue;
+  // 서 있어야 할 때(대기·식사·착석·리프트)가 아닌데 6초 넘게 제자리면 경로를 새로 잡고 가까운 열린 지점으로 보냄
+  if(g.stillAt&&Math.hypot(p.pos[0]-g.stillAt[0],p.pos[2]-g.stillAt[1])>.15){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
+  else if(!g.stillAt){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
+  else if(!(g.wait>0)&&!p.seat&&!g.meal&&!/^lift/.test(g.mode)&&++g.stillN>60){
+   g.stillN=0;g.stuck=0;g.detour=null;g.path=null;g.goalKey=null;
+   const peak=g.mode==='summit'||g.mode==='toLift2',open=(peak?SKI_PEAK:SKI_BASE).filter(q=>Math.hypot(q[0]-p.pos[0],q[1]-p.pos[2])>1.5);
+   if(g.mode==='base'||g.mode==='toLift'){g.mode='base';g.legs=0;}
+   if(open.length&&(g.mode==='base'||g.mode==='toLift'||peak))g.target=open.slice().sort((a,b)=>Math.hypot(a[0]-p.pos[0],a[1]-p.pos[2])-Math.hypot(b[0]-p.pos[0],b[1]-p.pos[2]))[0];
+  }
   if(g.meal){skiMealTick(g,p);continue;}
   if(p.seat)continue;
   if(g.detour){const r=skiGo(g,p,g.detour[0],g.detour[1],g.mode==='summit',g.speed);if(r===true)g.detour=null;continue;}

@@ -794,7 +794,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  hair(head,M,opts,st);
  if(!f&&!opts.robot&&!opts.dj){
   const k=opts.hair||st;
-  barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k));
+  if(k!=='m5')barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 대머리는 구렛나루 없음
  }
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*((street||kit)?.177:.2),(street||kit)?.401:.43,0);torso.add(a);

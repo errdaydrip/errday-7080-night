@@ -776,3 +776,11 @@ body.skiView.skiRun #flipBtn{background-color:#275f51df;color:white}
 @media (min-width:701px) and (pointer:fine){
  #actBar button.eKey::after{content:" · E";font-size:.85em;opacity:.85;margin-left:2px}
 }
+
+/* 스키 대여소: 스키·스노보드·반납은 기본 버튼색, 착용 중인 장비와 누르는 중인 버튼만 선택색 */
+body.skiView #hud #actBar button:first-child:is([data-act="ski-ski"],[data-act="ski-board"],[data-act="ski-return"]){background:#0b2845;border-color:#ceeaff;color:#fff}
+body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"]).skiOn,body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"],[data-act="ski-return"]):active{background:#e75533;border-color:#ffe2ac;color:#fff}
+/* 모바일: 점프 버튼 위 상황 버튼(포차 메뉴·바·냉장고 등 모든 구역)은 세로 한 줄 */
+@media (max-width:700px),(pointer:coarse){
+ #hud #actBar,body.chatStage #hud #actBar,body.chatStage.seated #hud #actBar{flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;overflow-y:auto!important;overflow-x:hidden!important}
+}

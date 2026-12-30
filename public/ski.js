@@ -1032,7 +1032,7 @@ window.SkiResort=(()=>{
   sendKit();refreshAct(true);
  }
  function up(){const rest=mySeat?.startsWith('SNOWREST-');if(mySeat?.startsWith('SNOWCAB'))cabLock=true;if(mySeat?.startsWith('SNOWCAFE'))seatLock=true;stand();if(rest)rig.object3D.position.y=(phase==='summit'?h1:h2)+.038;sendKit();refreshAct(true)}
- function snowTable(){const m=/^SNOWCAFE-(d)-/.exec(mySeat||'');return m?'S'+(+m[1]+1):null}
+ function snowTable(){const m=/^SNOWCAFE-(\d)-/.exec(mySeat||'');return m?'S'+(+m[1]+1):null}
  function actions(p){
   if(!active||panel)return [];
   const button=(label,fn,id)=>[label,fn,'ski-'+id];
