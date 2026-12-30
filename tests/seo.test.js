@@ -42,7 +42,7 @@ function get(p){return new Promise((ok,no)=>{
   const html=h.body.toString('utf8');
   a.match(html,/<html lang="ko">/);
   a.match(html,/name="referrer" content="strict-origin-when-cross-origin"/);
-  const T='ERRDAY NIGHT';
+  const T='얼데이드립 메타버스';
   const D='7080 클럽, 광안리 해변, 스키장 등 다양한 테마를 담은 메타버스 입니다. (새로운 구역이 계속 추가됩니다.)';
   a.ok(html.includes('<title>'+T+'</title>'),'exact <title>');
   a.ok(html.includes('property="og:title" content="'+T+'"'),'exact og:title');
