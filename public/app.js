@@ -236,11 +236,11 @@ AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.
   d.textContent=this.el.dataset.nick||'';labelLayer().appendChild(d);},
  remove(){this.div.remove();},
  tick(){const m=this.el.getObject3D('mesh');if(m)m.visible=false;const sc=this.el.sceneEl,cam=sc.camera,cv=sc.canvas;
-  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cvRect(cv);
+  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)&&!(this.el.parentNode&&this.el.parentNode._culled&&!this.el.parentNode._tagOnly)){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cvRect(cv);
    if(_lp.z<1&&_lp.z>-1&&Math.abs(_lp.x)<1.1&&Math.abs(_lp.y)<1.1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
   else if(this._d!=='none'){this._d='none';this.div.style.display='none';}
   const root=this.el.parentNode,h=root&&root._h;if(!h||!h.root)return;
- if(root.object3D.visible===false||this._d==='none')return; /* 숨겨지거나 화면 밖인 이름표는 모델 높이 계산 생략 */
+ if(root.object3D.visible===false||this._d==='none'||h.culled)return; /* 숨겨지거나 화면 밖인 이름표는 모델 높이 계산 생략 */
  if(this.n++%30===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
   const s=root.object3D.getWorldScale(new THREE.Vector3()).y||1;this.y=(_bx.max.y-ry)/s+.22;}}
  const p=this.el.object3D.position;p.y+=(this.y-p.y)*.3;const b=root.querySelector('.bubble');if(b)b.object3D.position.y=p.y+.36;}});
@@ -250,7 +250,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const tag=document.createElement('a-entity');tag.classList.add('tag');tag.setAttribute('position','0 1.78 0');tag.setAttribute('billboard','');
  tag.dataset.nick=p.nick||'';tag.setAttribute('tag-follow','');root.appendChild(tag);
  const bub=document.createElement('a-entity');bub.classList.add('bubble');bub.setAttribute('position','0 2.12 0');bub.setAttribute('billboard','');bub.setAttribute('visible',false);root.appendChild(bub);
- const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);window.ResortLife?.pose(c,mine?myId:p.id);};}
+ const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!!root._culled;if(h.root)h.root.visible=!root._culled;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);window.ResortLife?.pose(c,mine?myId:p.id);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
  const key=[p.nick,p.robot?1:0,p.gender,p.style,p.basicVariant,p.outfit,p.top,p.bottom,p.acc,p.hair,p.hairColor,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
@@ -267,8 +267,9 @@ function avatarSection(p){
  return isOut(p.z)?'outdoor':'club';
 }
 function setAvatarVisible(o,vis,d){
- const root=o.el.object3D;
- if(root.visible!==vis)root.visible=vis;
+ // Keep the name tag visible at any distance; hide only the body model.
+ o.el._culled=!vis;o.el._tagOnly=!vis&&d<=45;
+ if(o.el._h&&o.el._h.root)o.el._h.root.visible=vis;
  // Keep translation/interpolation smooth; reduce only distant pose updates.
  const skating=vis&&o.skating&&window.IN_ROLLER;
  const interval=vis&&!skating&&d>CULL.farAnim?CULL.animMs:0;
