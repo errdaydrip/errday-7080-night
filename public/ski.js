@@ -140,14 +140,14 @@ window.SkiResort=(()=>{
  const sledWave=z=>WAVE_H*.5*(1-Math.cos(2*Math.PI*(z-SLED.zTop-8)/WAVE_L))*smooth((z-SLED.zTop-8)/18)*smooth((SLED.zBot-14-z)/18);
  const sledY=z=>ground(z)+sledWave(z);
  const camFloor=(x,z)=>Math.abs(x-SLED.x)<SLED.half+2&&z>SLED.zTop&&z<SLED.zBot?sledY(z):height(x,z);
- let iceLandT=0,glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0,tubeColor=-1;
+ let sledOut=false,iceLandT=0,glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0,tubeColor=-1;
  const TUBE_COLORS=[0xf14438,0x1688ff,0x22c46a,0xffc400,0xff4fa3,0x9b5cff,0xff8a1f,0x00c8d6];
  const tubeMats=new Map();
  function tubeMat(i){if(!tubeMats.has(i))tubeMats.set(i,new T.MeshLambertMaterial({color:TUBE_COLORS[i]}));return tubeMats.get(i);}
  function syncPos(p){socket.emit('move',{pos:p.toArray(),rot:myYaw,dance:0})}
  function startSled(p){
   if(mySeat||air||(phase!=='base'&&phase!=='summit'))return;
-  sledFrom=phase;
+  sledFrom=phase;sledOut=false;
   rideView={camYaw,camPitch,camDist};camGoal=null;camPitch=.36;camDist=6.2;camYaw=Math.PI;
   coast=0;path=null;myYaw=sledYaw=0;svx=svz=0;sledGo=false;sledArm=phase==='base';
   const prevTube=tubeColor;tubeColor=Math.floor(Math.random()*(prevTube<0?TUBE_COLORS.length:TUBE_COLORS.length-1));if(prevTube>=0&&tubeColor>=prevTube)tubeColor++;
@@ -158,6 +158,12 @@ window.SkiResort=(()=>{
   const back=sledFrom==='summit'&&!done&&p.z<SLED.zTop+25;
   const x=clamp(p.x-X,SLED.x-SLED.half+2,SLED.x+SLED.half-2);
   if(back){p.set(X+x,h1+.04,SLED.zTop-4);myYaw=0;camYaw=Math.PI;}
+  else if(done){
+   // 끝까지 내려오면 스키처럼 남은 속도로 미끄러지며 아래 출구 쪽으로 빠져나가 멈춤
+   camGoal=null;camPitch=rideView?rideView.camPitch:.23;camDist=rideView?rideView.camDist:5.5;
+   path=null;coast=Math.max(6,svz);coastYaw=clamp(Math.atan2(svx,coast),-.3,.3);sledOut=true;
+   sledGo=false;svx=svz=0;air=vy=0;phaseTo('base');syncPos(p);return;
+  }
   else{p.set(X+x,.04,SLED.zBot+2.2);myYaw=0;camYaw=Math.PI;}
   camGoal=null;camPitch=rideView?rideView.camPitch:.23;camDist=rideView?rideView.camDist:5.5;
   path=null;moving=false;coast=0;sledGo=false;svx=svz=0;
@@ -182,7 +188,7 @@ window.SkiResort=(()=>{
    else{const d=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));sledYaw=d;}
   }else sledYaw-=turn*3.4*dt;
   if(air>0||vy>0){
-   vy-=11*dt;air+=vy*dt;
+   vy-=(vy>0?16:24)*dt;air+=vy*dt;
    if(air<=0){air=0;vy=0;sledYaw=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));turn=0;}
   }
   myYaw=sledYaw;
@@ -199,6 +205,17 @@ window.SkiResort=(()=>{
   speed=svz;
   p.y=sledY(p.z)+.06+air;
   if(p.z>=SLED.end)endSled(p,true);
+ }
+ // 썰매를 마치고 미끄러져 나올 때: 썰매장 아래쪽 막힘은 오른쪽 아래 출구 통로만 열어둠
+ function sledOutBlocked(a,b){
+  if(a>SLED.x-SLED.half+.4&&a<SLED.x+SLED.half-.4&&b>=SLED.end-.5&&b<=SLED.zBot+.6)return false;
+  return baseBlocked(a,b);
+ }
+ const sledGliding=()=>sledOut&&coast>0&&phase==='base';
+ function syncSledGlide(){
+  if(sledOut&&(coast<=0||phase!=='base'||mySeat)){
+   sledOut=false;if(phase==='base'){sendKit();syncPos(rig.object3D.position);}
+  }
  }
  function baseBlocked(a,b){
   if(b<=SLED.zBot+.6&&Math.abs(a-SLED.x)<SLED.half+1.2)return true;
@@ -245,7 +262,6 @@ window.SkiResort=(()=>{
    put('cone',0x111418,cx+sx*(ex+rad*Math.cos(a)),.17,cz+rad*Math.sin(a),.17,.3,.17);
   }
  }
-  for(const x of [-3,3])post(0x164366,x,1.32,252,.05,2.64);
   let seed=702;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
 
   const slope=Math.atan(grade),slope2=Math.atan(grade2),slope3=Math.atan(grade3);
@@ -266,6 +282,9 @@ window.SkiResort=(()=>{
    box(i%3?0xbdd9ee:0xd9f0ff,longCourse+(rand()-.5)*21,ground3(z)+.04,z,.04+rand()*.16,.01,.6+rand()*2.2,slope3);
   }
   for(let i=0;i<180;i++)box(0xbdd9ee,rand()*76-32,.006,249+rand()*20,.25+rand(),.01,.13);
+  // 썰매장 앞 1층도 다른 베이스 광장과 같은 눈바닥 무늬로 통일
+  {let sd=1911;const rn=()=>((sd=sd*16807%2147483647)/2147483647);
+   for(let i=0;i<90;i++)box(0xbdd9ee,-69+rn()*38,.006,248.5+rn()*19.5,.25+rn(),.01,.13);}
   // 기존 사각형 투광등 위치 목록 [x, 지면 y, z, 코스 안쪽 방향]
   const floods=[];
   // 일반 코스(2번) 안전망 및 조명
@@ -441,10 +460,10 @@ window.SkiResort=(()=>{
   }
   function floorDecal(c,x,z,w,d,tilt){
    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8}));
+   const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
    const right=new T.Vector3(-1,0,0),up=new T.Vector3(0,-Math.sin(tilt),Math.cos(tilt)),n=new T.Vector3().crossVectors(right,up);
    m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,n));
-   m.position.set(x,floorAt(x,z)+.09,z);m.renderOrder=2;
+   m.position.set(x,floorAt(x,z)+.02,z);m.renderOrder=0;
    root.add(m);marks.push(m);
   }
   // 큰 점프대 앞: 실제로 갈리는 기준선(BIG.split) 양쪽에 표시
@@ -678,7 +697,7 @@ window.SkiResort=(()=>{
    const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot;
    {
     const n=Math.round((zB-zT)/.8),pos=[],col=[],idx=[];
-    const hiC=new T.Color(0xcce7fb),loC=new T.Color(0x9fc0df),cc=new T.Color();
+    const hiC=new T.Color(0xf7fcff),loC=new T.Color(0xa9c6e3),cc=new T.Color();
     for(let i=0;i<=n;i++){
      const z=zT+(zB-zT)*i/n,y=sledY(z)+.05;
      const g=(sledY(z-.5)-sledY(z+.5));
@@ -705,23 +724,10 @@ window.SkiResort=(()=>{
     root.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0xeaf5fd,side:T.DoubleSide})));
     for(const zz of [zT,be])put('ball',0xeaf5fd,bx,sledY(zz)+.1,zz,1.2,.8,1.3);
    }
-   // 눈썰매장 출발대·슬로프·아래 광장: 다른 코스와 같은 눈바닥 결
-   {
-    let sd=1907;const rn=()=>((sd=sd*16807%2147483647)/2147483647);
-    for(let i=0;i<420;i++){
-     const z=zT+.3+rn()*(zB-zT-.6),x=c+(rn()-.5)*(w-1);
-     box(i%3?0xbdd9ee:0xd9f0ff,x,sledY(z)+.062,z,.04+rn()*.16,.01,.6+rn()*2,Math.atan2(sledY(z-.5)-sledY(z+.5),1));
-    }
-    for(let i=0;i<300;i++){
-     const z=18+rn()*(zT-18.4),x=-69+rn()*35;
-     box(i%3?0xbdd9ee:0xd9f0ff,x,h1+.014,z,.04+rn()*.18,.012,.5+rn()*1.8);
-    }
-    for(let i=0;i<150;i++){
-     const x=-68+rn()*34,z=zB+.6+rn()*18;
-     box(i%3?0xbdd9ee:0xd9f0ff,x,.012,z,.04+rn()*.18,.012,.5+rn()*1.8);
-    }
-   }
-   // 정상 출발대: 양옆 기둥, 높은 출발 현수막
+   // 정상 출발대: 평평한 출발 매트와 양옆 기둥, 높은 출발 현수막
+   box(0xd9c3a0,c,h1+.03,zT-1.2,w-1,.06,2.4);
+   box(red,c,h1+.07,zT-.1,w-1,.03,.18);
+
    for(const sx of [-1,1]){post(navy,c+sx*(SLED.half+.5),h1+3,zT-.3,.16,6);box(0xd8342c,c+sx*(SLED.half+.5),h1+6.1,zT-.3,.45,.25,.45);}
    box(navy,c,h1+5.7,zT-.3,w+1,.22,.22);
    sign('눈썰매장',c,h1+5.05,zT-.44,7,1.2,'#c8322b',Math.PI);
@@ -942,7 +948,7 @@ window.SkiResort=(()=>{
    }
    if(skating){c.hips.position.y+=.065;return}
   }
-  const riding=active&&(local?phase==='sled':kits.get(id)==='sled'&&inside(p.x));
+  const riding=active&&(local?(phase==='sled'||sledGliding()):kits.get(id)==='sled'&&inside(p.x));
   if(c.tube){c.tube.visible=riding;if(!riding&&c.sledTilt){c.sledTilt=false;c.root.rotation.set(0,0,0);}}
   if(riding){
    mount(c,'');
@@ -1146,7 +1152,7 @@ window.SkiResort=(()=>{
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
   sock.on('connect',()=>{leftRiders.clear();flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift','skiSled');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
  }
- function sendKit(){socket.emit('skiKit',phase==='sled'?'sled':gear+(phase==='lift'?'Lift':''),phase==='sled'?PACK+Math.max(0,tubeColor):tint[gear]||0,gear==='board'&&leftForward)}
+ function sendKit(){const sl=phase==='sled'||sledGliding();socket.emit('skiKit',sl?'sled':gear+(phase==='lift'?'Lift':''),sl?PACK+Math.max(0,tubeColor):tint[gear]||0,gear==='board'&&leftForward)}
  function enter(){
   if(!mySeat?.match(/^(TAXI|CAB)-/))return;
   stand();transfer([X,0,259],0);
@@ -1185,6 +1191,7 @@ window.SkiResort=(()=>{
  function phaseTo(v){
   restLock=false;restView=null;
   trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;queued=liftN=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
+  if(v!=='base')sledOut=false;
   document.body.classList.toggle('skiLift',v==='lift');document.body.classList.toggle('skiSled',v==='sled');
   sendKit();refreshAct(true);
  }
@@ -1384,7 +1391,7 @@ window.SkiResort=(()=>{
  }
  function jump(){
   if(panel||mySeat||phase==='lift'||phase==='liftWait')return;
-  if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=7.8;air=.001;}return}
+  if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=6.6;air=.001;}return}
   if(air>0||vy>0||leap){
    if(phase==='run')requestMove(2);
    return;
@@ -1408,15 +1415,16 @@ window.SkiResort=(()=>{
   if(coast>0&&phase==='base'){
    if(path)coast=0;
    if(coast>0){
-    coast=Math.max(0,coast-dt*(5+coast*1.3));
+    coast=Math.max(0,coast-dt*(sledOut?1.2+coast*.45:5+coast*1.3));
     const step=coast*dt;
     const x=clamp(p.x-X+Math.sin(coastYaw)*step,-66,46);
-    const z=clamp(p.z+Math.cos(coastYaw)*step,249.5,BASE_BACK_Z);
-    const hit=baseBlocked;
+    const z=clamp(p.z+Math.cos(coastYaw)*step,sledOut?SLED.zTop+1:249.5,BASE_BACK_Z);
+    const hit=sledOut?sledOutBlocked:baseBlocked;
     const ox=p.x,oz=p.z;let bump=false;
     if(!hit(x,p.z))p.x=X+x;else bump=true;
     if(!hit(p.x-X,z))p.z=z;else bump=true;
-    if(bump||coast<.3)coast=0;
+    if(bump){if(sledOut){coastYaw=0;coast*=.5;}else coast=0;}
+    if(coast<.3)coast=0;
     moving=Math.hypot(p.x-ox,p.z-oz)>.001;
     if(coast>0){myYaw=coastYaw;return}
    }
@@ -1778,6 +1786,7 @@ window.SkiResort=(()=>{
    baseVel=fv;
    p.y=height(p.x-X,p.z)+air+.038+.047*smooth((feature(p.x-X,p.z)+kicker(p.x-X,p.z))/.12);
   }
+  syncSledGlide();
   chainStep();
   document.body.classList.toggle('skiRun',phase==='run'&&!!gear);
   inputHeld=Math.hypot(f,r)>.15;

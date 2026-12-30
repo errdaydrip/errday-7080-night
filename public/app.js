@@ -891,11 +891,12 @@ let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='
  for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn'||id==='fire-use')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);b._eOk=!!f;if(id==='ski-ski'||id==='ski-board')b.classList.toggle('skiOn',window.SkiResort?.worn===id.slice(4));}
  // 단일 상황 버튼·스키 대여소 스키/스노보드는 우측 제일 하단(달리기 밑)으로. 반납은 점프 위 유지
  {const kids=[...bar.children],seated=document.body.classList.contains('seated'),special=bar.classList.contains('taxiDest')||bar.classList.contains('bumperRide');
-  if(!seated&&!special){const rental=kids.some(b=>/^ski-(ski|board)$/.test(b.dataset.act));
+  let rental=false;
+  if(!seated&&!special){rental=kids.some(b=>/^ski-(ski|board)$/.test(b.dataset.act));
    if(rental)kids.forEach(b=>{if(/^ski-(ski|board)$/.test(b.dataset.act))b.classList.add('dockLow');});
    else if(kids.length===1)kids[0].classList.add('dockLow');}
   const low=b=>b.classList.contains('dockLow')||b.classList.contains('mainAction');
-  if(kids.some(low)&&kids.some(b=>!low(b))){const g=document.createElement('div');g.className='dockLowGroup';kids.filter(low).forEach(b=>g.appendChild(b));bar.appendChild(g);}}
+  if(kids.some(low)&&(rental||kids.some(b=>!low(b)))){const g=document.createElement('div');g.className='dockLowGroup';kids.filter(low).forEach(b=>g.appendChild(b));bar.appendChild(g);}}
  markEKey();
 }
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
