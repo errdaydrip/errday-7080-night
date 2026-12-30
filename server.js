@@ -625,7 +625,7 @@ function skiPlayStep(g,p){
  }
  if(g.mode==='sledOut'){
   const q=g.play;
-  q.gs=Math.max(0,q.gs-.1*(1.2+q.gs*.45));
+  q.gs=Math.max(0,q.gs-.1*(3.2+q.gs*.55));
   p.pos[2]+=q.gs*.1;p.pos[1]=Math.max(.04,skiGround(p.pos[2])+skiWave(p.pos[2])+.06);p.rot=0;dirty.add(g.id);
   if(q.gs<.4)back();
   return;

@@ -528,15 +528,16 @@ function wardrobeFabric(style,part,col,f,skin){
      if(f){rect('#babfcb',253,76,6,175);dot(256,85,6,'#eeeef1')}
      else{band(200,44,'#422d29');band(200,4,'#785949');for(const x of [199,303])rect('#389aa9',x,199,10,46)}
     }else{
-     c.save();c.scale(1,f?1.6:1);
-     for(const s of [-1,1]){
-      c.save();c.translate(256,0);c.scale(s,1);
-      poly(f?'#90264f':dark,32,0,66,0,-27,105,-46,96);
-      poly('#fff7ee',32,0,44,0,-35,101,-46,96);c.restore();
-     }
+     c.save();c.scale(1,f?1:.53);
+     // 동정은 안깃 위로 겉깃이 이어지도록 저고리 표면에 그린다.
+     const seam=shade(base,.78),ivory='#fff9ef';
+     poly(seam,191,0,229,0,267,102,252,132);
+     poly(ivory,205,0,229,0,264,101,254,123);
+     poly(seam,278,0,316,0,238,159,225,139);
+     poly(ivory,278,0,301,0,235,151,225,139);
      c.restore();
-     if(f)band(219,37,'#fff9e8');
-     else rect(dark,227,95,3,161);
+     if(f)band(231,25,shade(base,1.1));
+     else rect(seam,230,78,2,178);
     }
    }else if(part==='arm'){
     if(silk&&f)['#73b34e','#e6739c','#faca53','#71ad53','#c53550','#fff5dd','#882357'].forEach((v,i)=>band(i*37,37,v));
@@ -585,29 +586,6 @@ function aerobicKit(col,bcol,M,torso){
   },
   foot(l){l.add(mesh(G.sph(.07,18,12),M.skin,[0,-.377,.03],[1,.6,1.42]))}
  };
-}
-function plainHanbok(part,col,f){
- return shareMat('plainHanbok/'+colKey(col)+'/'+part+'/'+f,()=>{
-  const white=new THREE.Color(col).r>.5;
-  const map=canvasTex(512,256,c=>{
-   c.fillStyle=col;c.fillRect(0,0,512,256);
-   const trim=white?'#dadada':'#303030';
-   c.fillStyle=trim;
-   if(part==='body'){
-    c.save();c.scale(1,f?1.65:1);
-    c.strokeStyle=trim;c.lineWidth=18;
-    c.beginPath();c.moveTo(199,0);c.lineTo(289,104);c.moveTo(311,0);c.lineTo(219,106);c.stroke();
-    c.fillRect(214,100,84,13);c.fillRect(270,105,15,106);
-    c.translate(276,103);c.rotate(.32);c.fillRect(-6,0,12,77);c.restore();
-    c.fillRect(0,240,512,7);
-   }else if(part==='arm')c.fillRect(0,214,512,7);
-   else if(f){
-    c.globalAlpha=.45;for(let i=0;i<512;i+=16)c.fillRect(i,0,4,256);
-    c.globalAlpha=1;c.fillRect(0,236,512,5);
-   }
-  },1,1);
-  return new THREE.MeshLambertMaterial({map});
- });
 }
 // Special outfit. Share the uniform atlas, keeping the open collar skin-toned.
 function policeKit(f,col,bcol,M,torso,hips){
@@ -696,21 +674,44 @@ function patrolCap(head,M,f){
  add(G.sph(.024),blue,[0,.139,.42]);
  add(G.sph(.016),gold,[0,.2,.411]);
 }
+// The knot and both ribbons follow the same radial profiles as the jacket and skirt.
+function jeogoriTie(torso,col,M,f){
+ const accents={'a1cf64':'#882257','29734b':'#f0d4a5','724a39':'#efd1b5','e0262e':'#f7daa6',
+  'ffd400':'#873551','2f7bff':'#f9e6cb','24306e':'#deb4cd','7b2cbf':'#efccec','ff69b4':'#842e50',
+  'f5f5f5':'#f5f5f5','ffffff':'#ffffff','1a1a1a':'#1a1a1a','000000':'#080808'};
+ const fabric=M.T(accents[colKey(col)]||shade(col,.42),{side:THREE.DoubleSide});
+ function depth(rows,y,x,scale){
+  for(let i=1;i<rows.length;i++){
+   const [a,r]=rows[i-1],[b,s]=rows[i];
+   if(y<a||y>b||b===a)continue;
+   const radius=r+(s-r)*(y-a)/(b-a);
+   return scale*Math.sqrt(Math.max(0,radius*radius-x*x));
+  }
+  return 0;
+ }
+ function ribbon(id,shape){
+  const g=lookSurface('goreum/'+f+'/'+id,8,22,(u,v)=>{
+   const [x,y,fold]=shape(u,v);
+   const z=f?Math.max(depth(streetProfiles.jacket,y,x,.79),depth(streetProfiles.chima,y,x,.92)):depth(streetProfiles.tunic,y,x,.79);
+   return [x,y,z+.003+fold];
+  });
+  torso.add(mesh(g,fabric));
+ }
+ for(const side of [-1,1])ribbon('tail'+side,(u,v)=>[
+  -.048+side*.017+(u-.5)*.034-(side<0?.056:.018)*v,
+  .333-v*(side<0?.244:.174)*(f?1:1.17)+.005*(u-.5),.002*Math.sin(Math.PI*u)]);
+ ribbon('loop',(u,v)=>[-.05+.116*u,.34+.012*u+(.5-v)*(.022+.025*u),.004+.007*Math.sin(Math.PI*v)]);
+ ribbon('knot',(u,v)=>[-.071+.044*u,.365-.049*v,.006+.01*Math.sin(Math.PI*u)]);
+}
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='special')return policeKit(f,col,bcol,M,torso,hips);
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
- // White applies to the top only. Black replaces only the striped sleeves.
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
- const whiteTop=silk&&['f5f5f5','ffffff'].includes(colKey(col));
- const fabric=(part,color)=>whiteTop&&part!=='lower'?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
+ const fabric=(part,color)=>wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
  torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
- if(silk&&!whiteTop){
-  const knot=M.T(f?'#882257':'#48281e'),y=f?.342:.4;
-  torso.add(mesh(G.box(.122,.048,.035),knot,[-.025,y,.168],null,[0,0,-.07]));
-  for(const s of [-1,1])torso.add(mesh(G.box(.037,s<0?.32:.235,.022),knot,[-.084+s*.024,y-(s<0?.148:.102),f?.211:.177],null,[f?.38:.02,0,-.13]));
- }
+ if(silk)jeogoriTie(torso,col,M,f);
  const lower=fabric('lower',bcol);
  if(skirt){
   const panel=mesh(streetShape(silk?'chima':'skirt',true),lower,[0,0,0],[1,1,silk?.92:.82]);
@@ -719,7 +720,8 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
  }
  else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
- const armMat=blackSleeves?M.T(col):fabric('arm',col);
+ const solidSleeve=silk&&f&&colKey(col)!==colKey(LOOKS.DEF.f.hanbok[0]);
+ const armMat=blackSleeves||solidSleeve?M.T(col):fabric('arm',col);
  return {
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},
   leg(l){l.add(mesh(streetShape(skirt?'tights':silk?'silk':suit?'jeans':'flare',true),skirt?M.skin:lower,[0,0,0],[1,1,1.09]))},
@@ -990,7 +992,7 @@ function salon(head,M,k){
    if(afro){front=1.31;back=2.42}
    if(k==='m6')front=1.13+.107*Math.cos(12*a);
    if(k==='m7')front=.91;
-   if(k==='m8')front=1.13+.107*cos(10*a);
+   if(k==='m8'){front=1.12+.077*cos(13*a+.7*sin(6*a))+.04*sin(19*a);back=1.94}
    if(k==='m10')front=1.19;
    if(k==='f5'||k==='f6')front=1.16-.095*Math.pow(Math.abs(cos(8*a)),14);
    if(parted)front=.905+.25*Math.abs(sin((a-seam)*1.6))+(k==='f8'?.055*cos(a*10):0);
@@ -1002,7 +1004,13 @@ function salon(head,M,k){
    if(afro)return .36+.052*sin(13*p)*v*cos(14*t)+.022*cos(17*t);
    if(bob)return .2+.085*cos(8*t+cos(5*p))*v+.047*cos(p*10+t*3)*v-.13*sstep(2.25,2.75,t);
    if(parted&&k!=='chignon')return .034+.154*(1-sstep(.45,1.43,t))*(.75+.25*cos(4*p)*v)-.08*Math.exp(-(((a-seam)/.12)**2))*v;
-   if(k==='m8'||k==='m10')return .021+.109*(1-sstep(1.1,1.38,t));
+   if(k==='m8'){
+    // Short twisted locks with staggered roots, tapering behind the ears.
+    const crown=1-sstep(1.12,1.78,t),wave=14*p+2.1*sin(t*7+sin(4*p));
+    const curl=.052*cos(wave)+.036*sin(9*p-15*t)+.022*cos(20*p+6*t);
+    return .034+crown*(.166+curl*sstep(.06,.58,t)+.022*cos(14*t));
+   }
+   if(k==='m10')return .021+.109*(1-sstep(1.1,1.38,t));
    return .029+.014*v*cos(12*p+t*2);
   };
   const g=hairShell(hairline,{bump,drop:afro?.85:1});
@@ -1015,7 +1023,12 @@ function salon(head,M,k){
     x*=1-.26*fall;z*=1-.24*fall;
     if(bob)y+=.05*sstep(.15,.63,y);
    }
-   if(k==='m8'&&y<.413){x*=.966;z*=.96}
+   if(k==='m8'){
+    const rows=31; // hairShell has 30 steps from crown to edge
+    const edge=sstep(rows-6,rows-1,i%rows);
+    x*=1-.12*edge;z*=1-.12*edge;
+    y+=.044*sstep(.36,.66,y)-.018*edge;
+   }
    attr.setXYZ(i,x,y,z);
   }
   g.computeVertexNormals();

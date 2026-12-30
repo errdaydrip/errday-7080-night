@@ -181,16 +181,19 @@ window.SkiResort=(()=>{
   }
   const flying=air>0||vy>0;
   const left=SLED.end-p.z,brake=smooth(1-left/24);
-  // 평상시 11, 달리기 17, 뒤로 당기면 6까지 감속. 출구에서는 자동 감속.
-  const cruise=fast?17:11;
+  // 전진과 달리기는 같은 최고 속도를 사용한다. 조이스틱은 미는 정도에 비례.
+  const cruise=fast?17:11+6*Math.max(0,f);
   const want=lerpN(lerpN(cruise,6,Math.max(0,-f)),6,brake);
   svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.6)));
   // 진행 방향은 좌우 속도를 따르고, 점프 중에도 실제로 조향한다.
   turn+=(r-turn)*(1-Math.exp(-dt*13));
   svx+=(-turn*(flying?7:8.5)-svx)*(1-Math.exp(-dt*(flying?6:9)));
-  const facing=Math.atan2(svx,Math.max(3,svz));
-  const yawTarget=facing-(flying?turn*1.15:0);
-  sledYaw+=clamp(yawTarget-sledYaw,-3*dt,3*dt);
+  // 회전각과 횡이동을 분리해 회전 중에도 화면 기준으로 조향한다.
+  if(Math.abs(r)>.1)sledYaw-=turn*(flying?2.85:2.45)*dt;
+  else{
+   const delta=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));
+   sledYaw-=clamp(delta,-3*dt,3*dt);
+  }
   myYaw=sledYaw;
   let x=p.x-X+svx*dt,z=p.z+svz*dt;
   if(x<lo||x>hi){x=clamp(x,lo,hi);svx=-svx*.35;}
@@ -1385,7 +1388,7 @@ window.SkiResort=(()=>{
   }
  }
  function jump(){
-  if(panel||mySeat||phase==='lift'||phase==='liftWait')return;
+  if(panel||mySeat||sledGliding()||phase==='lift'||phase==='liftWait')return;
   if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=6.6;air=.001;}return}
   if(air>0||vy>0||leap){
    if(phase==='run')requestMove(2);
@@ -1408,9 +1411,9 @@ window.SkiResort=(()=>{
   if(mySeat){coast=0;return}
   if(coast>0&&phase==='base'&&rink(p)&&(f||r))coast=0;
   if(coast>0&&phase==='base'){
-   if(path)coast=0;
+   if(sledOut)path=null;else if(path)coast=0;
    if(coast>0){
-    coast=Math.max(0,coast-dt*(sledOut?1.2+coast*.45:5+coast*1.3));
+    coast=Math.max(0,coast-dt*(sledOut?3.2+coast*.55:5+coast*1.3));
     const step=coast*dt;
     const x=clamp(p.x-X+Math.sin(coastYaw)*step,-66,46);
     const z=clamp(p.z+Math.cos(coastYaw)*step,sledOut?SLED.zTop+1:249.5,BASE_BACK_Z);
@@ -1421,7 +1424,13 @@ window.SkiResort=(()=>{
     if(bump){if(sledOut){coastYaw=0;coast*=.5;}else coast=0;}
     if(coast<.3)coast=0;
     moving=Math.hypot(p.x-ox,p.z-oz)>.001;
-    if(coast>0){myYaw=coastYaw;return}
+    if(coast>0){
+     if(sledOut){
+      const delta=coastYaw-myYaw;
+      myYaw+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-3*dt,3*dt);
+     }else myYaw=coastYaw;
+     return;
+    }
    }
   }
   const peak=phase==='summit',peak2=phase==='summit2',factor=dt*(fast?7.8:4.6)/Math.max(1,Math.hypot(r,f));
@@ -1781,6 +1790,7 @@ window.SkiResort=(()=>{
    baseVel=fv;
    p.y=height(p.x-X,p.z)+air+.038+.047*smooth((feature(p.x-X,p.z)+kicker(p.x-X,p.z))/.12);
   }
+  if(sledGliding())p.y=sledY(p.z)+.06;
   syncSledGlide();
   chainStep();
   document.body.classList.toggle('skiRun',phase==='run'&&!!gear);
@@ -1945,5 +1955,5 @@ window.SkiResort=(()=>{
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
  }
- return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},rink,inside,connect,enter,tap,tick,limitCamera,cameraClearanceY,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift'||phase==='sled':!!(kits.get(id)?.endsWith('Lift')||kits.get(id)==='sled')};
+ return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},rink,inside,connect,enter,tap,tick,limitCamera,cameraClearanceY,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift'||phase==='sled'||sledGliding():!!(kits.get(id)?.endsWith('Lift')||kits.get(id)==='sled')};
 })();

@@ -21,15 +21,16 @@ for(const gender of ['m','f']){
 assert(!/body\.skiSled[^{}]*#runBtn/.test(source('style.css')));
 const p={x:-551,z:49.5,y:60,set(x,y,z){Object.assign(this,{x,y,z})},toArray(){return [this.x,this.y,this.z]}};
 const ctx={window:{SkiPark:require('../public/ski-park')},document:{readyState:'loading',addEventListener(){},body:{classList:{toggle(){}}}},
- THREE:{Vector3:class{},Quaternion:class{}},mySeat:null,myYaw:0,rig:{object3D:{position:p}},camYaw:0,camPitch:0,camDist:5,
+ THREE:{Vector3:class{},Quaternion:class{}},myId:'player',mySeat:null,myYaw:0,rig:{object3D:{position:p}},camYaw:0,camPitch:0,camDist:5,
  resetRollerMovement(){},refreshAct(){},socket:{emit(){}},p};
 vm.runInNewContext(source('ski.js').replace('return {get descending()',`
- window.go=()=>{phase='base';startSled(p);rideSled(p,.01,1,0,false)};
+ window.go=()=>{phase='base';air=vy=0;startSled(p);rideSled(p,.01,1,0,false)};
+ window.glide=dt=>{plaza(p,dt,0,0,false);syncSledGlide();return sledGliding()};
  window.step=(dt,f,r,fast)=>{rideSled(p,dt,f,r,fast);return {air,svz,phase,myYaw}};
  return {get descending()`),ctx);
 const {go,step,SkiResort}=ctx.window;
 for(const fps of [30,60,120]){
- for(const [f,boost,target] of [[0,false,11],[1,true,17],[-1,false,6]]){
+ for(const [f,boost,target] of [[0,false,11],[1,false,17],[.5,false,14],[0,true,17],[1,true,17],[-1,false,6]]){
   go();let hops=0,last=0,state;
   for(let i=0;i<45*fps;i++){
    state=step(1/fps,f,0,boost);
@@ -39,6 +40,14 @@ for(const fps of [30,60,120]){
    if(state.phase==='base')break;
   }
   assert.equal(hops,8);assert.equal(state.phase,'base');
+  let frames=0;
+  while(SkiResort.sitting('player')){
+   const z=p.z;
+   ctx.window.glide(1/fps);
+   assert(p.z>=z);
+   assert(++frames<1.7*fps);
+  }
+  assert(frames>fps*.8&&p.z>249.5);
  }
 }
 go();
@@ -54,3 +63,15 @@ assert(p.x<x-1);
 for(let i=0;i<60;i++)step(1/60,0,-1,false);
 assert(p.x>x);
 console.log('PASS hanbok swatches, boost, braking, eight crests, steering and yaw');
+
+assert.equal(LOOKS.HAIR.m.find(([key])=>key==='m8')[1],'호일펌');
+for(const side of [-1,1]){
+ go();let yaw=0;
+ for(let i=0;i<240;i++){
+  const next=step(1/60,0,side,false).myYaw;
+  assert((next-yaw)*side<0);
+  yaw=next;
+ }
+ assert(Math.abs(yaw)>Math.PI*2);
+}
+console.log('PASS continuous turns, seated glide to a stop and saved perm selection');
