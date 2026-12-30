@@ -79,7 +79,7 @@ async function restoreRemote(){try{if(!REMOTE.enabled)return;const s=await REMOT
 const durations={}; // videoId 또는 mp3 id -> 초 (클라이언트가 알려줌)
 const durOf=t=>t&&(t.dur||durations[t.type==='yt'?t.videoId:t.id]);
 const {clean:cleanText,isBad}=require('./filter');
-const STYLES=['basic','suit','disco','hanbok','aerobic'],HEX=/^#[0-9a-fA-F]{6}$/;const LOOKS=require('./public/looks.js');const look=p=>{const r=LOOKS.resolve(p);return{gender:r.gender,style:r.style,basicVariant:r.basicVariant,outfit:HEX.test(p.outfit)?p.outfit:'',top:r.top,bottom:r.bottom,acc:r.acc,hair:r.hair,face:r.face,beard:r.beard,...ROLLER.colours(p),skin:HEX.test(p.skin)?p.skin:''};};
+const STYLES=['basic','suit','disco','hanbok','aerobic'],HEX=/^#[0-9a-fA-F]{6}$/;const LOOKS=require('./public/looks.js');const look=p=>{const r=LOOKS.resolve(p);return{gender:r.gender,style:r.style,basicVariant:r.basicVariant,outfit:HEX.test(p.outfit)?p.outfit:'',top:r.top,bottom:r.bottom,acc:r.acc,hair:r.hair,hairColor:r.hairColor,face:r.face,beard:r.beard,...ROLLER.colours(p),skin:HEX.test(p.skin)?p.skin:''};};
 const arcadeScores=require('./arcade-rankings').createRankings(ARCADE.GAMES,cleanText);
 const players={}; // id -> {nick,gender,outfit,skin,style,pos,rot,seat}
 const music={playlist:[],index:-1,playing:false,startedAt:0,pausedAt:0,shuffle:false};
@@ -514,7 +514,7 @@ const SKI_BASE=[W(-6,254.5),W(-9,257),W(-8.5,260),W(-10,261),W(-2,257),W(3,256),
 const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-486,38]];
 // 장애물 + 안전 여유(약 0.5m) — 렌탈샵(-6,271) 남쪽 위치 반영
 function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&Math.abs(b-32.2)<1.1):
-(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b))||(!peak&&b<=248.6&&Math.abs(a+51)<12.4)||(!peak&&b<=249.4&&Math.abs(a+37.6)<1.9);}
+(a>14.48&&a<21.18&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b))||(!peak&&b<=248.6&&Math.abs(a+51)<12.4)||(!peak&&b<=249.4&&Math.abs(a+37.6)<1.9);}
 // 쇼트트랙 스케이트장(대여샵 서쪽, x -56.5~-12.5, z 268~290) 보드. 앞쪽 가운데 입구와 앞쪽 양쪽 모서리 입구만 통과
 function skiRinkFence(a,b){const x0=-56.5,x1=-12.5,z0=268,z1=290,r=11,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2-r,hz=(z1-z0)/2-r;
  const qx=Math.abs(a-cx)-hx,qz=Math.abs(b-cz)-hz,d=Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r;
@@ -586,6 +586,99 @@ function skiUnstick(g,p,peak){
 // 스키장 NPC: 가끔 스케이트장이나 눈썰매장을 이용
 const SKI_RINK_SPOTS=[W(-46,279),W(-24,279),W(-35,275),W(-35,284),W(-42,283),W(-28,275)];
 const skiWave=skiPark.sledWave;
+// Ski invitations belong to the caller. Participants retain the same choice until release.
+function skiInvitation(text){
+ const t=text.normalize('NFC').replace(/[\s~!?.,ㅋㅎ。！？]/gu,'');
+ if(!/^(?:자|이제|그럼|우리)*(?:모두|다들|전부|다같이|얘들아|여러분|친구들|다모여)/.test(t)||/안타|말자|말고|말아|마세요|하지마|타지마|모이지마|오지마|싫어/.test(t))return '';
+ if(/해산|각자|그만|끝내자/.test(t))return 'stop';
+ if(!/(?:하자|해요|합시다|타자|타요|타자고|탑시다|타보자|가자|놀자|내려가자|와|와봐|와라|와줘|오세요|모여|모여라|모이자|집합|타세요)(?:요)?$/.test(t))return '';
+ return /썰매/.test(t)?'sled':/스케이트|빙상|링크/.test(t)?'rink':/보드/.test(t)?'board':/스키/.test(t)?'ski':'here';
+}
+function skiRelease(g,p){
+ const call=g.call;if(!call)return;
+ delete g.call;g.wait=0;g.stillN=0;g.path=g.goalKey=g.detour=null;
+ if(g.mode==='sledRide'){g.play.wait=0;return;}
+ if(g.mode==='rink'){g.play.left=2;return;}
+ if(g.mode==='summit'){g.target=skiPick(SKI_PEAK);return;}
+ if(g.mode==='toTop3'){g.target=W(g.course,skiTopZ);return;}
+ skiNextBase(g);
+}
+function skiGroupCommand(id,text){
+ const pl=players[id],kind=skiInvitation(text);
+ if(!kind||!pl||pl.isNpc||venueOf(pl)!=='ski')return false;
+ for(const g of skiGuests){
+  const p=players[g.id];if(!p||p.gone)continue;
+  if(g.call?.id===id)skiRelease(g,p);
+  if(kind==='stop'||g.call||Math.random()>=.7)continue;
+  if(g.meal){g.meal=null;skiMealHold.delete(g.id);if(p.seat){p.seat=null;io.emit('seat',{id:g.id,seat:null});}}
+  if(p.seat)continue;
+  const color=p.skiKit==='sled'?(g.play?.color??0):p.snowColor||0;
+  p.snowColor=color;g.wait=g.stillN=g.stuck=g.airTick=0;g.nextJump=g.detour=g.path=g.goalKey=g.play=null;
+  g.call={id,kind,until:Date.now()+180000,color,stage:'',offset:0};
+  if(kind==='ski'||kind==='board')g.gear=kind;
+ }
+ const group=skiGuests.filter(g=>g.call?.id===id);
+ group.forEach((g,i)=>g.call.offset=(i%2?1:-1)*(1.45+Math.floor(i/2)*1.42));
+ return true;
+}
+function skiGroupStep(g,p){
+ const c=g.call,leader=players[c.id];
+ if(!leader||leader.gone||venueOf(leader)!=='ski'||Date.now()>c.until){skiRelease(g,p);return;}
+ const [wx,y,z]=leader.pos,x=wx-SKX,kit=leader.skiKit||'',off=c.offset;
+ const bound=(a,l,h)=>Math.min(h,Math.max(l,a));
+ const set=(a,b,h,rot=0)=>{p.pos=[SKX+a,h,b];p.rot=rot;p.dance=0;dirty.add(g.id);};
+ const stage=c.kind==='sled'||kit==='sled'?'sled':c.kind==='rink'||(Math.hypot(Math.max(0,Math.abs(x+34.5)-11),z-279)<11)?'rink':
+  kit.endsWith('Lift')?(z<36?'peak2':'peak'):z<=skiTopZ||z<16&&y>60.3||x>=21.5&&z<245&&y>0?'peak2':z<=48||z<246&&y>0?'peak':'base';
+ const entering=c.stage!==stage;
+ if(entering){c.stage=stage;g.path=g.goalKey=g.detour=null;}
+ if(stage==='sled'){
+  if(entering){
+   const a=-51+off;
+   g.mode='sledRide';g.play={x:a,z:49.5,vx:0,vz:3,wait:0,color:c.color};
+   set(a,49.5,skiGround(49.5)+skiWave(49.5)+.06);
+   p.snowColor=4096+Math.floor(Math.random()*8);p.skiKit='';
+   skiKit(g.id,'sled');
+  }
+  if(kit==='sled'&&z>49.55&&z<246.5&&Math.abs(x+51)<12){delete g.call;g.play.group=true;skiPlayStep(g,p);}
+  return;
+ }
+ if(entering){p.snowColor=c.color;skiKit(g.id,stage==='rink'?'':g.gear);}
+ if(stage==='rink'){
+  if(entering){g.mode='rink';g.play={left:20,target:skiPick(SKI_RINK_SPOTS)};set(-34.5+off,271,0);}
+  if(z>268&&z<290&&x<-12.5&&x>-56.5){
+   g.play.target=W(bound(x+off,-48,-21),bound(z,273,285));g.play.left=20;skiPlayStep(g,p);
+  }
+  return;
+ }
+ if(stage==='base'){
+  const a=bound(x+off,-56,43),b=bound(z+1.5,250,289);
+  if(entering){if(p.pos[2]<249||p.pos[1]>1||!skiFree(lxOf(p.pos[0]),p.pos[2],false))set(-4+off,257,0);g.mode='base';}
+  const dest=skiFree(a,b,false)?W(a,b):W(bound(x,-53,41),bound(z+3,253,266));
+  if(skiGo(g,p,...dest,false,5.6)===true){p.rot=Math.atan2(wx-p.pos[0],z-p.pos[2]);dirty.add(g.id);}
+  return;
+ }
+ const high=stage==='peak2',start=high?skiTopZ:48;
+ const course=high?(x>=21.5?34:-4):x<-15?-26:0;
+ const a=bound(x+off,course-8,course+8),b=bound(z+1,start-10,start-1);
+ g.mode=high?'toTop3':'summit';g.course=course;
+ if(entering||Math.abs(lxOf(p.pos[0])-a)>13)set(a,b,high?120:60);
+ if(kit.endsWith('Lift'))return;
+ if(z>start+.015){
+  delete g.call;g.mode='down';g.speed2=8;g.weave=g.slot*1.4;g.amp=.52;g.freq=.061;
+  set(a,start,high?120:60);return;
+ }
+ const dx=a-lxOf(p.pos[0]),dz=b-p.pos[2],len=Math.hypot(dx,dz);
+ if(len>.12){const k=Math.min(1,.56/len);set(lxOf(p.pos[0])+dx*k,p.pos[2]+dz*k,high?120:60,Math.atan2(dx,dz));}
+ else if(p.rot!==0){p.rot=0;dirty.add(g.id);}
+}
+function skiGroupHeight(x,z){
+ if(z>=16)return skiGround(z);
+ const h=60+60*(16-z)/(16-skiTopZ);
+ let bump=0;
+ for(const ramp of skiPark.free)bump=Math.max(bump,skiPark.surface(ramp,x,z));
+ if(z>-36&&z< -10){const t=(z+18)/8;bump=Math.max(bump,3.8*(t<0?((z+36)/18)**2:1-t*t*(3-2*t)));}
+ return h+bump;
+}
 function skiPlayStep(g,p){
  const mv=(tx,tz,sp)=>{const dx=tx-p.pos[0],dz=tz-p.pos[2],len=Math.hypot(dx,dz);if(len<.35)return true;const st=Math.min(sp*.1,len);p.pos[0]+=st*dx/len;p.pos[2]+=st*dz/len;p.rot=Math.atan2(dx,dz);dirty.add(g.id);return false;};
  const back=()=>{if(p.skiKit==='sled'&&g.play&&g.play.color!==undefined)p.snowColor=g.play.color;p.pos[1]=0;skiKit(g.id,g.gear);g.mode='base';g.legs=0;g.target=skiPick(SKI_BASE);g.wait=4;g.path=null;g.goalKey=null;g.play=null;};
@@ -613,7 +706,7 @@ function skiPlayStep(g,p){
  if(g.mode==='sledRide'){
   const q=g.play;
   if(q.wait>0){q.wait-=.1;return;}
-  q.vz=Math.min(11,q.vz+.9*.1*6);
+  q.vz=Math.min(q.group?15:11,q.vz+.9*.1*6);
   const brake=q.z>222?Math.max(0,1-(246.5-q.z)/24):0;
   if(brake>0)q.vz+=(6-q.vz)*.25;
   q.vx+=((Math.sin(q.z*.07+g.slot)*.5)*3-q.vx)*.2;
@@ -699,7 +792,7 @@ function npcFlagLine(x,z){
 function skiNpcTrick(g,p){
  const z=p.pos[2];
  if(!g.airTick){
-  if(z>=231||z<(g.nextJump??(g.course===34?skiTopZ+14:62)))return;
+  if(z>=231||z<(g.nextJump??(g.course===34||g.course===-4?skiTopZ+14:62)))return;
   const moves=g.gear==='ski'?[1,8,9]:[2,10,11];
   const pool=g.rotateNext??(Math.random()<.5);
   const move=skiPick((pool?[3,4,5,6,7]:moves).filter(m=>m!==g.lastMove));
@@ -714,6 +807,7 @@ function skiNpcTrick(g,p){
 setInterval(()=>{
  for(const g of skiGuests){
   const p=players[g.id];if(!p||p.gone)continue;
+  if(g.call){skiGroupStep(g,p);continue;}
   // 서 있어야 할 때(대기·식사·착석·리프트)가 아닌데 6초 넘게 제자리면 경로를 새로 잡고 가까운 열린 지점으로 보냄
   if(g.stillAt&&Math.hypot(p.pos[0]-g.stillAt[0],p.pos[2]-g.stillAt[1])>.15){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
   else if(!g.stillAt){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
@@ -785,12 +879,13 @@ setInterval(()=>{
    const step=Math.min(.35,len);p.pos[0]+=step*dx/len;p.pos[2]+=step*dz/len;p.pos[1]=g.course===34?120:skiGround(p.pos[2]);p.rot=Math.atan2(dx,dz);dirty.add(g.id);continue;
   }
   if(g.mode==='down'){
+   if(g.course===-4&&p.pos[2]>=16)g.course=lxOf(p.pos[0])<-13?-26:0;
    g.speed2=Math.min(13,g.speed2+.25);g.weave+=g.freq||.07;
    const limit=g.course===-26?7.5:(g.course===34?8.5:9),cx=SKX+g.course+Math.sin(g.weave)*limit*(g.amp||.6);
    const flag=g.course===34,z0=p.pos[2];
    const targetX=flag?SKX+npcFlagLine(cx-SKX,z0):cx;
    const dz=g.speed2*.1*Math.sqrt(1-.1),dx=Math.max(-.45,Math.min(.45,(targetX-p.pos[0])*.12));
-   p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=g.course===34?skiGround3(p.pos[2]):skiGround(p.pos[2]);if(g.course===-26){const ph=skiPipe(p.pos[0]-SKX,p.pos[2]);p.pos[1]+=ph+(ph>0?.085:0);}p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
+   p.pos[2]+=dz;p.pos[0]+=dx;p.pos[1]=g.course===34?skiGround3(p.pos[2]):g.course===-4?skiGroupHeight(lxOf(p.pos[0]),p.pos[2]):skiGround(p.pos[2]);if(g.course===-26){const ph=skiPipe(p.pos[0]-SKX,p.pos[2]);p.pos[1]+=ph+(ph>0?.085:0);}p.rot=Math.atan2(dx,dz);p.dance=0;dirty.add(g.id);
    if(flag){
     const x=p.pos[0]-SKX,z=p.pos[2];
     p.pos[1]+=skiPark.flagHeight(x,z);
@@ -1568,7 +1663,7 @@ io.on('connection',s=>{
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
-  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='ski')skiNpc.onChat(s.id,text);else if(section==='night')npc.onChat(s.id,text);});
+  const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='ski'){if(!skiGroupCommand(s.id,text))skiNpc.onChat(s.id,text);}else if(section==='night')npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */

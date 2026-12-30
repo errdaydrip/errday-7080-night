@@ -1178,6 +1178,19 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   }
  };
 }
+// Reuse dyed materials without changing other avatars or colouring headwear.
+function applyHairDye(head,start,color,base){
+ const dyes=new Set(['salon','partedHair','winterCut','templeFade','gatHair','guile','court/braids','retroCut/hair','retroCut/honey','aeroHair/true','aeroHair/false','blackShow/hair/true','blackShow/hair/false'].map(k=>MATCACHE.get(k)).filter(Boolean));
+ for(const node of head.children.slice(start))node.traverse(o=>{
+  const m=o.material;if(!m||!(m===base||m.userData.hairFiber||dyes.has(m)))return;
+  const key=m.userData.hairFiber?'strand/'+m.opacity:m.uuid;
+  o.material=shareMat('dye/'+color+'/'+key,()=>{
+   const d=m.clone();d.color.set(color);d.vertexColors=false;
+   if(m===MATCACHE.get('templeFade')){d.transparent=true;d.opacity=.82;d.depthWrite=false}
+   return d;
+  });
+ });
+}
 function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=LOOKS.STYLES.includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||(!opts.top&&st!=='special'); // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
@@ -1237,12 +1250,14 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  else if(FC===4||FC===1){head.add(mesh(new THREE.CircleGeometry(.05,20,Math.PI,Math.PI),M.T('#7a2030'),[0,.16,.293]));} // 활짝 웃는 입
  else head.add(mesh(new THREE.TorusGeometry(.045,.008,6,14,Math.PI),M.dbrown,[0,.15,.29],null,[0,0,Math.PI]));
  if(BD)beard(head,M,BD,FC);
+ const hairStart=head.children.length;
  if(!opts.trackAthlete)hair(head,M,opts,st);
  if(f&&st==='special'&&col===LOOKS.SPECIAL_BLACK)blackShowEarrings(head,!opts.hair);
  if(!f&&!opts.robot&&!opts.dj&&!opts.trackAthlete){
   const k=opts.hair||st;
   if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&(col===LOOKS.SPECIAL.m[1][0]||col===LOOKS.SPECIAL_BLACK)))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
  }
+ if(LK.hairColor)applyHairDye(head,hairStart,LK.hairColor,M.hair);
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(boxy?.198:(street||kit)?.177:.2),boxy?.392:(street||kit)?.401:.43,0);torso.add(a);
   const wide=st==='hanbok';
@@ -1487,7 +1502,7 @@ function salon(head,M,k,material){
    if(k==='m10')return .021+.109*(1-sstep(1.1,1.38,t));
    return .029+.014*v*cos(12*p+t*2);
   };
-  const g=['f5','f7','f8'].includes(k)?napeShell(k,hairline,bump).clone():hairShell(hairline,{bump,drop:afro?.85:1});
+  const g=['f5','f6','f7','f8'].includes(k)?napeShell(k,hairline,bump).clone():hairShell(hairline,{bump,drop:afro?.85:1});
   const attr=g.attributes.position;
   for(let i=0;i<attr.count;i++){
    let x=attr.getX(i),y=attr.getY(i),z=attr.getZ(i);
@@ -1653,7 +1668,7 @@ function napeShell(k,line,bump){
   return [.352*r*Math.sin(t)*Math.sin(a),.264+.324*r*Math.cos(t),.338*r*Math.sin(t)*Math.cos(a)];
  });
 }
-function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k==='m11')return partedCut(head,k);if(['m4','f9','f10','f11'].includes(k))return winterCut(head,k);if(/^(m([6-9]|1[012])|f[5-8])$/.test(k))return salon(head,M,k);const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
+function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k==='m11')return partedCut(head,k);if(['m4','f9','f10','f11'].includes(k))return winterCut(head,k);if(/^(m([6-9]|1[012])|f[5-8])$/.test(k))return salon(head,M,k);const H=H0.clone();H.userData.hairFiber=true;H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
  const sidePart=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.38?-.05*Math.exp(-(((a-1.0)/.08)**2))*(1-th/(Math.PI*.38)):0;}; // 옆 가르마
  if(k==='m5'){ // 대머리: 이마·정수리는 민머리, 귀 위 옆머리와 뒷머리 둘레만 짧게 남음
   const end=f=>P*.5+P*.12*sstep(P*.5,P*.85,f),w=f=>sstep(P*.3,P*.5,f);

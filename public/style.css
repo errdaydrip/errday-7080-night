@@ -641,9 +641,8 @@ body.skiView #hud #actBar button[data-act^="ski-swatch"]::before{content:"";disp
  body.seated:not(.barseat):is(.chatStage,:not(.chatStage)) #hud #actBar:has(>:not(.mainAction):not(.dockLow)){
   bottom:var(--dock-y)!important;max-height:calc(100dvh - var(--dock-y) - 220px)!important;
  }
- /* 롤라장 기차놀이·뒤로타기: 점프 버튼 위, 상황 버튼이 있으면 그 위에 */
+ /* 롤라장 버튼은 교체 버튼 유무와 관계없이 고정 */
  body:not(.chatStage) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px)!important;right:var(--move-right)!important}
- body:not(.chatStage):has(#hud #actBar:not(.hidden)) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 68px)!important}
 }
 #skiCustom{z-index:80;width:min(380px,calc(100vw - 28px));box-sizing:border-box;padding:22px;background:linear-gradient(150deg,#0b2845,#071426);border:1px solid #ceeaff;box-shadow:0 0 30px #7fd4ff35}
 #skiCustom h2{margin:0 0 14px;text-align:center;font-size:21px;color:#fff}
@@ -694,7 +693,6 @@ body:is(.coastView,.skiView) #hud #runBtn.on{background:rgba(60,216,255,.7)!impo
   --aux-y:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px + var(--run-lift));
  }
  body:not(.chatStage) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px + var(--run-lift))!important}
- body:not(.chatStage):has(#hud #actBar:not(.hidden)) #rollerSocialControls{bottom:calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 68px + var(--run-lift))!important}
 }
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
  body:not(.chatStage){--run-lift:7px}
@@ -786,3 +784,15 @@ body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(1
 @media(max-width:700px),(pointer:coarse){
  body.skiView #hud #actBar [data-act="ski-sled-note"]{right:var(--move-right,12px);bottom:var(--dock-y,16px);font-size:13px;padding:8px 10px;max-width:calc(100vw - 140px);white-space:normal;text-align:center}
 }
+
+#hairColors{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:5px}
+#entry #hairColors .hc{margin:0;padding:0;min-width:0;width:26px;height:26px;border-radius:50%;color:white;line-height:1;font-size:17px}
+#rollerSocialControls button{min-width:108px;min-height:52px;font-size:16px}
+@media(max-width:700px),(pointer:coarse){
+ body:is(.chatStage,:not(.chatStage)) #rollerSocialControls{flex-direction:column!important;gap:7px!important}
+ body:is(.chatStage,:not(.chatStage)) #rollerSocialControls button{min-height:46px!important;min-width:90px;padding:9px 10px!important;font-size:15px!important;white-space:nowrap}
+}
+@media(max-height:510px) and (orientation:landscape){
+ body:not(.chatStage) #rollerSocialControls{bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;right:calc(var(--move-right) + var(--stick-size) + 12px)!important}
+}
+@media(max-width:520px){#entry .row:has(#hairColors) b{white-space:nowrap;flex-basis:39px}#entry #hairColors{flex-wrap:nowrap;overflow-x:auto;padding:4px}#entry #hairColors .hc{flex:0 0 23px;height:23px}}

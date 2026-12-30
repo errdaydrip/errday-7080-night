@@ -123,7 +123,8 @@ function renderPalette(){
 }
 $('accs').innerHTML=LOOKS.ACC.map(a=>`<button class="opt a" data-v="${a}">${LOOKS.ACC_NAME[a]}</button>`).join('');
 function renderHairs(){$('hairs').innerHTML=LOOKS.HAIR[me.gender==='f'?'f':'m'].map(([k,n])=>`<button class="opt h${(me.hair||'')===k?' sel':''}" data-v="${k}">${n}</button>` ).join('');}
-function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me.acc=r.acc;me.hair=r.hair;me.face=r.face;me.beard=r.beard;me.basicVariant=r.basicVariant;}
+function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me.acc=r.acc;me.hair=r.hair;me.hairColor=r.hairColor;me.face=r.face;me.beard=r.beard;me.basicVariant=r.basicVariant;}
+$('hairColors').innerHTML=LOOKS.HAIR_COLORS.map(([c,n])=>`<button type="button" class="swatch hc" data-v="${c}" title="${n}" aria-label="헤어색 ${n}" style="background:${!c?'conic-gradient(#40271e,#a77450,#40271e)':c==='#c9ced8'?'linear-gradient(135deg,#8993a4,#edf1f6,#a4adbe)':c}">${c?'':'↺'}</button>`).join('');
 $('skins').innerHTML=SKINS.map(c=>`<span class="swatch sk" data-v="${c}" style="background:${c}"></span>`).join('');
 function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gender==='f'?'f':'m']).map(([k,v])=>{
  const selected=me.style===k;
@@ -151,12 +152,14 @@ const setNick=v=>{if(document.activeElement!==$('nick'))$('nick').textContent=v|
 $('nick').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('nick').blur();}});
 $('nick').addEventListener('input',()=>{const el=$('nick'),t=el.textContent||'';if(t.length>16){el.textContent=t.slice(0,16);const r=document.createRange();r.selectNodeContents(el);r.collapse(false);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}});
 function syncOpts(){fillLook();renderPalette();renderHairs();setNick(me.nick);document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
+ document.querySelectorAll('#hairColors .hc').forEach(b=>{const on=b.dataset.v===me.hairColor;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on))});
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
 $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{const d=LOOKS.DEF[me.gender==='f'?'f':'m'][me.style];me.top=d[0];me.bottom=d[1];delete me.outfit;};
  if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{const slot=me.style==='special'?LOOKS.SPECIAL[me.gender].findIndex(([c])=>c===me.top):-1;
  me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();
  if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s'))selectOutfitStyle(b.dataset.v,resetCol); /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
+ if(b.classList.contains('hc'))me.hairColor=LOOKS.hairColor(b.dataset.v);
  if(b.classList.contains('sk'))me.skin=b.dataset.v;else if(b.classList.contains('tp')||b.classList.contains('bt')){
   me[b.classList.contains('tp')?'top':'bottom']=b.dataset.v;
   delete me.outfit;
@@ -250,7 +253,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);window.ResortLife?.pose(c,mine?myId:p.id);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
- const key=[p.nick,p.robot?1:0,p.gender,p.style,p.basicVariant,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
+ const key=[p.nick,p.robot?1:0,p.gender,p.style,p.basicVariant,p.outfit,p.top,p.bottom,p.acc,p.hair,p.hairColor,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
 function applySeatPose(o,seat){if(seat||!o.data?.rollerSkates||!ROLLER.inside(o.target.x,o.target.z))o.skating=null;o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 /* Character visibility: everyone in the same venue stays visible, regardless of
    distance or crowd size. Budget only adjacent-room avatars near entrances. */

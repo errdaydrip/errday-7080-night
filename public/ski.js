@@ -4,6 +4,7 @@ window.SkiResort=(()=>{
  const top2=-306,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
  const upperEnd=16,grade2=(h2-h1)/(upperEnd-top2);
  const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=273,BASE_BACK_Z=294;
+ const atRental=(x,z)=>(Math.abs(x-SHOP_X)<5&&z>263.2)||(x>14.55&&x<21.4&&z>=252.52&&z<254.55);
  const skiTaxi={x:X+CAB_X,z:CAB_Z};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
@@ -228,7 +229,7 @@ window.SkiResort=(()=>{
   if(b>269.2&&a<=SHOP_X+4.45&&a>=RINK.x1+1.2&&!(a<SHOP_X-4.45))return true;
   // 뒤쪽(z>269.2)은 대여샵 동쪽(택시 쪽)에서만 걸을 수 있음
   return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
-   (Math.abs(a-17)<2.26&&b<252.62)||
+   (a>14.6&&a<21.08&&b>247.81&&b<252.68)||
    (Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91))||
    (Math.abs(a-SHOP_X)<4.45&&b>267.8);
  }
@@ -581,7 +582,30 @@ window.SkiResort=(()=>{
    box(wood,x,.065,z,1.87,.13,.65);
    box(teal,x,.14,z,1.52,.025,.53);
   }
-  lodge(17,249,7,navy,'매점',1);
+  // Flat-roofed timber kiosk. All trim stays inside x=15.1..20.9,
+  // beyond the return canopy (14.575) and clear of the east slope (21.5).
+  const cedar=0xa96642,frame=0x193844;
+  box(frame,18,1.77,249.96,5.3,3.54,3.4);
+  for(const side of [-1,1]){
+   for(let j=0;j<13;j++)box(j%2?cedar:0x945537,18+side*2.67,1.69,248.39+j*.257,.09,3.34,.22);
+   box(cedar,18+side*2.54,1.63,251.71,.21,3.24,.19);
+  }
+  box(frame,18,3.56,250.19,5.8,.23,4.22);
+  box(snow,18,3.75,250.19,5.78,.16,4.2);
+  box(0xffd388,18,3.405,252.21,5.51,.052,.07);
+  for(let i=0;i<5;i++){
+   const x=16.02+i*.99;
+   box(i===4?0x396573:0xffcb83,x,1.86,251.69,.91,1.55,.05);
+   box(frame,x,2.29,251.74,.94,.052,.05);
+   box(cedar,x,.56,251.71,.94,1.04,.09);
+  }
+  for(let i=0;i<3;i++){
+   const x=16.08+i*1.21;
+   post(frame,x,2.42,251.8,.017,.39);box(frame,x,2.22,251.81,.38,.09,.22);
+   box(0xfff1b8,x,2.15,251.81,.31,.06,.18);
+  }
+  for(let j=0;j<3;j++)box([red,0x139690,0xf6ba44][j],19.85+j*.18,1.13,251.97,.14,2.19,.1,0,0,-.11);
+
   // 건물 간판 복원 (야간에도 밝은 자체 발광 재질). 길가 방향 이정표·팻말은 제거 상태 유지
   function sign(title,x,y,z,w,h,bg='#153965',yaw=0){
    const c=document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
@@ -594,7 +618,8 @@ window.SkiResort=(()=>{
   sign('스키 & 보드 대여',SHOP_X,3.82,SHOP_Z-2.82,7.26,1.21,'#075658',Math.PI);
   box(0xffe6a8,SHOP_X,3.82+.57+.12,SHOP_Z-2.78,8*.8+.2,.08,.1);
   // 매점 건물 정면 & 매점 카운터 앞면
-  sign('매점',17,3.82,249+2.66,7*.8,1.14,'#164765');
+  sign('매점',16.21,3.04,251.87,1.53,.69,'#ab4128');
+  sign('스키 보드 대여',18.97,3.04,251.87,3.81,.69,'#075658');
   sign('따뜻한 커피   ·   라면',17,.68,252.36,3.95,.85,'#285353');
 
   // 1차 정상 산장 & 전망대
@@ -1380,7 +1405,7 @@ window.SkiResort=(()=>{
   }
   const cab=!air&&NightSeats.taxi(p,skiTaxi,'SNOWCAB','ski-taxi',take);
   if(cab)return [cab];
-  const nearShop=Math.abs(x-SHOP_X)<5&&z>263.2,nearLift=Math.abs(x-10)<3.4&&z<255;
+  const nearShop=atRental(x,z),nearLift=Math.abs(x-10)<3.4&&z<255;
   if(nearShop){
    const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k,gear===k));
    if(gear)a.push(button('반납',()=>{closeCustom();rent('')},'return'));
@@ -1461,7 +1486,9 @@ window.SkiResort=(()=>{
   const t=clamp((z-WEDGE_Z)/(top2-.5-WEDGE_Z),0,1);
   return [WEDGE_C+(WEDGE_A-WEDGE_C)*t,WEDGE_C+(WEDGE_B-WEDGE_C)*t];
  }
+ let keyHeading=null;
  function plaza(p,dt,f,r,fast){
+  if(!(f||r)||IS_MOBILE||mySeat||coast>0||phase==='base'&&rink(p))keyHeading=null;
   if(!(f||r))cabHold=false;
   if(f||r){path=null;if(mySeat&&!(cabHold&&/^(SNOWCAB|SNOWREST)-/.test(mySeat)))up()}
   if(mySeat){coast=0;return}
@@ -1491,6 +1518,13 @@ window.SkiResort=(()=>{
   }
   const peak=phase==='summit',peak2=phase==='summit2',factor=dt*(fast?7.8:4.6)/Math.max(1,Math.hypot(r,f));
   let dx=(r*Math.cos(camYaw)-f*Math.sin(camYaw))*factor,dz=(-f*Math.cos(camYaw)-r*Math.sin(camYaw))*factor;
+  if((f||r)&&!IS_MOBILE&&!(phase==='base'&&rink(p))&&dt>0){
+   const aim=Math.atan2(dx,dz),len=Math.hypot(dx,dz);
+   const diff=keyHeading===null?0:Math.atan2(Math.sin(aim-keyHeading),Math.cos(aim-keyHeading));
+   // Smooth steering between key combinations, but reverse immediately on a U-turn.
+   keyHeading=aim-(Math.abs(diff)>3?0:diff*Math.exp(-dt*19));
+   dx=Math.sin(keyHeading)*len;dz=Math.cos(keyHeading)*len;
+  }
   if(path&&phase==='summit2'&&path.z>WEDGE_Z){const tx=path.x-X,[lo,hi]=liftWedge(Math.min(path.z,top2));if(tx>lo&&tx<hi)path.x=X+(p.x-X<WEDGE_C?WEDGE_A-1:WEDGE_B+1)}
   if(path){
    const d=Math.hypot(path.x-p.x,path.z-p.z);
@@ -1533,8 +1567,11 @@ window.SkiResort=(()=>{
    const want=Math.atan2(r*Math.cos(camYaw)-f*Math.sin(camYaw),-f*Math.cos(camYaw)-r*Math.sin(camYaw));
    const d=Math.atan2(Math.sin(want-myYaw),Math.cos(want-myYaw));
    myYaw+=d*(1-Math.exp(-dt*20));
-  }else if(moving)myYaw=Math.atan2(p.x-ox,p.z-oz);else path=null;
-  if(panel&&(peak||peak2||Math.abs(p.x-X-SHOP_X)>=5||p.z<=263.2))closeCustom();
+  }else if(moving){
+   const angle=Math.atan2(p.x-ox,p.z-oz)-myYaw;
+   myYaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*12);
+  }else path=null;
+  if(panel&&(peak||peak2||!atRental(p.x-X,p.z)))closeCustom();
   // 탑승 매트 앞에 서 있으면 자동으로 탑승 대기 진입(방금 벗어난 경우 잠금 해제 후)
   const checkLiftIdx=phase==='base'?0:(phase==='summit'?1:-1);
   if(checkLiftIdx>=0&&gear&&!air&&vy<=0){

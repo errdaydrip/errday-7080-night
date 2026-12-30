@@ -9,6 +9,12 @@
   const key=c.toLowerCase(),i=PALETTE.findIndex(([hex])=>hex===key);
   return i<0?key:vivid[i];
  }
+ const HAIR_COLORS=[['','기본'],['#19181d','검정'],['#c9ced8','은발'],['#48291f','다크 브라운'],['#99553a','체스트넛'],['#e4b675','금발'],['#b72d3e','레드'],['#ea7338','오렌지'],['#36795e','그린'],['#3671bc','블루'],['#794a9d','보라'],['#df759c','핑크']];
+ function hairColor(value){
+  const v=typeof value==='string'?value.toLowerCase():'';
+  if(v==='#ffffff'||v==='#f5f5f5')return '#c9ced8';
+  return HAIR_COLORS.some(([c])=>c===v)?v:'';
+ }
  const STYLES=['basic','suit','disco','hanbok','aerobic','special'],ACC=['none','glasses','sunglasses'],ACC_NAME={none:'없음',glasses:'안경',sunglasses:'선글라스'};
  // 1·2·4번 시안과 기존 티셔츠(0). 첫 탭은 1번, 반복 선택은 순환.
  const BASIC_VARIANTS=Object.freeze([1,2,4,0]);
@@ -41,7 +47,7 @@
    bottom=aeroColor(bottom);
   }
   const acc=ACC.includes(o.acc)?o.acc:'none';const face=Number.isInteger(+o.face)&&+o.face>=0&&+o.face<FACES?+o.face:0;const beard=g==='m'&&BEARDS.includes(o.beard)?o.beard:'';const hk=g==='m'&&o.hair==='m3'?'m1':o.hair;const hair=HAIR[g].some(h=>h[0]===hk)?hk:'';
-  return{gender:g,style:st,top,bottom,acc,hair,face,beard,basicVariant:basicVariant(o.basicVariant)};}
- const api={BASIC_VARIANTS,BASIC_VARIANT_NAMES,basicVariant,nextBasicVariant,SPECIAL,SPECIAL_BLACK,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
+  return{gender:g,style:st,top,bottom,acc,hair,hairColor:hairColor(o.hairColor),face,beard,basicVariant:basicVariant(o.basicVariant)};}
+ const api={HAIR_COLORS,hairColor,BASIC_VARIANTS,BASIC_VARIANT_NAMES,basicVariant,nextBasicVariant,SPECIAL,SPECIAL_BLACK,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
  if(typeof module!=='undefined')module.exports=api;else root.LOOKS=api;
 })(typeof window!=='undefined'?window:this);
