@@ -464,10 +464,16 @@ window.Gwangalli=(()=>{
   const haze=document.createElement('canvas');haze.width=4096;haze.height=512;
   const skyPen=haze.getContext('2d');
   const ridge=(angle,j)=>{
-   const channel=Math.min(1,Math.max(0,(1-Math.cos(angle)-.009)*6));
+   // Cylinder +X appears on the left from the beach. The waterline is at pixel 484.
+   const a=Math.abs(angle),fade=(lo,hi)=>{
+    const t=Math.max(0,Math.min(1,(a-lo)/(hi-lo)));return t*t*(3-2*t);
+   };
+   const inland=fade(1.5,2.15);
    const peaks=.77+.14*Math.cos(7*angle+j)+.09*Math.sin(15*angle+2*j)
     +.045*Math.cos(32*angle)+.023*Math.sin(75*angle+j)+.012*Math.cos(177*angle);
-   return 477-(1-j*.23)*(11+channel*(230+67*Math.sin(angle)**2))*peaks;
+   const headland=angle<0?fade(.62,.81)*(55+12*Math.cos(14*a+j)+5*Math.sin(29*a)):0;
+   const coast=489-(1-j*.23)*headland;
+   return coast+(477-(1-j*.23)*(241+67*Math.sin(angle)**2)*peaks-coast)*inland;
   };
   let seed=7080;
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -556,35 +562,17 @@ window.Gwangalli=(()=>{
    }
   }
   for(const dir of [-1,1]){
-   const east=dir>0,inner=east?25:32;
-   const width=112-inner,center=180+dir*(inner+width/2);
-   // Seawall, waterfront boulevard and stepped landing under the road.
-   B(center,.25,bankZ+17,width,1.8,34,'#14243b');
+   // Narrow landings only at the ends of the curved approaches.
+   const inner=77,width=112-inner,center=180+dir*(inner+width/2);
+   B(center,.25,bankZ+12,width,1.8,24,'#14243b');
    B(center,.68,bankZ,width,1.28,.4,'#31445b');
-   B(center,1.34,bankZ,width,.075,.48,amber,root,true);
    B(center,1.18,bankZ+3,width,.06,5.4,'#283551');
-   for(let d=inner+1;d<111;d+=2.8){
-    const x=180+dir*d;
-    B(x,1.82,bankZ+.52,.07,1.32,.07,'#556882');
-    bulb(x,2.49,bankZ+.52,.19,d%4<2?amber:cream);
-   }
-   // Low landscaped waterfront behind the bridge approaches; keep both bridge views clear.
-   const greenWidth=72-(inner+2),greenX=180+dir*(inner+2+greenWidth/2);
-   B(greenX,1.18,bankZ+13,greenWidth,.06,13.2,'#35504a');
-   B(greenX,1.18,bankZ+25,greenWidth,.06,5.8,'#304641');
-   for(let i=0;i<14;i++){
-    const d=inner+3+i*5.55;
-    if(d>108||Math.abs(d-80)<6)continue;
-    highrise(180+dir*d,bankZ+8,4.1,2.3+rand()*3.5,i,d>=98);
-   }
-   for(let j=0;j<2;j++)for(let i=0;i<12;i++){
-    const d=inner+4+i*6.1+j*2.55;
-    if(d>107||Math.abs(d-80)<6)continue;
-    const heights=east?[6,9,8,17,21,18,23,16,12,15,9,8]:[4,6,8,9,12,10,14,11,9,8,6,5];
-    // Only a few modest buildings remain at the outer ends of the opposite waterfront.
-    highrise(180+dir*d,bankZ+14+j*7,4.1+rand()*1.4,Math.min(7,heights[i]+j*2+rand()*1.3),i+j,j===0&&d>=95&&d<=104);
-   }
   }
+  // A compact skyline at screen left, well outside the central suspension span.
+  for(const [i,d,z,h] of [[0,94,12,15],[1,101,11,20],[2,108,10,17]])
+   highrise(180+d,bankZ+z,5.8,h,i);
+  // Keep the existing side streets and inland city stable when editing the bridge.
+  seed=844803960;
   // Wrap the distant banks around both sides. Each tier sits on dry ground
   // all the way from the ends of the sand to the opposite boulevard.
   for(const dir of [-1,1]){
@@ -613,13 +601,14 @@ window.Gwangalli=(()=>{
     }
     for(let k=0;k<4;k++){
      const z=front+2.5+k*4.9;
-     highrise(wall+dir*(7.7+rand()),z,3.85,2.6+rand()*3.5,k+strip,strip<2||(strip===2?k%2===0:k===0||k===3));
+     highrise(wall+dir*(7.7+rand()),z,3.85,2.6+rand()*3.5,k+strip,strip<2||(strip===2&&k%2===0));
     }
     for(let row=0;row<2;row++)for(let k=0;k<3;k++){
      const z=front+3.25+6.55*k;
      const h=6+rand()*6+row*3+4*Math.sin((strip*3+k)*.83+dir);
-     const visible=strip<2||(row===0&&(strip===2?k!==1:k===1));
-     highrise(wall+dir*(15+row*7+rand()),z,4.45+rand()*.95,strip<2?h:Math.min(h,strip===2?10:6.5),k+3*row+strip,visible);
+     const visible=strip<2||(row===0&&strip===2&&k!==1);
+     const height=strip<2?h:Math.min(h,10);
+     highrise(wall+dir*(15+row*7+rand()),z,4.45+rand()*.95,height,k+3*row+strip,visible);
     }
    }
   }

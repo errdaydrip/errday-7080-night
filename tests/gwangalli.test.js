@@ -368,12 +368,12 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  vm.runInNewContext(sea.slice(sea.indexOf('// Far shore.'),sea.indexOf('// Facing the sea,'))+
   'this.points=verts;this.triangles=faces;this.ridge=ridge;',scope);
  for(const mode of ['day','sunset','night'])for(const cb of periodCallbacks)cb(mode);
- const shores=calls.filter(([x,y,z,w,h,d])=>z===bankZ+17&&d===34);
+ const shores=calls.filter(([x,y,z,w,h,d])=>z===bankZ+12&&d===24);
  assert.equal(shores.length,2);
  const banks=calls.filter(([x,y,z,w,h,d])=>h===1.8&&(d===19.75||d===bankZ-118));
  assert.equal(banks.length,10);
- assert.equal(scope.points.length/48,60+60);
- assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,60);
+ assert.equal(scope.points.length/48,51+60);
+ assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,51);
  const facades=[];
  for(let j=0;j<scope.points.length;j+=48){
   const v=scope.points.slice(j,j+48),xs=v.filter((_,i)=>i%3===0),ys=v.filter((_,i)=>i%3===1),zs=v.filter((_,i)=>i%3===2);
@@ -381,9 +381,14 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
    nearEdge:Math.min(...xs.map(x=>Math.abs(x-180))),height:Math.max(...ys)-Math.min(...ys)});
  }
  const opposite=facades.filter(b=>b.z>=bankZ);
- assert.equal(opposite.length,6);
- assert(opposite.every(b=>b.nearEdge>=90&&b.height<=7+1e-6),'no high-rises behind bridge on either bank');
- assert(opposite.some(b=>b.x<180)&&opposite.some(b=>b.x>180),'retain some buildings outside both approaches');
+ assert.equal(opposite.length,3);
+ assert(opposite.every(b=>b.x>180&&b.nearEdge>90&&b.height>=15-1e-6),'only the outer left shore has towers');
+ assert(shores.every(([x,y,z,w])=>Math.abs(x-180)-w/2>=77),'no seawall behind the main span');
+ for(let layer=0;layer<3;layer++){
+  for(let a=-.62;a<1.49;a+=.01)assert(scope.ridge(a,layer)>484,'clear waterline at bridge and left skyline');
+  for(let a=-1.5;a<-.62;a+=.01)assert(scope.ridge(a,layer)>410,'low right headland');
+ }
+ assert(scope.ridge(-.85,0)<470,'right ridge still visible');
  assert.equal(calls.filter(([x,y,z,w,h,d])=>Math.abs(x-180)===18&&Math.abs(z-bridgeZ)===1&&h===14.5).length,4);
 
  assert(sea.includes('Share the nightclub sky geometry and material unchanged.') && !sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
@@ -400,10 +405,10 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
     const px=scope.points[j],pz=scope.points[j+2];
     if(Math.abs(px-x)<=w/2&&Math.abs(pz-z)<=d/2)local.push(px);
    }
-   assert.equal(local.length,[10,10,4,3,0][i]);
+   assert.equal(local.length,[10,10,4,0,0][i]);
    assert.equal(z+d/2,i===4?bankZ:39+(i+1)*19.75,'continuous coastline to the far landing');
   }
-  assert(scope.ridge(dir*pi/2,0)<300);
+  assert(scope.ridge(dir*2.25,0)<350);
  }
 
  assert.equal(segments.length,96);
