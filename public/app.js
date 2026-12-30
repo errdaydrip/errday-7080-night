@@ -97,8 +97,9 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
 // ---------- 입장 화면 ----------
 function renderPalette(){
  for(const id of ['swTop','swBot'])$(id).closest('.row').style.display=me.style==='special'?'none':'';
- const aerobic=me.style==='aerobic',palette=aerobic?LOOKS.AERO_PALETTE:LOOKS.PALETTE;
- const key=aerobic?'aerobic':'standard';
+ const aerobic=me.style==='aerobic',hanbok=me.style==='hanbok';
+ const palette=aerobic?LOOKS.AERO_PALETTE:hanbok?LOOKS.HANBOK_PALETTE:LOOKS.PALETTE;
+ const key=aerobic?'aerobic':hanbok?'hanbok':'standard';
  if($('swTop').dataset.palette===key)return;
  $('swTop').dataset.palette=key;
  const row=k=>palette.map(([c,n])=>{

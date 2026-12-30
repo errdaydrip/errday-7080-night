@@ -136,8 +136,7 @@ window.SkiResort=(()=>{
  }
  function rinkFence(a,b){return Math.abs(rinkDist(a,b))<.5&&!rinkDoor(a,b);}
  // 눈썰매장 물결 경사: 원래 설면 위로만 솟아 지형이 뚫고 나오지 않음. 출발·도착 구간은 평평
- const WAVE_L=22,WAVE_H=1.7;
- const sledWave=z=>WAVE_H*.5*(1-Math.cos(2*Math.PI*(z-SLED.zTop-8)/WAVE_L))*smooth((z-SLED.zTop-8)/18)*smooth((SLED.zBot-14-z)/18);
+ const {sledWave,sledHop}=window.SkiPark;
  const sledY=z=>ground(z)+sledWave(z);
  const camFloor=(x,z)=>Math.abs(x-SLED.x)<SLED.half+2&&z>SLED.zTop&&z<SLED.zBot?sledY(z):height(x,z);
  let sledOut=false,iceLandT=0,glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0,tubeColor=-1;
@@ -169,7 +168,7 @@ window.SkiResort=(()=>{
   path=null;moving=false;coast=0;sledGo=false;svx=svz=0;
   phaseTo(back?'summit':'base');syncPos(p);
  }
- function rideSled(p,dt,f,r){
+ function rideSled(p,dt,f,r,fast){
   const lo=SLED.x-SLED.edge,hi=SLED.x+SLED.edge;
   if(!sledGo){
    turn=0;sledYaw=myYaw=0;speed=0;
@@ -180,27 +179,23 @@ window.SkiResort=(()=>{
    p.y=sledY(p.z)+.06;
    return;
   }
-  turn+=(r-turn)*(1-Math.exp(-dt*8));
   const flying=air>0||vy>0;
-  if(flying){
-   // 공중: 스키 공중 회전처럼 좌우로 빠르게 계속 회전
-   if(Math.abs(r)>.2)sledYaw-=r*10*dt;
-   else{const d=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));sledYaw=d;}
-  }else sledYaw-=turn*3.4*dt;
-  if(air>0||vy>0){
-   vy-=(vy>0?16:24)*dt;air+=vy*dt;
-   if(air<=0){air=0;vy=0;sledYaw=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));turn=0;}
-  }
-  myYaw=sledYaw;
   const left=SLED.end-p.z,brake=smooth(1-left/24);
-  // 내려가는 속도는 바라보는 방향과 무관. 앞으로 밀면 조금 더 빨라짐
-  const want=lerpN(19+Math.max(0,f)*5,6,brake);
-  svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.2)));
-  // 좌우 입력으로 옆으로 이동. 공중에서는 회전만 하고 옆으로 크게 밀리지 않음
-  svx+=((flying?0:-turn*7)-svx)*(1-Math.exp(-dt*3));
+  // 평상시 11, 달리기 17, 뒤로 당기면 6까지 감속. 출구에서는 자동 감속.
+  const cruise=fast?17:11;
+  const want=lerpN(lerpN(cruise,6,Math.max(0,-f)),6,brake);
+  svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.6)));
+  // 진행 방향은 좌우 속도를 따르고, 점프 중에도 실제로 조향한다.
+  turn+=(r-turn)*(1-Math.exp(-dt*13));
+  svx+=(-turn*(flying?7:8.5)-svx)*(1-Math.exp(-dt*(flying?6:9)));
+  const facing=Math.atan2(svx,Math.max(3,svz));
+  const yawTarget=facing-(flying?turn*1.15:0);
+  sledYaw+=clamp(yawTarget-sledYaw,-3*dt,3*dt);
+  myYaw=sledYaw;
   let x=p.x-X+svx*dt,z=p.z+svz*dt;
   if(x<lo||x>hi){x=clamp(x,lo,hi);svx=-svx*.35;}
   if(z<SLED.zTop+1){z=SLED.zTop+1;svz=Math.abs(svz)*.35;}
+  [air,vy]=sledHop(p.z,z,svz,dt,air,vy);
   p.x=X+x;p.z=Math.min(SLED.end,z);
   speed=svz;
   p.y=sledY(p.z)+.06+air;
@@ -1716,7 +1711,7 @@ window.SkiResort=(()=>{
   }
 
   if(phase!=='run'||course!==expert||p.z>base)lastPipe=0;
-  if(phase==='sled')rideSled(p,dt,f,r);else if(panel){moving=false}else if(phase==='base'||phase==='summit'||phase==='summit2')plaza(p,dt,f,r,fast);
+  if(phase==='sled')rideSled(p,dt,f,r,fast);else if(panel){moving=false}else if(phase==='base'||phase==='summit'||phase==='summit2')plaza(p,dt,f,r,fast);
   else if(phase==='liftWait'){
    // 이동 입력을 주면 탑승 대기 취소
    if(Math.hypot(f,r)>.25){

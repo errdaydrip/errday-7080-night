@@ -584,7 +584,7 @@ function skiUnstick(g,p,peak){
 }
 // 스키장 NPC: 가끔 스케이트장이나 눈썰매장을 이용
 const SKI_RINK_SPOTS=[W(-46,279),W(-24,279),W(-35,275),W(-35,284),W(-42,283),W(-28,275)];
-const skiWave=z=>{const L=22,H=1.7,sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};return H*.5*(1-Math.cos(2*Math.PI*(z-40)/L))*sm((z-40)/18)*sm((234-z)/18);};
+const skiWave=skiPark.sledWave;
 function skiPlayStep(g,p){
  const mv=(tx,tz,sp)=>{const dx=tx-p.pos[0],dz=tz-p.pos[2],len=Math.hypot(dx,dz);if(len<.35)return true;const st=Math.min(sp*.1,len);p.pos[0]+=st*dx/len;p.pos[2]+=st*dz/len;p.rot=Math.atan2(dx,dz);dirty.add(g.id);return false;};
  const back=()=>{if(p.skiKit==='sled'&&g.play&&g.play.color!==undefined)p.snowColor=g.play.color;p.pos[1]=0;skiKit(g.id,g.gear);g.mode='base';g.legs=0;g.target=skiPick(SKI_BASE);g.wait=4;g.path=null;g.goalKey=null;g.play=null;};
@@ -612,13 +612,15 @@ function skiPlayStep(g,p){
  if(g.mode==='sledRide'){
   const q=g.play;
   if(q.wait>0){q.wait-=.1;return;}
-  q.vz=Math.min(15,q.vz+.9*.1*6);
+  q.vz=Math.min(11,q.vz+.9*.1*6);
   const brake=q.z>222?Math.max(0,1-(246.5-q.z)/24):0;
   if(brake>0)q.vz+=(6-q.vz)*.25;
   q.vx+=((Math.sin(q.z*.07+g.slot)*.5)*3-q.vx)*.2;
-  q.x=Math.max(-57.8,Math.min(-41.6,q.x+q.vx*.1));q.z+=q.vz*.1;
+  q.x=Math.max(-57.8,Math.min(-41.6,q.x+q.vx*.1));
+  const prevZ=q.z;q.z+=q.vz*.1;
+  [q.air,q.vy]=skiPark.sledHop(prevZ,q.z,q.vz,.1,q.air||0,q.vy||0);
   if(q.z>=246.5){q.z=246.5;g.mode='sledOut';q.gs=Math.max(6,q.vz);}
-  p.pos=[SKX+q.x,skiGround(q.z)+skiWave(q.z)+.06,q.z];p.rot=0;dirty.add(g.id);
+  p.pos=[SKX+q.x,skiGround(q.z)+skiWave(q.z)+.06+q.air,q.z];p.rot=0;dirty.add(g.id);
   return;
  }
  if(g.mode==='sledOut'){

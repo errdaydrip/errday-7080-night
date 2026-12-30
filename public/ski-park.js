@@ -25,6 +25,22 @@
   const j=flags[Math.round((z+278)/40)];
   return j?surface(j,x,z):0;
  }
- const park={taper,free,flags,freeBlocks,flagBlocks,surface,flagHeight};
+ // Both riders and the rendered hill use the same wave origin and spacing.
+ const waveStart=56,period=22;
+ const sledWave=z=>.85*(1-Math.cos(2*Math.PI*(z-waveStart)/period))*smooth((z-waveStart)/18)*smooth((234-z)/18);
+ function sledHop(from,to,speed,dt,air,vy){
+  // Impulse only on the uphill-to-downhill transition, never on landing.
+  if(air<=0&&vy<=0){
+   const crest=waveStart+period*(Math.floor((from-waveStart)/period+.5)+.5);
+   if(crest>to||crest<=from||sledWave(crest)<.1)return [0,0];
+   dt*=(to-crest)/(to-from);
+   from=crest;
+   vy=2.35+.055*Math.min(speed,18);
+  }
+  // Vertical speed is relative to the mean grade, not the rolling snow.
+  const h=air+vy*dt-10*dt*dt+sledWave(from)-sledWave(to);
+  return h<=0&&dt>0?[0,0]:[Math.max(0,h),vy-20*dt];
+ }
+ const park={sledWave,sledHop,taper,free,flags,freeBlocks,flagBlocks,surface,flagHeight};
  if(typeof module==='object')module.exports=park;else root.SkiPark=park;
 })(globalThis);

@@ -16,6 +16,8 @@
  const DEF={m:{basic:['#f5f5f5','#2f7bff'],suit:['#39394c','#39394c'],disco:['#f5f5f5','#26427b'],hanbok:['#29734b','#724a39'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform},
             f:{basic:['#f5f5f5','#2f7bff'],suit:['#747695','#666988'],disco:['#263e76','#263e76'],hanbok:['#a1cf64','#df394d'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform}};
  const HEX=/^#[0-9a-fA-F]{6}$/;
+ const [jade,brown]=DEF.m.hanbok;
+ const HANBOK_PALETTE=PALETTE.map(([c,label])=>label==='초록'?[jade,label]:label==='주황'?[brown,'갈색']:[c,label]);
  // 예전 저장값(outfit 한 가지 색)도 그대로: 옛날 색은 상의로 (여자 한복은 치마가 주색이라 하의로)
  const FACES=5,BEARDS=['','stubble','goatee','full','mustache']; // 얼굴 5종, 남자 수염(없음 포함)
  function resolve(o){o=o||{};const g=o.gender==='f'?'f':'m',st=STYLES.includes(o.style)?o.style:'suit',d=DEF[g][st];
@@ -29,6 +31,6 @@
   }
   const acc=ACC.includes(o.acc)?o.acc:'none';const face=Number.isInteger(+o.face)&&+o.face>=0&&+o.face<FACES?+o.face:0;const beard=g==='m'&&BEARDS.includes(o.beard)?o.beard:'';const hk=g==='m'&&o.hair==='m3'?'m1':o.hair;const hair=HAIR[g].some(h=>h[0]===hk)?hk:'';
   return{gender:g,style:st,top,bottom,acc,hair,face,beard};}
- const api={AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
+ const api={HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
  if(typeof module!=='undefined')module.exports=api;else root.LOOKS=api;
 })(typeof window!=='undefined'?window:this);
