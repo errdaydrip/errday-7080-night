@@ -542,7 +542,7 @@ let joyX=0,joyY=0,joyId=null;{const J=$('mob'),K=$('joyKnob'),R=60;
   K.style.transform=`translate(${x}px,${y}px)`;joyX=x/R;joyY=y/R;if(Math.hypot(joyX,joyY)<.15)joyX=joyY=0;};
  const end=e=>{if(e.pointerId!==joyId)return;joyId=null;joyX=joyY=0;K.style.transform='';};
  J.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(joyId!==null)return;joyId=e.pointerId;J.setPointerCapture(e.pointerId);goal=null;goalSeat=null;marker.setAttribute('visible',false);mv(e);});
- J.addEventListener('pointermove',e=>{if(e.pointerId===joyId){e.preventDefault();mv(e);}});
+ window.addEventListener('pointermove',e=>{if(joyId!==null&&e.pointerId===joyId){if(e.cancelable)e.preventDefault();mv(e);}},{passive:false});
  J.addEventListener('pointerup',end);J.addEventListener('pointercancel',end);addEventListener('pointerup',end);addEventListener('pointercancel',end);}
 // ---------- 채팅 (전체) ----------
 let chatHold=0,chatHoldT=null;
@@ -656,7 +656,7 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
   ['pointerdown','touchstart','mousedown'].forEach(ev=>cc.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));}
 })();
 
-{const jb=$('jumpBtn');if(jb)jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});}
+{const jb=$('jumpBtn');if(jb){jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});jb.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});}}
 {const fb=$('flipBtn');if(fb)fb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();window.SkiResort?.flip?.();});}
 /* 채팅 입력칸: contenteditable (안드로이드 크롬 자동완성 바 방지) */
 const CHAT_MAX=200;

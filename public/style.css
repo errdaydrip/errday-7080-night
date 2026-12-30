@@ -798,3 +798,9 @@ body.skiView #hud #actBar button:is([data-act="ski-ski"],[data-act="ski-board"])
  body.barseat:is(.chatStage,:not(.chatStage)) #hud #actBar,
  body.barseat:is(.chatStage,:not(.chatStage)) #hud #actBar:has(> :not(.mainAction):not(.dockLow)){bottom:var(--dock-y)!important}
 }
+
+/* 눈썰매 출발 안내: 오른쪽 아래 */
+body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:16px;z-index:21;box-sizing:border-box;background:#0b2845;color:#fff;border:1px solid #ceeaff;border-radius:13px;box-shadow:0 2px 9px #12344f42;padding:9px 13px;font-size:14px;line-height:1.3;white-space:nowrap;pointer-events:none}
+@media(max-width:700px),(pointer:coarse){
+ body.skiView #hud #actBar [data-act="ski-sled-note"]{right:var(--move-right,12px);bottom:var(--dock-y,16px);font-size:13px;padding:8px 10px;max-width:calc(100vw - 140px);white-space:normal;text-align:center}
+}

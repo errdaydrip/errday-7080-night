@@ -140,13 +140,17 @@ window.SkiResort=(()=>{
  const sledWave=z=>WAVE_H*.5*(1-Math.cos(2*Math.PI*(z-SLED.zTop-8)/WAVE_L))*smooth((z-SLED.zTop-8)/18)*smooth((SLED.zBot-14-z)/18);
  const sledY=z=>ground(z)+sledWave(z);
  const camFloor=(x,z)=>Math.abs(x-SLED.x)<SLED.half+2&&z>SLED.zTop&&z<SLED.zBot?sledY(z):height(x,z);
- let glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0;
+ let iceLandT=0,glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0,tubeColor=-1;
+ const TUBE_COLORS=[0xf14438,0x1688ff,0x22c46a,0xffc400,0xff4fa3,0x9b5cff,0xff8a1f,0x00c8d6];
+ const tubeMats=new Map();
+ function tubeMat(i){if(!tubeMats.has(i))tubeMats.set(i,new T.MeshLambertMaterial({color:TUBE_COLORS[i]}));return tubeMats.get(i);}
  function syncPos(p){socket.emit('move',{pos:p.toArray(),rot:myYaw,dance:0})}
  function startSled(p){
   if(mySeat||air||(phase!=='base'&&phase!=='summit'))return;
   sledFrom=phase;
   rideView={camYaw,camPitch,camDist};camGoal=null;camPitch=.36;camDist=6.2;camYaw=Math.PI;
   coast=0;path=null;myYaw=sledYaw=0;svx=svz=0;sledGo=false;sledArm=phase==='base';
+  const prevTube=tubeColor;tubeColor=Math.floor(Math.random()*(prevTube<0?TUBE_COLORS.length:TUBE_COLORS.length-1));if(prevTube>=0&&tubeColor>=prevTube)tubeColor++;
   const x=phase==='summit'?clamp(p.x-X,SLED.x-SLED.half+2,SLED.x+SLED.half-2):SLED.x,z=SLED.zTop+1.5;
   p.set(X+x,sledY(z)+.06,z);phaseTo('sled');syncPos(p);
  }
@@ -160,28 +164,39 @@ window.SkiResort=(()=>{
   phaseTo(back?'summit':'base');syncPos(p);
  }
  function rideSled(p,dt,f,r){
-  turn+=(r-turn)*(1-Math.exp(-dt*8));
-  // 좌우로 360° 자유롭게 회전
-  sledYaw-=turn*3.4*dt;myYaw=sledYaw;
+  const lo=SLED.x-SLED.edge,hi=SLED.x+SLED.edge;
   if(!sledGo){
+   turn=0;sledYaw=myYaw=0;speed=0;
+   // 출발 전: 좌우는 출발선을 따라 옆으로 이동
+   if(Math.abs(r)>.1){p.x=X+clamp(p.x-X-r*5*dt,lo,hi);svx=0;}
    if(f<.2)sledArm=true;
-   else if(sledArm&&f>.3){sledGo=true;svz=3;refreshAct(true);}
+   else if(sledArm&&f>.3&&f>=Math.abs(r)*.6){sledGo=true;svz=3;refreshAct(true);}
+   p.y=sledY(p.z)+.06;
+   return;
   }
-  if(air>0||vy>0){vy-=14*dt;air+=vy*dt;if(air<=0){air=0;vy=0;}}
-  if(sledGo){
-   const left=SLED.end-p.z,brake=smooth(1-left/24);
-   // 내려가는 속도는 바라보는 방향과 무관. 앞으로 밀면 조금 더 빨라짐
-   const want=lerpN(19+Math.max(0,f)*5,6,brake);
-   svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.2)));
-   // 좌우 입력으로 옆으로 이동
-   svx+=(-turn*7-svx)*(1-Math.exp(-dt*3));
-   let x=p.x-X+svx*dt,z=p.z+svz*dt;
-   const lo=SLED.x-SLED.edge,hi=SLED.x+SLED.edge;
-   if(x<lo||x>hi){x=clamp(x,lo,hi);svx=-svx*.35;}
-   if(z<SLED.zTop+1){z=SLED.zTop+1;svz=Math.abs(svz)*.35;}
-   p.x=X+x;p.z=Math.min(SLED.end,z);
-   speed=svz;
-  }else speed=0;
+  turn+=(r-turn)*(1-Math.exp(-dt*8));
+  const flying=air>0||vy>0;
+  if(flying){
+   // 공중: 스키 공중 회전처럼 좌우로 빠르게 계속 회전
+   if(Math.abs(r)>.2)sledYaw-=r*10*dt;
+   else{const d=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));sledYaw=d;}
+  }else sledYaw-=turn*3.4*dt;
+  if(air>0||vy>0){
+   vy-=11*dt;air+=vy*dt;
+   if(air<=0){air=0;vy=0;sledYaw=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));turn=0;}
+  }
+  myYaw=sledYaw;
+  const left=SLED.end-p.z,brake=smooth(1-left/24);
+  // 내려가는 속도는 바라보는 방향과 무관. 앞으로 밀면 조금 더 빨라짐
+  const want=lerpN(19+Math.max(0,f)*5,6,brake);
+  svz+=(want-svz)*(1-Math.exp(-dt*(brake>0?3:1.2)));
+  // 좌우 입력으로 옆으로 이동. 공중에서는 회전만 하고 옆으로 크게 밀리지 않음
+  svx+=((flying?0:-turn*7)-svx)*(1-Math.exp(-dt*3));
+  let x=p.x-X+svx*dt,z=p.z+svz*dt;
+  if(x<lo||x>hi){x=clamp(x,lo,hi);svx=-svx*.35;}
+  if(z<SLED.zTop+1){z=SLED.zTop+1;svz=Math.abs(svz)*.35;}
+  p.x=X+x;p.z=Math.min(SLED.end,z);
+  speed=svz;
   p.y=sledY(p.z)+.06+air;
   if(p.z>=SLED.end)endSled(p,true);
  }
@@ -663,7 +678,7 @@ window.SkiResort=(()=>{
    const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot;
    {
     const n=Math.round((zB-zT)/.8),pos=[],col=[],idx=[];
-    const hiC=new T.Color(0xf7fcff),loC=new T.Color(0xa9c6e3),cc=new T.Color();
+    const hiC=new T.Color(0xcce7fb),loC=new T.Color(0x9fc0df),cc=new T.Color();
     for(let i=0;i<=n;i++){
      const z=zT+(zB-zT)*i/n,y=sledY(z)+.05;
      const g=(sledY(z-.5)-sledY(z+.5));
@@ -690,9 +705,23 @@ window.SkiResort=(()=>{
     root.add(new T.Mesh(geo,new T.MeshLambertMaterial({color:0xeaf5fd,side:T.DoubleSide})));
     for(const zz of [zT,be])put('ball',0xeaf5fd,bx,sledY(zz)+.1,zz,1.2,.8,1.3);
    }
-   // 정상 출발대: 평평한 출발 매트와 양옆 기둥, 높은 출발 현수막
-   box(0xd9c3a0,c,h1+.03,zT-1.2,w-1,.06,2.4);
-   box(red,c,h1+.07,zT-.1,w-1,.03,.18);
+   // 눈썰매장 출발대·슬로프·아래 광장: 다른 코스와 같은 눈바닥 결
+   {
+    let sd=1907;const rn=()=>((sd=sd*16807%2147483647)/2147483647);
+    for(let i=0;i<420;i++){
+     const z=zT+.3+rn()*(zB-zT-.6),x=c+(rn()-.5)*(w-1);
+     box(i%3?0xbdd9ee:0xd9f0ff,x,sledY(z)+.062,z,.04+rn()*.16,.01,.6+rn()*2,Math.atan2(sledY(z-.5)-sledY(z+.5),1));
+    }
+    for(let i=0;i<300;i++){
+     const z=18+rn()*(zT-18.4),x=-69+rn()*35;
+     box(i%3?0xbdd9ee:0xd9f0ff,x,h1+.014,z,.04+rn()*.18,.012,.5+rn()*1.8);
+    }
+    for(let i=0;i<150;i++){
+     const x=-68+rn()*34,z=zB+.6+rn()*18;
+     box(i%3?0xbdd9ee:0xd9f0ff,x,.012,z,.04+rn()*.18,.012,.5+rn()*1.8);
+    }
+   }
+   // 정상 출발대: 양옆 기둥, 높은 출발 현수막
    for(const sx of [-1,1]){post(navy,c+sx*(SLED.half+.5),h1+3,zT-.3,.16,6);box(0xd8342c,c+sx*(SLED.half+.5),h1+6.1,zT-.3,.45,.25,.45);}
    box(navy,c,h1+5.7,zT-.3,w+1,.22,.22);
    sign('눈썰매장',c,h1+5.05,zT-.44,7,1.2,'#c8322b',Math.PI);
@@ -919,13 +948,16 @@ window.SkiResort=(()=>{
    mount(c,'');
    if(!c.tube){
     const tube=c.tube=new T.Group();c.root.add(tube);
-    const ring=new T.Mesh(new T.TorusGeometry(.44,.155,12,32),new T.MeshLambertMaterial({color:0xf14438}));
-    ring.rotation.x=Math.PI/2;ring.position.y=.18;tube.add(ring);
+    const ring=new T.Mesh(new T.TorusGeometry(.44,.155,12,32),tubeMat(0));
+    ring.rotation.x=Math.PI/2;ring.position.y=.18;tube.add(ring);c.tubeRing=ring;
     part(tube,0x192956,0,.13,0,.64,.09,.64);
     for(const x of [-.39,.39])part(tube,0x223240,x,.33,.15,.08,.058,.19);
    }
+   const sk=shades.get(id)||0,ti=local?tubeColor:(sk&PACK)?sk&15:0;
+   c.tubeRing.material=tubeMat(TUBE_COLORS[ti]!==undefined?ti:0);
    c.tube.rotation.x=0;c.sledTilt=true;
-   const yaw=el.object3D.rotation.y,tilt=here.z>top&&here.z<base?Math.atan2(sledY(here.z-.5)-sledY(here.z+.5),1):0;
+   const yaw=el.object3D.rotation.y,aloft=local?air>0:here.y-sledY(here.z)>.3;
+   const tilt=here.z>top&&here.z<base&&!aloft?Math.atan2(sledY(here.z-.5)-sledY(here.z+.5),1):0;
    c.root.position.set(0,0,0);
    c.root.rotation.set(tilt*Math.cos(yaw),0,tilt*Math.sin(yaw));
    c.hips.position.set(0,.36,-.08);c.hips.rotation.y=0;
@@ -1114,7 +1146,7 @@ window.SkiResort=(()=>{
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
   sock.on('connect',()=>{leftRiders.clear();flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift','skiSled');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
  }
- function sendKit(){socket.emit('skiKit',phase==='sled'?'sled':gear+(phase==='lift'?'Lift':''),tint[gear]||0,gear==='board'&&leftForward)}
+ function sendKit(){socket.emit('skiKit',phase==='sled'?'sled':gear+(phase==='lift'?'Lift':''),phase==='sled'?PACK+Math.max(0,tubeColor):tint[gear]||0,gear==='board'&&leftForward)}
  function enter(){
   if(!mySeat?.match(/^(TAXI|CAB)-/))return;
   stand();transfer([X,0,259],0);
@@ -1274,7 +1306,7 @@ window.SkiResort=(()=>{
    if(!mySeat&&!air&&Math.abs(x-SLED.x)<SLED.half+3&&z>SLED.zTop-12)return [button('🛷 눈썰매 타기',()=>startSled(p),'sled-top')];
    return [];
   }
-  if(phase==='sled')return sledGo?[button('썰매 내리기',()=>endSled(p,false),'stop-sled')]:[button('썰매 내리기',()=>endSled(p,false),'stop-sled'),[IS_MOBILE?'조이스틱을 앞으로 밀면 출발':'↑ / W 를 누르면 출발',null,'lbl']];
+  if(phase==='sled')return sledGo?[]:[[IS_MOBILE?'조이스틱을 앞으로 밀면 출발':'↑ / W 를 누르면 출발',null,'ski-sled-note']];
   if(phase!=='base')return [];
   if(!mySeat&&!air&&Math.hypot(x-SLED.gate,z-SLED.gz)<3.6)return [button('🛷 눈썰매 입장',()=>startSled(p),'sled')];
   if(mySeat?.startsWith('SNOWCAB-'))return [
@@ -1352,7 +1384,7 @@ window.SkiResort=(()=>{
  }
  function jump(){
   if(panel||mySeat||phase==='lift'||phase==='liftWait')return;
-  if(phase==='sled'){if(air<=0&&vy<=0){vy=5.6;air=.001;}return}
+  if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=7.8;air=.001;}return}
   if(air>0||vy>0||leap){
    if(phase==='run')requestMove(2);
    return;
@@ -1372,6 +1404,7 @@ window.SkiResort=(()=>{
   if(!(f||r))cabHold=false;
   if(f||r){path=null;if(mySeat&&!(cabHold&&/^(SNOWCAB|SNOWREST)-/.test(mySeat)))up()}
   if(mySeat){coast=0;return}
+  if(coast>0&&phase==='base'&&rink(p)&&(f||r))coast=0;
   if(coast>0&&phase==='base'){
    if(path)coast=0;
    if(coast>0){
@@ -1396,8 +1429,10 @@ window.SkiResort=(()=>{
    if(d<(path.target?1.35:.11)){const s=path.target;path=null;if(s)take(s);return}
    dx=(path.x-p.x)*Math.min(1,factor/d);dz=(path.z-p.z)*Math.min(1,factor/d);
   }
+  if(phase==='base'&&rink(p)&&(air>0||vy>0))iceLandT=.25;else if(iceLandT>0)iceLandT=Math.max(0,iceLandT-dt);
   if(phase==='base'&&rink(p)&&!path&&dt>0){
-   const rate=1-Math.exp(-dt*(r||f?4.6:1.9));
+   // 빙판 점프 중·착지 직후에는 조이스틱 방향으로 바로 전환
+   const rate=1-Math.exp(-dt*(r||f?(iceLandT>0?16:4.6):1.9));
    glideX+=(dx*1.42/dt-glideX)*rate;glideZ+=(dz*1.42/dt-glideZ)*rate;
    dx=glideX*dt;dz=glideZ*dt;
   }else glideX=glideZ=0;
@@ -1426,7 +1461,11 @@ window.SkiResort=(()=>{
    }
   }
   moving=Math.hypot(p.x-ox,p.z-oz)>.001;
-  if(moving)myYaw=Math.atan2(p.x-ox,p.z-oz);else path=null;
+  if(phase==='base'&&rink(p)&&!path&&iceLandT>0&&(f||r)){
+   const want=Math.atan2(r*Math.cos(camYaw)-f*Math.sin(camYaw),-f*Math.cos(camYaw)-r*Math.sin(camYaw));
+   const d=Math.atan2(Math.sin(want-myYaw),Math.cos(want-myYaw));
+   myYaw+=d*(1-Math.exp(-dt*20));
+  }else if(moving)myYaw=Math.atan2(p.x-ox,p.z-oz);else path=null;
   if(panel&&(peak||peak2||Math.abs(p.x-X-SHOP_X)>=5||p.z<=263.2))closeCustom();
   // 탑승 매트 앞에 서 있으면 자동으로 탑승 대기 진입(방금 벗어난 경우 잠금 해제 후)
   const checkLiftIdx=phase==='base'?0:(phase==='summit'?1:-1);
