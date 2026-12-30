@@ -516,7 +516,8 @@ function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&
 function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
  (a>=-37&&a<=45&&b<=268.8&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
-function skiSegClear(ax,az,bx,bz,peak){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.3));
+// 0.1m 간격으로 검사: 0.3m 간격이면 대여샵 모서리(-1.3,267.4)를 비스듬히 스치는 경로를 통과로 보고, 실제 이동 한 걸음은 모서리에 막혀 제자리에 멈춤
+function skiSegClear(ax,az,bx,bz,peak){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.1));
  for(let i=0;i<=n;i++){const t=i/n;if(!skiFree(lxOf(ax+(bx-ax)*t),az+(bz-az)*t,peak))return false;}return true;}
 // 경유 지점(열린 통로): 택시 북쪽·남쪽·좌우 통로 + 3코스 착지 연결 통로
 const SKI_VIA=[W(-20,264),W(-12,264),W(-2,258.5),W(3.5,258.5),W(13.5,258.5),W(14,262),W(13.5,266),W(3,266.3),W(-3,265.5),W(3.5,255),W(-8,258),W(-2,262),W(22,258.5),W(22,266),W(30,260)];
@@ -561,6 +562,16 @@ function skiGo(g,p,tx,tz,peak,speed){
  }
  p.pos[0]=nx;p.pos[2]=nz;p.rot=Math.atan2(dx,dz);p.pos[1]=peak?60:0;p.dance=0;dirty.add(g.id);g.stuck=0;
  return false;
+}
+// 멈춘 NPC 를 주변(0.6~3m)에서 지금 위치와 직선으로 트여 있고 사방 0.35m 도 트인 가장 가까운 지점으로 옮김
+function skiUnstick(g,p,peak){
+ const x=p.pos[0],z=p.pos[2];let best=null,bd=Infinity;
+ for(let r=.6;r<=3.01;r+=.4)for(let k=0;k<16;k++){const a=k*Math.PI/8,nx=x+Math.cos(a)*r,nz=z+Math.sin(a)*r;
+  if(!skiFree(lxOf(nx),nz,peak)||![[.35,0],[-.35,0],[0,.35],[0,-.35]].every(([dx,dz])=>skiFree(lxOf(nx+dx),nz+dz,peak)))continue;
+  if(!skiSegClear(x,z,nx,nz,peak))continue;
+  const d=Math.hypot(nx-x,nz-z);if(d<bd){bd=d;best=[nx,nz];}}
+ if(!best){const open=(peak?SKI_PEAK:SKI_BASE).slice().sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0];best=[open[0],open[1]];}
+ p.pos[0]=best[0];p.pos[2]=best[1];dirty.add(g.id);
 }
 function skiNextBase(g){g.mode='base';g.target=skiPick(SKI_BASE);g.wait=0;g.path=null;g.goalKey=null;g.legs=(g.legs||0)+1;}
 function skiGoLift(g){g.mode='toLift';g.target=[-490,253.5];g.path=null;g.goalKey=null;g.runs=(g.runs||0)+1;}
@@ -647,11 +658,17 @@ setInterval(()=>{
   // 서 있어야 할 때(대기·식사·착석·리프트)가 아닌데 6초 넘게 제자리면 경로를 새로 잡고 가까운 열린 지점으로 보냄
   if(g.stillAt&&Math.hypot(p.pos[0]-g.stillAt[0],p.pos[2]-g.stillAt[1])>.15){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
   else if(!g.stillAt){g.stillAt=[p.pos[0],p.pos[2]];g.stillN=0;}
-  else if(!(g.wait>0)&&!p.seat&&!g.meal&&!/^lift/.test(g.mode)&&++g.stillN>60){
+  else if(!(g.wait>0)&&!p.seat&&!(g.meal&&g.meal.arrived)&&!/^lift/.test(g.mode)&&++g.stillN>60){
+   // 서 있어야 할 때(대기·착석·식사 중·리프트)가 아닌데 6초 넘게 제자리면(매점 자리로 걸어가는 중 포함) 주변의 확실히 트인 곳으로 한 걸음 옮겨 빠져나옴
    g.stillN=0;g.stuck=0;g.detour=null;g.path=null;g.goalKey=null;
-   const peak=g.mode==='summit'||g.mode==='toLift2',open=(peak?SKI_PEAK:SKI_BASE).filter(q=>Math.hypot(q[0]-p.pos[0],q[1]-p.pos[2])>1.5);
-   if(g.mode==='base'||g.mode==='toLift'){g.mode='base';g.legs=0;}
-   if(open.length&&(g.mode==='base'||g.mode==='toLift'||peak))g.target=open.slice().sort((a,b)=>Math.hypot(a[0]-p.pos[0],a[1]-p.pos[2])-Math.hypot(b[0]-p.pos[0],b[1]-p.pos[2]))[0];
+   const peak=g.mode==='summit'||g.mode==='toLift2';
+   skiUnstick(g,p,peak);
+   if(!g.meal){
+    const open=(peak?SKI_PEAK:SKI_BASE).filter(q=>Math.hypot(q[0]-p.pos[0],q[1]-p.pos[2])>1.5&&skiSegClear(p.pos[0],p.pos[2],q[0],q[1],peak));
+    if(g.mode==='base'||g.mode==='toLift'){g.mode='base';g.legs=0;}
+    if(open.length&&(g.mode==='base'||g.mode==='toLift'||peak))g.target=open.slice().sort((a,b)=>Math.hypot(a[0]-p.pos[0],a[1]-p.pos[2])-Math.hypot(b[0]-p.pos[0],b[1]-p.pos[2]))[0];
+    else if(g.mode==='base'||g.mode==='toLift')g.target=skiPick(peak?SKI_PEAK:SKI_BASE);
+   }
   }
   if(g.meal){skiMealTick(g,p);continue;}
   if(p.seat)continue;
