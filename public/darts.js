@@ -143,7 +143,7 @@ window.ErrdayDarts=function(socket){
    }else if(me){
     $('.stats span').textContent=names[mode]+(mode==='hunter'?'  🎯 '+me.target:'');
     $('strong').textContent=me.score;
-    $('.stats small').textContent=mode==='301'?'CPU  '+me.cpu+'점':Math.min(9,me.count)+' / 9 발';
+    $('.stats small').textContent=mode==='301'?'CPU Lv.'+(me.lv||1)+'  '+me.cpu+'점':Math.min(9,me.count)+' / 9 발';
     const rival=game?.players.find(p=>p.id!==socket.id);
     $('footer small').textContent=mode==='battle'?(rival?rival.nick.slice(0,9)+'  '+rival.score+'점':'어느 기계에서나 참가 가능'):mode==='hunter'?'싱글 25 · 더블 50 · 트리플 75':mode==='301'?'나 vs CPU · '+me.count+'발':'3라운드 · 라운드당 3발';
     $('.rank').disabled=!finished;
@@ -176,7 +176,7 @@ window.ErrdayDarts=function(socket){
   function start(m){
    if(pending)return;
    audio();if(m==='battle'){pick();return;}clear();pending=true;refresh();const token=epoch;
-   socket.timeout(6000).emit('dartNew',{b,mode:m},(err,r)=>{
+   socket.timeout(6000).emit('dartNew',{b,mode:m,lv:Number(localStorage.getItem('dartCpuLv')||1)},(err,r)=>{
     if(token!==epoch)return;
     pending=false;
     if(err||!r?.ok){if(err)socket.emit('dartLeave');refresh();hint(r?.err||'연결을 확인해 주세요');return;}
@@ -193,7 +193,9 @@ window.ErrdayDarts=function(socket){
   function finish(){
    finished=true;info.textContent='게임 종료';refresh();
    if(mode==='301'){
-    show(me.score===0?'301 승리!':'CPU 승리','나  '+me.score+'점   /   CPU  '+me.cpu+'점\n'+me.count+'발 투척');
+    const lv=me.lv||1,win=me.score===0;
+    if(win)localStorage.setItem('dartCpuLv',Math.min(10,lv+1));
+    show(win?'301 승리!':'CPU 승리','나  '+me.score+'점   /   CPU Lv.'+lv+'  '+me.cpu+'점\n'+me.count+'발 투척'+(win?'\n다음 판 CPU Lv.'+Math.min(10,lv+1)+'로 상승!':''));
    }else if(result){
     const title=!result.winner?'무승부':result.winner===socket.id?'승리!':'패배';
     show(title,result.players.map(p=>p.nick+'   '+p.score+'점').join('\n'));

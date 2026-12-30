@@ -11,11 +11,12 @@ function join(g,id,nick){
  g.players.push(p);g.t=p.t;return p;
 }
 // One CPU reply per player dart, aiming at a finish when available.
-function cpuShot(left,random=Math.random){
+function cpuShot(left,lv=1,random=Math.random){
+ const acc=Math.max(.3,1-(Math.min(10,Math.max(1,lv))-1)*.09);
  const single=left<=20?left:left<=40&&left%2===0?left/2:20;
  const double=left>20&&left<=40&&left%2===0;
- const a=order.indexOf(single)*Math.PI/10+(random()+random()-1)*.52;
- const r=(double?.96:left>40?.59:.74)+(random()+random()-1)*.32;
+ const a=order.indexOf(single)*Math.PI/10+(random()+random()-1)*.52*acc;
+ const r=(double?.96:left>40?.59:.74)+(random()+random()-1)*.32*acc;
  const x=Math.sin(a)*r,y=Math.cos(a)*r,hit=score(x,y);
  if(hit.pts>left){hit.pts=0;hit.label='버스트';}
  return {...hit,x,y,left:left-hit.pts};
@@ -30,7 +31,7 @@ function throwDart(g,id,x,y,nick){
  if(g.mode==='301'){
   if(hit.pts>p.score){hit.pts=0;hit.label='버스트';}
   p.score-=hit.pts;
-  if(p.score){cpu=cpuShot(p.cpu);p.cpu=cpu.left;}
+  if(p.score){cpu=cpuShot(p.cpu,p.lv||1);p.cpu=cpu.left;}
  }else{
   if(g.mode==='hunter'){
    hit.pts=hit.n===p.target?25*hit.m:0;
@@ -162,12 +163,12 @@ function attach(io,players,records,save,isAdmin=()=>false){
    for(const p of battle.players)io.to(p.id).emit('dartMatch',{b:p.station,g:pub(battle)});
    return {ok:true};
   });
-  listen('dartNew',({b,mode},pl)=>{
+  listen('dartNew',({b,mode,lv},pl)=>{
    const g=games.find(q=>q.mode===mode);
    if(!g)return {ok:false,err:'모드를 선택하세요'};
    if(games.some(game=>game.players.some(p=>p.id===s.id)))return {ok:false,err:'진행 중인 게임을 종료해 주세요'};
    if(mode==='battle'||invites.has(s.id))return {ok:false,err:'대결 신청을 먼저 확인하세요'};
-   join(g,s.id,pl.nick).station=b;emit(g,b);return {ok:true,g:pub(g)};
+   const jp=join(g,s.id,pl.nick);jp.station=b;if(mode==='301')jp.lv=Math.min(10,Math.max(1,lv|0||1));emit(g,b);return {ok:true,g:pub(g)};
   });
   listen('dart',(d,pl)=>{
    const g=games.find(q=>q.players.some(p=>p.id===s.id&&p.station===d.b));
