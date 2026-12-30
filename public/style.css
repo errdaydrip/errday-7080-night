@@ -18,7 +18,7 @@ button:disabled{opacity:.5}.sel{background:#b0005a}.big{width:100%;padding:13px;
 #hud>*{position:fixed;z-index:5}
 #topbar{top:8px;left:8px;display:flex;align-items:center;gap:2px;flex-wrap:wrap}#where{background:#0009;padding:6px 9px;border-radius:6px;font-size:14px}
 #muteBtn{font-size:20px;min-width:44px;min-height:40px}#vol{width:90px;padding:0}
-#chat{left:8px;bottom:8px;width:min(340px,60vw)}#msgs{height:150px;overflow-y:auto;font-size:14px;-webkit-user-select:text;user-select:text}#chatForm{display:flex}#chatIn{flex:1;min-width:0}
+#chat{left:8px;bottom:8px;width:min(340px,60vw)}#msgs,#allMsgs{height:150px;overflow-y:auto;font-size:14px;-webkit-user-select:text;user-select:text}#chatForm{display:flex}#chatIn{flex:1;min-width:0}
 #chatTitle{color:#ffd84a;font-weight:bold}
 #music{right:8px;top:8px;width:min(310px,40vw);font-size:13px;max-height:45vh;overflow:auto}#pl{max-height:150px;overflow:auto;padding-left:20px;margin:4px 0}#pl li.cur{color:#ffd84a}
 .arow{display:flex;gap:4px;margin:4px 0;align-items:center}.arow input{flex:1;min-width:0;font-size:13px}
@@ -41,12 +41,12 @@ body:has(#entry:not(.hidden)) #ytWrap:not(.theater){opacity:0;pointer-events:non
 /* 모바일 */
 @media (max-width:700px),(pointer:coarse){
  .fab{display:block}#chatToggle{left:8px;bottom:8px}
- #chat{bottom:62px;width:calc(100vw - 16px);box-sizing:border-box}#msgs{height:22vh}
+ #chat{bottom:62px;width:calc(100vw - 16px);box-sizing:border-box}#msgs,#allMsgs{height:22vh}
  #music{top:auto;bottom:62px;left:8px;right:auto;width:calc(100vw - 16px);box-sizing:border-box;max-height:40vh}
  #hud:not(.showChat) #chat{display:none}#hud:not(.showMusic) #music{display:none}
  #mob{display:block}#vol{width:70px}
 }
-@media (max-width:700px),(pointer:coarse){#hud.showChat #mob{display:none}#msgs{height:18vh}}
+@media (max-width:700px),(pointer:coarse){#hud.showChat #mob{display:none}#msgs,#allMsgs{height:18vh}}
 
 .pv{text-align:center}#preview{width:150px;height:162px;background:radial-gradient(circle,#5a0a2a,#1a0010);border-radius:50%;border:2px solid #d4a017}
 @media (max-height:700px){#preview{width:110px;height:119px}}
@@ -83,7 +83,7 @@ html,body{height:100%;height:100dvh}a-scene{height:100dvh!important}
  #mob{bottom:calc(14px + env(safe-area-inset-bottom));left:calc(110px + env(safe-area-inset-left));width:104px;height:104px}
  #jumpBtn{bottom:calc(14px + env(safe-area-inset-bottom));width:56px;height:56px;padding-top:7px;font-size:19px}
  #actBar{bottom:calc(14px + env(safe-area-inset-bottom));right:calc(80px + env(safe-area-inset-right));flex-direction:row;flex-wrap:wrap-reverse;max-width:55vw}
- #chat{width:min(420px,55vw);left:calc(8px + env(safe-area-inset-left))}#msgs{height:28vh}
+ #chat{width:min(420px,55vw);left:calc(8px + env(safe-area-inset-left))}#msgs,#allMsgs{height:28vh}
  #hud.showChat #jumpBtn{display:block}
  #music{width:min(420px,55vw);max-height:60vh}
  #unmute{top:12px}
@@ -134,10 +134,10 @@ body.pfs{height:100dvh;overflow:hidden;overscroll-behavior:none}
 @media (max-width:700px),(pointer:coarse){
  body.typing #actBar,body.typing #mob,body.typing #jumpBtn,body.typing #subsMob{display:none!important}
  body.typing #hud #chat{left:calc(6px + env(safe-area-inset-left))!important;right:calc(6px + env(safe-area-inset-right));bottom:6px!important;width:auto!important;max-width:none!important;box-sizing:border-box}
- body.typing #hud #msgs{height:38vh!important;font-size:15px}
+ body.typing #hud #msgs,body.typing #hud #allMsgs{height:38vh!important;font-size:15px}
  body.typing #hud #chatIn{font-size:16px;padding:10px}
 }
-@media (orientation:landscape) and (max-height:500px){body.typing #hud #msgs{height:30vh!important}}
+@media (orientation:landscape) and (max-height:500px){body.typing #hud #msgs,body.typing #hud #allMsgs{height:30vh!important}}
 
 #dartAim{position:fixed;inset:0;z-index:60;background:rgba(10,2,16,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;touch-action:none}
 #dartAim canvas{width:min(92vw,72vh,640px);height:min(92vw,72vh,640px);touch-action:none;cursor:crosshair}
@@ -270,7 +270,7 @@ body:has(#rollerSelect:not(.hidden)) #rollerSocialControls,body:has(#entry:not(.
 #tabYt.live::after{content:" LIVE";font-size:10px;font-weight:bold}
 #chat.ytMode{display:flex;flex-direction:column}
 #ytChatPane{display:flex;flex-direction:column;min-height:0;height:180px}
-#ytChatPane.hidden,#chat.ytMode #msgs.hidden,#chat.ytMode #chatForm.hidden{display:none!important}
+#allMsgs.hidden,#ytChatPane.hidden,#chat.ytMode #msgs.hidden,#chat.ytMode #chatForm.hidden{display:none!important}
 #ytChatFrame{flex:1 1 auto;width:100%;min-height:0;border:0;background:#0f0f0f;border-radius:6px}
 #ytChatOff{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#eee;font-size:14px;padding:8px}
 #ytChatOff.hidden{display:none!important}

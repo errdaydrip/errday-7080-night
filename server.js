@@ -135,13 +135,22 @@ const npcIdList=()=>Object.keys(players).filter(id=>players[id].isNpc&&!players[
 function sendNpcIds(sock){if(sock&&isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',npcIdList());}
 function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets.sockets)if(isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',ids);}
 // Keep the counter and its popup on the same authoritative chat roster.
+function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
+ if(p[0]<-400)return '스키장';
+ if(Coast.inside(p[0]))return '바닷가';
+ if(p[0]>-2&&p[0]<22&&p[2]>29.7&&p[2]<51.7)return '롤라장';
+ if(p[0]>14.2&&p[0]<24.8&&p[2]>12.8&&p[2]<23.4)return '극장';
+ if(p[2]>12)return '포차';
+ return '나이트';}
 function bcOnline(force){
- const groups={night:[],sea:[],ski:[]};
- for(const [id,p] of Object.entries(players))if(!p.gone)groups[chatSectionOf(p)].push([id,p.nick]);
+ const groups={night:[],sea:[],ski:[]},all=[];
+ for(const [id,p] of Object.entries(players))if(!p.gone){groups[chatSectionOf(p)].push([id,p.nick]);if(!p.isNpc)all.push([id,p.nick,locLabel(p)]);}
+ const allVersion='all'+JSON.stringify(all);
  const versions={night:'night'+JSON.stringify(groups.night),sea:'sea'+JSON.stringify(groups.sea),ski:'ski'+JSON.stringify(groups.ski)};
  for(const [id,sock] of io.sockets.sockets){
   const p=players[id];if(!p||p.gone||p.isNpc)continue;
   const section=chatSectionOf(p),rows=groups[section];
+  if(force||sock.data.allOnlineVersion!==allVersion){sock.data.allOnlineVersion=allVersion;sock.emit('allOnline',all);}
   if(!force&&sock.data.onlineVersion===versions[section])continue;
   sock.data.onlineVersion=versions[section];
   sock.emit('online',rows.length,rows);
@@ -150,7 +159,7 @@ function bcOnline(force){
 setInterval(()=>bcOnline(false),1000).unref();
 function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});}}bcOnline();}
 setInterval(sweep,15000).unref();
-const chatHist=[];
+const chatHist=[],allChatHist=[];
 function chatSectionOf(pl){return pl?.pos?.[0]<-400?'ski':pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
 function deliverChat(msg,section){
  const out={...msg};delete out.section;
@@ -1362,7 +1371,7 @@ io.on('connection',s=>{
   base.seat=rp.seat;
   Object.assign(base,{pos:rp.pos,rollerSkates:rp.rollerSkates});
   if(prevId)io.emit('rekey',{old:prevId,id:s.id});io.emit('player',{id:s.id,...pub()[s.id]});
-  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */s.emit('chatHistory',historyFor(chatSectionOf(rp)));chatSectionSeen.set(s.id,chatSectionOf(rp));{const v=venueOf(rp);venueSeen.set(s.id,v);syncVenue(s,v);}if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!',section:chatSectionOf(rp)});bcOnline(true);npc.sync();});
+  if(typeof ack==='function')ack(re||L?{ok:true,resume:base}:{ok:true});/* 유예시간이 지나도 앱이 기억한 위치/자리로 복원 */s.emit('chatHistory',historyFor(chatSectionOf(rp)));s.emit('allChatHistory',allChatHist);chatSectionSeen.set(s.id,chatSectionOf(rp));{const v=venueOf(rp);venueSeen.set(s.id,v);syncVenue(s,v);}if(!re)io.emit('chat',{sys:true,text:nick+' 님 입장!',section:chatSectionOf(rp)});bcOnline(true);npc.sync();});
  s.on('profile',(p,ack)=>{const pl=players[s.id];if(!pl)return;const nn=String(p.nick||pl.nick).trim().slice(0,16)||pl.nick;if(isBad(nn)){if(typeof ack==='function')ack({ok:false,error:'bad'});return;}if(nickTaken(nn,pl.cid,s.id)){if(typeof ack==='function')ack({ok:false,error:'nick'});s.emit('nickTaken',nn);return;}if(typeof ack==='function')ack({ok:true});Object.assign(pl,{nick:nn,...look(p)});io.emit('player',{id:s.id,...pl});});
  s.on('adminAccess',(token,ack)=>{
   s.data.adminToken=isAdmin(token)?token:null;
@@ -1664,6 +1673,11 @@ io.on('connection',s=>{
   const n=Date.now();if(n-(pl.lastAct||0)<500)return;if(pl.holdingSpark)return;pl.lastAct=n;pl.carry=kind;io.emit('carry',{id:s.id,kind});});
  s.on('place',()=>{const pl=players[s.id];if(!pl||!pl.carry)return;const p=pl.pos||[0,0,0];let best=pochaTable(pl.seat),bd=1e9;if(!best)for(const k in TABLES){const t=TABLES[k],d=Math.hypot(p[0]-t[0],p[2]-t[1]);if(d<(t[2]||1.9)&&d<bd){bd=d;best=k;}}
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
+ s.on('allChat',text=>{const pl=players[s.id];if(!pl||pl.isNpc)return;text=cleanText(String(text).slice(0,200));if(!text.trim())return;
+  if(ADMIN_PW&&text.includes(ADMIN_PW)){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요'});return;}
+  const m={id:s.id,nick:pl.nick,text,t:Date.now(),loc:locLabel(pl)};
+  allChatHist.push(m);if(allChatHist.length>50)allChatHist.shift();
+  for(const [id,sock] of io.sockets.sockets){const q=players[id];if(q&&!q.isNpc&&!q.gone)sock.emit('allChat',m);}});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
   const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='ski'){if(!skiGroupCommand(s.id,text))skiNpc.onChat(s.id,text);}else if(section==='night')npc.onChat(s.id,text);});
  s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});

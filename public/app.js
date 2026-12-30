@@ -837,7 +837,7 @@ function chatInTrimLen(){const el=$('chatIn');const t=chatInText();if(t.length>C
  });
  el.addEventListener('blur',chatInClean);
 })();
-$('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit('chat',t);chatInSet('');
+$('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(0,CHAT_MAX);if(t)socket.emit(window.chatMode==='all'?'allChat':'chat',t);chatInSet('');
  // Train commands immediately hand keyboard/joystick control back to the player.
  // Normal chat keeps its focus for consecutive messages.
  if(ROLLER.isTrainJoinCall(t)){
@@ -846,14 +846,20 @@ $('chatForm').onsubmit=e=>{e.preventDefault();const t=chatInText().trim().slice(
 };
 socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};for(const m of h)addMsg(`<span style="opacity:.55"><small style="color:#888">${hm(m.t)}</small> <b style="color:#ffd84a">${esc(m.nick)}</b>: ${esc(m.text)}</span>`);addMsg('<div style="text-align:center;color:#888;font-size:11px;opacity:.8">— 이전 채팅 —</div>');;chatBottom();});
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
-let npcSet=new Set(),onlineRows=[];
+let npcSet=new Set(),onlineRows=[],allRows=[];
+function addAllMsg(html){const m=$('allMsgs');if(!m)return;const d=document.createElement('div');d.innerHTML=html;m.appendChild(d);while(m.children.length>100)m.firstChild.remove();m.scrollTop=m.scrollHeight;}
+socket.on('allChat',m=>{addAllMsg(`<b style="color:#7dd8ff">${esc(m.nick)}</b> <small style="color:#888">[${esc(m.loc||'')}]</small>: ${esc(m.text)}`);});
+socket.on('allChatHistory',h=>{const m=$('allMsgs');if(!m)return;m.innerHTML='';for(const x of h||[])addAllMsg(`<span style="opacity:.55"><b style="color:#7dd8ff">${esc(x.nick)}</b> <small>[${esc(x.loc||'')}]</small>: ${esc(x.text)}</span>`);});
+socket.on('allOnline',rows=>{if(Array.isArray(rows)){allRows=rows;paintOnline();}});
 function chatRoster(){
  return onlineRows.map(([id,nick])=>({n:id===myId?(nick||'손님')+' (나)':nick,npc:!!adminToken&&npcSet.has(id),self:id===myId}))
   .sort((a,b)=>Number(b.self)-Number(a.self));
 }
 const paintOnline=()=>{
- const rows=chatRoster(),count=rows.filter(r=>r.npc).length,e=document.getElementById('onlineCnt');
- if(e)e.textContent='👥 '+rows.length+'명'+(count?' (NPC '+count+')':'');
+ const e=document.getElementById('onlineCnt');if(!e)return;
+ if(window.chatMode==='all'){e.textContent='👥 '+allRows.length+'명';return;}
+ const rows=chatRoster(),count=rows.filter(r=>r.npc).length;
+ e.textContent='👥 '+rows.length+'명'+(count?' (NPC '+count+')':'');
 };
 socket.on('online',(n,rows)=>{if(Array.isArray(rows)){onlineRows=rows;paintOnline();}});
 socket.on('disconnect',()=>{onlineRows=[];paintOnline();});
@@ -1491,7 +1497,12 @@ function poolDraw(){const cv=document.getElementById('poolCv');if(!cv)return;con
   if(!(mob()&&$('hud').classList.contains('showChat'))){p.style.removeProperty('--ul-top');p.style.removeProperty('--ul-bot');return;}
   p.style.setProperty('--ul-top',Math.max(0,Math.round(t.getBoundingClientRect().bottom-cr.top+4))+'px');
   p.style.setProperty('--ul-bot',Math.max(0,Math.round(cr.bottom-f.getBoundingClientRect().top+4))+'px');};
- const render=()=>{const p=document.getElementById('userList');if(!p)return;const L=chatRoster();
+ const render=()=>{const p=document.getElementById('userList');if(!p)return;
+  if(window.chatMode==='all'){
+   const L=allRows.map(([id,nick,loc])=>({n:id===myId?nick+' (나)':nick,loc,self:id===myId})).sort((a,b)=>Number(b.self)-Number(a.self));
+   p.querySelector('.ulb').innerHTML=L.map(x=>`<div>• ${esc(x.n)} <small style="color:#7dd8ff">[${esc(x.loc)}]</small></div>`).join('');
+   p.querySelector('.ulh span').textContent=`👥 전체 접속자 ${L.length}명`;place();return;}
+  const L=chatRoster();
   p.querySelector('.ulb').innerHTML=L.map(x=>x.npc?`<div class="npcrow">• <small>🤖</small> ${esc(x.n)}</div>`:`<div>• ${esc(x.n)}</div>`).join('');const nc=L.filter(x=>x.npc).length;p.querySelector('.ulh span').textContent=`👥 접속자 ${L.length}명`+(adminToken&&nc?` (NPC ${nc})`:'');place();};
  const isOpen=()=>{const p=document.getElementById('userList');return !!(p&&p.classList.contains('open'));};
  const close=()=>{const p=document.getElementById('userList');if(p)p.classList.remove('open');clearInterval(tmr);tmr=null;oc.setAttribute('aria-expanded','false');};
@@ -1631,20 +1642,22 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
 // 유튜브 라이브 채팅 탭: 서버가 채널 라이브를 감지하면 공식 채팅 iframe을 띄움
 (()=>{
   const pane=$('ytChatPane'),frame=$('ytChatFrame'),off=$('ytChatOff');
-  const tabN=$('tabNight'),tabY=$('tabYt'),chat=$('chat');
+  const tabN=$('tabNight'),tabA=$('tabAll'),tabY=$('tabYt'),chat=$('chat');
   if(!pane||!tabN||!tabY)return;
   let live={active:false,videoId:null,manual:false,channelUrl:'https://www.youtube.com/@ERRDAYDRIP'};
-  let ytTab=false,loaded='';
+  let ytTab=false,loaded='';window.chatMode='night';
   const chan=(live.channelUrl||'https://www.youtube.com/@ERRDAYDRIP');
   function frameSrc(id){return 'https://www.youtube.com/live_chat?v='+encodeURIComponent(id)+'&embed_domain='+encodeURIComponent(location.hostname)+'&dark_theme=1';}
   function paint(){
     const on=!!(live.active&&live.videoId);
     tabY.classList.toggle('live',on);
     tabY.classList.toggle('on',ytTab);
-    tabN.classList.toggle('on',!ytTab);
+    tabA.classList.toggle('on',!ytTab&&window.chatMode==='all');
+    tabN.classList.toggle('on',!ytTab&&window.chatMode!=='all');
     chat.classList.toggle('ytMode',ytTab);
     pane.classList.toggle('hidden',!ytTab);
-    $('msgs').classList.toggle('hidden',ytTab);
+    $('msgs').classList.toggle('hidden',ytTab||window.chatMode==='all');
+    $('allMsgs').classList.toggle('hidden',ytTab||window.chatMode!=='all');
     $('chatForm').classList.toggle('hidden',ytTab);
     if(on){
       off.classList.add('hidden');
@@ -1661,12 +1674,16 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
     const st=$('ytLiveStat');
     if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+'관리자 지정'+' · '+live.videoId):('유튜브 라이브: 꺼짐');
   }
-  function setTab(yt){ytTab=!!yt;if(ytTab){const inp=$('chatIn');if(document.activeElement===inp)inp.blur();}paint();}
-  tabN.addEventListener('click',e=>{e.stopPropagation();setTab(false);});
-  tabY.addEventListener('click',e=>{e.stopPropagation();setTab(true);});
-  ['pointerdown','touchstart','mousedown'].forEach(ev=>{tabN.addEventListener(ev,e=>e.stopPropagation(),{passive:true});tabY.addEventListener(ev,e=>e.stopPropagation(),{passive:true});});
+  function setTab(mode){ytTab=mode==='yt';window.chatMode=ytTab?'night':mode;
+   if(ytTab){const inp=$('chatIn');if(document.activeElement===inp)inp.blur();}
+   paint();paintOnline();
+   const m=$(window.chatMode==='all'?'allMsgs':'msgs');if(m)m.scrollTop=m.scrollHeight;}
+  tabN.addEventListener('click',e=>{e.stopPropagation();setTab('night');});
+  tabA.addEventListener('click',e=>{e.stopPropagation();setTab('all');});
+  tabY.addEventListener('click',e=>{e.stopPropagation();setTab('yt');});
+  ['pointerdown','touchstart','mousedown'].forEach(ev=>{[tabN,tabA,tabY].forEach(t=>t.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));});
   let wasLive=false;
-  socket.on('ytLive',st=>{if(st&&typeof st==='object'){const nowLive=!!(st.active&&st.videoId);live=st;if(nowLive&&!wasLive)ytTab=true;if(!nowLive)ytTab=false;wasLive=nowLive;paint();}});
+  socket.on('ytLive',st=>{if(st&&typeof st==='object'){const nowLive=!!(st.active&&st.videoId);live=st;if(nowLive&&!wasLive)ytTab=true;if(!nowLive&&ytTab)ytTab=false;wasLive=nowLive;paint();}});
   function adminLive(url){
     socket.emit('ytLiveOverride',{token:adminToken,url},r=>{
       const msg=$('upMsg');
