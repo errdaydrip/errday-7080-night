@@ -1616,7 +1616,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
       const pop2=$('ytChatPop');if(pop2)pop2.classList.add('hidden');
     }
     const st=$('ytLiveStat');
-    if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+(live.manual?'관리자 지정':'자동 감지')+' · '+live.videoId):('유튜브 라이브: 꺼짐 · 자동 감지 대기');
+    if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+'관리자 지정'+' · '+live.videoId):('유튜브 라이브: 꺼짐');
   }
   function setTab(yt){ytTab=!!yt;if(ytTab){const inp=$('chatIn');if(document.activeElement===inp)inp.blur();}paint();}
   tabN.addEventListener('click',e=>{e.stopPropagation();setTab(false);});
@@ -1629,18 +1629,12 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
       const msg=$('upMsg');
       if(!r||!r.ok){if(msg)msg.textContent=(r&&r.err)||'유튜브 라이브 설정 실패';return;}
       live=r;paint();
-      if(msg)msg.textContent=r.manual?'유튜브 라이브를 직접 연결했어요':'자동 감지로 돌아갔어요';
+      if(msg)msg.textContent=r.manual?'유튜브 라이브를 연결했어요':'유튜브 라이브 연결을 해제했어요';
     });
   }
-  const setB=$('ytLiveSet'),autoB=$('ytLiveAuto'),nowB=$('ytLiveNow');
+  const setB=$('ytLiveSet'),offB=$('ytLiveOff');
   if(setB)setB.onclick=()=>adminLive(($('ytLiveUrl').value||'').trim());
-  if(autoB)autoB.onclick=()=>{$('ytLiveUrl').value='';adminLive('');};
-  if(nowB)nowB.onclick=()=>socket.emit('ytLiveCheck',{token:adminToken},r=>{
-    const msg=$('upMsg');
-    if(!r||!r.ok){if(msg)msg.textContent=(r&&r.err)||'확인 실패';return;}
-    live=r;paint();
-    if(msg)msg.textContent='유튜브 라이브 상태를 다시 확인했어요';
-  });
+  if(offB)offB.onclick=()=>{$('ytLiveUrl').value='';adminLive('');};
   paint();
 })();
 
