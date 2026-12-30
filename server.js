@@ -509,11 +509,15 @@ const skiIsNpc=id=>{const p=players[id];return !!p&&p.isNpc&&skiNpc.isNpc(id);};
 const skiRnd=(a,b)=>a+Math.random()*(b-a),skiPick=a=>a[Math.floor(Math.random()*a.length)];
 const lxOf=x=>x-SKX,W=(a,b)=>[SKX+a,b]; // 로컬 좌표(택시 중심 lx 5, z 273, 대여샵 뒤쪽 끝, 렌탈샵 -6,271) ↔ 월드 좌표
 // 베이스 산책 지점: 택시·매점 테이블·카운터·남쪽 렌탈샵(-6,271)에서 떨어진 열린 곳만
-const SKI_BASE=[W(-6,254.5),W(-14,257),W(-22,260),W(-10,261),W(-2,257),W(3,256),W(-16,263),W(-4,265),W(2,265.5),W(13.5,266),W(13.5,258.5),W(-28,258),W(-8,254),W(26,258),W(34,260)];
+const SKI_BASE=[W(-6,254.5),W(-9,257),W(-8.5,260),W(-10,261),W(-2,257),W(3,256),W(-9,263),W(-4,265),W(2,265.5),W(13.5,266),W(13.5,258.5),W(-9.5,266.5),W(-8,254),W(26,258),W(34,260)];
 const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-486,38]];
 // 장애물 + 안전 여유(약 0.5m) — 렌탈샵(-6,271) 남쪽 위치 반영
 function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&Math.abs(b-32.2)<1.1):
-(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4);}
+(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b));}
+// 옮겨진 스케이트장(대여샵 서쪽, 둥근 모서리 x -35.5~-12.5, z 252~273.5) 펜스. 동쪽 출입문(z 260.8~264.2)만 통과
+function skiRinkFence(a,b){const x0=-35.5,x1=-12.5,z0=252,z1=273.5,r=4.5,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2-r,hz=(z1-z0)/2-r;
+ const qx=Math.abs(a-cx)-hx,qz=Math.abs(b-cz)-hz,d=Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r;
+ return Math.abs(d)<.6&&!(a>x1-1.2&&a<x1+1.2&&b>260.8&&b<264.2);}
 function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
  (a>=-37&&a<=45&&b<=268.8&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
@@ -521,7 +525,7 @@ const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
 function skiSegClear(ax,az,bx,bz,peak){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.1));
  for(let i=0;i<=n;i++){const t=i/n;if(!skiFree(lxOf(ax+(bx-ax)*t),az+(bz-az)*t,peak))return false;}return true;}
 // 경유 지점(열린 통로): 택시 북쪽·남쪽·좌우 통로 + 3코스 착지 연결 통로
-const SKI_VIA=[W(-20,264),W(-12,264),W(-2,258.5),W(3.5,258.5),W(13.5,258.5),W(14,262),W(13.5,266),W(3,266.3),W(-3,265.5),W(3.5,255),W(-8,258),W(-2,262),W(22,258.5),W(22,266),W(30,260)];
+const SKI_VIA=[W(-9,264),W(-11,258),W(-11,261),W(-2,258.5),W(3.5,258.5),W(13.5,258.5),W(14,262),W(13.5,266),W(3,266.3),W(-3,265.5),W(3.5,255),W(-8,258),W(-2,262),W(22,258.5),W(22,266),W(30,260)];
 function skiRoute(ax,az,bx,bz,peak){
  if(skiSegClear(ax,az,bx,bz,peak))return [[bx,bz]];
  if(peak)return [[bx,bz]];
