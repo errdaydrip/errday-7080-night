@@ -3,7 +3,7 @@ window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-306,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
  const upperEnd=16,grade2=(h2-h1)/(upperEnd-top2);
- const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=273,BASE_BACK_Z=285;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=273,BASE_BACK_Z=294;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
  const expert=-26,width=9;
@@ -117,47 +117,48 @@ window.SkiResort=(()=>{
  }
 
  // 스케이트장: 대여샵(-6,271) 서쪽(하프파이프 쪽), 둥근 모서리 약 23×21m / 눈썰매장: 스케이트장 서쪽, 하프파이프(x=-26) 라인 옆
- const RINK={x0:-35.5,x1:-12.5,z0:260,z1:281.5,r:4.5,door0:268.8,door1:272.2};
- // 눈썰매장: 하프파이프(x -35~-17) 바깥쪽(서쪽) x -62~-40, 같은 내리막(+z) 방향 z 180(정상)~260(아래), 아래쪽은 스케이트장 서쪽 옆
- const SLED={x:-51,half:11,zTop:180,zBot:260,entry:[-36.8,256.5]};
+ // 쇼트트랙 경기장: 앞쪽(-z) 끝을 대여샵 입구 선(z≈268)에 맞추고, 대여샵 반대쪽(-x)으로 길게 약 44×22m. 입구는 슬로프를 마주 보는 앞쪽
+ const RINK={x0:-56.5,x1:-12.5,z0:268,z1:290,r:11,door0:-36.5,door1:-32.5};
+ // 눈썰매장: 하프파이프(x -35~-17) 바깥쪽(서쪽) x -62~-40, 같은 내리막(+z) 방향 z 180(정상)~248(아래, 하프파이프 끝선). 입구: 아래쪽 옆 + 하프파이프 쪽 중간
+ const SLED={x:-51,half:11,zTop:180,zBot:248,entry:[-37.8,250],side:[-37.8,215],sideZ:216};
  function rinkDist(a,b){
   const cx=(RINK.x0+RINK.x1)/2,cz=(RINK.z0+RINK.z1)/2,hx=(RINK.x1-RINK.x0)/2-RINK.r,hz=(RINK.z1-RINK.z0)/2-RINK.r;
   const qx=Math.abs(a-cx)-hx,qz=Math.abs(b-cz)-hz;return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-RINK.r;}
  const rink=p=>rinkDist(p.x-X,p.z)<0;
- const rinkDoor=(a,b)=>a>RINK.x1-1.2&&a<RINK.x1+1.2&&b>RINK.door0&&b<RINK.door1;
+ const rinkDoor=(a,b)=>b>RINK.z0-1.2&&b<RINK.z0+1.2&&a>RINK.door0&&a<RINK.door1;
  function rinkFence(a,b){return Math.abs(rinkDist(a,b))<.5&&!rinkDoor(a,b);}
  const sledY=z=>ground(z);
- let glideX=0,glideZ=0,rideTime=0,rideView;
- function startSled(p){
-  if(mySeat||phase!=='base'||air||Math.hypot(p.x-X-SLED.entry[0],p.z-SLED.entry[1])>4)return;
+ let glideX=0,glideZ=0,rideTime=0,rideView,sledFrom=null;
+ const sledSideLane=(a,b)=>a>SLED.x+SLED.half+.35&&a<SLED.x+SLED.half+3.6&&b>=SLED.sideZ-4;
+ function startSled(p,side){
+  if(mySeat||phase!=='base'||air)return;
+  sledFrom=side?'side':'entry';
   rideView={camYaw,camPitch,camDist};camGoal=null;camPitch=.32;camDist=5.5;camYaw=0;
-  coast=rideTime=0;path=null;myYaw=Math.PI;
-  camYaw=Math.PI;p.set(X+SLED.x,sledY(SLED.zBot)+.055,SLED.zBot-1);phaseTo('sled');
+  coast=rideTime=0;path=null;myYaw=0;speed=side?6:3;
+  const z=side?SLED.sideZ:SLED.zTop+1;
+  p.set(X+SLED.x,sledY(z)+.055,z);phaseTo('sled');
  }
  function endSled(p){
-  p.set(X+SLED.entry[0],.04,SLED.entry[1]);myYaw=Math.PI/2;path=null;moving=false;
+  const e=sledFrom==='side'?SLED.side:SLED.entry;
+  p.set(X+e[0],height(e[0],e[1])+.04,e[1]);myYaw=Math.PI/2;path=null;moving=false;
   ({camYaw,camPitch,camDist}=rideView);phaseTo('base');
  }
  function rideSled(p,dt,r){
   rideTime+=dt;
-  if(rideTime<5.5){
-   p.z=SLED.zBot-1+(SLED.zTop+1-(SLED.zBot-1))*smooth(rideTime/5.5);
-   myYaw=Math.PI;
-  }else{
-   if(rideTime-dt<5.5){camYaw=0;speed=4;}
-   speed=Math.min(18,speed+dt*5.5);
-   p.z+=speed*dt;
-   p.x=X+clamp(p.x-X+r*dt*5,SLED.x-SLED.half+2,SLED.x+SLED.half-2);
-   myYaw=-r*.28;
-  }
+  speed=Math.min(18,speed+dt*5.5);
+  p.z+=speed*dt;
+  p.x=X+clamp(p.x-X+r*dt*5,SLED.x-SLED.half+2.5,SLED.x+SLED.half-2.5);
+  myYaw=-r*.28;
   p.y=sledY(p.z)+.055;
-  if(rideTime>=5.5&&p.z>=SLED.zBot-1)endSled(p);
+  if(p.z>=SLED.zBot-1)endSled(p);
  }
  function baseBlocked(a,b){
   if(b>=SLED.zTop-.5&&b<=SLED.zBot+.6&&Math.abs(a-SLED.x)<SLED.half+.35)return true;
+  if(b<SLED.sideZ-4&&sledSideLane(a,b))return true;
   if(rinkFence(a,b))return true;
   // 스케이트장 뒤쪽(z>269.2)은 링크 안과 그 둘레에서 걸을 수 있음
-  if(b>BASE_BACK_Z-6.8&&a<=SHOP_X+4.45&&!(a>RINK.x0-1.6&&a<RINK.x1+1.2&&b<RINK.z1+1.4))return true;
+  if(b>RINK.z1+1.6&&!(a>RINK.x0-1.6&&a<SHOP_X+4.45))return true;
+  if(b>269.2&&a<=SHOP_X+4.45&&a>=RINK.x1+1.2&&!(a<SHOP_X-4.45))return true;
   // 뒤쪽(z>269.2)은 대여샵 동쪽(택시 쪽)에서만 걸을 수 있음
   return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
    (Math.abs(a-17)<2.26&&b<252.62)||
@@ -185,25 +186,27 @@ window.SkiResort=(()=>{
    (groups[type]??=[]).push([tmp.matrix.clone(),new T.Color(color)]);
   }
   const box=(...a)=>put('box',...a),post=(c,x,y,z,r,h)=>put('pole',c,x,y,z,r,h,r);
-  // 스케이트장: 둥근 모서리 빙판, 바깥 펜스와 동쪽 출입문 (반투명 보드·전구 줄은 아래)
+  // 스케이트장: 쇼트트랙 경기장 (둥근 끝, 낮은 반투명 보드, 앞쪽 입구). 바깥 나무 펜스·입구 간판은 없음
  {
-  const cx=(RINK.x0+RINK.x1)/2,cz=(RINK.z0+RINK.z1)/2;
-  box(0x9fe2f5,cx,.008,cz,RINK.x1-RINK.x0,.016,RINK.z1-RINK.z0-2*RINK.r);
-  box(0x9fe2f5,cx,.008,cz,RINK.x1-RINK.x0-2*RINK.r,.016,RINK.z1-RINK.z0);
-  for(const sx of [-1,1])for(const sz of [-1,1])put('pole',0x9fe2f5,cx+sx*((RINK.x1-RINK.x0)/2-RINK.r),.008,cz+sz*((RINK.z1-RINK.z0)/2-RINK.r),RINK.r,.016,RINK.r);
-  box(0xe95f7a,cx,.019,cz,.08,.005,RINK.z1-RINK.z0-1);
-  for(const x of [cx-6,cx+6])box(0x3887c7,x,.019,cz,.07,.005,RINK.z1-RINK.z0-3);
-  for(const z of [cz-5.5,cz+5.5])for(let i=0;i<22;i++)box(i%2?0xffffff:0x1479ad,RINK.x0+1+i,.027,z,1,.04,.16);
-  for(let a=RINK.x0-1.2;a<=RINK.x1+1.21;a+=1.6)for(const z of [RINK.z0-1.2,RINK.z1+1.2])post(0x6b4a2e,a,.55,z,.06,1.1);
-  for(let z=RINK.z0-1.2;z<=RINK.z1+1.21;z+=1.6){post(0x6b4a2e,RINK.x0-1.2,.55,z,.06,1.1);if(z<RINK.door0-.2||z>RINK.door1+.2)post(0x6b4a2e,RINK.x1+1.2,.55,z,.06,1.1);}
-  for(const y of [.5,1.0]){
-   box(0x8a6239,cx,y,RINK.z0-1.2,RINK.x1-RINK.x0+2.4,.07,.07);box(0x8a6239,cx,y,RINK.z1+1.2,RINK.x1-RINK.x0+2.4,.07,.07);
-   box(0x8a6239,RINK.x0-1.2,y,cz,.07,.07,RINK.z1-RINK.z0+2.4);
-   const lo=RINK.z0-1.2,hi=RINK.z1+1.2;
-   box(0x8a6239,RINK.x1+1.2,y,(lo+RINK.door0)/2,.07,.07,RINK.door0-lo);box(0x8a6239,RINK.x1+1.2,y,(hi+RINK.door1)/2,.07,.07,hi-RINK.door1);
+  const cx=(RINK.x0+RINK.x1)/2,cz=(RINK.z0+RINK.z1)/2,r=RINK.r,ex=(RINK.x1-RINK.x0)/2-r;
+  box(0xf3fbff,cx,.008,cz,RINK.x1-RINK.x0,.016,RINK.z1-RINK.z0-2*r);
+  box(0xf3fbff,cx,.008,cz,RINK.x1-RINK.x0-2*r,.016,RINK.z1-RINK.z0);
+  for(const sx of [-1,1])put('pole',0xf3fbff,cx+sx*ex,.008,cz,r,.016,r);
+  // 쇼트트랙 트랙 선: 결승선 쪽 직선 주로를 따라 도는 타원 선 3줄 + 앞쪽 결승선
+  const oval=(rad,color,wd)=>{
+   for(const sz of [-1,1])box(color,cx,.02,cz+sz*rad,2*ex,.004,wd);
+   for(const sx of [-1,1])for(let k=0;k<28;k++){
+    const a0=-Math.PI/2+Math.PI*k/28,a1=-Math.PI/2+Math.PI*(k+1)/28,am=(a0+a1)/2;
+    box(color,cx+sx*(ex+rad*Math.cos(am)),.02,cz+rad*Math.sin(am),wd,.004,2*rad*Math.sin(Math.PI/56)+.03,0,sx*(Math.PI/2-am));
+   }
+  };
+  oval(4.2,0xe23b4a,.07);oval(5.6,0x2f6fd6,.06);oval(7.0,0x2f6fd6,.06);
+  box(0x1d2b4a,cx,.021,cz+5.6,.14,.004,2.9);
+  // 커브 트랙 표시 블록
+  for(const sx of [-1,1])for(const [rad,n] of [[4.2,7],[7.0,9]])for(let k=0;k<n;k++){
+   const a=-Math.PI/2+Math.PI*(k+.5)/n;
+   box(k%2?0x1d2b4a:0xe23b4a,cx+sx*(ex+rad*Math.cos(a)),.05,cz+rad*Math.sin(a),.22,.07,.22);
   }
-  for(const z of [RINK.door0-.2,RINK.door1+.2])post(0x12486d,RINK.x1+1.2,1.5,z,.1,3);
-  box(0x12486d,RINK.x1+1.2,3.05,(RINK.door0+RINK.door1)/2,.14,.16,RINK.door1-RINK.door0+.6);
  }
   for(const x of [-3,3])post(0x164366,x,1.32,252,.05,2.64);
   let seed=702;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -429,7 +432,8 @@ window.SkiResort=(()=>{
   for(const x of [-39,48])for(let i=0;i<166;i++){
    const z=rand()*(314-top2)+top2-29,c=x+Math.sign(x)*rand()*34,h=3+rand()*8,y=height(c,z);
    if(z>244&&c>-38&&c<48)continue;
-   if(c>SLED.x-SLED.half-3&&c<SLED.x+SLED.half+2.5&&z>SLED.zTop-4&&z<SLED.zBot+3)continue; // 눈썰매장 자리 나무 제외
+   if(c>SLED.x-SLED.half-3&&c<SLED.x+SLED.half+4&&z>SLED.zTop-12&&z<SLED.zBot+3)continue; // 눈썰매장 자리 나무 제외
+   if(c>RINK.x0-4&&c<RINK.x1+3&&z>RINK.z0-3&&z<RINK.z1+4)continue; // 스케이트장 자리 나무 제외
    if(z<top2+6&&c>8&&c<48)continue;
    post(wood,c,y+.4,z,.11*h/5,2.5);
    for(let j=0;j<3;j++){
@@ -623,35 +627,35 @@ window.SkiResort=(()=>{
    }
   }
 
-  { // 눈썰매장: 하프파이프 서쪽 옆, 같은 내리막 방향(+z)으로 약 22×80m, 아래쪽은 스케이트장 서쪽 옆 + 동쪽 옆 입구
-   const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot,zm=(zT+base)/2,len=(base-zT)*Math.hypot(1,grade);
-   box(0xe9f6ff,c,ground(zm)+.03,zm,w,.12,len,-slope);
-   box(0xe9f6ff,c,.03,(base+zB)/2,w,.12,zB-base);
-   for(const x of [c-SLED.half,c+SLED.half]){
-    for(let z=zT+.5;z<zB;z+=1){
-     const y=sledY(z);
-     box(0xb8d7ee,x,y+.45,z,.3,.9,1.04,-slope);
-     box(Math.round(z)%2?0xff7751:0xffe9b8,x,y+1.05,z,.34,.3,1.04,-slope);
-     if(Math.round(z)%5===0){post(0x225780,x,y+1.6,z,.045,2);box(0xef5546,x+(x<c?-.32:.32),y+2.36,z,.67,.42,.05);}
-    }
+  { // 눈썰매장: 넓게 다듬은 흰 슬로프 + 양쪽 둥근 눈 둔덕 + 정상 출발 데크, 아래 끝은 하프파이프 끝선(z=248)
+   const c=SLED.x,w=SLED.half*2,zT=SLED.zTop,zB=SLED.zBot,zm=(zT+zB)/2,len=(zB-zT)*Math.hypot(1,grade);
+   box(0xf4fbff,c,ground(zm)+.03,zm,w,.12,len,-slope);
+   for(let k=-3;k<=3;k++)box(0xdceefa,c+k*2.6,ground(zm)+.1,zm,.5,.012,len,-slope);
+   for(const sx of [-1,1])for(let z=zT;z<zB;z+=2){
+    const z2=Math.min(zB,z+2.1),zz=(z+z2)/2,y=(sledY(z)+sledY(z2))/2;
+    put('ball',0xeaf5fd,c+sx*(SLED.half+.6),y+.15,zz,1.7,.95,(z2-z)/2+.3,-slope);
    }
-   for(let k=-4;k<=4;k+=2)if(k)box(0xbadaf1,c+k*1.6,ground(zm)+.1,zm,.09,.012,len,-slope);
-   for(const x of [SLED.entry[0]-1.6,SLED.entry[0]+1.6])post(0x843346,x,1.84,SLED.entry[1]+1.5,.075,3.68);
-   box(0xd6ecfa,(SLED.entry[0]+c+SLED.half)/2,.01,SLED.entry[1]+.3,SLED.entry[0]-(c+SLED.half)+1.5,.02,2.2);
+   // 정상 출발 데크(지붕)
+   box(0xd9c3a0,c,ground(zT)+.12,zT-1.5,w-2,.24,5);
+   for(const sx of [-1,1])for(const dz of [-3.6,.6])post(0x6b4a2e,c+sx*(SLED.half-1.6),ground(zT)+1.7,zT+dz,.12,3.2);
+   for(const sx of [-1,1])box(0x8a3b32,c+sx*(SLED.half/2-.5),ground(zT)+3.75,zT-1.5,SLED.half+.4,.18,6.2,0,0,-sx*.32);
+   box(0xf4fbff,c,ground(zT)+4.05,zT-1.5,w+.6,.16,6.4);
+   // 데크 뒤 나무
+   for(let k=-3;k<=3;k++){const tx=c+k*3.6,tz=zT-8-(k%2?1.5:0),h=6+(k%3),ty=ground(tz);post(0x6b4a2e,tx,ty+1,tz,.16,2.4);for(let j=0;j<3;j++){put('cone',0x165e5a,tx,ty+h*(.36+j*.2),tz,h*(.26-j*.05),h*.5,h*(.26-j*.05));put('cone',0xf4fbff,tx,ty+h*(.4+j*.2),tz,h*(.23-j*.05),h*.42,h*(.23-j*.05));}}
+   // 하프파이프 쪽 중간 탑승 지점 표시
+   box(0xd6ecfa,SLED.side[0],ground(SLED.side[1])+.02,SLED.side[1],3.2,.03,3);
   }
   for(const [type,items] of Object.entries(groups)){
    const mesh=new T.InstancedMesh(shapes[type],new T.MeshLambertMaterial(),items.length);
    items.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)});root.add(mesh);
   }
-  sign('스케이트장',RINK.x1+1.35,3.55,(RINK.door0+RINK.door1)/2,3.2,.8,'#146e9f',Math.PI/2);
-  sign('눈썰매장',SLED.entry[0],3.1,SLED.entry[1]+1.7,5.2,.95,'#bc394d',0);
+  
   { // 스케이트장 낮은 반투명 보드 + 머리 위 따뜻한 전구 줄
    const cx=(RINK.x0+RINK.x1)/2,cz=(RINK.z0+RINK.z1)/2,boardMat=new T.MeshLambertMaterial({color:0xdff6ff,transparent:true,opacity:.38,side:T.DoubleSide,depthWrite:false});
    const hx=(RINK.x1-RINK.x0)/2,hz=(RINK.z1-RINK.z0)/2,r=RINK.r,H=.95;
    const seg=(x,z,len,ry)=>{const m=new T.Mesh(new T.BoxGeometry(len,H,.06),boardMat);m.position.set(x,H/2+.02,z);m.rotation.y=ry;root.add(m);};
-   seg(cx,RINK.z0,2*(hx-r),0);seg(cx,RINK.z1,2*(hx-r),0);
-   seg(RINK.x0,cz,2*(hz-r),Math.PI/2);
-   for(const [z0,z1] of [[RINK.z0+r,RINK.door0],[RINK.door1,RINK.z1-r]])seg(RINK.x1,(z0+z1)/2,z1-z0,Math.PI/2);
+   for(const [x0,x1] of [[RINK.x0+r,RINK.door0],[RINK.door1,RINK.x1-r]])seg((x0+x1)/2,RINK.z0,x1-x0,0);seg(cx,RINK.z1,2*(hx-r),0);
+   seg(RINK.x0,cz,2*(hz-r),Math.PI/2);seg(RINK.x1,cz,2*(hz-r),Math.PI/2);
    for(const sx of [-1,1])for(const sz of [-1,1]){
     const g=new T.CylinderGeometry(r,r,H,10,1,true,sx>0?(sz>0?0:Math.PI/2):(sz>0?Math.PI*1.5:Math.PI),Math.PI/2);
     const m=new T.Mesh(g,boardMat);m.position.set(cx+sx*(hx-r),H/2+.02,cz+sz*(hz-r));root.add(m);
@@ -1180,6 +1184,7 @@ window.SkiResort=(()=>{
   }
   if(phase==='sled')return [button('썰매 내리기',()=>endSled(p),'stop-sled')];
   if(phase!=='base')return [];
+  if(!mySeat&&!air&&Math.hypot(x-SLED.side[0],z-SLED.side[1])<3.5)return [button('입장',()=>startSled(p,true),'sled-side')];
   if(!mySeat&&!air&&Math.hypot(x-SLED.entry[0],z-SLED.entry[1])<4)return [button('입장',()=>startSled(p),'sled')];
   if(mySeat?.startsWith('SNOWCAB-'))return [
    button('🌃 나이트클럽으로',()=>leave(false),'night'),button('🌊 바닷가로',()=>leave(true),'sea'),
@@ -1280,8 +1285,8 @@ window.SkiResort=(()=>{
    if(coast>0){
     coast=Math.max(0,coast-dt*(5+coast*1.3));
     const step=coast*dt;
-    const x=clamp(p.x-X+Math.sin(coastYaw)*step,-57,46);
-    const z=clamp(p.z+Math.cos(coastYaw)*step,249.5,BASE_BACK_Z);
+    const x=clamp(p.x-X+Math.sin(coastYaw)*step,-66,46);
+    const z=clamp(p.z+Math.cos(coastYaw)*step,sledSideLane(p.x-X,p.z)||sledSideLane(p.x-X+Math.sin(coastYaw)*step,p.z)?SLED.sideZ-3.5:249.5,BASE_BACK_Z);
     const hit=baseBlocked;
     const ox=p.x,oz=p.z;let bump=false;
     if(!hit(x,p.z))p.x=X+x;else bump=true;
@@ -1304,8 +1309,8 @@ window.SkiResort=(()=>{
    glideX+=(dx*1.42/dt-glideX)*rate;glideZ+=(dz*1.42/dt-glideZ)*rate;
    dx=glideX*dt;dz=glideZ*dt;
   }else glideX=glideZ=0;
-  const xMin=peak2?-30:(peak?-36:-57),xMax=peak2?longCourse+10.2:(peak?21:46);
-  const zMin=peak2?top2-19:(peak?29:249.5),zMax=peak2?top2+1:(peak?49:BASE_BACK_Z);
+  const xMin=peak2?-30:(peak?-36:-66),xMax=peak2?longCourse+10.2:(peak?21:46);
+  const zMin=peak2?top2-19:(peak?29:(sledSideLane(p.x-X,p.z)?SLED.sideZ-3.5:249.5)),zMax=peak2?top2+1:(peak?49:BASE_BACK_Z);
   const x=clamp(p.x-X+dx,xMin,xMax);
   const z=clamp(p.z+dz,zMin,zMax);
   const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-top2+16)<.68)):
@@ -1742,7 +1747,7 @@ window.SkiResort=(()=>{
     slide+=side*3.2;
     p.x=X+course+clamp(p.x-X-course+side*.35,-limit,limit);
    }else{
-    const nx=clamp(p.x-X+side*.35,-57,46);
+    const nx=clamp(p.x-X+side*.35,-66,46);
     if(!baseBlocked(nx,p.z))p.x=X+nx;
    }
    if(now<nextBump||document.hidden)continue;
