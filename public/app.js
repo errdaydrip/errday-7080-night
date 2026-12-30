@@ -543,7 +543,13 @@ function applyRollerCulling(inside){
  const W=$('world');if(!W)return;
  for(const child of W.children){
   if(child.id==='rollerWorld')continue;
-  if(inside){if(child.object3D.visible){child.object3D.visible=false;child.dataset.rollerHidden='1';}}
+  if(inside){
+   // Keep nearby scenery and any light source so the rink does not go dark
+   // and a bit of the outside still shows through the entrance.
+   const p=child.object3D.position,near=Math.hypot(p.x-10,p.z-41)<38;
+   let hasLight=false;child.object3D.traverse(o=>{if(o.isLight)hasLight=true;});
+   if(!near&&!hasLight&&child.object3D.visible){child.object3D.visible=false;child.dataset.rollerHidden='1';}
+  }
   else if(child.dataset.rollerHidden){child.object3D.visible=true;delete child.dataset.rollerHidden;}
  }
 }
