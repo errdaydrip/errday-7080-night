@@ -37,7 +37,9 @@ function create({io,players,dirty,isNpcTrainLeader=()=>false,stopNpcTrain=()=>fa
   }));
  }
  let lastBroadcast='';
- function broadcast(){const data=publicState(),key=JSON.stringify(data);if(key!==lastBroadcast){lastBroadcast=key;io.emit('rollerSocialState',data);}}
+ function broadcast(){const data=publicState(),key=JSON.stringify(data);if(key===lastBroadcast)return;lastBroadcast=key;
+  // Only skaters in the rink need this; sending it to everyone at 20Hz wastes bandwidth.
+  for(const [id,sock] of io.sockets?.sockets||[]){const p=players[id];if(p&&R.inside(p.pos[0],p.pos[2]))sock.emit('rollerSocialState',data);}}
  // Starting an NPC-led group as its human head only releases the old upstream link.
  // Do not call leave(): that would also release the new NPC group and downstream riders.
  function promote(id){
