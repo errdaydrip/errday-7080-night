@@ -27,11 +27,11 @@ function get(p){return new Promise((ok,no)=>{
   const robots=r.body.toString('utf8');
   a.match(robots,/User-agent:\s*\*/);
   a.match(robots,/Allow:\s*\//);
-  a.match(robots,/Sitemap:\s*https:\/\/errday-7080-night\.onrender\.com\/sitemap\.xml/);
+  a.match(robots,/Sitemap:\s*https:\/\/errdaydrip\.onrender\.com\/sitemap\.xml/);
 
   const s=await get('/sitemap.xml');
   a.strictEqual(s.status,200);
-  a.match(s.body.toString('utf8'),/<loc>https:\/\/errday-7080-night\.onrender\.com\/<\/loc>/);
+  a.match(s.body.toString('utf8'),/<loc>https:\/\/errdaydrip\.onrender\.com\/<\/loc>/);
 
   const og=await get('/og-image.png');
   a.strictEqual(og.status,200);
@@ -48,8 +48,8 @@ function get(p){return new Promise((ok,no)=>{
   a.ok(html.includes('property="og:title" content="'+T+'"'),'exact og:title');
   a.ok(html.includes('property="og:site_name" content="얼데이드립 메타버스"'),'og:site_name is 얼데이나이트');
   a.ok(html.includes('name="twitter:title" content="'+T+'"'),'exact twitter:title');
-  a.ok(html.includes('"name":"얼데이나이트"'),'JSON-LD name is 얼데이나이트');
-  a.ok(html.includes('apple-mobile-web-app-title" content="얼데이나이트"'),'home screen title');
+  a.ok(html.includes('"name":"얼데이드립 메타버스"'),'JSON-LD name is 얼데이나이트');
+  a.ok(html.includes('apple-mobile-web-app-title" content="얼데이드립"'),'home screen title');
   a.ok(html.includes('<noscript><section><h1>'+T+'</h1><p>'+D+'</p>'),'noscript h1 and description');
   a.ok(html.includes('<div id="entry" class="panel center">\n <h1>얼데이나이트<span class="h1sub">'+T+'</span></h1>'),'visible lobby h1');
   a.ok(html.includes('<p class="seoIntro">'+D+'</p>'),'entry intro is new description');
@@ -72,8 +72,8 @@ function get(p){return new Promise((ok,no)=>{
   a.strictEqual(man.name,'얼데이드립');
   a.strictEqual(man.short_name,'얼데이드립');
 
-  a.match(html,/rel="canonical" href="https:\/\/errday-7080-night\.onrender\.com\/"/);
-  a.match(html,/property="og:image" content="https:\/\/errday-7080-night\.onrender\.com\/og-image\.png"/);
+  a.match(html,/rel="canonical" href="https:\/\/errdaydrip\.onrender\.com\/"/);
+  a.match(html,/property="og:image" content="https:\/\/errdaydrip\.onrender\.com\/og-image\.png"/);
   a.match(html,/name="twitter:card" content="summary_large_image"/);
   a.match(html,/application\/ld\+json/);
   a.match(html,/WebApplication/);
