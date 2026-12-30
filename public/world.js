@@ -2107,9 +2107,37 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
    // A concrete yard wall with a small opening facing the road.
    add(parts,x-w*.5-.48,.35,z,.13,.7,d+1.2,0x89877d);
   }
-  for(const side of [-1,1])for(let row=0;row<2;row++)for(let i=0;i<10;i++)
-   home(side<0?-23-row*9:34+row*9,-21+i*9+row*3);
-  for(const x of [-19,29,-41,50])add(parts,x,-.01,21,1.4,.09,91,0x90918b);
+  for(const side of [-1,1])for(let row=0;row<2;row++)for(let i=0;i<10;i++){
+   const x=side<0?-23-row*9:34+row*9,z=-21+i*9+row*3;
+   if(side<0&&z>=15&&z<40)continue;
+   home(x,z);
+  }
+  for(const x of [29,50])add(parts,x,-.01,21,1.4,.09,91,0x90918b);
+  // The street continues west past the motel. Keep the sightline clear to the horizon.
+  const west=new T.Mesh(new T.PlaneGeometry(79,5.6),roadMat);
+  west.rotation.x=-Math.PI/2;west.position.set(-52.5,0,25.6);W.object3D.add(west);
+  add(parts,-56,.06,29.2,72,.12,1.6,0x8a8680);
+  add(parts,-54.5,.06,22,75,.12,1.6,0x918b82);
+  for(const z of [22.83,28.37])add(parts,-55,.055,z,74,.12,.09,0xb4afa4);
+  for(let i=0;i<10;i++)for(const side of [-1,1]){
+   const x=-20.6-i*7.1,z=25.6+side*8.1,h=4.6+((i*3+side+5)%5)*1.5;
+   const face=z-side*3.45;
+   add(parts,x,h/2,z,6.75,h,6.9,walls[(i+side+2)%5]);
+   add(parts,x,h,z,6.97,.24,7.1,roofs[i%4]);
+   add(parts,x+.9,h+.54,z,2,.95,2.1,0x524c53);
+   add(parts,x,2.58,face-side*.33,6.4,.22,.85,[0x683e40,0x37515e,0x886143][i%3]);
+   for(const dx of [-2,0,2]){
+    add(windows,x+dx,1.14,face-side*.04,1.72,1.95,.06,(i+dx+side)%3?0xffc387:0x4f5567);
+    for(let y=3.74;y<h-.4;y+=1.55)add(windows,x+dx,y,face-side*.04,1.3,.8,.07,(i+dx+Math.floor(y))%3?0x394155:0xf6c38e);
+   }
+   if(i%2===0){
+    const pole=25.6+side*3.34;
+    add(parts,x-2.9,2,pole,.1,4,.1,0x474551);
+    add(parts,x-2.9,4,pole-side*.38,.14,.12,.9,0x474551);
+    add(windows,x-2.9,3.92,pole-side*.76,.34,.09,.56,0xffdfaa);
+   }
+  }
+  for(let x=-19;x>=-91;x-=3)add(windows,x,.012,25.6,1.4,.012,.12,0xe8d070);
   for(const z of [-18,59])add(parts,3,-.01,z,54,.09,1.4,0x90918b);
   for(const z of [-23,-33,64,74])for(let x=-13;x<=24;x+=9)home(x,z);
   // Stagger the last houses around the corners of the district.
@@ -2151,7 +2179,8 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
    for(let i=-5;i<=5;i++){
     const offset=i*11+row*5,dist=65+row*16+rand()*4;
     for(const alongX of [false,true]){
-     const x=4+(alongX?offset:side*dist),z=20+(alongX?side*dist:offset);
+     const z=20+(alongX?side*dist:offset);
+     const x=4+(alongX?offset:side*dist)-(!alongX&&side<0&&Math.abs(z-25.6)<16?36:0);
      const w=3.1+rand()*1.4,d=2.6+rand(),h=9+row*5+Math.floor(rand()*8)+2*Math.cos(i*1.9);
      const l=x-w,r=x+w,f=z-d,b=z+d;
      face(l,f,r,f,h);face(r,f,r,b,h);face(r,b,l,b,h);face(l,b,l,f,h);
@@ -2180,7 +2209,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
  const bld=(x,z,w,h,d,ry,col,sign)=>{const b=E('a-box',{position:`${x} ${h/2} ${z}`,rotation:`0 ${ry} 0`,width:w,height:h,depth:d,material:'roughness:1'});{const ft=TEX.facade(w,h,col);texMesh(b,ft,{emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.55});}
   if(sign){const s=E('a-entity',{position:`${x} ${sign[1]} ${z}`,rotation:`0 ${ry} 0`});E('a-entity',{position:`0 0 ${d/2+.06}`,ktext:hand(sign[0],{c:'#fff',g:sign[2],bg:'#1a1a1a',s:70,w:sign[3]||2.6})},s);}};
  // 천막 뒤는 열린 거리: 인도 + 차선
- texMesh(E('a-plane',{rotation:'-90 0 0',position:'0 .005 28',width:40,height:4,material:'roughness:1'}),TEX.asphalt());
+ texMesh(E('a-plane',{rotation:'-90 0 0',position:'3.5 .005 28',width:33,height:4,material:'roughness:1'}),TEX.asphalt());
  E('a-box',{position:'0 .06 29.2',width:40,height:.12,depth:1.6,material:'color:#8a8680;roughness:1'});
  for(let x=-16;x<=16;x+=3)E('a-plane',{rotation:'-90 0 0',position:`${x} .012 25.6`,width:1.4,height:.12,material:'shader:flat;color:#e8d070'});
  // 천막 (낡은 주황 방수포)
@@ -2463,7 +2492,7 @@ shopGuy(20.5,'통닭 아저씨','#ececec','#f2f2ea','#ffffff','chicken');shopGuy
   for(let i=0;i<marqMats.length;i++){const m=marqMats[i];if(m)m.emissiveIntensity=(i+on)%2?1.2:.25;}}});
  document.querySelector('a-scene').setAttribute('marq-blink','');
  TH.obstacles.forEach(o=>OBSTACLES.push(o));
- {const h0=window.heightAt;window.heightAt=(x,z)=>{const f=TH.floorAt(x,z);return f!==null?f:h0(x,z);};}
+ {const h0=window.heightAt;window.heightAt=(x,z)=>{if(NightStreet.motel.contains(x,z)&&z>=28.4)return Math.abs(x+16.45)<1.68&&z>=28.94 ? .20 : .12;const f=TH.floorAt(x,z);return f!==null?f:h0(x,z);};}
 })();
 
 // ---------- 나이트 → 극장 바로가기 문 ----------

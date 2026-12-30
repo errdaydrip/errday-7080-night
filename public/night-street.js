@@ -368,6 +368,8 @@
    else pose.draw(((performance.now()-start)/1000)%7.2,c);
   };
  }
- const api={alley,alleyCam,smokePose,startSmoke,setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
+ const motel={left:-19.8,contains:(x,z)=>x>=-19.8&&x< -12.35&&z>=23.45&&z<=29.4};
+ motel.beyond=(x,z)=>x< -12.35&&x> -100&&z>=12&&z<=29.7&&!motel.contains(x,z);
+ const api={motel,alley,alleyCam,smokePose,startSmoke,setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
  if(typeof module==='object')module.exports=api;else root.NightStreet=api;
 })(globalThis);

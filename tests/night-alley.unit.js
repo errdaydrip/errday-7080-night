@@ -43,3 +43,12 @@ players.test.pos=[Coast.ashtray.x,0,Coast.ashtray.z+.8];handlers.beachSmoke();as
 handlers.beachSmokeStop();assert.equal(sent[3][2],'beachSmokeEnd');
 s.data.lastSmoke=0;players.test.pos=[14.3,0,4.4];players.test.seat='seat';handlers.beachSmoke();assert.equal(sent.length,4);
 console.log('PASS alley enter/exit, wall collisions, three ambient characters, server smoke authorization and cancellation in both venues');
+obstacles.push(...require('../public/arcade').obstacles,{x0:-20.05,x1:-12.85,z0:29.68,z1:38.9});
+segment([-7,25.6],[-16.45,25.6]);
+segment([-16.45,25.6],[-16.45,29.4]);
+segment([-16.45,29.4],[-7,28.7]);
+assert(blocked(-16.45,29.45)&&blocked(-19.81,25.6)&&blocked(-15,23.4));
+assert(!blocked(-7,29.6));
+const arcadeWorld=fs.readFileSync(require.resolve('../public/arcade-world.js'),'utf8');
+assert(Number(arcadeWorld.match(/text\('EXIT',A.DOOR.x,([\d.]+)/)[1])>3.5);
+console.log('PASS motel approach, perimeter, arcade entrance and raised EXIT');

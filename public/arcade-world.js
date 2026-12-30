@@ -24,7 +24,7 @@
   for(const x of [0,-side*2])leaf(x,1.45,.045,2.9,.07,'#b2c9d6');
   leaf(-side*1.78,1.35,.045,.48,.17,'#eefbff');
  }
- text('EXIT',A.DOOR.x,2.9,T.z0+.25,2,'#c7a366');
+ text('EXIT',A.DOOR.x,3.78,T.z0+.25,2,'#c7a366');
  text('THE ARCADE LOUNGE',cx,5.55,T.z1-.15,7.6,'#b99560',180);
  text('PLAY · SCORE · RANK',cx,5.15,47.8,5.6,'#b99560',180);
  // Burgundy patterned carpet, brass wall mouldings and warm ceiling fixtures.

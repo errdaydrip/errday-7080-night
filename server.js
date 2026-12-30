@@ -1455,7 +1455,7 @@ io.on('connection',s=>{
    s.emit('rollerSkateState',{rollerSkates:false});io.emit('player',{id:s.id,...pub()[s.id]});dirty.add(s.id);return;
   }
   /* 신발을 안 신었어도 걸어서 움직일 수 있음 (문 통과가 끊기지 않게) */
-  if(Coast.inAlley(m.pos[0],m.pos[2])||(!Coast.inside(m.pos[0])&&NightStreet.alley.beyond(m.pos[0],m.pos[2]))){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
+  if(NightStreet.motel.beyond(m.pos[0],m.pos[2])||Coast.inAlley(m.pos[0],m.pos[2])||(!Coast.inside(m.pos[0])&&NightStreet.alley.beyond(m.pos[0],m.pos[2]))){s.emit('arcadePosition',{pos:pl.pos,rollerSkates:false});return;}
   const seaDoor=ARCADE.beach.DOOR;
   const previous=venueOf(pl),switching=previous!==chatSectionOf(m);
   if(ARCADE.beach.inside(pl.pos[0],pl.pos[2])!==ARCADE.beach.inside(m.pos[0],m.pos[2])&&
