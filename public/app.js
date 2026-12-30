@@ -287,7 +287,7 @@ function cullOthers(){
  adjacent.forEach(([d,o],i)=>setAvatarVisible(o,i<CULL.max,d));
 }
 window.cullOthers=cullOthers;
-AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
+AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
  const pose=o.skating?.sample(now);
  if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
@@ -538,6 +538,16 @@ function sit(s){if(!s||seatTaken(s))return;if(/^(TAXI|CAB|SNOWCAB)$/.test(s.tabl
 function stand(){if(!mySeat)return;boatAction=null;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;NightSeats.lastChair=s;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
 function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!/^FUN[01]-/.test(mySeat));document.body.classList.toggle('barseat',!!mySeat&&mySeat.startsWith('BAR-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=rig.object3D.position.x < -400?'❄ 스키장':window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
+/* Inside the rink, hide every other venue so only the rink renders. */
+function applyRollerCulling(inside){
+ const W=$('world');if(!W)return;
+ for(const child of W.children){
+  if(child.id==='rollerWorld')continue;
+  if(inside){if(child.object3D.visible){child.object3D.visible=false;child.dataset.rollerHidden='1';}}
+  else if(child.dataset.rollerHidden){child.object3D.visible=true;delete child.dataset.rollerHidden;}
+ }
+}
+window.applyRollerCulling=applyRollerCulling;
 AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const p=rig.object3D.position;moving=false;let following=false;
  /* 좌표가 NaN/Infinity 가 되면 화면이 통째로 비므로 마지막 정상 위치로 되돌림 */
  if(Number.isFinite(p.x+p.y+p.z)){const g=window.__lastGoodPos||(window.__lastGoodPos=[0,0,6]);g[0]=p.x;g[1]=p.y;g[2]=p.z;}else{const g=window.__lastGoodPos||[0,0,6];p.set(g[0],g[1],g[2]);goal=null;goalSeat=null;route=[];jumpV=null;}
@@ -592,7 +602,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  {
  const arcade=ARCADE.at(p.x).inside(p.x,p.z);if(arcade!==window.IN_ARCADE){window.IN_ARCADE=arcade;applyVolume();updateWhere();}
  const bl=inBeachLand();if(bl!==window.IN_BEACHLAND){window.IN_BEACHLAND=bl;applyVolume();}
- const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();}
+ const roller=ROLLER.inside(p.x,p.z);if(roller!==window.IN_ROLLER){window.IN_ROLLER=roller;applyVolume();updateWhere();applyRollerCulling(roller);}
  if(roller&&joined&&!me.rollerSkates&&!rollerSelectOpen&&!rollerTravelPending)ensureRollerEntry();
  if(me.rollerSkates&&rollerMotion!==lastRollerMotion){lastRollerMotion=rollerMotion;if(!following)socket.emit('rollerMotion',rollerMotion);}
  if(window.CLUB_OPEN===false&&joined&&!adminAccess&&!adminAccessPending&&!Coast.inside(p.x)&&!SkiResort.inside(p.x)&&!isOut(p.z)){ejectFromClub();} /* 문 닫힘: 클럽 안이면 밖으로 */const out=Coast.inside(p.x)||isOut(p.z);ROOM=arcade?ROOM_ARCADE:roller?ROOM_ROLLER:out?ROOM_OUT:ROOM_IN;if(out!==window.OUTSIDE){window.OUTSIDE=out;applyVolume();}const th=THEATER.inside(p.x,p.z);if(th!==!!window.IN_THEATER){window.IN_THEATER=th;applyVolume();updateWhere();applySubs();placeYtWindow();}}
