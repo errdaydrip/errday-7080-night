@@ -267,10 +267,10 @@
  // Open lot between club and theater. Only the original buildings obstruct the view.
  const alley={
   entrance:[13.05,13.05],turn:[13.05,11.2],
-  ashtray:{x:15.2,z:3.4},
-  locals:[{x:13.3,z:2.3,yaw:40},{x:15.9,z:1.8,yaw:-55},{x:17.5,z:3.3,yaw:-75}]
+  ashtray:{x:14.55,z:8.9},
+  locals:[{x:13.1,z:8.45,yaw:65},{x:14.8,z:7.55,yaw:-20},{x:16.1,z:8.5,yaw:-70}]
  };
- alley.contains=(x,z)=>x>=12.35&&z>=-11.5&&z<=13.05&&(z<=12.15?x<=24.55:x<=13.64);
+ alley.contains=(x,z)=>x>=12.35&&z>=6.75&&z<=13.05&&(z<=12.15?x<=24.55:x<=13.64);
  alley.beyond=(x,z)=>x>=12.35&&z<=12.15&&!alley.contains(x,z);
  alley.near=(x,y,z)=>Math.abs(y)<.12&&alley.contains(x,z)&&Math.hypot(x-alley.ashtray.x,z-alley.ashtray.z)<2.3;
  alley.outside=(x,z)=>z>12||alley.contains(x,z);

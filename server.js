@@ -1363,6 +1363,13 @@ io.on('connection',s=>{
    rp.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];rp.seat=null;rp.rollerSkates=false;
   }
   if(venueOf(rp)==='ski'){rp.pos=[-500,0,259];rp.seat=null;delete rp.skiKit;}
+  // Restore returning players on the open approach if their saved spot is now closed or occupied.
+  if(rp.pos[0]>=12.35&&rp.pos[0]<=24.55&&rp.pos[2]>=-11.5&&rp.pos[2]<=12.15){
+   const [x,,z]=rp.pos,A=NightStreet.alley;
+   if(A.beyond(x,z)||[A.ashtray,...A.locals].some(q=>Math.hypot(x-q.x,z-q.z)<.56)){
+    rp.pos=[13.05,0,11.2];rp.seat=null;
+   }
+  }
   if(Coast.inAlley(rp.pos[0],rp.pos[2])||(!rp.seat&&Coast.inside(rp.pos[0])&&Coast.blocked(rp.pos[0],rp.pos[2]))){
    rp.pos=[207,0,36];rp.seat=null;
   }

@@ -9,22 +9,26 @@ const ctx={NightStreet,Coast,THEATER,OBSTACLES:obstacles,window:{DOOR:{x:-3.25,w
 vm.runInNewContext(app.slice(app.indexOf('{const D=window.DOOR,dl='),app.indexOf('// 카메라 충돌:')),ctx);
 const blocked=vm.runInNewContext(app.slice(app.indexOf('function blocked(x,z,ignoreSeatTable)'),app.indexOf('function seatTaken'))+';blocked',ctx);
 function segment(a,b){const dist=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let i=0;i<=Math.ceil(dist*20);i++){const k=i/Math.ceil(dist*20);assert.equal(blocked(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k),false,JSON.stringify({a,b,k}));}}
-const path=[[13.05,14.5],...A.waypoints(13.05,14.5,14.3,4.4),[14.3,4.4]];
+const path=[[13.05,14.5],...A.waypoints(13.05,14.5,14.3,10.2),[14.3,10.2]];
 assert.deepEqual(path.slice(1,3),[A.entrance,A.turn]);
 for(let i=1;i<path.length;i++)segment(path[i-1],path[i]);
 for(let i=path.length-1;i>0;i--)segment(path[i],path[i-1]);
 assert.equal(blocked(12.15,8),true);
-segment([13.05,9],[24.55,9]);
-segment([23,-11.5],[23,12.15]);
-segment([12.35,-10],[24.55,-10]);
+segment([13.05,10.2],[24.55,10.2]);
+segment([23,6.75],[23,12.15]);
+for(const x of [12.35,13.3,15.2,15.9,17.5,23,24.55]){
+ for(const z of [1.8,2.3,3.3,3.4,6.74])assert(blocked(x,z)&&A.beyond(x,z)&&!A.near(x,0,z));
+}
+assert(A.locals.every(q=>q.z>7&&q.z<10));
+assert(A.locals.some(q=>Math.hypot(q.x-13.1,q.z-8.45)<.2));
 assert(blocked(24.56,9)&&blocked(12.35,-11.51)&&blocked(18,12.5));
 assert(A.beyond(25,9)&&A.beyond(15,-12));
-assert.equal(blocked(14.3,4.4),false);
+assert.equal(blocked(14.3,10.2),false);
 assert.equal(A.outside(13.05,8),true);
 assert.equal(A.outside(10,8),false);
-assert.equal(A.near(14.3,0,4.4),true);
-assert.equal(A.near(14.3,1,4.4),false);
-assert.equal(A.near(13.05,0,10),false);
+assert.equal(A.near(14.3,0,10.2),true);
+assert.equal(A.near(14.3,1,10.2),false);
+assert.equal(A.near(13.05,0,12),false);
 assert.equal(A.locals.length,3);
 assert.equal(A.locals.filter(p=>p.seated).length,0);
 assert(A.locals.every(p=>A.contains(p.x,p.z)&&blocked(p.x,p.z)));
@@ -32,16 +36,16 @@ const lot=world.slice(world.indexOf('const A=NightStreet.alley'),world.indexOf('
 assert(!/stool|Sitting|brick/.test(lot)&&lot.includes("h.play('Idle_Loop')"));
 assert(world.includes('NightStreet.smokePose(h)'));
 // Exercise real server socket handler for both old and new areas, with isolated recipients.
-const handlers={},sent=[],s={id:'test',data:{},on:(n,f)=>handlers[n]=f},players={test:{pos:[14.3,0,4.4],seat:null,dance:3}};
+const handlers={},sent=[],s={id:'test',data:{},on:(n,f)=>handlers[n]=f},players={test:{pos:[14.3,0,10.2],seat:null,dance:3}};
 const run=vm.runInNewContext(server.slice(server.indexOf(' function notifySmoke(event,venue)'),server.indexOf(" s.on('beachHorn'"))+';({endSmokeIfMoved})',{s,players,NightStreet,Coast,venueOf:p=>Coast.inside(p.pos[0])?'sea':'night',dirty:new Set(),emitVenue:(...args)=>sent.push(args)});
 handlers.beachSmoke();assert.equal(s.data.smokeVenue,'night');assert.equal(players.test.dance,0);assert.equal(sent[0][2],'beachSmoke');
 assert.equal(sent[0][0],'night');
-run.endSmokeIfMoved([14.31,0,4.4]);assert(s.data.smokeOrigin);
-run.endSmokeIfMoved([14.4,0,4.4]);assert.equal(s.data.smokeOrigin,null);assert.equal(sent[1][2],'beachSmokeEnd');
+run.endSmokeIfMoved([14.31,0,10.2]);assert(s.data.smokeOrigin);
+run.endSmokeIfMoved([14.4,0,10.2]);assert.equal(s.data.smokeOrigin,null);assert.equal(sent[1][2],'beachSmokeEnd');
 s.data.lastSmoke=0;players.test.pos=[0,0,0];handlers.beachSmoke();assert.equal(sent.length,2);
 players.test.pos=[Coast.ashtray.x,0,Coast.ashtray.z+.8];handlers.beachSmoke();assert.equal(s.data.smokeVenue,'sea');assert.equal(sent[2][0],'sea');
 handlers.beachSmokeStop();assert.equal(sent[3][2],'beachSmokeEnd');
-s.data.lastSmoke=0;players.test.pos=[14.3,0,4.4];players.test.seat='seat';handlers.beachSmoke();assert.equal(sent.length,4);
+s.data.lastSmoke=0;players.test.pos=[14.3,0,10.2];players.test.seat='seat';handlers.beachSmoke();assert.equal(sent.length,4);
 console.log('PASS alley enter/exit, wall collisions, three ambient characters, server smoke authorization and cancellation in both venues');
 obstacles.push(...require('../public/arcade').obstacles,{x0:-20.05,x1:-12.85,z0:29.68,z1:38.9});
 segment([-7,25.6],[-16.45,25.6]);

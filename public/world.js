@@ -2052,7 +2052,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   const cyl=(y,r,h,col)=>E('a-cylinder',{position:[ash.x,y,ash.z].join(' '),radius:r,height:h,material:'color:'+col+';metalness:.55;roughness:.5'},g);
   cyl(.08,.34,.16,'#454852');cyl(.47,.23,.78,'#787c83');cyl(.88,.29,.09,'#999da2');cyl(.93,.23,.025,'#27272c');
   OBSTACLES.push({x:ash.x,z:ash.z,r:.30});
-  E('a-entity',{position:'14.1 2.25 1.05',light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
+  E('a-entity',{position:[ash.x,2.6,ash.z-.8].join(' '),light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
   A.locals.forEach((local,i)=>{
    const {x,z,yaw}=local;
    OBSTACLES.push({x,z,r:.29});
