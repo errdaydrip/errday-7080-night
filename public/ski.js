@@ -3,7 +3,7 @@ window.SkiResort=(()=>{
  const X=-500,top=48,base=248,grade=.30,inside=x=>x<-400;
  const top2=-306,base2=34,h1=60,h2=120,longCourse=34,grade3=h2/(base-top2);
  const upperEnd=16,grade2=(h2-h1)/(upperEnd-top2);
- const SHOP_X=2,SHOP_Z=249,CAB_X=5,CAB_Z=273,BASE_BACK_Z=294;
+ const SHOP_X=-6,SHOP_Z=271,CAB_X=5,CAB_Z=273,BASE_BACK_Z=294;
  const skiTaxi={x:X+CAB_X,z:CAB_Z};
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ground=z=>grade*clamp(base-z,0,base-top);
  const ground3=z=>grade3*clamp(base-z,0,base-top2);
@@ -224,13 +224,13 @@ window.SkiResort=(()=>{
   if(Math.abs(b-SLED.gz)<.4&&Math.abs(Math.abs(a-SLED.gate)-SLED.gw)<.35)return true;
   if(rinkFence(a,b))return true;
   // 스케이트장 뒤쪽(z>269.2)은 링크 안과 그 둘레에서 걸을 수 있음
-  if(b>RINK.z1+1.6&&!(a>RINK.x0-1.6&&a<-1.55))return true;
-  if(b>269.2&&a<=-1.55&&a>=RINK.x1+1.2&&!(a<-10.45))return true;
-  // 뒤쪽(z>269.2)은 스케이트장 동쪽(택시 쪽)에서만 걸을 수 있음
+  if(b>RINK.z1+1.6&&!(a>RINK.x0-1.6&&a<SHOP_X+4.45))return true;
+  if(b>269.2&&a<=SHOP_X+4.45&&a>=RINK.x1+1.2&&!(a<SHOP_X-4.45))return true;
+  // 뒤쪽(z>269.2)은 대여샵 동쪽(택시 쪽)에서만 걸을 수 있음
   return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
+   (Math.abs(a-17)<2.26&&b<252.62)||
    (Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91))||
-   (b<252.9&&((a>-3.9&&a<8.1)||(a>14.1&&a<21.4)))||
-   (b>250.6&&b<251.9&&(Math.abs(a-7.8)<.5||Math.abs(a-14.2)<.5));
+   (Math.abs(a-SHOP_X)<4.45&&b>267.8);
  }
 
  function build(){
@@ -240,7 +240,7 @@ window.SkiResort=(()=>{
   sun.position.set(-5,10,5);root.add(hemi,sun,sun.target);
   const nightLights=[];
   for(const [x,y,z,pw,dist] of [
-   [0,66,30,1.1,34],[17,5,259,1.3,22],[SHOP_X,5,255,1.3,24],[0,34,150,.7,60],
+   [0,66,30,1.1,34],[17,5,259,1.3,22],[SHOP_X,5,265,1.3,24],[0,34,150,.7,60],
    [24,126,top2-10,1.2,36],[34,66,40,.8,70]
   ]){
    const lamp=new T.PointLight(0xffd9a0,pw,dist,1.4);lamp.position.set(x,y,z);root.add(lamp);nightLights.push([lamp,pw]);
@@ -552,6 +552,36 @@ window.SkiResort=(()=>{
    box(snow,x,2.96,z+flip*2.86,w+.55,.13,1.25,flip*.13);
    box(navy,x+w*.3,5.3,z-flip*.9,.71,2.15,.73);
   }
+  // 렌탈샵을 슬로프 반대편(남쪽)으로 이동, 입구는 북쪽(내려오는 방향 마주봄)
+  lodge(SHOP_X,SHOP_Z,8,navy,'스키 & 보드 대여',-1);
+  {
+   const x=SHOP_X,z=SHOP_Z-3.1,teal=0x087575,oak=0x623831;
+   box(oak,x,3.86,z+.45,7.65,1.44,.27);
+   box(teal,x,2.7,z-.31,8.51,.28,.14);
+   for(let i=-8;i<=8;i++)box(i%2?teal:0xffedc0,x+i*.49,2.55,z-.32,.49,.12,.15);
+   for(const side of [-1,1]){
+    const cx=x+side*2.52;
+    box(oak,x+side*3.84,1.3,z,.21,2.6,.21);
+    box(navy,cx,.16,z,2.36,.32,.6);
+    box(wood,cx,.71,z+.17,2.34,.16,.11);
+    for(let i=0;i<4;i++){
+     const bx=cx+(i-1.5)*.52,col=[teal,red,gold,navy][i],h=1.48+.13*(i%3);
+     const board=side>0,w=board?.36:.135;
+     for(const off of board?[0]:[-.094,.094]){
+      const a=bx+off;
+      box(col,a,.32+h/2,z,w,h,.11);
+      put('ball',col,a,.32+h,z,w/2,w/2,.055);
+      box(snow,a,h+.09,z-.065,w*.82,.075,.03,0,0,.32);
+      for(const b of [.83,1.22])box(0x26334c,a,b,z-.10,w*.85,.13,.15);
+     }
+    }
+    box(navy,x+side*1.13,1.99,z,.24,.48,.26);
+    box(0xffd484,x+side*1.13,1.99,z-.03,.25,.31,.28);
+   }
+   box(wood,x,.065,z,1.87,.13,.65);
+   box(teal,x,.14,z,1.52,.025,.53);
+  }
+  lodge(17,249,7,navy,'매점',1);
   // 건물 간판 복원 (야간에도 밝은 자체 발광 재질). 길가 방향 이정표·팻말은 제거 상태 유지
   function sign(title,x,y,z,w,h,bg='#153965',yaw=0){
    const c=document.createElement('canvas');c.width=768;c.height=Math.round(768*h/w);
@@ -560,63 +590,12 @@ window.SkiResort=(()=>{
    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;
    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));m.position.set(x,y,z);m.rotation.y=yaw;root.add(m);
   }
-  // 베이스 롯지: 렌탈샵(서)·리프트 승강장(가운데 아치)·매점(동)을 한 건물로 통합
-  {
-   const BX0=-3.5,BX1=21,BCX=(BX0+BX1)/2,BW=BX1-BX0;
-   box(wood,2,1.94,248.75,11,3.9,5.5);      // 렌탈샵 본체 x -3.5~7.5
-   box(wood,17.75,1.94,248.75,6.5,3.9,5.5); // 매점 본체 x 14.5~21
-   for(const z of [246.3,251.2])box(wood,11,3.62,z,7,.66,.6); // 리프트 아치 상인방 (앞·뒤)
-   for(const x of [7.8,14.2])box(0x5d3441,x,1.65,251.2,.6,3.3,.6); // 아치 기둥
-   for(const x of [BX0+.16,BX1-.16])box(0x5d3441,x,1.95,248.75,.31,3.94,5.6); // 양쪽 끝 기둥
-   box(0x8a8f98,BCX,.09,248.75,BW,.18,5.7); // 돌 기초
-   for(const sd of [-1,1]){ // x축 용마루 지붕 + 눈
-    box(navy,BCX,4.72,248.75+sd*1.45,BW+.7,.33,3.9,sd*.42);
-    box(snow,BCX,4.96,248.75+sd*1.45,BW+.75,.27,3.95,sd*.42);
-   }
-   box(navy,19.6,5.5,247.9,.71,1.9,.73); // 굴뚝
-   // 정면 창·문·어닝 (렌탈샵/매점 공통)
-   for(const [cx,w] of [[2,11],[17.75,6.5]]){
-    for(const sd of [-1,1]){
-     box(navy,cx+sd*w*.31,1.53,251.51,w*.25,1.85,.1);
-     for(const j of [-1,1])box(0xffcd73,cx+sd*w*.31+j*w*.055,1.53,251.58,w*.098,1.56,.04);
-    }
-    box(navy,cx,1.22,251.56,1.55,2.44,.15);box(0xffd690,cx,1.7,251.65,1.2,1.12,.06);
-    box(navy,cx,2.83,251.86,w*.92,.19,1.2,.13);
-    box(snow,cx,2.96,251.86,w*.92+.05,.13,1.25,.13);
-   }
-   sign('스키 & 보드 대여',2,3.5,251.58,7.26,1.0,'#075658');
-   sign('리프트 ↑',11,3.62,251.56,4.85,.62,'#cf372c');
-   sign('매점',17.75,3.5,251.58,5.6,1.0,'#164765');
-   sign('따뜻한 커피   ·   라면',17,.68,252.36,3.95,.85,'#285353');
-  }
-  {
-   const x=SHOP_X,z=252.1,teal=0x087575,oak=0x623831;
-   box(oak,x,3.86,z-.45,7.65,1.44,.27);
-   box(teal,x,2.7,z+.31,8.51,.28,.14);
-   for(let i=-8;i<=8;i++)box(i%2?teal:0xffedc0,x+i*.49,2.55,z+.32,.49,.12,.15);
-   for(const side of [-1,1]){
-    const cx=x+side*2.52;
-    box(oak,x+side*3.84,1.3,z,.21,2.6,.21);
-    box(navy,cx,.16,z,2.36,.32,.6);
-    box(wood,cx,.71,z-.17,2.34,.16,.11);
-    for(let i=0;i<4;i++){
-     const bx=cx+(i-1.5)*.52,col=[teal,red,gold,navy][i],h=1.48+.13*(i%3);
-     const board=side>0,w=board?.36:.135;
-     for(const off of board?[0]:[-.094,.094]){
-      const a=bx+off;
-      box(col,a,.32+h/2,z,w,h,.11);
-      put('ball',col,a,.32+h,z,w/2,w/2,.055);
-      box(snow,a,h+.09,z+.065,w*.82,.075,.03,0,0,.32);
-      for(const b of [.83,1.22])box(0x26334c,a,b,z+.10,w*.85,.13,.15);
-     }
-    }
-    box(navy,x+side*1.13,1.99,z,.24,.48,.26);
-    box(0xffd484,x+side*1.13,1.99,z+.03,.25,.31,.28);
-   }
-   box(wood,x,.065,z,1.87,.13,.65);
-   box(teal,x,.14,z,1.52,.025,.53);
-  }
-
+  // 장비대여점: 남쪽으로 옮긴 렌탈샵의 북쪽(내려오는 방향을 마주 보는) 정면
+  sign('스키 & 보드 대여',SHOP_X,3.82,SHOP_Z-2.82,7.26,1.21,'#075658',Math.PI);
+  box(0xffe6a8,SHOP_X,3.82+.57+.12,SHOP_Z-2.78,8*.8+.2,.08,.1);
+  // 매점 건물 정면 & 매점 카운터 앞면
+  sign('매점',17,3.82,249+2.66,7*.8,1.14,'#164765');
+  sign('따뜻한 커피   ·   라면',17,.68,252.36,3.95,.85,'#285353');
 
   // 1차 정상 산장 & 전망대
   function chalet(x,z,w,y0=60){
@@ -706,12 +685,11 @@ window.SkiResort=(()=>{
    const L=liftMetrics(def);lifts.push(L);
    // 하단·상단 스테이션 캐노피 + 회전 바퀴
    for(const [z,y] of [[L.zBot,L.yBot],[L.zTop,L.yTop]]){
-    if(!(L.id===0&&z===L.zBot)){ // 1단 하단은 베이스 롯지 아치가 승강장
-     for(const s of [-1,1])post(navy,L.xMid+s*2.45,y+2.2,z,.17,4.4);
-     box(red,L.xMid,y+4.65,z,5.6,.95,4.6);box(snow,L.xMid,y+5.2,z,5.75,.24,4.7);
-     sign(z===L.zBot?'리프트 ↑':'정상',L.xMid,y+4.67,z+2.32,4.85,.8,'#cf372c');
-    }
+    for(const s of [-1,1])post(navy,L.xMid+s*2.45,y+2.2,z,.17,4.4);
+    box(red,L.xMid,y+4.65,z,5.6,.95,4.6);box(snow,L.xMid,y+5.2,z,5.75,.24,4.7);
     L.wheels.push(makeWheel(L.xMid,y+2.85,z,L.rad));
+    // 리프트 승강장 캐노피 간판(예전 위치 기준 복원)
+    sign(z===L.zBot?'리프트 ↑':'정상',L.xMid,y+4.67,z+2.32,4.85,.8,'#cf372c');
    }
    // 하단 탑승 대기선 표시 (왼쪽 상승 라인 앞)
    box(0xffe066,L.xUp,L.yBot+.03,L.zBot+.45,1.8,.03,1.5);
@@ -1401,7 +1379,7 @@ window.SkiResort=(()=>{
   }
   const cab=!air&&NightSeats.taxi(p,skiTaxi,'SNOWCAB','ski-taxi',take);
   if(cab)return [cab];
-  const nearShop=x>-3&&x<7.5&&z>250.5&&z<255.5,nearLift=Math.abs(x-10)<3.4&&z<255;
+  const nearShop=Math.abs(x-SHOP_X)<5&&z>263.2,nearLift=Math.abs(x-10)<3.4&&z<255;
   if(nearShop){
    const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k,gear===k));
    if(gear)a.push(button('반납',()=>{closeCustom();rent('')},'return'));
@@ -1554,7 +1532,7 @@ window.SkiResort=(()=>{
    const d=Math.atan2(Math.sin(want-myYaw),Math.cos(want-myYaw));
    myYaw+=d*(1-Math.exp(-dt*20));
   }else if(moving)myYaw=Math.atan2(p.x-ox,p.z-oz);else path=null;
-  if(panel&&(peak||peak2||p.x-X<=-3||p.x-X>=7.5||p.z<=250.5||p.z>=255.5))closeCustom();
+  if(panel&&(peak||peak2||Math.abs(p.x-X-SHOP_X)>=5||p.z<=263.2))closeCustom();
   // 탑승 매트 앞에 서 있으면 자동으로 탑승 대기 진입(방금 벗어난 경우 잠금 해제 후)
   const checkLiftIdx=phase==='base'?0:(phase==='summit'?1:-1);
   if(checkLiftIdx>=0&&gear&&!air&&vy<=0){
