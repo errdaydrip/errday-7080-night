@@ -305,14 +305,23 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
 {
  const boxes=[],labels=[],letters=[];
  const paint={fillRect(){},strokeRect(){},beginPath(){},arc(){},fill(){},fillText(ch){letters.push(ch)}};
- const ctx={D(){},shape(){},orb:{},B:(...v)=>boxes.push(v),bulb(){},sign:(...v)=>labels.push(v),root:{add(){}},
+ const faces=[];
+ const ctx={ice:6,facade:(...v)=>faces.push(v),D(){},shape(){},orb:{},B:(...v)=>boxes.push(v),bulb(){},sign:(...v)=>labels.push(v),root:{add(){}},
   pi:Math.PI,tau:2*Math.PI,ink:0,gold:1,pink:2,blue:3,red:4,cream:5,
   document:{createElement:()=>({getContext:()=>paint})},
   T:{CanvasTexture:class{},PlaneGeometry:class{},MeshBasicMaterial:class{},Mesh:class{rotation={};position={set(){}}}}};
  const part=(a,b)=>{const i=sea.indexOf(a),j=sea.indexOf(b,i);assert(i>=0&&j>i);return sea.slice(i,j)};
  vm.runInNewContext(part('// Continuous land','for(let i=0;i<550')+
+  part('function streetApartment','// Diamond Bridge.')+
   part('// Facing the sea','for(const x of [154,208]')+
-  part('for(let i=0;i<7;i++){\n   const z=10+i*4.2','// Promenade.'),ctx);
+  part('for(let i=0;i<7;i++){\n   const z=10+i*4.2','const blocks=new T.BufferGeometry'),ctx);
+ assert.equal(faces.length,33*4,'both apartment rows use the waterfront atlas');
+ for(let i=0;i<faces.length;i+=4){
+  const [l,f,r,,base,h]=faces[i],b=faces[i+1][3];
+  assert.deepEqual(faces[i+2],[r,b,l,b,base,h]);
+  assert.deepEqual(faces[i+3],[l,b,l,f,base,h]);
+  boxes.push([(l+r)/2,base+h/2,(f+b)/2,r-l,h,b-f]);
+ }
  const [[lx,ly,lz,lw,lh,ld],[,,sz,,,sd],...city]=boxes;
  const shore=sz-sd/2;
  assert(sz+sd/2>50+6.5+.32*1.45+.69+.23);

@@ -636,10 +636,14 @@ window.Gwangalli=(()=>{
    B(x,h-.04,z,w+.12,.16,7.12,'#384356');
    if(i%3)B(x-.8,h+.5,z,2.8,1,2.2,'#445064');
   }
-  const blocks=new T.BufferGeometry();
-  blocks.setAttribute('position',new T.Float32BufferAttribute(verts,3));
-  blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
-  root.add(new T.Mesh(blocks,new T.MeshBasicMaterial({map:facadeMap,side:T.DoubleSide})));
+  // Use the same animated window atlas on both ends of the promenade.
+  function streetApartment(x,z,w,h,d){
+   const l=x-w/2,r=x+w/2,f=z-d/2,b=z+d/2;
+   facade(l,f,r,f,-.05,h+.05);facade(r,f,r,b,-.05,h+.05);
+   facade(r,b,l,b,-.05,h+.05);facade(l,b,l,f,-.05,h+.05);
+   B(x,h,z,w+.06,.16,d+.06,'#1d304c');
+   B(x,h+.1,z,w+.08,.06,d+.08,ice,root,true);
+  }
   // Diamond Bridge. Curved approaches descend to both boulevards.
   bridgeDay=new T.Color("#9cb3c5");
   function deckPoint(dir,i){
@@ -727,14 +731,8 @@ window.Gwangalli=(()=>{
   for(let i=0;i<24;i++){
    const row=Math.floor(i/8),far=row>0,z=-3+i%8*5.45+row*.3,x=245+row*12+Math.sin(i*2.7)*2;
    const h=(far?13:6)+(i*7%11),w=4.4+(i%3)*.35;
-   B(x,h/2-.025,z,5,h+.05,w,['#172439','#263245','#202741'][i%3]);
-   B(x,h+.52,z,2,1,2,'#1a2132');
-   for(let y=1;y<h-.45;y+=1.25)for(const dx of [-1.48,-.52,.52,1.48]){
-    const light=Math.random()<.26?gold:Math.random()<.38?'#91b8da':'#263552';
-    B(x-2.53,y,z+dx,.06,.48,.63,light,root,true);
-    if(!far)B(x+dx,y,z-w/2-.03,.63,.48,.06,light,root,true);
-   }
-   B(x,h,z,5.06,.08,w+.08,i%3?blue:cream,root,true);
+   streetApartment(x,z,5,h,w);
+   B(x,h+.52,z,2,1,2,'#273f60');
    if(i%3===0)bulb(x,h+1.1,z,.15,red);
   }
   // Moonlight Motel. Both facades are outside the playable arcade and alley.
@@ -855,16 +853,19 @@ window.Gwangalli=(()=>{
   for(const y of [.45,1.55])B(126.3,y,41.3,.1,.09,16.4,gold,root,true);
   for(let i=0;i<7;i++){
    const z=10+i*4.2,shop=i%2===0,h=shop?4.2:9+(i*5%4)*2.2,x=116-(i%3)*1.2;
-   B(x,h/2-.025,z,7,h+.05,3.9,shop?(i%4?'#3a2f3c':'#2e3444'):['#26304a','#2b2940','#1f2a3d'][i%3]);
-   for(let y=shop?2.6:1.2;y<h-.5;y+=1.3)for(const dz of [-1.2,0,1.2])B(x+3.53,y,z+dz,.06,.62,.7,Math.random()<.45?cream:Math.random()<.5?'#91b8da':'#3a3f5c',root,true);
-   if(shop){B(x+3.56,1.3,z,.08,1.9,3.2,['#c8453a','#2f6fb0','#d39a2c'][i%3]);B(x+3.62,2.45,z,.06,.42,3.4,i%2?pink:blue,root,true);}
-   else B(x,h+.2,z,7.1,.3,4,i%2?blue:pink,root,true);
+   if(!shop){streetApartment(x,z,7,h,3.9);continue;}
+   B(x,h/2-.025,z,7,h+.05,3.9,i%4?'#3a2f3c':'#2e3444');
+   for(let y=2.6;y<h-.5;y+=1.3)for(const dz of [-1.2,0,1.2])B(x+3.53,y,z+dz,.06,.62,.7,Math.random()<.45?cream:Math.random()<.5?'#91b8da':'#3a3f5c',root,true);
+   B(x+3.56,1.3,z,.08,1.9,3.2,['#c8453a','#2f6fb0','#d39a2c'][i%3]);B(x+3.62,2.45,z,.06,.42,3.4,i%2?pink:blue,root,true);
   }
   for(let i=0;i<6;i++){
    const z=11+i*4.8,h=13+(i*7%5)*2.1,x=91-(i%2)*3;
-   B(x,h/2-.025,z,8,h+.05,4.4,['#1c2438','#232a40','#1a2233'][i%3]);
-   for(let y=1.5;y<h-1;y+=1.6)for(const dz of [-1.3,0,1.3])if((i+Math.round(y)+dz)%3)B(x+4.03,y,z+dz,.06,.7,.8,Math.random()<.35?cream:'#2c3550',root,true);
+   streetApartment(x,z,8,h,4.4);
   }
+  const blocks=new T.BufferGeometry();
+  blocks.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+  blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
+  root.add(new T.Mesh(blocks,new T.MeshBasicMaterial({map:facadeMap,side:T.DoubleSide})));
   // Promenade.
   for(let x=157;x<=205;x+=6){
    if(x===169||x===175||x===205)continue;
