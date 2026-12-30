@@ -143,6 +143,9 @@ window.SkiResort=(()=>{
  let sledOut=false,iceLandT=0,glideX=0,glideZ=0,rideView,sledFrom=null,sledGo=false,sledArm=false,svx=0,svz=0,sledYaw=0,tubeColor=-1;
  const TUBE_COLORS=[0xf14438,0x1688ff,0x22c46a,0xffc400,0xff4fa3,0x9b5cff,0xff8a1f,0x00c8d6];
  const tubeMats=new Map();
+ // 스케이트장 입장 시 무작위 스케이트 색 [부츠, 띠, 날]
+ const ICE_COLORS=[[0x102c50,0x35c6dd,0xe7fbff],[0xb0182c,0xff6b7a,0xfff0f2],[0x1f8a3c,0x7ee08f,0xf0fff2],[0xd08a00,0xffd23a,0xfffbe6],[0x6a2fb5,0xc08cff,0xf6efff],[0xd63384,0xff8fc4,0xfff0f7],[0xe8e8ee,0x9aa3b2,0xffffff],[0x111318,0xff7a1a,0xf2f2f2]];
+ let iceColor=-1;const iceColors=new Map();
  function tubeMat(i){if(!tubeMats.has(i))tubeMats.set(i,new T.MeshLambertMaterial({color:TUBE_COLORS[i]}));return tubeMats.get(i);}
  function syncPos(p){socket.emit('move',{pos:p.toArray(),rot:myYaw,dance:0})}
  function startSled(p){
@@ -269,10 +272,10 @@ window.SkiResort=(()=>{
   const outer=r-1.15;
   oval(outer,'#528cc1',.105,'#e1f3ff');
   oval(rad,'#255999',.15,'#f3fbff');
-  // Start ticks and finish stripe across the straight, clear of the entrances.
-  ctx.fillStyle='#28619b';ctx.fillRect(-ex,-outer,.13,outer-rad);
-  for(let i=0;i<5;i++)ctx.fillRect(-ex,-outer+.42+i*.92,.62,.09);
-  ctx.fillStyle='#d33950';ctx.fillRect(ex-.15,rad,.18,outer-rad);
+  // 출발선(파란 눈금)과 반대편 라인(빨간 줄): 처음 위치에서 링크 중심 기준 180° 돌려 반대편 끝으로 옮김
+  ctx.fillStyle='#28619b';ctx.fillRect(ex-.13,rad,.13,outer-rad);
+  for(let i=0;i<5;i++)ctx.fillRect(ex-.62,rad+.42+i*.92,.62,.09);
+  ctx.fillStyle='#d33950';ctx.fillRect(-ex-.03,-outer,.18,outer-rad);
   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const iceFloor=new T.Mesh(ice,new T.MeshLambertMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   iceFloor.rotation.x=-Math.PI/2;iceFloor.position.set(cx,.02,cz);root.add(iceFloor);
@@ -966,6 +969,11 @@ window.SkiResort=(()=>{
   const seatId=local?mySeat:others[id]?.seat;
   const here=local?rig.object3D.position:p;
   const skating=active&&!seatId&&rink(here);
+  if(skating&&!c.iceIn){
+   // 스케이트장에 들어올 때마다 스케이트 색을 새로 뽑음(직전 색은 피함). 내 색은 다른 사람에게도 전달
+   c.iceIn=true;
+   if(local){const prev=iceColor;iceColor=Math.floor(Math.random()*(prev<0?ICE_COLORS.length:ICE_COLORS.length-1));if(prev>=0&&iceColor>=prev)iceColor++;socket.emit('iceSkate',iceColor);}
+  }else if(!skating&&c.iceIn)c.iceIn=false;
   if(skating||c.ice){
    if(skating)mount(c,'');
    if(!!c.ice!==skating){
@@ -974,16 +982,18 @@ window.SkiResort=(()=>{
      const shoes=l.userData.skates;
      if(!shoes.iceBoot){
       const boot=shoes.iceBoot=new T.Group();l.add(boot);
-      part(boot,0x102c50,0,-.36,.035,.145,.14,.226);
-      part(boot,0x35c6dd,0,-.318,.035,.15,.033,.23);
-      part(boot,0xe7fbff,0,-.46,.035,.021,.06,.245);
+      shoes.iceParts=[part(boot,0x102c50,0,-.36,.035,.145,.14,.226),part(boot,0x35c6dd,0,-.318,.035,.15,.033,.23),part(boot,0xe7fbff,0,-.46,.035,.021,.06,.245)];
      }
      shoes.iceBoot.visible=skating;
      if(shoes.roller)shoes.roller.visible=!skating&&!!c.skatesOn;
      shoes.normalShoes.forEach(o=>o.visible=!skating&&!c.skatesOn);
     }
    }
-   if(skating){c.hips.position.y+=.065;return}
+   if(skating){
+    const ci=local?iceColor:iceColors.get(id),cols=ICE_COLORS[ci]||ICE_COLORS[0];
+    if(c.iceCol!==cols){c.iceCol=cols;for(const l of c.legs){const ps=l.userData.skates.iceParts;if(ps)ps.forEach((m,i)=>m.material.color.set(cols[i]));}}
+    c.hips.position.y+=.065;return}
+
   }
   const riding=active&&(local?(phase==='sled'||sledGliding()):kits.get(id)==='sled'&&inside(p.x));
   if(c.tube){c.tube.visible=riding;if(!riding&&c.sledTilt){c.sledTilt=false;c.root.rotation.set(0,0,0);}}
@@ -1184,7 +1194,8 @@ window.SkiResort=(()=>{
    if(m>=1&&m<=11){flips.set(id,{t:performance.now(),dir:1,side:0,m,d:clamp(+dur||FLIP_DUR,.3,FLIP_DUR)});return}
    if(back&&side!==1&&side!==-1){const o=others[id]?.el?.object3D.position;side=o&&o.x-X<expert?-1:1}
    flips.set(id,{t:performance.now(),dir:back?-1:1,side:back?side:0})});
-  sock.on('leave',id=>{kits.delete(id);leftRiders.delete(id);shades.delete(id);flips.delete(id);through.delete(id)});
+  sock.on('iceSkate',(id,c)=>{if(Number.isInteger(c)&&c>=0&&c<ICE_COLORS.length)iceColors.set(id,c)});
+  sock.on('leave',id=>{iceColors.delete(id);kits.delete(id);leftRiders.delete(id);shades.delete(id);flips.delete(id);through.delete(id)});
   sock.on('snowMeals',(data,stamp)=>{mealOffset=Number.isFinite(stamp)?stamp-Date.now():0;meals=data;if(active)refreshAct(true)});
   sock.on('snowTaste',(id,kind)=>(id===myId?myAv:others[id]?.el)?._h?.drink(kind));
   sock.on('connect',()=>{leftRiders.clear();flips.clear();if(active){flipT=-1;trick=0;spin=spinV=0;closeCustom();releaseChair();phase='base';gear='';panel=false;document.body.classList.remove('skiLift','skiSled');rig.object3D.position.set(X,0,259);camYaw=0;camPitch=.23;leap=null;merge=false;air=vy=0;kickAir=false;refreshAct(true)}});
@@ -1352,6 +1363,8 @@ window.SkiResort=(()=>{
   }
   if(phase==='sled')return sledGo?[]:[[IS_MOBILE?'조이스틱을 앞으로 밀면 출발':'↑ / W 를 누르면 출발',null,'ski-sled-note']];
   if(phase!=='base')return [];
+  if(stState==='count'||stState==='race')return [button('경주 그만하기',()=>stEndRace(true),'track-quit')];
+  if(stNear(p))return [button('신청',stStartRace,'track-apply')];
   if(!mySeat&&!air&&Math.hypot(x-SLED.gate,z-SLED.gz)<3.6)return [button('🛷 눈썰매 입장',()=>startSled(p),'sled')];
   if(mySeat?.startsWith('SNOWCAB-'))return [
    button('🌃 나이트클럽으로',()=>leave(false),'night'),button('🌊 바닷가로',()=>leave(true),'sea'),
@@ -1834,6 +1847,7 @@ window.SkiResort=(()=>{
   syncSledGlide();
   document.body.classList.toggle('skiRun',phase==='run'&&!!gear);
   inputHeld=Math.hypot(f,r)>.15;
+  stHold(p);stStep(dt,p);
   snowSound(dt);
   bumpCheck(p);
   shadow.visible=phase!=='sled'&&phase!=='lift'&&!mySeat;
@@ -1993,6 +2007,240 @@ window.SkiResort=(()=>{
  function section(p){
   const name=inside(p.x)?'❄ 스키장 채팅':Coast.inside(p.x)?'🌊 바다 채팅':'💬 나이트 채팅';
   if(tab!==name){$('tabNight').textContent=name;tab=name}
+ }
+
+ // ===== 쇼트트랙 선수 NPC + 4바퀴 경주 =====
+ // 트랙 중심선: 안쪽 콘(반지름 5.2)과 바깥 라인 사이. 진행 방향은 반시계(뒤에서 보면 왼쪽) — 뒤쪽 직선(+z)에서는 +x로 달림
+ const TR={ex:RINK_EX,R:7.5,cx:RINK_CX,cz:RINK_CZ};
+ TR.arc=Math.PI*TR.R;TR.str=2*TR.ex;TR.lap=2*TR.arc+2*TR.str;
+ TR.start=0; // 뒤쪽 직선 +x 끝(옮긴 출발선)에서 출발해 오른쪽 커브로
+ // 진행 거리 d → 위치·방향
+ function trackPoint(d,lat=0){
+  const L=TR.lap;d=((d%L)+L)%L;const ex=TR.ex,R=TR.R+lat;let u,v,tx,tz;
+  if(d<TR.arc){const a=Math.PI/2-d/TR.R;u=ex+R*Math.cos(a);v=R*Math.sin(a);tx=Math.sin(a);tz=-Math.cos(a);}
+  else if(d<TR.arc+TR.str){const s=d-TR.arc;u=ex-s;v=-R;tx=-1;tz=0;}
+  else if(d<2*TR.arc+TR.str){const a=-Math.PI/2-(d-TR.arc-TR.str)/TR.R;u=-ex+R*Math.cos(a);v=R*Math.sin(a);tx=Math.sin(a);tz=-Math.cos(a);}
+  else{const s=d-2*TR.arc-TR.str;u=-ex+s;v=R;tx=1;tz=0;}
+  return {x:TR.cx+u,z:TR.cz+v,yaw:Math.atan2(tx,tz),tx,tz};
+ }
+ // 위치 → 진행 거리와 중심선에서의 옆 거리
+ function trackLocate(x,z){
+  const u=x-TR.cx,v=z-TR.cz,ex=TR.ex;let d,lat;
+  if(u>=ex){let a=Math.atan2(v,u-ex);d=(Math.PI/2-a)*TR.R;lat=Math.hypot(u-ex,v)-TR.R;}
+  else if(u<=-ex){let a=Math.atan2(v,u+ex);if(a<0)a+=2*Math.PI;d=TR.arc+TR.str+(a+Math.PI/2)*TR.R;lat=Math.hypot(u+ex,v)-TR.R;}
+  else if(v<0){d=TR.arc+(ex-u);lat=-v-TR.R;}
+  else{d=2*TR.arc+TR.str+(u+ex);lat=v-TR.R;}
+  return {d:((d%TR.lap)+TR.lap)%TR.lap,lat};
+ }
+ const trackDelta=(a,b)=>{let x=a-b;while(x>TR.lap/2)x-=TR.lap;while(x<-TR.lap/2)x+=TR.lap;return x;};
+ let stNpc=null,stState='roam',stRace=null,stBumpAt=0,stShakeT=0,stHud=null,stResultT=0;
+ const ST_LAPS=4;
+ function stMakeNpc(){
+  if(stNpc||typeof makeChibi!=='function')return;
+  const c=makeChibi({gender:'m',style:'basic',outfit:'#f4f6fa',skin:'#f0c39a'});
+  const g=c.root;g.name='shortTrackNpc';
+  const M=h=>new T.MeshLambertMaterial({color:h});
+  const add=(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;};
+  // 머리: 기존 머리카락을 숨기고 파랑·빨강 헬멧 + 번호
+  const head=c.head;head.children.forEach(o=>{if(o.isMesh&&o.geometry?.type==='SphereGeometry'&&o.material===c.M?.skin)return;});
+  const helmet=new T.Group();head.add(helmet);
+  add(helmet,new T.SphereGeometry(.345,24,16,0,Math.PI*2,0,Math.PI*.62),M(0x1d4fa8),0,.27,0,1.06,.98,1.0);
+  add(helmet,new T.SphereGeometry(.347,24,16,0,Math.PI*2,0,Math.PI*.3),M(0xd3263a),0,.275,-.005,1.06,.98,1.0).rotation.x=-.25;
+  const numCv=document.createElement('canvas');numCv.width=64;numCv.height=40;const nx=numCv.getContext('2d');
+  nx.fillStyle='#fff';nx.fillRect(0,0,64,40);nx.fillStyle='#111';nx.font='bold 30px sans-serif';nx.textAlign='center';nx.textBaseline='middle';nx.fillText('7',32,21);
+  const numTex=new T.CanvasTexture(numCv);numTex.colorSpace=T.SRGBColorSpace;
+  const num=new T.Mesh(new T.PlaneGeometry(.17,.1),new T.MeshBasicMaterial({map:numTex}));num.position.set(.2,.36,.2);num.rotation.y=.75;helmet.add(num);
+  const num2=num.clone();num2.position.set(-.2,.36,.2);num2.rotation.y=-.75;helmet.add(num2);
+  // 고글
+  add(helmet,new T.BoxGeometry(.3,.07,.05),new T.MeshLambertMaterial({color:0x9fd8ff,transparent:true,opacity:.75}),0,.27,.33);
+  helmet.userData.hideHair=true;
+  c.stHelmet=helmet;
+  // 상의: 흰색 + 가슴의 빨강·파랑 태극 물결
+  const cv=document.createElement('canvas');cv.width=128;cv.height=128;const q=cv.getContext('2d');
+  q.fillStyle='#f6f7fb';q.fillRect(0,0,128,128);
+  const wave=(y0,col)=>{q.fillStyle=col;q.beginPath();q.moveTo(0,y0);for(let x=0;x<=128;x+=4)q.lineTo(x,y0+Math.sin(x/128*Math.PI*2)*12);q.lineTo(128,128);q.lineTo(0,128);q.closePath();q.fill();};
+  wave(62,'#d7263d');wave(84,'#1f4fb0');
+  q.fillStyle='#f6f7fb';q.fillRect(60,0,8,128);
+  const suitTex=new T.CanvasTexture(cv);suitTex.colorSpace=T.SRGBColorSpace;
+  const suitMat=new T.MeshLambertMaterial({map:suitTex});
+  const torso=c.torso;
+  add(torso,new T.CylinderGeometry(.2,.215,.5,20),suitMat,0,.25,0,1.08,1,.82);
+  // 어깨·소매의 검은 괘(태극기 건곤감리 느낌의 줄무늬)
+  const blk=M(0x14161c);
+  for(const a of c.arms){
+   const s=Math.sign(a.position.x)||1;
+   add(a,new T.SphereGeometry(.085,12,8),suitMat,0,0,0,1.1,.8,1);
+   for(let i=0;i<3;i++)add(a,new T.BoxGeometry(.1,.018,.1),blk,s*.035,.0-i*.0,0);
+  }
+  c.arms.forEach((a,k)=>{const s=k===0?-1:1;for(let i=0;i<3;i++){const bar=add(torso,new T.BoxGeometry(.075,.016,.02),blk,s*.2,.47-i*.028,.13);if(i===1)bar.scale.x=.55;}});
+  // 팔: 흰 소매 끝 빨간 장갑
+  for(const a of c.arms){const arm=a.children[0];if(arm)add(arm,new T.SphereGeometry(.075,12,8),M(0xc8202f),0,-.24,0,1,1.1,1);
+   if(arm)add(arm,new T.CylinderGeometry(.064,.066,.2,12),suitMat,0,-.1,0);}
+  // 검은 바지
+  for(const l of c.legs){l.children.forEach(o=>{if(o.isMesh)o.material=blk;});add(l,new T.CylinderGeometry(.08,.074,.34,12),blk,0,-.17,0,1,1,.95);
+   // 쇼트트랙 스케이트: 검은 부츠 + 긴 날
+   l.children.forEach(o=>{if(o.isMesh&&o.geometry.type==='SphereGeometry')o.material=blk;});
+   add(l,new T.BoxGeometry(.035,.07,.46),M(0xd8dde6),0,-.47,.06);
+  }
+  g.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});
+  root.add(g);
+  const p0=trackPoint(TR.lap*.3,0);
+  stNpc={c,g,d:TR.lap*.3,lat:0,speed:0,x:p0.x,z:p0.z,yaw:p0.yaw,wander:0,push:0,pushLat:0};
+  stPlaceNpc();
+ }
+ function stPlaceNpc(){if(!stNpc)return;stNpc.g.position.set(stNpc.x,height(stNpc.x,stNpc.z)+.07,stNpc.z);stNpc.g.rotation.y=stNpc.yaw;}
+ function stHideHair(){
+  if(!stNpc||stNpc.hidden)return;const head=stNpc.c.head;let n=0;
+  head.children.forEach(o=>{if(o===stNpc.c.stHelmet)return;if(o.isMesh&&o.material===stNpc.c.M.skin)return;o.visible=false;n++;});
+  stNpc.hidden=true;
+ }
+ function stStep(dt,p){
+  if(!active){if(stNpc)stNpc.g.visible=false;if(stState!=='roam')stEndRace(true);return;}
+  stMakeNpc();if(!stNpc)return;
+  stHideHair();
+  const N=stNpc;N.g.visible=true;
+  const me=rig.object3D.position,onIce=phase==='base'&&rink(me);
+  if(stState==='roam'){
+   // 트랙을 따라 돌면서 가끔 안팎으로 자리를 바꿈
+   N.wander-=dt;if(N.wander<=0){N.wander=3+Math.random()*4;N.latGoal=-1.2+Math.random()*2.6;N.speedGoal=3.2+Math.random()*2.2;}
+   N.speed+=((N.speedGoal||4)-N.speed)*Math.min(1,dt*1.5);
+   N.lat+=(((N.latGoal||0))-N.lat)*Math.min(1,dt*.8);
+   N.d+=N.speed*dt;
+   const t=trackPoint(N.d,N.lat);N.x=t.x;N.z=t.z;N.yaw=t.yaw;
+  }else if(stState==='count'){
+   stRace.count=3.0-(performance.now()-stRace.t0)/1000;
+   const n=Math.ceil(stRace.count-1e-6);
+   if(stRace.count<=0){stState='race';stRace.t=0;stRace.goAt=performance.now();stShowCount('GO!');stCountHide=1;}
+   else if(n!==stRace.shown){stRace.shown=n;stShowCount(String(n));}
+  }else if(stState==='race'){
+   if(stCountHide>0){stCountHide-=dt;if(stCountHide<=0)stShowCount('');}
+   stRace.t=(performance.now()-stRace.goAt)/1000;
+   if(!onIce){stEndRace(true);return;}
+   // 선수 NPC: 트랙을 따라 달림. 플레이어가 앞서면 조금 빨라짐
+   const N2=N,gap=stRace.npcFin?0:(stRace.pTotal-stRace.nTotal);
+   const want=stRace.npcFin?2.5:6.3+clamp(gap*.08,-.6,.9);
+   N2.speed+= (want-N2.speed)*Math.min(1,dt*1.2);
+   if(!stRace.npcFin)N2.d+=N2.speed*dt;
+   N2.lat+=(( 0)-N2.lat)*Math.min(1,dt*.6);
+   const t=trackPoint(N2.d,N2.lat+(N2.pushLat||0));N2.x=t.x;N2.z=t.z;N2.yaw=stRace.npcFin?N2.yaw:t.yaw;
+   if(stRace.npcFin){ // 완주 뒤 천천히 감속
+    N2.speed=Math.max(0,N2.speed-dt*2);N2.d+=N2.speed*dt;const t2=trackPoint(N2.d,N2.lat);N2.x=t2.x;N2.z=t2.z;N2.yaw=t2.yaw;
+   }
+   stTrackPlayer(me);
+  }else if(stState==='result'){
+   stResultT-=dt;
+   N.speed=Math.max(0,N.speed-dt*2);N.d+=N.speed*dt;const t=trackPoint(N.d,N.lat);N.x=t.x;N.z=t.z;N.yaw=t.yaw;
+   if(stResultT<=0||!onIce)stEndRace(false);
+  }
+  if(N.push){N.push*=Math.max(0,1-dt*3);}
+  stCollide(me,dt,onIce);
+  stPlaceNpc();
+  stShake(dt);
+  stHudUpdate();
+  if(stActKey!==stNearKey(me)){stActKey=stNearKey(me);if(typeof refreshAct==='function')refreshAct(true);}
+ }
+ let stCountHide=0,stActKey='';
+ function stNearKey(me){return stState+'|'+(stNear(me)?1:0);}
+ function stNear(me){return stNpc&&stState==='roam'&&phase==='base'&&!mySeat&&rink(me)&&Math.hypot(me.x-X-stNpc.x,me.z-stNpc.z)<3.2;}
+ function stTrackPlayer(me){
+  const R=stRace,loc=trackLocate(me.x-X,me.z),d=loc.d;
+  if(R.prevD===null){R.prevD=d;return;}
+  const step=trackDelta(d,R.prevD);R.prevD=d;
+  if(Math.abs(step)>4)return; // 순간이동 등은 무시
+  R.pTotal+=step;
+  // 반대편 라인(앞쪽 직선 -x 끝)을 지나야 출발선 통과가 한 바퀴로 인정됨
+  const opp=TR.arc+TR.str;
+  const before=trackDelta(d-step,opp),after=trackDelta(d,opp);
+  if(step>0&&before<0&&after>=0&&Math.abs(loc.lat)<4.5)R.opp=true;
+  const bs=trackDelta(d-step,TR.start),as=trackDelta(d,TR.start);
+  if(step>0&&bs<0&&as>=0&&R.opp){R.opp=false;R.lap++;if(R.lap>=ST_LAPS&&!R.pFin){R.pFin=R.t;}}
+  // NPC 진행
+  const nd=trackLocate(N_d(),0).d;
+  if(R.nPrev===null)R.nPrev=nd;
+  const ns=trackDelta(nd,R.nPrev);R.nPrev=nd;if(Math.abs(ns)<4)R.nTotal+=ns;
+  const nb=trackDelta(nd-ns,opp),na=trackDelta(nd,opp);if(ns>0&&nb<0&&na>=0)R.nOpp=true;
+  const nbs=trackDelta(nd-ns,TR.start),nas=trackDelta(nd,TR.start);
+  if(ns>0&&nbs<0&&nas>=0&&R.nOpp){R.nOpp=false;R.nLap++;if(R.nLap>=ST_LAPS&&!R.npcFin)R.npcFin=R.t;}
+  if(R.pFin||R.npcFin){if(R.pFin&&R.npcFin||R.t-(R.pFin||R.npcFin)>0&&(R.pFin||R.npcFin)){} }
+  if(R.pFin||R.npcFin)stFinish();
+ }
+ function N_d(){return stNpc.d;}
+ function stFinish(){
+  const R=stRace;stState='result';stResultT=7;
+  const win=R.pFin&&(!R.npcFin||R.pFin<=R.npcFin);
+  const time=R.pFin||R.t;
+  stShowResult((win?'🏆 승리!':'아쉽지만 패배…')+' · '+(R.pFin?'완주 '+fmtT(R.pFin):'선수 먼저 완주')+' · 기록 '+fmtT(time));
+ }
+ const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(2).padStart(5,'0');};
+ function stStartRace(){
+  if(!stNpc||stState!=='roam')return;
+  const me=rig.object3D.position;if(!rink(me))return;
+  stState='count';
+  stRace={count:3.0,shown:3,t0:performance.now(),t:0,lap:0,nLap:0,opp:false,nOpp:false,prevD:null,nPrev:null,pTotal:0,nTotal:0,pFin:0,npcFin:0};
+  // 출발선 바로 뒤, 진행 방향(+x)을 보고 나란히
+  const a=trackPoint(TR.start-.9,-.9),b=trackPoint(TR.start-.9,.9);
+  me.set(X+a.x,me.y,a.z);myYaw=a.yaw;camYaw=a.yaw+Math.PI;camGoal=null;
+  glideX=glideZ=0;coast=0;path=null;
+  stNpc.d=TR.start-.9;stNpc.lat=.9;stNpc.speed=0;stNpc.x=b.x;stNpc.z=b.z;stNpc.yaw=b.yaw;
+  stRace.hold=[me.x,me.z];
+  syncPos(me);stEnsureHud();stShowCount('3');stRace.shown=3;refreshAct(true);
+ }
+ function stEndRace(cancel){
+  stState='roam';stRace=null;stShowCount('');stShowResult('');
+  if(stNpc){stNpc.speed=3;stNpc.lat=0;}
+  if(typeof refreshAct==='function')refreshAct(true);
+ }
+ function stHold(p){
+  if(stState==='count'&&stRace){p.x=stRace.hold[0];p.z=stRace.hold[1];glideX=glideZ=0;moving=false;}
+ }
+ function stCollide(me,dt,onIce){
+  if(!stNpc||!onIce||stState==='count')return;
+  const N=stNpc,dx=me.x-X-N.x,dz=me.z-N.z,dist=Math.hypot(dx,dz),min=0.78;
+  if(dist>=min)return;
+  const nx=dist>.001?dx/dist:1,nz=dist>.001?dz/dist:0,push=min-dist;
+  // 플레이어는 바깥으로 밀리고, NPC도 조금 밀림
+  const px=me.x-X+nx*push*.75,pz=me.z+nz*push*.75;
+  if(rinkDist(px,pz)<-.3){me.x=X+px;me.z=pz;}
+  const loc=trackLocate(N.x,N.z);N.lat=clamp(N.lat-(nx*0+0),-2,2.6);
+  const side=(-(N.x-TR.cx)*0);
+  N.x-=nx*push*.25;N.z-=nz*push*.25;
+  if(rinkDist(N.x,N.z)>-.3){N.x+=nx*push*.25;N.z+=nz*push*.25;}
+  // 진행 속도도 줄어듦
+  glideX*=.55;glideZ*=.55;
+  const now=performance.now();
+  if(now-stBumpAt>650){stBumpAt=now;stShakeT=.32;
+   if(IS_MOBILE)try{navigator.vibrate?.([35,30,45]);}catch{}
+  }
+ }
+ let stCam=null,stCamOff=null;
+ function stShake(dt){
+  if(stShakeT<=0)return;
+  stShakeT-=dt;
+  const cam=scene.camera;if(!cam)return;
+  const k=Math.max(0,stShakeT)/.32*.07;
+  cam.position.x+=(Math.random()-.5)*k;cam.position.y+=(Math.random()-.5)*k;
+ }
+ function stEnsureHud(){
+  if(stHud)return;
+  const css=document.createElement('style');
+  css.textContent='#stHud{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:22;display:none;gap:10px;align-items:center;background:rgba(10,30,55,.82);border:1px solid #ceeaff;border-radius:14px;padding:6px 12px;color:#fff;font-weight:700;font-size:15px;pointer-events:none;white-space:nowrap}#stHud.on{display:flex}#stCount{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:23;font-size:84px;font-weight:900;color:#fff;text-shadow:0 3px 0 #123,0 0 18px #3af;display:none;pointer-events:none}#stResult{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:23;display:none;background:rgba(10,30,55,.9);border:2px solid #ffd84a;border-radius:14px;padding:12px 20px;color:#fff;font-weight:800;font-size:18px;pointer-events:none;white-space:nowrap}';
+  document.head.appendChild(css);
+  stHud=document.createElement('div');stHud.id='stHud';document.body.appendChild(stHud);
+  const c=document.createElement('div');c.id='stCount';document.body.appendChild(c);
+  const r=document.createElement('div');r.id='stResult';document.body.appendChild(r);
+ }
+ function stShowCount(t){stEnsureHud();const c=document.getElementById('stCount');c.textContent=t;c.style.display=t?'block':'none';}
+ function stShowResult(t){stEnsureHud();const c=document.getElementById('stResult');c.textContent=t;c.style.display=t?'block':'none';}
+ function stHudUpdate(){
+  if(stState==='roam'){if(stHud)stHud.classList.remove('on');return;}
+  stEnsureHud();
+  if(stState==='result'){stHud.classList.remove('on');return;}
+  stHud.classList.add('on');
+  const R=stRace;if(!R)return;
+  const lap=Math.min(ST_LAPS,R.lap+1);
+  const rank=R.pTotal>=R.nTotal?1:2;
+  const txt=stState==='count'?'출발 준비':(lap+'/'+ST_LAPS+' 바퀴 · '+rank+'위 · '+fmtT(R.t));
+  if(stHud.textContent!==txt)stHud.textContent=txt;
  }
  return {get descending(){return phase==='run'},get inSession(){return active&&phase!=='base'},get worn(){return gear},rink,inside,connect,enter,seatKey,up,tap,tick,limitCamera,cameraClearanceY,pose,actions,section,jump,flip,sitting:id=>id===myId?phase==='lift'||phase==='sled'||sledGliding():!!(kits.get(id)?.endsWith('Lift')||kits.get(id)==='sled')};
 })();
