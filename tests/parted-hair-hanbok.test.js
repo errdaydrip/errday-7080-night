@@ -34,7 +34,7 @@ for(const gender of ['m','f']){
  const me={gender,style:'hanbok',top:LOOKS.DEF[gender].hanbok[0],bottom:LOOKS.DEF[gender].hanbok[1],hair:gender==='m'?'m11':'f1',nick:'test'};
  const clickHandler=app.slice(app.indexOf("$('entry').addEventListener('click'"),app.indexOf('// Keep the club entry'));
  let click;
- vm.runInNewContext(clickHandler,{LOOKS,me,$:id=>id==='entry'?{addEventListener:(_e,cb)=>click=cb}:{value:me.nick},syncOpts(){}});
+ vm.runInNewContext(clickHandler,{LOOKS,me,nickVal:()=>me.nick,$:id=>id==='entry'?{addEventListener:(_e,cb)=>click=cb}:{value:me.nick},syncOpts(){}});
  const select=(className,color)=>click({target:{classList:{contains:k=>k===className},dataset:{v:color}}});
  const originalBottom=me.bottom;
  select('tp','#f5f5f5');assert.equal(me.top,'#f5f5f5');assert.equal(me.bottom,originalBottom);

@@ -801,36 +801,58 @@ function blackShowKit(f,col,bcol,M,torso,hips){
   }
  };
 }
-function blackShowEarrings(head){
+function blackShowEarrings(head,full){
+ const x=full?.302:.338,z=full?.21:.063;
  const gold=shareMat('blackShow/gold',()=>new THREE.MeshStandardMaterial({color:0xd7a448,metalness:.28,roughness:.44}));
  for(const s of [-1,1]){
-  head.add(mesh(G.sph(.023,16,12),gold,[s*.338,.205,.063],[.8,1,.65]));
-  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;head.add(mesh(G.sph(.008,10,8),gold,[s*.338+.014*Math.cos(a),.205+.014*Math.sin(a),.077]));}
+  head.add(mesh(G.sph(.023,16,12),gold,[s*x,.205,z],[.8,1,.65]));
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;head.add(mesh(G.sph(.008,10,8),gold,[s*x+.014*Math.cos(a),.205+.014*Math.sin(a),z+.014]));}
  }
 }
 // Full swept 1980s layers. The part sits on the viewer's right, with the fringe sweeping to the left (mirrored angle).
 function blackShowHair(head,f){
  const {PI,sin,cos,abs}=Math;
- const mat=shareMat('blackShow/hair/'+f,()=>new THREE.MeshStandardMaterial({color:f?0x452b21:0x211917,roughness:.64,side:THREE.DoubleSide}));
- // One connected, swept 3D shell. The female cut is a long, full perm falling past the shoulders;
- // the male cut is fuller and hangs over the ears.
- const crown=lookSurface('blackShow/crown3/'+f,sgN(140,90),sgN(55,36),(u,v)=>{
-  const a=-(u-.5)*2*PI,b=abs(a),side=sstep(.73,1.55,b),back=sstep(1.62,2.72,b);
-  const front=1.03+.18*sin(2*a+.54)+.045*cos(6*a-.8);
-  const end=front*(1-side)+(f?2.95+.55*back:2.2+.3*back)*side+(f?.1:.05)*sin(9*a+1)*side;
+ const mat=shareMat('blackShow/hair/'+f,()=>new THREE.MeshStandardMaterial({color:f?0x502e22:0x241c1c,roughness:.57,side:THREE.DoubleSide}));
+ const crown=lookSurface('blackShow/crown/'+f,sgN(136,86),sgN(56,36),(u,v)=>{
+  const a=(u-.5)*2*PI,b=abs(a),side=sstep(.7,1.57,b),back=sstep(1.34,2.26,b);
+  const front=.89+.32*abs(sin((a-.39)*1.67));
+  const end=front*(1-side)+(f?2.34+.84*back:2.05+.36*back)*side;
   const t=v*end,w=sin(Math.min(PI/2,t)),d=Math.max(0,t-PI/2);
-  const flow=a+(f?.43:.55)*sin(t*2.4)-.15*sin(3*a+t*2);
-  const wave=(f?.15:.06)*cos((f?9:11)*flow+(f?1.8:1.1)*cos(5*t))+.02*cos(20*flow+t*3)+(f?.075*Math.cos(7*a+5.5*t)*sstep(1.2,2.0,t):0);
-  const lift=(f?.34:.2)*(1-sstep(.85,1.95,t));
-  const p=1+lift+.063*sin(t)*cos(a+.8)+wave*sstep(.12,.62,t);
-  // Long female ends flare outward and stay full instead of tapering into the neck.
-  const taper=f?1+.34*sstep(1.6,2.8,t)-.12*sstep(3.1,3.6,t):1-(f?.26:.31)*sstep(1.85,2.73,t)+.06*side;
-  const x=.352*p*w*sin(a)*taper,z=.335*p*w*cos(a)*taper;
-  const y=.265+(d?-.305*d:.344*cos(t)*p)+(f?.1:.05)*sstep(.21,.78,1-t/end)
-   +(f?.03:.012)*sin(7*a+t*4)*sin(Math.min(PI,t))*side;
-  return [x,y,z];
+  const wave=(f?.071:.046)*cos(12*a+1.45*sin(9*t))+.012*cos(30*a+2*sin(8*t));
+  const p=1+(f?.25:.19)+wave*sstep(.15,.74,t)-.065*Math.exp(-(((a-.39)/.13)**2))*w;
+  const taper=1-(f?.20:.48)*sstep(1.68,f?3.2:2.54,t)-.18*sstep(.91,1,v)*side;
+  return [.352*p*w*sin(a)*taper,.26+(d?-.297*d:.346*cos(t)*p)+.035*(1-v),.335*p*w*cos(a)*taper-.044*d];
  });
  head.add(mesh(crown,mat));
+ // Swept locks with tapered tips and shallow grooves, rooted in the same cap.
+ function wave(id,points,r){
+  const sample=t=>{
+   const n=points.length-1,x=Math.min(n,Math.max(0,t*n)),i=Math.min(n-1,Math.floor(x)),v=x-i;
+   return points[i].map((b,j)=>{
+    const a=points[Math.max(0,i-1)][j],c=points[i+1][j],d=points[Math.min(n,i+2)][j];
+    return b+.5*v*(c-a+v*(2*a-5*b+4*c-d+v*(3*(b-c)+d-a)));
+   });
+  };
+  const g=lookSurface('showWave/'+f+'/'+id,sgN(22,14),sgN(38,24),(u,t)=>{
+   const p=sample(t),prev=sample(t-.001),next=sample(t+.001);
+   const [dx,dy,dz]=next.map((v,i)=>v-prev[i]),h=Math.hypot(dx,dz)||1,len=Math.hypot(dx,dy,dz)||1;
+   const a=2*PI*u,k=r*Math.pow(Math.max(0,sin(PI*t)),.63)*(1+.035*cos(8*a+.8*sin(t*PI)));
+   const m=k*cos(a)/h,n=k*sin(a)/len;
+   return [p[0]-dz*m-dx*dy*n/h,p[1]+h*n,p[2]+dx*m-dz*dy*n/h];
+  });
+  head.add(mesh(g,mat));
+ }
+ for(let i=0;i<3;i++){
+  const y=.515+i*.067,z=.297-i*.077;
+  wave('sweep'+i,[[.16,y-.026,z-.12],[.056,y+.015,z],[-.155,y-(f?.088:.058),z+.041],[-.305,y-.099,z-.043],[-.36,y-.057,z-.245]],f?.076:.067);
+ }
+ for(const side of [-1,1]){
+  for(let i=0;i<3;i++){
+   const y=.563-i*.101,x=side;
+   wave(side+'wing'+i,[[x*(i===0?.12:.232),y+.004,.175],[x*.31,y-.025,.188],[x*.37,y-.129,.127],[x*.383,y-.157,.028],[x*.32,y-.139,-.122]],f?.077:.064);
+  }
+  if(f)wave('curl'+side,[[side*.33,.32,.084],[side*.397,.194,.067],[side*.327,.056,.01],[side*.366,-.061,-.024],[side*.273,-.196,-.12]],.087);
+ }
 }
 // Special outfit. Share the uniform atlas, keeping the open collar skin-toned.
 function policeKit(f,col,bcol,M,torso,hips){
@@ -1215,9 +1237,9 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  else if(FC===4||FC===1){head.add(mesh(new THREE.CircleGeometry(.05,20,Math.PI,Math.PI),M.T('#7a2030'),[0,.16,.293]));} // 활짝 웃는 입
  else head.add(mesh(new THREE.TorusGeometry(.045,.008,6,14,Math.PI),M.dbrown,[0,.15,.29],null,[0,0,Math.PI]));
  if(BD)beard(head,M,BD,FC);
- hair(head,M,opts,st);
- if(f&&st==='special'&&col===LOOKS.SPECIAL_BLACK)blackShowEarrings(head);
- if(!f&&!opts.robot&&!opts.dj){
+ if(!opts.trackAthlete)hair(head,M,opts,st);
+ if(f&&st==='special'&&col===LOOKS.SPECIAL_BLACK)blackShowEarrings(head,!opts.hair);
+ if(!f&&!opts.robot&&!opts.dj&&!opts.trackAthlete){
   const k=opts.hair||st;
   if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&(col===LOOKS.SPECIAL.m[1][0]||col===LOOKS.SPECIAL_BLACK)))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
  }
@@ -1253,7 +1275,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   normalShoes.forEach(o=>o.visible=!opts.rollerSkates);
   l.userData.skates={roller,normalShoes};
   return l;});
- if(!kit)outfit(torso,hips,M,{...opts,style:st,col,bcol});accessory(head,opts.acc);
+ if(!kit&&!opts.trackAthlete)outfit(torso,hips,M,{...opts,style:st,col,bcol});accessory(head,opts.acc);
  if(opts.waiter){torso.add(mesh(G.box(.16,.26,.02),M.white,[0,.3,.142]));torso.add(mesh(G.box(.05,.035,.03),M.T('#c8102e'),[0,.47,.15]));[-1,1].forEach(s=>torso.add(mesh(G.cone?G.cone:new THREE.ConeGeometry(.03,.06,8),M.T('#c8102e'),[s*.04,.47,.15],null,[0,0,s*Math.PI/2])));
   torso.add(mesh(G.box(.09,.03,.01),new THREE.MeshBasicMaterial({color:'#ffd84a'}),[.1,.38,.15]));
   const tr=new THREE.Group();tr.position.set(0,-.26,.12);tr.add(mesh(G.cyl(.17,.17,.015,24),M.silver,[0,0,0]));tr.add(mesh(G.cyl(.03,.025,.1,12),new THREE.MeshStandardMaterial({color:'#f2b632',transparent:true,opacity:.85}),[.05,.06,0]));tr.add(mesh(G.cyl(.02,.02,.06,10),new THREE.MeshStandardMaterial({color:'#2e9a4a'}),[-.06,.04,.03]));arms[1].children[0].add(tr);}
@@ -1465,7 +1487,7 @@ function salon(head,M,k,material){
    if(k==='m10')return .021+.109*(1-sstep(1.1,1.38,t));
    return .029+.014*v*cos(12*p+t*2);
   };
-  const g=hairShell(hairline,{bump,drop:afro?.85:1});
+  const g=['f5','f7','f8'].includes(k)?napeShell(k,hairline,bump).clone():hairShell(hairline,{bump,drop:afro?.85:1});
   const attr=g.attributes.position;
   for(let i=0;i<attr.count;i++){
    let x=attr.getX(i),y=attr.getY(i),z=attr.getZ(i);
@@ -1599,7 +1621,7 @@ function partedCut(head,k){
 function winterCut(head,k){
  const {cos,sin,PI,abs}=Math,perm=k==='m4',bob=k==='f9',long=k==='f10',pixie=k==='f11';
  const mat=shareMat('winterCut',()=>new THREE.MeshStandardMaterial({color:0x41271f,side:THREE.DoubleSide,roughness:.67}));
- const surface=lookSurface('winter/'+k,IS_MOBILE?72:108,IS_MOBILE?30:46,(u,v)=>{
+ const surface=pixie?napeShell(k,(b,a)=>1.04+.22*a+.04*sin(9*a),()=>.055):lookSurface('winter/'+k,IS_MOBILE?72:108,IS_MOBILE?30:46,(u,v)=>{
   const a=(u-.5)*PI*2,b=abs(a),seam=pixie?-.53:0;
   const front=perm?1.095+.064*cos(a*10):bob?1.15+.03*cos(14*a):long?.93+.34*abs(sin(2*a)):1.04+.22*a+.04*sin(9*a);
   const side=sstep(perm||long?.64:.78,1.42,b),back=sstep(1.36,2.05,b);
@@ -1622,6 +1644,15 @@ function winterCut(head,k){
   });head.add(mesh(g,mat));
  }
 }
+// Round the hair under the occiput and tuck the last row inside the head.
+function napeShell(k,line,bump){
+ return lookSurface('nape/'+k,sgN(96,60),sgN(36,24),(u,v)=>{
+  const a=(u-.5)*2*Math.PI,b=Math.abs(a),rear=sstep(1.44,2.38,b);
+  const t=v*((1-rear)*line(b,a)+rear*(2.91+.04*Math.cos(4*a)));
+  const r=(1+bump(a,t,b))*(1-.115*sstep(.965,1,v));
+  return [.352*r*Math.sin(t)*Math.sin(a),.264+.324*r*Math.cos(t),.338*r*Math.sin(t)*Math.cos(a)];
+ });
+}
 function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k==='m11')return partedCut(head,k);if(['m4','f9','f10','f11'].includes(k))return winterCut(head,k);if(/^(m([6-9]|1[012])|f[5-8])$/.test(k))return salon(head,M,k);const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
  const sidePart=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.38?-.05*Math.exp(-(((a-1.0)/.08)**2))*(1-th/(Math.PI*.38)):0;}; // 옆 가르마
  if(k==='m5'){ // 대머리: 이마·정수리는 민머리, 귀 위 옆머리와 뒷머리 둘레만 짧게 남음
@@ -1637,7 +1668,7 @@ function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k
   const F=H.clone();F.transparent=true;F.opacity=.45;head.add(mesh(hairShell(line3(P*.2,P*.47,P*.63),{rx:.343,rz:.33,ry:.32}),F));return;}
  if(k==='f4')k='fp'; // 양갈래 (선택 가능)
  if(k==='fp'){ // 양갈래: 가운데 가르마, 양옆으로 묶어 내린 두 갈래
-  add(hairShell(line3(P*.3,P*.45,P*.62),{bump:(ph,th)=>.02+partGroove(ph,th)}));
+  add(napeShell(k,line3(P*.3,P*.45,P*.62),(ph,th)=>.02+partGroove(ph,th)));
   [-1,1].forEach(sd=>{head.add(mesh(new THREE.TorusGeometry(.045,.018,8,18),M.T('#ff3cac'),[sd*.33,.35,-.12],null,[0,P/2,0]));
    const c=new THREE.CatmullRomCurve3([[sd*.31,.36,-.12],[sd*.38,.3,-.15],[sd*.4,.14,-.15],[sd*.38,-.02,-.13],[sd*.35,-.14,-.11]].map(q=>new THREE.Vector3(...q)));
    const tg=new THREE.TubeGeometry(c,32,1,14,false),pa=tg.attributes.position,v=new THREE.Vector3();for(let i=0;i<=32;i++){const t=i/32,q=c.getPoint(t),r=.085*(t<.12?.75+t*2:1-(t-.12)*.65);for(let j=0;j<=14;j++){const n=i*15+j;v.fromBufferAttribute(pa,n).sub(q).multiplyScalar(r).add(q);pa.setXYZ(n,v.x,v.y,v.z);}}
@@ -1646,12 +1677,14 @@ function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k
  if(k==='f1'){ // 단발: 턱선 길이, 앞 얼굴만 열린 닫힌 형태
   add(hairShell(f=>f<P*.27?P*.31+P*.06*f/(P*.27):f<P*.42?P*.37+(P*.86-P*.37)*sstep(P*.27,P*.42,f):P*.86,{rx:.375,rz:.36,flare:.18,drop:.95,bump:(ph,th)=>.05*Math.min(1,th*2)+(Math.atan2(Math.sin(ph),Math.cos(ph))>0&&th<P*.3?.015:0)}));
   return;}
- if(k==='f2'){ // 포니테일: 뒤로 당겨 묶음, 얼굴 깨끗
-  add(hairShell(line3(P*.3,P*.43,P*.62),{bump:(ph,th)=>.02}));
-  add(G.sph(.075,16,12),[0,.47,-.33],[1,1,.8]);head.add(mesh(new THREE.TorusGeometry(.06,.02,8,20),M.T('#ff3cac'),[0,.47,-.37],null,[.4,0,0]));
-  const c=new THREE.CatmullRomCurve3([[0,.47,-.36],[.02,.6,-.46],[.06,.6,-.56],[.08,.44,-.61],[.09,.24,-.62],[.09,.04,-.61]].map(q=>new THREE.Vector3(...q)));
-  const tg=new THREE.TubeGeometry(c,40,1,14,false),pa=tg.attributes.position,v=new THREE.Vector3();for(let i=0;i<=40;i++){const t=i/40,q=c.getPoint(t),r=.08*(t<.1?.75+t*2.5:1-(t-.1)*.75);for(let j=0;j<=14;j++){const n=i*15+j;v.fromBufferAttribute(pa,n).sub(q).multiplyScalar(r).add(q);pa.setXYZ(n,v.x,v.y,v.z);}}
-  tg.computeVertexNormals();add(tg);add(G.sph(.034,12,10),[.09,.04,-.61]);
+ if(k==='f2'){
+  add(napeShell(k,(b,a)=>1.17-.145*Math.pow(Math.abs(Math.cos(5*a)),18)+.31*sstep(.78,1.43,b),(_a,t)=>.03+.009*Math.cos(21*_a)*Math.sin(t)));
+  const c=new THREE.CatmullRomCurve3([[0,.392,-.196],[0,.478,-.301],[0,.479,-.433],[0,.327,-.46],[0,.195,-.505],[0,.16,-.603],[0,.202,-.672]].map(p=>new THREE.Vector3(...p)));
+  add(lookSurface('highPony',sgN(30,18),sgN(48,30),(u,t)=>{
+   const p=c.getPoint(t),q=c.getTangent(t),a=u*2*P;
+   const r=(.119-.065*sstep(.32,.81,t))*(1-sstep(.79,1,t))*sstep(0,.18,t)*(1+.021*Math.cos(a*12));
+   return [r*Math.cos(a),p.y-q.z*r*Math.sin(a),p.z+q.y*r*Math.sin(a)];
+  }));
   return;}
  if(k==='f3'){ // 긴 파마: 가운데 가르마, 어깨 아래까지 굵은 웨이브
   add(hairShell(f=>f<P*.25?P*.32+P*.06*f/(P*.25):f<P*.4?P*.38+(P*.95-P*.38)*sstep(P*.25,P*.4,f):P*.95,{rx:.38,rz:.365,flare:.16,drop:1,bump:(ph,th)=>.05*Math.min(1,th*2)+(th>P*.3?.055*Math.sin(ph*12+th*6)*Math.min(1,(th-P*.3)*2)+.03*Math.sin(th*9):0)+partGroove(ph,th)}));

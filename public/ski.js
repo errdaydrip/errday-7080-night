@@ -272,10 +272,10 @@ window.SkiResort=(()=>{
   const outer=r-1.15;
   oval(outer,'#528cc1',.105,'#e1f3ff');
   oval(rad,'#255999',.15,'#f3fbff');
-  // 출발선(파란 눈금)과 반대편 라인(빨간 줄): 처음 위치에서 링크 중심 기준 180° 돌려 반대편 끝으로 옮김
-  ctx.fillStyle='#28619b';ctx.fillRect(ex-.13,rad,.13,outer-rad);
-  for(let i=0;i<5;i++)ctx.fillRect(ex-.62,rad+.42+i*.92,.62,.09);
-  ctx.fillStyle='#d33950';ctx.fillRect(-ex-.03,-outer,.18,outer-rad);
+  // +z 직선 입구에서 +x 방향으로 출발. 맞은편 직선 입구가 중간선.
+  ctx.fillStyle='#28619b';ctx.fillRect(-ex-.065,rad,.13,outer-rad);
+  for(let i=0;i<5;i++)ctx.fillRect(-ex-.62,rad+.42+i*.92,.62,.09);
+  ctx.fillStyle='#d33950';ctx.fillRect(ex-.09,-outer,.18,outer-rad);
   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   const iceFloor=new T.Mesh(ice,new T.MeshLambertMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   iceFloor.rotation.x=-Math.PI/2;iceFloor.position.set(cx,.02,cz);root.add(iceFloor);
@@ -1225,6 +1225,7 @@ window.SkiResort=(()=>{
   p.set(X,0,259);leap=null;merge=false;air=vy=0;kickAir=false;resetRollerMovement();sendKit();cullOthers();updateWhere();
  }
  function clear(){
+  if(stState!=='roam')stEndRace(true);
   releaseChair();path=null;extras.object3D.visible=false;root.visible=false;active=false;gear='';phase='base';flipT=-1;trick=0;spinV=0;flips.clear();leap=null;merge=false;air=vy=0;kickAir=false;closeCustom();
   document.body.classList.remove('skiView','skiLift','skiRun','skiSled');
   scene.object3D.fog=fog;$('world').object3D.visible=true;
@@ -1442,6 +1443,7 @@ window.SkiResort=(()=>{
   socket.emit('skiFlip','trick',trick,trickDur);
  }
  function jump(){
+  if(stState==='count')return;
   if(flipT>=0||panel||mySeat||sledGliding()||phase==='lift'||phase==='liftWait')return;
   if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=6.6;air=.001;}return}
   if(air>0||vy>0||leap){
@@ -2013,7 +2015,8 @@ window.SkiResort=(()=>{
  // 트랙 중심선: 안쪽 콘(반지름 5.2)과 바깥 라인 사이. 진행 방향은 반시계(뒤에서 보면 왼쪽) — 뒤쪽 직선(+z)에서는 +x로 달림
  const TR={ex:RINK_EX,R:7.5,cx:RINK_CX,cz:RINK_CZ};
  TR.arc=Math.PI*TR.R;TR.str=2*TR.ex;TR.lap=2*TR.arc+2*TR.str;
- TR.start=0; // 뒤쪽 직선 +x 끝(옮긴 출발선)에서 출발해 오른쪽 커브로
+ TR.start=TR.lap-TR.str;
+ const ST_SPEED=7.8*1.42,ST_GRID=.45;
  // 진행 거리 d → 위치·방향
  function trackPoint(d,lat=0){
   const L=TR.lap;d=((d%L)+L)%L;const ex=TR.ex,R=TR.R+lat;let u,v,tx,tz;
@@ -2027,7 +2030,7 @@ window.SkiResort=(()=>{
  function trackLocate(x,z){
   const u=x-TR.cx,v=z-TR.cz,ex=TR.ex;let d,lat;
   if(u>=ex){let a=Math.atan2(v,u-ex);d=(Math.PI/2-a)*TR.R;lat=Math.hypot(u-ex,v)-TR.R;}
-  else if(u<=-ex){let a=Math.atan2(v,u+ex);if(a<0)a+=2*Math.PI;d=TR.arc+TR.str+(a+Math.PI/2)*TR.R;lat=Math.hypot(u+ex,v)-TR.R;}
+  else if(u<=-ex){const a=Math.atan2(-v,-u-ex);d=TR.arc+TR.str+(Math.PI/2-a)*TR.R;lat=Math.hypot(u+ex,v)-TR.R;}
   else if(v<0){d=TR.arc+(ex-u);lat=-v-TR.R;}
   else{d=2*TR.arc+TR.str+(u+ex);lat=v-TR.R;}
   return {d:((d%TR.lap)+TR.lap)%TR.lap,lat};
@@ -2037,67 +2040,99 @@ window.SkiResort=(()=>{
  const ST_LAPS=4;
  function stMakeNpc(){
   if(stNpc||typeof makeChibi!=='function')return;
-  const c=makeChibi({gender:'m',style:'basic',outfit:'#f4f6fa',skin:'#f0c39a'});
-  const g=c.root;g.name='shortTrackNpc';
-  const M=h=>new T.MeshLambertMaterial({color:h});
-  const add=(parent,geo,mat,x,y,z,sx=1,sy=1,sz=1)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;};
-  // 머리: 기존 머리카락을 숨기고 파랑·빨강 헬멧 + 번호
-  const head=c.head;head.children.forEach(o=>{if(o.isMesh&&o.geometry?.type==='SphereGeometry'&&o.material===c.M?.skin)return;});
-  const helmet=new T.Group();head.add(helmet);
-  add(helmet,new T.SphereGeometry(.345,24,16,0,Math.PI*2,0,Math.PI*.62),M(0x1d4fa8),0,.27,0,1.06,.98,1.0);
-  add(helmet,new T.SphereGeometry(.347,24,16,0,Math.PI*2,0,Math.PI*.3),M(0xd3263a),0,.275,-.005,1.06,.98,1.0).rotation.x=-.25;
-  const numCv=document.createElement('canvas');numCv.width=64;numCv.height=40;const nx=numCv.getContext('2d');
-  nx.fillStyle='#fff';nx.fillRect(0,0,64,40);nx.fillStyle='#111';nx.font='bold 30px sans-serif';nx.textAlign='center';nx.textBaseline='middle';nx.fillText('7',32,21);
-  const numTex=new T.CanvasTexture(numCv);numTex.colorSpace=T.SRGBColorSpace;
-  const num=new T.Mesh(new T.PlaneGeometry(.17,.1),new T.MeshBasicMaterial({map:numTex}));num.position.set(.2,.36,.2);num.rotation.y=.75;helmet.add(num);
-  const num2=num.clone();num2.position.set(-.2,.36,.2);num2.rotation.y=-.75;helmet.add(num2);
-  // 고글
-  add(helmet,new T.BoxGeometry(.3,.07,.05),new T.MeshLambertMaterial({color:0x9fd8ff,transparent:true,opacity:.75}),0,.27,.33);
-  helmet.userData.hideHair=true;
-  c.stHelmet=helmet;
-  // 상의: 흰색 + 가슴의 빨강·파랑 태극 물결
-  const cv=document.createElement('canvas');cv.width=128;cv.height=128;const q=cv.getContext('2d');
-  q.fillStyle='#f6f7fb';q.fillRect(0,0,128,128);
-  const wave=(y0,col)=>{q.fillStyle=col;q.beginPath();q.moveTo(0,y0);for(let x=0;x<=128;x+=4)q.lineTo(x,y0+Math.sin(x/128*Math.PI*2)*12);q.lineTo(128,128);q.lineTo(0,128);q.closePath();q.fill();};
-  wave(62,'#d7263d');wave(84,'#1f4fb0');
-  q.fillStyle='#f6f7fb';q.fillRect(60,0,8,128);
-  const suitTex=new T.CanvasTexture(cv);suitTex.colorSpace=T.SRGBColorSpace;
-  const suitMat=new T.MeshLambertMaterial({map:suitTex});
-  const torso=c.torso;
-  add(torso,new T.CylinderGeometry(.2,.215,.5,20),suitMat,0,.25,0,1.08,1,.82);
-  // 어깨·소매의 검은 괘(태극기 건곤감리 느낌의 줄무늬)
-  const blk=M(0x14161c);
-  for(const a of c.arms){
-   const s=Math.sign(a.position.x)||1;
-   add(a,new T.SphereGeometry(.085,12,8),suitMat,0,0,0,1.1,.8,1);
-   for(let i=0;i<3;i++)add(a,new T.BoxGeometry(.1,.018,.1),blk,s*.035,.0-i*.0,0);
+  const c=makeChibi({gender:'m',style:'basic',trackAthlete:true,top:'#ffffff',skin:'#efbc98'});
+  const {head,torso,hips,arms,legs,root:g}=c;g.name='shortTrackNpc';
+  const mat=color=>new T.MeshStandardMaterial({color,roughness:.59});
+  const black=mat(0x141722),white=mat(0xf8fbff),red=mat(0xd81d37),blue=mat(0x123877),steel=mat(0xb6ccdb);
+  function add(p,geo,m,x,y,z,sx=1,sy=1,sz=1){
+   const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);p.add(o);return o;
   }
-  c.arms.forEach((a,k)=>{const s=k===0?-1:1;for(let i=0;i<3;i++){const bar=add(torso,new T.BoxGeometry(.075,.016,.02),blk,s*.2,.47-i*.028,.13);if(i===1)bar.scale.x=.55;}});
-  // 팔: 흰 소매 끝 빨간 장갑
-  for(const a of c.arms){const arm=a.children[0];if(arm)add(arm,new T.SphereGeometry(.075,12,8),M(0xc8202f),0,-.24,0,1,1.1,1);
-   if(arm)add(arm,new T.CylinderGeometry(.064,.066,.2,12),suitMat,0,-.1,0);}
-  // 검은 바지
-  for(const l of c.legs){l.children.forEach(o=>{if(o.isMesh)o.material=blk;});add(l,new T.CylinderGeometry(.08,.074,.34,12),blk,0,-.17,0,1,1,.95);
-   // 쇼트트랙 스케이트: 검은 부츠 + 긴 날
-   l.children.forEach(o=>{if(o.isMesh&&o.geometry.type==='SphereGeometry')o.material=blk;});
-   add(l,new T.BoxGeometry(.035,.07,.46),M(0xd8dde6),0,-.47,.06);
+  const oval=(p,m,x,y,z,w,h,d)=>add(p,new T.SphereGeometry(1,24,16),m,x,y,z,w,h,d);
+  const box=(p,m,x,y,z,w,h,d)=>add(p,new T.BoxGeometry(w,h,d),m,x,y,z);
+  function atlas(paint){
+   const cv=document.createElement('canvas');cv.width=512;cv.height=256;paint(cv.getContext('2d'));
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+   return new T.MeshLambertMaterial({map});
   }
-  g.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});
+  const shell=atlas(q=>{
+   q.fillStyle='#12397a';q.fillRect(0,0,512,256);
+   for(let j=0;j<=4;j++){
+    q.save();q.translate(j*128,0);
+    for(const [col,w] of [['#fff',59],['#ce1630',52],['#192955',29]]){
+     q.fillStyle=col;q.beginPath();q.moveTo(-w,0);q.lineTo(w,0);q.lineTo(0,w*3.45);q.fill();
+    }
+    q.restore();
+   }
+   for(const x of [0,256,512]){
+    q.fillStyle='white';q.beginPath();q.ellipse(x,187,34,42,0,0,Math.PI*2);q.fill();
+    q.fillStyle='#101727';q.font='bold 51px sans-serif';q.textAlign='center';q.fillText('7',x,205);
+   }
+  });
+  add(head,new T.SphereGeometry(.356,48,24,0,2*Math.PI,0,1.39),shell,0,.269,0,1.055,.97,1).rotation.x=-.18;
+  const lens=mat(0x29466a);lens.roughness=.2;
+  for(const side of [-1,1]){
+   const h=new T.Group();head.add(h);h.position.set(side*.122,.276,.297);h.rotation.y=side*.33;
+   oval(h,black,0,0,0,.136,.09,.038);oval(h,lens,0,.004,.014,.124,.076,.035);
+   oval(h,steel,-.026,.034,.046,.054,.006,.003).rotation.z=.21;
+   box(head,black,side*.293,.284,.126,.036,.04,.293).rotation.y=-side*.49;
+   box(head,black,side*.292,.194,.087,.023,.203,.028).rotation.z=-side*.43;
+  }
+  box(head,black,0,.286,.323,.066,.027,.035);
+  for(const o of [...torso.children])if(o.isMesh&&o.material!==c.M.skin)torso.remove(o);
+  const jersey=atlas(q=>{
+   q.fillStyle='#f7faff';q.fillRect(0,0,512,256);
+   for(let x=0;x<512;x++){
+    const y=115+19*Math.cos(x*Math.PI/128),grad=q.createLinearGradient(0,y-38,0,y+108);
+    ['#f7faff','#ec93a0','#c91a32','#254184','#8fa5ca','#f7faff'].forEach((c,i)=>grad.addColorStop([0,.19,.26,.36,.66,1][i],c));
+    q.fillStyle=grad;q.fillRect(x,y-38,1,146);
+   }
+   q.fillStyle='#161d31';q.fillRect(254,0,4,256);
+   for(const x of [199,285])for(let i=0;i<3;i++)q.fillRect(x,36+i*8,28,4);
+  });
+  add(torso,new T.CylinderGeometry(.207,.17,.49,32,1,false,Math.PI),jersey,0,.261,0,1,1,.78);
+  add(torso,new T.CylinderGeometry(.089,.11,.066,20),white,0,.51,0);
+  oval(hips,black,0,.017,0,.178,.093,.14);
+  for(const a of arms){
+   a.clear();a.position.y=.418;
+   oval(a,white,0,-.079,0,.079,.164,.08);
+   for(let j=0;j<3;j++)add(a,new T.CylinderGeometry(.073,.073,.011,16),black,0,-.143-j*.019,0);
+   oval(a,red,0,-.245,0,.069,.083,.073);
+  }
+  for(const l of legs){
+   l.clear();oval(l,black,0,-.142,0,.084,.229,.09);
+   const boot=new T.Group();l.add(boot);l.boot=boot;boot.position.y=-.349;
+   oval(boot,black,0,0,.026,.081,.077,.141);
+   box(boot,white,0,.038,.111,.117,.025,.048);
+   for(const z of [-.069,.102])box(boot,steel,0,-.088,z,.025,.054,.032);
+   box(boot,steel,0,-.123,.028,.019,.021,.406);
+  }
   root.add(g);
-  const p0=trackPoint(TR.lap*.3,0);
-  stNpc={c,g,d:TR.lap*.3,lat:0,speed:0,x:p0.x,z:p0.z,yaw:p0.yaw,wander:0,push:0,pushLat:0};
-  stPlaceNpc();
+  const d=TR.lap*.3,p=trackPoint(d);
+  stNpc={c,g,d,lat:0,speed:0,x:p.x,z:p.z,yaw:p.yaw,wander:0,stride:0};
+  stPose(stNpc,0);stPlaceNpc();
  }
- function stPlaceNpc(){if(!stNpc)return;stNpc.g.position.set(stNpc.x,height(stNpc.x,stNpc.z)+.07,stNpc.z);stNpc.g.rotation.y=stNpc.yaw;}
- function stHideHair(){
-  if(!stNpc||stNpc.hidden)return;const head=stNpc.c.head;let n=0;
-  head.children.forEach(o=>{if(o===stNpc.c.stHelmet)return;if(o.isMesh&&o.material===stNpc.c.M.skin)return;o.visible=false;n++;});
-  stNpc.hidden=true;
+ function stPlaceNpc(){
+  const N=stNpc;N.g.position.set(N.x,height(N.x,N.z)+.025,N.z);N.g.rotation.y=N.yaw;
+ }
+ function stPose(N,dt){
+  const {hips,torso,arms,legs,head}=N.c,v=Math.min(1,N.speed/ST_SPEED);
+  N.stride+=dt*N.speed*1.06;
+  const beat=Math.sin(N.stride),lean=Math.min(1,Math.max(0,(Math.abs(N.x-TR.cx)-TR.ex)/2))*v;
+  hips.position.set(.042*beat*v,.481-.039*v-.012*v*beat*beat,0);
+  torso.rotation.set(.12+.52*v,.13*beat*v,-.39*lean-.072*beat*v);
+  head.rotation.x=-.12-.42*v;
+  legs.forEach((l,i)=>{
+   const side=i?1:-1,push=Math.max(0,side*beat)*v,lift=Math.max(0,-side*Math.cos(N.stride))*push;
+   l.rotation.set(.55*push-.12*v,side*.32*push,side*(.065+.51*push)-lean*.11);
+   l.scale.y=(hips.position.y-.123-.059*lift)/(.349*Math.cos(l.rotation.x)*Math.cos(l.rotation.z));
+   l.boot.scale.y=1/l.scale.y;l.boot.rotation.set(-l.rotation.x,0,-l.rotation.z,'ZXY');
+   arms[i].rotation.set(.39*v-side*.99*beat*v,0,side*(.32+.33*push));
+  });
  }
  function stStep(dt,p){
   if(!active){if(stNpc)stNpc.g.visible=false;if(stState!=='roam')stEndRace(true);return;}
   stMakeNpc();if(!stNpc)return;
-  stHideHair();
+
   const N=stNpc;N.g.visible=true;
   const me=rig.object3D.position,onIce=phase==='base'&&rink(me);
   if(stState==='roam'){
@@ -2108,7 +2143,7 @@ window.SkiResort=(()=>{
    N.d+=N.speed*dt;
    const t=trackPoint(N.d,N.lat);N.x=t.x;N.z=t.z;N.yaw=t.yaw;
   }else if(stState==='count'){
-   stRace.count=3.0-(performance.now()-stRace.t0)/1000;
+   myYaw=N.yaw;stRace.count=3.0-(performance.now()-stRace.t0)/1000;
    const n=Math.ceil(stRace.count-1e-6);
    if(stRace.count<=0){stState='race';stRace.t=0;stRace.goAt=performance.now();stShowCount('GO!');stCountHide=1;}
    else if(n!==stRace.shown){stRace.shown=n;stShowCount(String(n));}
@@ -2116,24 +2151,19 @@ window.SkiResort=(()=>{
    if(stCountHide>0){stCountHide-=dt;if(stCountHide<=0)stShowCount('');}
    stRace.t=(performance.now()-stRace.goAt)/1000;
    if(!onIce){stEndRace(true);return;}
-   // 선수 NPC: 트랙을 따라 달림. 플레이어가 앞서면 조금 빨라짐
-   const N2=N,gap=stRace.npcFin?0:(stRace.pTotal-stRace.nTotal);
-   const want=stRace.npcFin?2.5:6.3+clamp(gap*.08,-.6,.9);
-   N2.speed+= (want-N2.speed)*Math.min(1,dt*1.2);
-   if(!stRace.npcFin)N2.d+=N2.speed*dt;
-   N2.lat+=(( 0)-N2.lat)*Math.min(1,dt*.6);
-   const t=trackPoint(N2.d,N2.lat+(N2.pushLat||0));N2.x=t.x;N2.z=t.z;N2.yaw=stRace.npcFin?N2.yaw:t.yaw;
-   if(stRace.npcFin){ // 완주 뒤 천천히 감속
-    N2.speed=Math.max(0,N2.speed-dt*2);N2.d+=N2.speed*dt;const t2=trackPoint(N2.d,N2.lat);N2.x=t2.x;N2.z=t2.z;N2.yaw=t2.yaw;
-   }
-   stTrackPlayer(me);
+   N.speed=Math.min(ST_SPEED,N.speed+dt*15);
+   N.lat+=(0-N.lat)*(1-Math.exp(-dt*1.5));
+   N.d+=N.speed*dt;
+   const t=trackPoint(N.d,N.lat);N.x=t.x;N.z=t.z;N.yaw=t.yaw;
   }else if(stState==='result'){
    stResultT-=dt;
    N.speed=Math.max(0,N.speed-dt*2);N.d+=N.speed*dt;const t=trackPoint(N.d,N.lat);N.x=t.x;N.z=t.z;N.yaw=t.yaw;
    if(stResultT<=0||!onIce)stEndRace(false);
   }
-  if(N.push){N.push*=Math.max(0,1-dt*3);}
+
   stCollide(me,dt,onIce);
+  if(stState==='race'){stGuard(me);stTrackPlayer(me);}
+  stPose(N,dt);
   stPlaceNpc();
   stShake(dt);
   stHudUpdate();
@@ -2142,77 +2172,78 @@ window.SkiResort=(()=>{
  let stCountHide=0,stActKey='';
  function stNearKey(me){return stState+'|'+(stNear(me)?1:0);}
  function stNear(me){return stNpc&&stState==='roam'&&phase==='base'&&!mySeat&&rink(me)&&Math.hypot(me.x-X-stNpc.x,me.z-stNpc.z)<3.2;}
+ // Project onto the legal ice and retain tangential glide, including after contact.
+ function stGuard(p){
+  const x=p.x-X,cx=clamp(x,TR.cx-TR.ex,TR.cx+TR.ex),dx=x-cx,dz=p.z-TR.cz;
+  const r=Math.hypot(dx,dz),bound=clamp(r,5.62,10.42);
+  if(bound===r)return;
+  const nx=r?dx/r:0,nz=r?dz/r:1;
+  p.x=X+cx+nx*bound;p.z=TR.cz+nz*bound;
+  const dot=glideX*nx+glideZ*nz;
+  if(dot*(bound-r)<0){glideX-=nx*dot;glideZ-=nz*dot;}
+ }
  function stTrackPlayer(me){
-  const R=stRace,loc=trackLocate(me.x-X,me.z),d=loc.d;
-  if(R.prevD===null){R.prevD=d;return;}
+  const R=stRace,d=trackLocate(me.x-X,me.z).d;
   const step=trackDelta(d,R.prevD);R.prevD=d;
-  if(Math.abs(step)>4)return; // 순간이동 등은 무시
-  R.pTotal+=step;
-  // 반대편 라인(앞쪽 직선 -x 끝)을 지나야 출발선 통과가 한 바퀴로 인정됨
-  const opp=TR.arc+TR.str;
-  const before=trackDelta(d-step,opp),after=trackDelta(d,opp);
-  if(step>0&&before<0&&after>=0&&Math.abs(loc.lat)<4.5)R.opp=true;
-  const bs=trackDelta(d-step,TR.start),as=trackDelta(d,TR.start);
-  if(step>0&&bs<0&&as>=0&&R.opp){R.opp=false;R.lap++;if(R.lap>=ST_LAPS&&!R.pFin){R.pFin=R.t;}}
-  // NPC 진행
-  const nd=trackLocate(N_d(),0).d;
-  if(R.nPrev===null)R.nPrev=nd;
-  const ns=trackDelta(nd,R.nPrev);R.nPrev=nd;if(Math.abs(ns)<4)R.nTotal+=ns;
-  const nb=trackDelta(nd-ns,opp),na=trackDelta(nd,opp);if(ns>0&&nb<0&&na>=0)R.nOpp=true;
-  const nbs=trackDelta(nd-ns,TR.start),nas=trackDelta(nd,TR.start);
-  if(ns>0&&nbs<0&&nas>=0&&R.nOpp){R.nOpp=false;R.nLap++;if(R.nLap>=ST_LAPS&&!R.npcFin)R.npcFin=R.t;}
-  if(R.pFin||R.npcFin){if(R.pFin&&R.npcFin||R.t-(R.pFin||R.npcFin)>0&&(R.pFin||R.npcFin)){} }
+  const prev=R.pTotal,oldN=R.nTotal;
+  if(Math.abs(step)<4)R.pTotal+=step;
+  R.nTotal=stNpc.d-TR.start;
+  // Signed distance prevents reverse crossings from granting a lap.
+  const laps=s=>clamp(Math.floor((s+1e-7)/TR.lap),0,ST_LAPS);
+  R.lap=laps(R.pTotal);R.nLap=laps(R.nTotal);
+  const end=ST_LAPS*TR.lap;
+  const crossing=(a,b)=>R.lastTime+(R.t-R.lastTime)*clamp((end-a)/Math.max(1e-8,b-a),0,1);
+  if(R.lap===ST_LAPS)R.pFin=crossing(prev,R.pTotal);
+  if(R.nLap===ST_LAPS)R.npcFin=crossing(oldN,R.nTotal);
+  R.lastTime=R.t;
   if(R.pFin||R.npcFin)stFinish();
  }
- function N_d(){return stNpc.d;}
  function stFinish(){
   const R=stRace;stState='result';stResultT=7;
   const win=R.pFin&&(!R.npcFin||R.pFin<=R.npcFin);
-  const time=R.pFin||R.t;
-  stShowResult((win?'🏆 승리!':'아쉽지만 패배…')+' · '+(R.pFin?'완주 '+fmtT(R.pFin):'선수 먼저 완주')+' · 기록 '+fmtT(time));
+  const time=win?R.pFin:R.npcFin;
+  stShowResult((win?'🏆 승리!':'아쉽지만 패배…')+' · '+(win?'완주 ':'선수 완주 ')+fmtT(time));
  }
  const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+s.toFixed(2).padStart(5,'0');};
  function stStartRace(){
   if(!stNpc||stState!=='roam')return;
   const me=rig.object3D.position;if(!rink(me))return;
   stState='count';
-  stRace={count:3.0,shown:3,t0:performance.now(),t:0,lap:0,nLap:0,opp:false,nOpp:false,prevD:null,nPrev:null,pTotal:0,nTotal:0,pFin:0,npcFin:0};
+  stRace={count:3.0,shown:3,t0:performance.now(),t:0,lap:0,nLap:0,lastTime:0,prevD:TR.start-ST_GRID,pTotal:-ST_GRID,nTotal:-ST_GRID,pFin:0,npcFin:0};
   // 출발선 바로 뒤, 진행 방향(+x)을 보고 나란히
-  const a=trackPoint(TR.start-.9,-.9),b=trackPoint(TR.start-.9,.9);
-  me.set(X+a.x,me.y,a.z);myYaw=a.yaw;camYaw=a.yaw+Math.PI;camGoal=null;
+  const a=trackPoint(TR.start-ST_GRID,-.9),b=trackPoint(TR.start-ST_GRID,.9);
+  air=vy=0;me.set(X+a.x,height(a.x,a.z)+.038,a.z);myYaw=Math.PI/2;camYaw=-Math.PI/2;camGoal=null;
   glideX=glideZ=0;coast=0;path=null;
-  stNpc.d=TR.start-.9;stNpc.lat=.9;stNpc.speed=0;stNpc.x=b.x;stNpc.z=b.z;stNpc.yaw=b.yaw;
-  stRace.hold=[me.x,me.z];
+  stNpc.d=TR.start-ST_GRID;stNpc.lat=.9;stNpc.speed=0;stNpc.x=b.x;stNpc.z=b.z;stNpc.yaw=Math.PI/2;
+  stPlaceNpc();stRace.hold=[me.x,me.z];
   syncPos(me);stEnsureHud();stShowCount('3');stRace.shown=3;refreshAct(true);
  }
  function stEndRace(cancel){
-  stState='roam';stRace=null;stShowCount('');stShowResult('');
+  stHud?.classList.remove('on');stState='roam';stRace=null;stShowCount('');stShowResult('');
   if(stNpc){stNpc.speed=3;stNpc.lat=0;}
   if(typeof refreshAct==='function')refreshAct(true);
  }
  function stHold(p){
-  if(stState==='count'&&stRace){p.x=stRace.hold[0];p.z=stRace.hold[1];glideX=glideZ=0;moving=false;}
+  if(stState==='race'&&phase==='base'&&rink(p))stGuard(p);
+  if(stState==='count'&&stRace){path=null;p.x=stRace.hold[0];p.z=stRace.hold[1];glideX=glideZ=0;moving=false;}
  }
  function stCollide(me,dt,onIce){
-  if(!stNpc||!onIce||stState==='count')return;
+  if(!stNpc||!onIce||stState==='count'||stState==='result')return;
   const N=stNpc,dx=me.x-X-N.x,dz=me.z-N.z,dist=Math.hypot(dx,dz),min=0.78;
   if(dist>=min)return;
   const nx=dist>.001?dx/dist:1,nz=dist>.001?dz/dist:0,push=min-dist;
   // 플레이어는 바깥으로 밀리고, NPC도 조금 밀림
   const px=me.x-X+nx*push*.75,pz=me.z+nz*push*.75;
   if(rinkDist(px,pz)<-.3){me.x=X+px;me.z=pz;}
-  const loc=trackLocate(N.x,N.z);N.lat=clamp(N.lat-(nx*0+0),-2,2.6);
-  const side=(-(N.x-TR.cx)*0);
-  N.x-=nx*push*.25;N.z-=nz*push*.25;
-  if(rinkDist(N.x,N.z)>-.3){N.x+=nx*push*.25;N.z+=nz*push*.25;}
-  // 진행 속도도 줄어듦
-  glideX*=.55;glideZ*=.55;
+  const t=trackPoint(N.d,N.lat);
+  N.lat=clamp(N.lat-(nx*(-t.tz)+nz*t.tx)*push*.35,-1.76,2.15);
+  const next=trackPoint(N.d,N.lat);N.x=next.x;N.z=next.z;
   const now=performance.now();
-  if(now-stBumpAt>650){stBumpAt=now;stShakeT=.32;
+  if(now-stBumpAt>650){glideX*=.68;glideZ*=.68;stBumpAt=now;stShakeT=.32;
    if(IS_MOBILE)try{navigator.vibrate?.([35,30,45]);}catch{}
   }
  }
- let stCam=null,stCamOff=null;
+
  function stShake(dt){
   if(stShakeT<=0)return;
   stShakeT-=dt;

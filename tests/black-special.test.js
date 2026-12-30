@@ -6,7 +6,7 @@ const black=LOOKS.SPECIAL_BLACK;
 assert.equal(black,'#1a1a1a');
 const me={style:'special',gender:'m',top:black,bottom:black,hair:'',nick:'test'};
 const row={style:{}},nodes={swTop:{dataset:{}},swBot:{closest:()=>row},nick:{value:me.nick}};
-const ui={LOOKS,me,$:id=>nodes[id],syncOpts(){Object.assign(me,LOOKS.resolve(me));}};
+const ui={LOOKS,me,nickVal:()=>me.nick,$:id=>nodes[id],syncOpts(){Object.assign(me,LOOKS.resolve(me));}};
 vm.runInNewContext(app.slice(app.indexOf('function renderPalette()'),app.indexOf("$('accs').innerHTML")),ui);
 let click;
 nodes.entry={addEventListener:(_ev,cb)=>click=cb};
@@ -43,7 +43,7 @@ for(const mobile of [true,false]){
    return samples;
   }};
  vm.runInNewContext(world.slice(world.indexOf('function blackShowHair('),world.indexOf('// Special outfit.',world.indexOf('function blackShowHair('))),ctx);
- for(const f of [false,true]){const meshes=[];ctx.blackShowHair({add:m=>meshes.push(m)},f);assert.equal(meshes.length,1);result.push(meshes[0].g);}
+ for(const f of [false,true]){const meshes=[];ctx.blackShowHair({add:m=>meshes.push(m)},f);assert.equal(meshes.length,f?12:10);result.push(meshes[0].g);}
  assert(Math.max(...result[1].map(p=>p[1]))>Math.max(...result[0].map(p=>p[1]))+.02);
 }
 assert.match(world,/if\(kit\?\.hand\)kit\.hand\(arm\)/);

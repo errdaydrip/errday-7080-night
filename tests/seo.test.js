@@ -51,7 +51,7 @@ function get(p){return new Promise((ok,no)=>{
   a.ok(html.includes('"name":"얼데이드립 메타버스"'),'JSON-LD name is 얼데이나이트');
   a.ok(html.includes('apple-mobile-web-app-title" content="얼데이드립"'),'home screen title');
   a.ok(html.includes('<noscript><section><h1>'+T+'</h1><p>'+D+'</p>'),'noscript h1 and description');
-  a.ok(html.includes('<div id="entry" class="panel center">\n <h1>얼데이나이트<span class="h1sub">'+T+'</span></h1>'),'visible lobby h1');
+  a.ok(html.includes('<div id="entry" class="panel center">\n <h1>'+T+'<span class="h1sub">ERRDAYDRIP METAVERSE</span></h1>'),'visible lobby h1');
   a.ok(html.includes('<p class="seoIntro">'+D+'</p>'),'entry intro is new description');
   a.ok(html.includes('name="description" content="'+D+'"'),'meta description');
   a.ok(html.includes('property="og:description" content="'+D+'"'),'og:description');
