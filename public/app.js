@@ -410,7 +410,10 @@ const NightSeats={
   return true;
  }
 };
-let jumpV=null;function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
+let jumpV=null,spinT=-1,spinBase=0;function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
+ // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
+ if(jumpV!==null&&spinT<0&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;spinBase=myYaw;jumpV=Math.max(jumpV,3.5);return;}
+ if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump();}
@@ -589,7 +592,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
    if(!blocked(nx,nz,ignore)){p.x=nx;p.z=nz;moving=true;}
    else if(!blocked(nx,p.z,ignore)){p.x=nx;moving=true;}else if(!blocked(p.x,nz,ignore)){p.z=nz;moving=true;}
    else if(goal){goal=null;goalSeat=null;marker.setAttribute('visible',false);sys('앞이 막혀서 멈췄어요');}
-   const target=Math.atan2(mx,mz);let d=target-myYaw;d=Math.atan2(Math.sin(d),Math.cos(d));myYaw+=d*Math.min(1,dt*12);}
+   if(spinT<0){const target=Math.atan2(mx,mz);let d=target-myYaw;d=Math.atan2(Math.sin(d),Math.cos(d));myYaw+=d*Math.min(1,dt*12);}}
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
   if(!following&&!mySeat&&!moving&&!goal&&jumpV===null){stillT+=dt;if(stillT>NightSeats.wait){const s=NightSeats.idle(p,SEATS);if(s)sit(s);stillT=0;}}else stillT=0;
   if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
@@ -599,6 +602,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
  if(jumpV!==null)rollerMotion='jump';
  if(following)rollerMotion=window.rollerSocial.motion();
+ if(spinT>=0){spinT+=dt/.65;const u=Math.min(1,spinT);myYaw=spinBase+Math.PI*2*(u*u*(3-2*u));if(spinT>=1){spinT=-1;myYaw=spinBase;}}
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
@@ -626,7 +630,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  }else skiCamDist=null;
  const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  // Send the direction of travel. Each viewer applies the backwards pose once.
- if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){
+ if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>(spinT>=0?33:100))){
   this.last=t;
   const rot=window.IN_ROLLER?myYaw:myAv.object3D.rotation.y;
   const k=[p.x,p.z,p.y,rot].map(n=>n.toFixed(2)).join('/')+'/'+myDance;
