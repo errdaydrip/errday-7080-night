@@ -90,7 +90,7 @@ window.ErrdayDarts=function(socket){
   if(ui||b<0)return;
   const root=document.createElement('div');root.id='edarts';root.setAttribute('role','dialog');root.setAttribute('aria-label','ERRDAY 다트');
   root.innerHTML=`<section><header><b>ERRDAY <em>DARTS</em></b><small>ALL PLAY</small><button class="sound">소리</button><button class="exit" aria-label="나가기">✕</button></header>
-  <div class="stats"><span></span><strong></strong><small></small></div>
+  <div class="rule" hidden></div><div class="stats"><span></span><strong></strong><small></small></div>
   <div class="stage"><canvas aria-label="다트를 위로 밀어 던지세요"></canvas><div class="result" hidden><h2></h2><p></p><button class="again primary">한 판 더</button> <button class="back">모드 선택</button></div></div>
   <div class="info" aria-live="polite"></div><div class="menu"></div><footer><button class="stop">그만하기</button><small></small><button class="rank">기록</button></footer></section>`;
   document.body.appendChild(root);
@@ -130,6 +130,9 @@ window.ErrdayDarts=function(socket){
   }
   function refresh(){
    menu.hidden=!!mode;$('.stats').hidden=!mode;$('footer').hidden=!mode;
+   const rule=$('.rule');
+   rule.hidden=!(mode==='301'||mode==='hunter');
+   rule.textContent=mode==='301'?'301점에서 시작해 정확히 0점 먼저 만들기 · 넘기면 버스트(0점)':mode==='hunter'?'빛나는 숫자만 명중 · 싱글 25 · 더블 50 · 트리플 75 · 9발':'';
    if(!mode){
     for(const btn of menu.children){
      const count=states.battle?.g.players.length||0;
