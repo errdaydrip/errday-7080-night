@@ -13,6 +13,11 @@
  const HAIR={m:[['','기본'],['m1','포마드'],['m2','가르마'],['m4','장발 파마'],['m5','대머리'],['m6','숏 댄디'],['m7','스포츠'],['m8','호일펌'],['m9','꽁지머리'],['m10','바가지'],['m11','센터 가르마'],['m12','가일컷']] /* 예전 저장값: m1(버즈컷)→포마드, m3(쉐이브)→포마드 */,f:[['','기본'],['f1','단발'],['f2','포니테일'],['f3','긴 파마'],['f4','양갈래'],['f5','뱅 올림머리'],['f6','땋은 양갈래'],['f7','옆가르마 번'],['f8','높은 양갈래'],['f9','뱅 보브'],['f10','롱 웨이브'],['f11','픽시컷']]};
  // 성별/의상별 기본 상의·하의 색
  const uniform=['#355eb5','#23283e'];
+ // Fixed outfits use their top colour as the saved selection key.
+ const SPECIAL={
+  m:[[...uniform,'경찰복'],['#c52730','#272129','왕']],
+  f:[[...uniform,'경찰복'],['#93c962','#bd2335','왕비']]
+ };
  const DEF={m:{basic:['#f5f5f5','#2f7bff'],suit:['#39394c','#39394c'],disco:['#f5f5f5','#26427b'],hanbok:['#29734b','#724a39'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform},
             f:{basic:['#f5f5f5','#2f7bff'],suit:['#747695','#666988'],disco:['#263e76','#263e76'],hanbok:['#a1cf64','#df394d'],aerobic:[AERO_PRINT,AERO_PRINT],special:uniform}};
  const HEX=/^#[0-9a-fA-F]{6}$/;
@@ -24,13 +29,13 @@
   const legacy=HEX.test(o.outfit||'')?o.outfit:null,legacyBottom=g==='f'&&st==='hanbok';
   let top=HEX.test(o.top||'')?o.top:(legacy&&!legacyBottom?legacy:d[0]);
   let bottom=HEX.test(o.bottom||'')?o.bottom:(legacy&&legacyBottom?legacy:d[1]);
-  if(st==='special')[top,bottom]=uniform;
+  if(st==='special')[top,bottom]=SPECIAL[g].find(([color])=>color===top.toLowerCase())||uniform;
   if(st==='aerobic'){
    top=aeroColor(top);
    bottom=aeroColor(bottom);
   }
   const acc=ACC.includes(o.acc)?o.acc:'none';const face=Number.isInteger(+o.face)&&+o.face>=0&&+o.face<FACES?+o.face:0;const beard=g==='m'&&BEARDS.includes(o.beard)?o.beard:'';const hk=g==='m'&&o.hair==='m3'?'m1':o.hair;const hair=HAIR[g].some(h=>h[0]===hk)?hk:'';
   return{gender:g,style:st,top,bottom,acc,hair,face,beard};}
- const api={HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
+ const api={SPECIAL,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
  if(typeof module!=='undefined')module.exports=api;else root.LOOKS=api;
 })(typeof window!=='undefined'?window:this);

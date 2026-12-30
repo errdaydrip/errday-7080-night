@@ -96,7 +96,18 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
   if(fps<38&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem('prLvl2',lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem('prLvl2',lvl);}}else good=0;})();});
 // ---------- 입장 화면 ----------
 function renderPalette(){
- for(const id of ['swTop','swBot'])$(id).closest('.row').style.display=me.style==='special'?'none':'';
+ const special=me.style==='special';
+ $('swBot').closest('.row').style.display=special?'none':'';
+ if(special){
+  const key='special-'+me.gender;
+  if($('swTop').dataset.palette!==key){
+   $('swTop').dataset.palette=key;
+   $('swTop').innerHTML=LOOKS.SPECIAL[me.gender].map(([color,,name])=>
+    '<button type="button" class="swatch tp" data-v="'+color+'" style="background:'+color+';width:auto;min-width:64px;height:30px;padding:0 9px;border-radius:16px;color:white;font-weight:bold;text-shadow:0 1px 3px #000" title="'+name+'">'+name+'</button>').join('');
+   $('swBot').innerHTML='';
+  }
+  return;
+ }
  const aerobic=me.style==='aerobic',hanbok=me.style==='hanbok';
  const palette=aerobic?LOOKS.AERO_PALETTE:hanbok?LOOKS.HANBOK_PALETTE:LOOKS.PALETTE;
  const key=aerobic?'aerobic':hanbok?'hanbok':'standard';
@@ -124,14 +135,17 @@ let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)thro
 /* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
 function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
-function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)pv.sc.remove(pv.c.root);pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
+function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)pv.sc.remove(pv.c.root);pv.cm.position.z=(me.style==="special"||me.style==="hanbok")?4.1:3.6;pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
 function syncOpts(){fillLook();renderPalette();renderHairs();$('nick').value=me.nick;document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
 $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{const d=LOOKS.DEF[me.gender==='f'?'f':'m'][me.style];me.top=d[0];me.bottom=d[1];delete me.outfit;};
- if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s')){me.style=b.dataset.v;resetCol();} /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
+ if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{const slot=me.style==='special'?LOOKS.SPECIAL[me.gender].findIndex(([c])=>c===me.top):-1;
+ me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();
+ if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s')){me.style=b.dataset.v;resetCol();} /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
  if(b.classList.contains('sk'))me.skin=b.dataset.v;else if(b.classList.contains('tp')||b.classList.contains('bt')){
   me[b.classList.contains('tp')?'top':'bottom']=b.dataset.v;
+  if(me.style==='hanbok'&&b.classList.contains('tp')&&me.top==='#f5f5f5')me.bottom=me.top;
   delete me.outfit;
  }
  if(b.classList.contains('h'))me.hair=b.dataset.v;if(b.classList.contains('a'))me.acc=b.dataset.v;me.nick=$('nick').value;syncOpts();});

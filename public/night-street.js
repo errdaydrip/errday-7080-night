@@ -138,6 +138,62 @@
    else e.addEventListener('loaded',event=>{if(event.target===e)init(e)},{once:true});
   }
  }
+ // Mask daylight at the visible surface, including instanced meshes and moving avatars.
+ // A viewer standing in the street must still see the room's original lights and fog.
+ function installDaylight(){
+  if(typeof window==='undefined'||!THREE.MeshStandardMaterial)return;
+  const daylight={value:0};
+  observe(v=>{daylight.value=v==='day'?1:v==='sunset'?2:0});
+  const rooms=[{x0:-12,x1:12,z0:-12,z1:12},ROLLER.T,THEATER.T,ARCADE.T,ARCADE.beach.T];
+  const indoorTest=rooms.map(({x0,x1,z0,z1})=>
+   '(p.x>='+(x0-.14).toFixed(2)+' && p.x<='+(x1+.14).toFixed(2)+' && p.y>='+(z0-.14).toFixed(2)+' && p.y<='+(z1+.14).toFixed(2)+')').join(' || ');
+  const header=`
+   varying vec2 errdayXZ;
+   uniform float errdayPeriod;
+   bool roomAt(vec2 p){return ${indoorTest};}
+  `;
+  const light=`
+   #ifdef USE_FOG
+    if(errdayPeriod>0.5 && errdayXZ.x > -400.0 && !roomAt(errdayXZ)){
+     bool day=errdayPeriod<1.5;
+     vec3 n=normalize(normal*mat3(viewMatrix));
+     float sky=clamp(n.y*.5+.5,0.,1.);
+     float sun=max(0.,dot(n,normalize(vec3(-.3,day?.7:.13,1.))));
+     vec3 tint=day?vec3(.88,.98,1.):vec3(1.,.48,.27);
+     float gain=errdayXZ.x>100.? .12 : .27;
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*tint*gain*(.65+.55*sky+.38*sun)*(day?1.:.65);
+     if(day)reflectedLight.directSpecular*=.24;
+    }
+   #endif
+  `;
+  const fog=`
+   #ifdef USE_FOG
+    if(errdayPeriod>.5 && roomAt(errdayXZ)){
+     #ifdef FOG_EXP2
+      float d=.03*vFogDepth;
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.07059,.00784,.04706),1.-exp(-d*d));
+     #else
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.06275),smoothstep(62.,169.,vFogDepth));
+     #endif
+    }else{
+     #include <fog_fragment>
+    }
+   #endif
+  `;
+  for(const type of [THREE.MeshStandardMaterial,THREE.MeshToonMaterial,THREE.MeshLambertMaterial,THREE.MeshPhongMaterial,THREE.MeshBasicMaterial]){
+   const prior=type.prototype.onBeforeCompile;
+   type.prototype.onBeforeCompile=function(shader,renderer){
+    prior.call(this,shader,renderer);
+    if(!this.fog||!shader.vertexShader.includes('#include <project_vertex>'))return;
+    shader.uniforms.errdayPeriod=daylight;
+    shader.vertexShader='varying vec2 errdayXZ;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     errdayXZ=cameraPosition.xz+(mvPosition.xyz*mat3(viewMatrix)).xz;
+    `);
+    shader.fragmentShader=header+shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+light).replace('#include <fog_fragment>',fog);
+   };
+  }
+ }
  function build(E,obstacles,T){
   const host=E('a-entity',{id:'nightStreet'});
   const texture=cv=>{const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace||t.colorSpace;return t;};
@@ -182,14 +238,9 @@
   if(typeof window!=='undefined'){
    domeTime(dome);
    const stars=host.object3D.children.find(o=>o.isPoints);
-   const fill=new THREE.HemisphereLight(0xfffbef,0xafa2a6,0),sun=new THREE.DirectionalLight(0xffedcf,0);
-   host.object3D.add(fill,sun);
-   observe((v,inside)=>{
-    const night=v==='night',day=v==='day';
+   observe(v=>{
+    const night=v==='night';
     lunar.material.visible=night;if(stars)stars.material.visible=night;
-    fill.intensity=night||inside?0:day?.62:.28;
-    sun.intensity=night||inside?0:day?.80:.48;
-    sun.color.set(day?0xfff8ec:0xff995a);sun.position.set(-3,day?7:1.3,10);
    });
   }
   let today;
@@ -212,6 +263,7 @@
   block(.1,-.34,3.35,.2,.85,'#5c4454');
   obstacles.push({x0:x-width/2,x1:x+width/2,z0:z-.02,z1:z+9.2});
  }
+ if(typeof window!=='undefined'&&typeof ROLLER!=='undefined')installDaylight();
  const api={setTime,setIndoor,dayFixtures,observe,domeTime,snowSky,fogTime,build,phase,dayAt,moon,facade};
  if(typeof module==='object')module.exports=api;else root.NightStreet=api;
 })(globalThis);

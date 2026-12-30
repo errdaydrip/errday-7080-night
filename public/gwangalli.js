@@ -461,11 +461,8 @@ window.Gwangalli=(()=>{
     foam+=.62*(1.-smoothstep(.03,.26,abs(mod(edge+t*.34+.15*w,3.1)-1.55)))*(1.-smoothstep(1.,6.,edge));
     gl_FragColor=vec4(mix(sea,vec3(.79,.98,1.),foam),smoothstep(0.,.23,edge)*.97);
    }`});
-  NightStreet.observe((v,inside)=>{
-   const day=v==='day',night=v==='night',localNight=night||inside;
-   fill.intensity=localNight?.78:day?.95:.62;fill.color.set(localNight?0xffeaff:day?0xe1ecf1:0xffccb2);
-   key.color.set(localNight?0xffdeb0:day?0xfff5e5:0xff944d);key.intensity=localNight?.63:day?.88:.65;
-   key.position.set(localNight?4:day?-3:4,localNight||day?9:1.8,localNight?4:10);
+  NightStreet.observe(v=>{
+   const day=v==='day',night=v==='night';
    water.uniforms.period.value=day?1:night?0:2;
   });
   const ocean=new T.Mesh(new T.PlaneGeometry(420,170),water);ocean.position.set(180,.015,133);ocean.rotation.x=-pi/2;root.add(ocean);

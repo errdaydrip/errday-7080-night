@@ -814,7 +814,7 @@ window.SkiResort=(()=>{
    hemi.color.set(day?0xe1f6ff:night?0x9fb4ee:0xffceba);
    hemi.intensity=day?.69:.70;
    sun.color.set(day?0xfff6df:night?0xc6d4ff:0xff9154);
-   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=day?.53:.49;
+   sun.position.set(-5,day||night?10:1.6,night?5:10);sun.intensity=day?.34:.49;
    for(const [lamp,power] of nightLights){lamp.intensity=power*(day?0:.36);lamp.visible=!day;}
   });
   const particles=new T.BufferGeometry(),pos=new Float32Array(3*(IS_MOBILE?380:800));
