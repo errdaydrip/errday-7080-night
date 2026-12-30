@@ -1,5 +1,5 @@
 // 관리자 전용: 이번 달(UTC 1일부터) Render 트래픽 사용량. 관리자가 볼 때만 갱신, 20분 캐시.
-const TTL_MS=20*60*1000, DAY=86400000, CHUNK=29*DAY, SERVICE_FALLBACK='srv-dbjcrku7bikc73f32u50';
+const TTL_MS=20*60*1000, DAY=86400000, CHUNK=29*DAY, SERVICE_FALLBACK='srv-dcqdsc08v5cc738tna10';
 function sumBandwidth(data){ // 응답: [{unit, values:[{timestamp,value}]}] (또는 단일 객체)
  const arr=Array.isArray(data)?data:[data];let mb=0;
  for(const s of arr){if(!s||!Array.isArray(s.values))continue;const u=String(s.unit||'mb').toLowerCase();
