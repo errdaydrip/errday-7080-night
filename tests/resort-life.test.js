@@ -29,9 +29,21 @@ b.handlers.sparkOrder('invalid');assert(!b.p.holdingSpark);
 for(const kind of ['wire','fountain','volley','rocket']){
  const start=events.length;
  b.handlers.sparkOrder(kind);b.handlers.sparkOrder(kind);
- b.handlers.ignite();b.handlers.ignite();
+ const realNow=Date.now;let now=100000;
+ Date.now=()=>now;
+ try{
+ b.handlers.ignite(.75);b.handlers.ignite(.75);
  assert.equal(events.length,start+2);
- assert.deepEqual(events.at(-1),['sparkItem',{id:'b',kind,elapsed:0}]);
+ assert.deepEqual(events.at(-1),['sparkItem',{id:'b',kind,elapsed:0,shots:kind==='volley'?1:0,yaw:.75}]);
+ if(kind==='volley'){
+  for(let n=2;n<=7;n++){
+   now+=400;b.handlers.ignite(-.5);
+   assert.equal(events.length,start+1+Math.min(6,n));
+   assert.equal(events.at(-1)[1].shots,Math.min(6,n));
+   assert.equal(events.at(-1)[1].yaw,-.5);
+  }
+ }
+ }finally{Date.now=realNow}
  service.cancel('b');assert(!b.p.holdingSpark);
 }
 assert(coast.blocked(coast.cart.x,coast.cart.z,0));

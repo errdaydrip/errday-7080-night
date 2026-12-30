@@ -607,7 +607,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   const limited=SkiResort.limitCamera(tx,ty,tz,camPitch,camYaw,d);
   if(limited!==camPitch){camPitch=limited;dir.set(Math.sin(camYaw)*Math.cos(camPitch),Math.sin(camPitch),Math.cos(camYaw)*Math.cos(camPitch));}
  }else skiCamDist=null;
- const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
+ const cx=tx+dir.x*d,cy=snow?SkiResort.cameraClearanceY(tx+dir.x*d,ty+dir.y*d,tz+dir.z*d):ty+dir.y*d,cz=tz+dir.z*d;cam.object3D.position.set(cx,cy,cz);{const hide=cx>11.25&&cz>-2.5&&cz<8.5;if(hide!==window._shelfHid){window._shelfHid=hide;for(const e of (window.SHELF_EL||[]))e.object3D.visible=!hide;}}cam.object3D.lookAt(2*cx-tx,2*cy-ty+d*Math.tan(skyTilt),2*cz-tz);if(!snow&&Coast.inside(p.x))window.ResortLife?.track(cam.object3D);if(!snow)hideWalls(tx,ty,tz,cx,cy,cz);theaterFov(cx,cy,cz);
  // Send the direction of travel. Each viewer applies the backwards pose once.
  if(joined&&!mySeat?.startsWith('FUN2-')&&(!this.last||t-this.last>100)){
   this.last=t;

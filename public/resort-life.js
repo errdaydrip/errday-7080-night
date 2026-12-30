@@ -94,25 +94,41 @@ window.ResortLife=(()=>{
    m.position.set(0,1.97,s*.52);m.rotation.y=s<0?Math.PI:0;stall.add(m);
   }
  }
- const q=new T.Quaternion();
+ const q=new T.Quaternion(),tilt=new T.Quaternion(),upAxis=new T.Vector3(0,1,0),aim=new T.Vector3();
+ const lean=Math.tan(Math.PI/10);
  function pose(c,id){
   const it=items.get(id);if(!it)return;
   const arm=c.arms[0],hand=arm.children[0];
   arm.rotation.set(-1.42,0,-.25);
   if(!it.prop){
    const g=it.prop=new T.Group(),wire=it.kind==='wire',rocket=it.kind==='rocket';
-   const r=wire?.007:rocket?.012:.046;
+   const r=wire?.007:rocket?.012:.048;
+   const paint=it.kind==='fountain'?0x097c94:0xb12755;
+   part(g,0x253052,0,-.021,0,wire?.017:.031,.162,wire?.017:.031,cyl);
    if(wire)it.fuel=part(g,0xd29a52,0,.26,0,.015,.36,.015,cyl);
-   part(g,wire?0xbfc7d3:rocket?0xc99954:0xe63762,0,.17,0,r,.55,r,cyl);
-   if(!wire)part(g,0xffce61,0,.33,0,r*1.1,.063,r*1.1,cyl);
+   part(g,wire?0xbfc7d3:rocket?0xc99954:paint,0,.17,0,r,.55,r,cyl);
+   if(!wire&&!rocket){
+    for(const y of [.092,.116,.38,.426])part(g,0xffd370,0,y,0,.051,.014,.051,cyl);
+    part(g,0x252640,0,.445,0,.041,.009,.041,cyl);
+    for(let i=0;i<6;i++){
+     const a=i*Math.PI/3;
+     part(g,0xffedac,.048*Math.sin(a),.25,.048*Math.cos(a),.024,.044,.009).rotation.set(0,a,.76,'YXZ');
+    }
+    if(it.kind==='fountain')part(g,0xffb646,0,.391,0,.072,.105,.072,cone);
+   }
    if(rocket){
     it.shell=new T.Group();g.add(it.shell);
     part(it.shell,0x34bbd9,0,.41,0,.053,.21,.053,cyl);
+    for(const y of [.33,.48])part(it.shell,0xffd36c,0,y,0,.055,.023,.055,cyl);
     part(it.shell,0xfa365d,0,.56,0,.082,.12,.082,cone);
    }
   }
   if(it.prop.parent!==hand){hand.add(it.prop);it.prop.position.set(0,-.24,0)}
-  it.prop.quaternion.copy(hand.getWorldQuaternion(q)).invert();
+  // Keep the tilt aligned with travel-facing yaw, independent of wrist animation.
+  aim.set(0,0,1).applyQuaternion(c.root.getWorldQuaternion(q));aim.y=0;
+  aim.normalize().multiplyScalar(lean);aim.y=1;aim.normalize();
+  tilt.setFromUnitVectors(upAxis,aim);
+  it.prop.quaternion.copy(hand.getWorldQuaternion(q)).invert().multiply(tilt);
  }
  const cone=new T.ConeGeometry(1,1,12);
  function sound(kind,gain){
@@ -135,25 +151,47 @@ window.ResortLife=(()=>{
  }
  const particles=[],capacity=3200,geo=new T.BufferGeometry();
  for(const key of ['position','color'])geo.setAttribute(key,new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage));
- const cloud=new T.Points(geo,new T.PointsMaterial({size:.115,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+ const sprite=document.createElement('canvas');sprite.width=sprite.height=64;
+ const brush=sprite.getContext('2d'),halo=brush.createRadialGradient(32,32,0,32,32,32);
+ for(const [r,a] of [[0,1],[.22,1],[.42,.52],[.68,.14],[1,0]])halo.addColorStop(r,'rgba(255,255,255,'+a+')');
+ brush.fillStyle=halo;brush.fillRect(0,0,64,64);
+ const cloud=new T.Points(geo,new T.PointsMaterial({map:new T.CanvasTexture(sprite),size:.32,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
  cloud.frustumCulled=false;cloud.visible=false;cloud.renderOrder=20; // 투명한 바닷물보다 나중에 그림
  const palette=colors.map(n=>new T.Color(n)),gold=new T.Color(0xffbd44);
- function spray(pos,n,v,life,color,up=0){
+ const ivory=new T.Color(0xfff3ce);
+ function spark(pos,vel,life,color,gravity=6){
+  if(particles.length<capacity)particles.push({p:pos.clone(),vel,color,life,ttl:life,gravity});
+ }
+ function spray(pos,n,v,life,color){
   for(let i=0;i<n&&particles.length<capacity;i++){
-   const vel=new T.Vector3().randomDirection().multiplyScalar(v*(.45+.55*Math.random()));vel.y+=up*Math.random();
-   particles.push({p:pos.clone(),vel,color,life,ttl:life*(.7+.3*Math.random())});
+   const vel=new T.Vector3().randomDirection().multiplyScalar(v*(.45+.55*Math.random()));
+   spark(pos,vel,life*(.65+.35*Math.random()),color);
   }
+ }
+ function bloom(at,rocket,i){
+  // A spherical shell with tapered rays and a gold core.
+  const count=rocket?78:34,steps=rocket?7:4;
+  for(let j=0;j<count&&particles.length<capacity;j++){
+   const y=1-2*(j+.5)/count,r=Math.sqrt(1-y*y),a=j*2.39996+i;
+   const dir=new T.Vector3(r*Math.cos(a),y,r*Math.sin(a));
+   const speed=(rocket?4.85:2.75)*(.87+.13*Math.random()),life=(rocket?1.58:.92)*(.82+.18*Math.random());
+   for(let n=0;n<steps;n++){
+    const k=n/steps;
+    spark(at,dir.clone().multiplyScalar(speed*(1-k*.46)),life*(1-k*.44),n===0?ivory:palette[rocket?(j%2?3:2):i%6],3.7);
+   }
+  }
+  spray(at,rocket?100:34,rocket?2.5:1.5,rocket?1.15:.68,gold);
  }
  function draw(dt){
   const {position,color}=geo.attributes;
   for(let i=particles.length-1;i>=0;i--){
    const s=particles[i];s.ttl-=dt;
    if(s.ttl<=0){particles[i]=particles.at(-1);particles.pop();continue}
-   s.vel.y-=6*dt;s.p.addScaledVector(s.vel,dt);
+   s.vel.y-=s.gravity*dt;s.p.addScaledVector(s.vel,dt);
   }
   cloud.visible=!!particles.length;if(!cloud.visible)return;
   particles.forEach(({p,color:c,ttl,life},i)=>{
-   const f=Math.min(1,ttl/life*2);
+   const f=1.38*Math.min(1,ttl/life*2.2)*(ttl<.32?.72+.28*Math.sin(ttl*49+i):1);
    position.setXYZ(i,p.x,p.y,p.z);color.setXYZ(i,c.r*f,c.g*f,c.b*f);
   });
   geo.setDrawRange(0,particles.length);position.needsUpdate=color.needsUpdate=true;
@@ -168,17 +206,29 @@ window.ResortLife=(()=>{
   for(const [id,it] of items){
    if(it.start===null||!it.prop)continue;
    const age=(t-it.start)/1000,k=it.kind;
-   const tip=it.prop.localToWorld(new T.Vector3(0,k==='wire'?.44-.36*age/9.5:.45,0));
+   const tip=it.prop.localToWorld(new T.Vector3(0,k==='wire'?Math.max(.08,.44-.36*age/9.5):k==='rocket'?.51:.45,0));
    const gain=Math.max(0,1-tip.distanceTo(p)/32);
-   if(id===myId&&(k==='fountain'||k==='volley')){
+   if(id===myId&&k==='fountain'){
     const remaining=Coast.fireworks[k].ms/1000-age;
-    focus={at:tip.clone().add(new T.Vector3(0,k==='fountain'?1.65:2.4,0)),mix:Math.max(0,Math.min(.85,age*2,remaining*2))};
+    focus={at:tip.clone().add(new T.Vector3(0,1.3,0)),mix:Math.max(0,Math.min(.85,age*2,remaining*2))};
    }
    if(k==='wire'||k==='fountain'){
     const wire=k==='wire';
     if(wire){it.fuel.scale.y=Math.max(.001,.36*(1-age/9.5));it.fuel.position.y=.08+it.fuel.scale.y/2}
     if(gain&&age-it.last>.035){
-     it.last=age;spray(tip,wire?7:16,wire?.97:1.35,wire?.23:.89,wire?gold:palette[Math.floor(age*3)%6],wire?.6:8);
+     it.last=age;
+     if(wire){
+      spray(tip,5,1.25,.24,gold);spray(tip,3,.36,.12,ivory);
+      if(Math.random()<.22)spray(tip,4,1.8,.33,ivory);
+     }else{
+      const axis=new T.Vector3(0,1,0).applyQuaternion(it.prop.getWorldQuaternion(q));
+      const hue=palette[Math.floor(age*1.5)%6];
+      for(let n=0;n<18;n++){
+       const vel=new T.Vector3().randomDirection().multiplyScalar(.45+Math.random()*1.23);
+       vel.addScaledVector(axis,3.4+Math.random()*3.7);
+       spark(tip,vel,.78+Math.random()*.46,n%4===0?ivory:n%2?gold:hue,9.6);
+      }
+     }
      sound('crackle',gain*(wire?.045:.103));
     }
    }else{
@@ -208,20 +258,26 @@ window.ResortLife=(()=>{
   for(let j=flights.length-1;j>=0;j--){
    const {origin,id,t0,rocket,i,gain,light,yaw}=flights[j],u=Math.min(1,(t-t0)/(rocket?2100:720));
    // 바라보는 방향으로 비스듬히 앞·위로 날아가 화면 안에서 터짐
-   const e=1-(1-u)*(1-u),fwd=(rocket?15:9)*e,side=(rocket?0:Math.sin(i*3.7)*1.6)*e,up=(rocket?3.6:2.6)*e+.4*Math.sin(Math.PI*u);
+   const e=u*(2-u),fwd=(rocket?8:6)*u*(.45+.55*u),side=(rocket?0:Math.sin(i*3.7)*1.6)*u*u;
+   const up=(rocket?9:4.6)*e;
    const sx=Math.sin(yaw),sz=Math.cos(yaw);
    const at=new T.Vector3(origin.x+sx*fwd+sz*side,origin.y+up,origin.z+sz*fwd-sx*side);
-   if(!mySeat&&rocket&&myId===id)focus={at,mix:Math.min(1,u*3,Math.max(0,(3.65-(t-t0)/1000)*2))};
+   if(!mySeat&&myId===id&&rocket){
+    const mix=Math.min(1,u*3,Math.max(0,(3.65-(t-t0)/1000)*2));
+    if(mix>0)focus={at,mix:mix*.88};
+   }
    if(u<1){
     light.position.copy(at);
-    spray(at,9,.45,.35,gold);continue;
+    const flight=flights[j],prev=flight.prev||origin;
+    const dots=Math.min(18,Math.ceil(prev.distanceTo(at)/.055));
+    for(let n=0;n<dots;n++)spray(prev.clone().lerp(at,(n+1)/dots),2,.29,.36,n%3?gold:ivory);
+    flight.prev=at;continue;
    }
    light.removeFromParent();
    const shot=flights[j];
    if(!shot.burst){
     shot.burst=true;sound('boom',gain*(rocket?.94:.36));
-    spray(at,rocket?420:90,rocket?3.8:2.2,rocket?1.6:.86,palette[i]);
-    spray(at,rocket?190:32,rocket?2.6:1.4,rocket?1.32:.66,gold);
+    bloom(at,rocket,i);
    }
    if(!rocket||t-t0>3650)flights.splice(j,1);
   }
