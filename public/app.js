@@ -754,50 +754,103 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
    안드로이드(resizes-content)는 브라우저가 화면을 자판 위로 줄여 주므로 bottom:0.
    iOS 사파리처럼 화면은 그대로고 visualViewport만 줄어드는 경우에만 bottom을 올림. */
 (function(){
- const mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
- const root=document.documentElement;
- let fullH=0, fullW=0;
- const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);if(root.scrollTop)root.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
- const focused=()=>document.activeElement===$('chatIn');
- function setFull(h){
-  fullH=h;
-  root.style.setProperty('--full-h',h+'px');
-  root.style.setProperty('--chat-top-px',Math.round(h*(fullW>h?0.12:0.32))+'px');
- }
- function measure(){
-  const w=window.innerWidth||0;
-  if(w!==fullW){fullW=w;fullH=0;}
-  const h=Math.max(window.innerHeight||0, root.clientHeight||0);
-  if(!fullH){setFull(h);return;}
-  // 입력 중이거나 자판이 떠 있으면 기준 높이를 절대 줄이지 않음. 커질 때만 갱신
-  if(h>fullH)setFull(h);
-  else if(h<fullH && !focused() && !document.body.classList.contains('typing') && h>=fullH*0.85)setFull(h);
- }
- function sync(){
-  measure();
-  const chat=$('chat'); if(!chat)return;
-  if(!mobile()){root.style.removeProperty('--kb-ios');root.style.removeProperty('--chat-shift');return;}
-  const vv=window.visualViewport;
-  let off=0, shift=0;
-  if(vv){
-   const layoutH=Math.max(window.innerHeight||0, root.clientHeight||0);
-   const hidden=layoutH - vv.height - vv.offsetTop;
-   if(hidden>80 && layoutH>=fullH-2) off=Math.round(hidden);
-   // iOS가 보이는 화면을 아래로 밀었으면 그만큼 내려서 화면상 위치를 고정
-   if(layoutH>=fullH-2 && vv.offsetTop>0) shift=Math.round(vv.offsetTop);
-   if(focused()||document.body.classList.contains('typing'))lockScroll();
+ const iphone=/iPhone|iPod/i.test(navigator.userAgent)||
+  (navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform||navigator.userAgent)&&Math.min(screen.width,screen.height)<500);
+ if(iphone){
+  const mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  const root=document.documentElement,body=document.body;
+  const probe=document.createElement('div');
+  probe.setAttribute('aria-hidden','true');
+  probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none;contain:strict;';
+  body.appendChild(probe);
+  let fullH=0,fullW=0,keyboard=false;
+  const focused=()=>document.activeElement===$('chatIn');
+  function sync(){
+   if(!mobile()){
+    for(const key of ['--kb-ios','--chat-shift','--ios-chat-limit-top'])root.style.removeProperty(key);
+    body.classList.remove('kbPadOff','iosChatKeyboard','iosChatKeyboardTight');keyboard=false;fullH=fullW=0;return;
+   }
+   const layoutH=probe.getBoundingClientRect().height||root.clientHeight||window.innerHeight;
+   const vv=window.visualViewport;
+   const height=vv&&vv.height>0?vv.height:layoutH;
+   const top=Math.max(0,Math.min(layoutH,vv&&Number.isFinite(vv.offsetTop)?vv.offsetTop:0));
+   const bottom=Math.max(top,Math.min(layoutH,top+height));
+   const visible=bottom-top,off=Math.max(0,layoutH-bottom);
+   const w=window.innerWidth||root.clientWidth;
+   const typing=focused()||body.classList.contains('typing');
+   if(w!==fullW){fullW=w;fullH=0;}
+   if(!fullH||layoutH>fullH||(!typing&&!keyboard&&layoutH>=fullH*.85))fullH=layoutH;
+   const reduced=fullH-visible>70||off>70;
+   keyboard=reduced&&(typing||keyboard);
+   const active=typing||keyboard;
+   root.style.setProperty('--full-h',Math.round(fullH)+'px');
+   root.style.setProperty('--chat-top-px',Math.round(fullH*(fullW>fullH?.12:.32))+'px');
+   root.style.setProperty('--kb-ios',Math.ceil(active||off>80?off:0)+'px');
+   root.style.setProperty('--chat-shift',Math.round(active||off>80?top:0)+'px');
+   // Allow enough room for both the header and composer even with a very tall keyboard.
+   root.style.setProperty('--ios-chat-limit-top',Math.max(Math.ceil(top),Math.floor(bottom-132))+'px');
+   body.classList.toggle('kbPadOff',keyboard);
+   body.classList.toggle('iosChatKeyboard',active);
+   body.classList.toggle('iosChatKeyboardTight',active&&visible<132);
   }
-  root.style.setProperty('--kb-ios', off+'px');
-  root.style.setProperty('--chat-shift', shift+'px');
-  const layoutNow=Math.max(window.innerHeight||0, root.clientHeight||0);
-  document.body.classList.toggle('kbPadOff', off>0 || !!(fullH && layoutNow < fullH-80));
+  let raf=0;
+  function burst(){
+   sync();if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{raf=0;sync();});
+  }
+  function settle(){burst();for(const ms of [50,150,300,550])setTimeout(burst,ms);}
+  sync();
+  ['focus','blur'].forEach(ev=>$('chatIn').addEventListener(ev,settle));
+  addEventListener('resize',burst);
+  if(window.visualViewport){visualViewport.addEventListener('resize',burst);visualViewport.addEventListener('scroll',burst);}
+  addEventListener('scroll',burst,{passive:true});
+  addEventListener('pageshow',settle);
+  addEventListener('orientationchange',()=>{fullH=0;fullW=0;keyboard=false;settle();});
+ }else{
+  const mobile=()=>matchMedia('(max-width:700px), (pointer:coarse)').matches;
+  const root=document.documentElement;
+  let fullH=0, fullW=0;
+  const lockScroll=()=>{if(window.scrollX||window.scrollY)scrollTo(0,0);if(root.scrollTop)root.scrollTop=0;if(document.body.scrollTop)document.body.scrollTop=0;};
+  const focused=()=>document.activeElement===$('chatIn');
+  function setFull(h){
+   fullH=h;
+   root.style.setProperty('--full-h',h+'px');
+   root.style.setProperty('--chat-top-px',Math.round(h*(fullW>h?0.12:0.32))+'px');
+  }
+  function measure(){
+   const w=window.innerWidth||0;
+   if(w!==fullW){fullW=w;fullH=0;}
+   const h=Math.max(window.innerHeight||0, root.clientHeight||0);
+   if(!fullH){setFull(h);return;}
+   // 입력 중이거나 자판이 떠 있으면 기준 높이를 절대 줄이지 않음. 커질 때만 갱신
+   if(h>fullH)setFull(h);
+   else if(h<fullH && !focused() && !document.body.classList.contains('typing') && h>=fullH*0.85)setFull(h);
+  }
+  function sync(){
+   measure();
+   const chat=$('chat'); if(!chat)return;
+   if(!mobile()){root.style.removeProperty('--kb-ios');root.style.removeProperty('--chat-shift');return;}
+   const vv=window.visualViewport;
+   let off=0, shift=0;
+   if(vv){
+    const layoutH=Math.max(window.innerHeight||0, root.clientHeight||0);
+    const hidden=layoutH - vv.height - vv.offsetTop;
+    if(hidden>80 && layoutH>=fullH-2) off=Math.round(hidden);
+    // iOS가 보이는 화면을 아래로 밀었으면 그만큼 내려서 화면상 위치를 고정
+    if(layoutH>=fullH-2 && vv.offsetTop>0) shift=Math.round(vv.offsetTop);
+    if(focused()||document.body.classList.contains('typing'))lockScroll();
+   }
+   root.style.setProperty('--kb-ios', off+'px');
+   root.style.setProperty('--chat-shift', shift+'px');
+   const layoutNow=Math.max(window.innerHeight||0, root.clientHeight||0);
+   document.body.classList.toggle('kbPadOff', off>0 || !!(fullH && layoutNow < fullH-80));
+  }
+  measure(); sync();
+  ['focus','blur'].forEach(ev=>$('chatIn').addEventListener(ev,()=>{setTimeout(sync,50);setTimeout(sync,300);}));
+  addEventListener('resize',sync);
+  if(window.visualViewport){visualViewport.addEventListener('resize',sync);visualViewport.addEventListener('scroll',sync);}
+  addEventListener('scroll',()=>{if(document.body.classList.contains('typing'))lockScroll();},{passive:true});
+  addEventListener('orientationchange',()=>{fullH=0;fullW=0;setTimeout(sync,400);});
  }
- measure(); sync();
- ['focus','blur'].forEach(ev=>$('chatIn').addEventListener(ev,()=>{setTimeout(sync,50);setTimeout(sync,300);}));
- addEventListener('resize',sync);
- if(window.visualViewport){visualViewport.addEventListener('resize',sync);visualViewport.addEventListener('scroll',sync);}
- addEventListener('scroll',()=>{if(document.body.classList.contains('typing'))lockScroll();},{passive:true});
- addEventListener('orientationchange',()=>{fullH=0;fullW=0;setTimeout(sync,400);});
  const cc=$('chatClose');
  if(cc){cc.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();const inp=$('chatIn');if(document.activeElement===inp)inp.blur();$('hud').classList.remove('showChat');document.body.classList.remove('typing');});
   ['pointerdown','touchstart','mousedown'].forEach(ev=>cc.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));}

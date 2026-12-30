@@ -796,3 +796,21 @@ body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(1
  body:not(.chatStage) #rollerSocialControls{bottom:calc(66px + env(safe-area-inset-bottom,0px))!important;right:calc(var(--move-right) + var(--stick-size) + 12px)!important}
 }
 @media(max-width:520px){#entry .row:has(#hairColors) b{white-space:nowrap;flex-basis:39px}#entry #hairColors{flex-wrap:nowrap;overflow-x:auto;padding:4px}#entry #hairColors .hc{flex:0 0 23px;height:23px}}
+
+/* iPhone keyboard: only the iOS viewport handler sets these classes. */
+@media (max-width:700px),(pointer:coarse){
+ body.iosChatKeyboard #hud.showChat #chat{
+  --chat-preferred-top:calc(var(--chat-top-px,32lvh) + var(--chat-shift,0px));
+  top:min(var(--chat-preferred-top),var(--ios-chat-limit-top,100vh))!important;
+  bottom:var(--kb-ios,0px)!important;
+  min-height:0!important;overflow:hidden;z-index:49;
+ }
+ body.chatStage.iosChatKeyboard #hud.showChat #chat{
+  --chat-preferred-top:calc(var(--chat-stage-h) + var(--chat-shift,0px));
+ }
+ body.iosChatKeyboard #hud.showChat #msgs{flex:1 1 0;min-height:0!important;overflow:auto;touch-action:pan-y}
+ body.iosChatKeyboard #hud.showChat #chatForm{flex:0 0 auto;min-height:0}
+ body.iosChatKeyboardTight #hud.showChat #chat{padding-top:2px!important;padding-bottom:2px!important}
+ body.iosChatKeyboardTight #hud.showChat #chatTitle{display:none!important}
+ body.iosChatKeyboardTight #hud.showChat #chatForm{padding-top:0}
+}
