@@ -416,7 +416,7 @@ window.Gwangalli=(()=>{
   const paving=new T.Mesh(new T.PlaneGeometry(110,30),new T.MeshStandardMaterial({map:street,roughness:1}));
   paving.rotation.x=-pi/2;paving.position.set(175,-.014,24);root.add(paving);
   // Continuous land under both ends of the city, ending at the promenade.
-  B(180,-.33,12,264,.60,54,'#282833');
+  B(180,-.33,-48,344,.60,174,'#282833');
   B(180,-.22,49,264,.42,20.1,'#956e52');
   for(let i=0;i<550;i++)B(154+Math.random()*53,0,39+Math.random()*11,.02+Math.random()*.08,.008,.03,i%2?'#e9bc84':'#966d52');
   const bridgeZ=108;
@@ -609,6 +609,17 @@ window.Gwangalli=(()=>{
     }
    }
   }
+  // Extend the same time-of-day facade atlas inland. Closed roofs are visible on high jumps.
+  for(let row=0;row<3;row++)for(let i=0;i<24;i++){
+   if((i+row*2)%6===3)continue;
+   const x=68+i*9.5+row*2,z=-21-row*17-rand()*5;
+   const w=5.6+rand()*2.6,h=4+row*3.5+rand()*(5+row*3);
+   const l=x-w/2,r=x+w/2,f=z+3.5,b=z-3.5;
+   facade(l,f,r,f,-.04,h);facade(r,f,r,b,-.04,h);
+   facade(r,b,l,b,-.04,h);facade(l,b,l,f,-.04,h);
+   B(x,h-.04,z,w+.12,.16,7.12,'#384356');
+   if(i%3)B(x-.8,h+.5,z,2.8,1,2.2,'#445064');
+  }
   const blocks=new T.BufferGeometry();
   blocks.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
@@ -757,14 +768,42 @@ window.Gwangalli=(()=>{
   const marquee=new T.Mesh(new T.PlaneGeometry(1.73,8.65),new T.MeshBasicMaterial({map:moonMap}));
   B(side-.18,6.3,mz+3.1,.3,8.8,1.88,ink);
   marquee.position.set(side-.35,6.3,mz+3.1);marquee.rotation.y=-pi/2;root.add(marquee);
-  // Back street and the two ends of the illuminated promenade.
-  for(let i=0;i<33;i++){
-   const x=120+i*3;if(x>=199&&x<=211)continue;const h=3+Math.random()*9;
-   B(x,h/2-.025,10,2.93,h+.05,6,i%2?'#302238':'#192645');
-   for(let y=1;y<h-.2;y+=1.1)for(const d of [-1,1]){
-    B(x+d*.62,y,13.04,.78,.54,.09,Math.random()<.44?cream:'#484978',root,true);
+  // Inland boulevard behind the fence at z=13. Keep the arcade and alley clear.
+  B(155,.02,10.75,86,.10,4.4,'#696876');
+  B(155,.06,8.57,86,.18,.18,'#b3a99f');
+  B(165,0,4.65,106,.06,7.6,'#343647');
+  B(165,.02,-.43,106,.10,2.5,'#77747a');
+  for(const z of [1.22,7.65])B(165,.037,z,106,.01,.08,'#e2d5bd');
+  for(let x=113;x<218;x+=3.6)B(x,.04,4.65,1.8,.01,.095,'#e1b362');
+  for(const x of [131,161,188,214])for(let k=0;k<10;k++)
+   B(x,.05,1.58+k*.68,2.55,.012,.33,'#dbd6cb');
+  for(let i=0;i<12;i++){
+   const x=118+i*7;
+   B(x,.22,10,4.6,.32,1.54,'#646270');
+   B(x,.49,10,4.38,.34,1.35,'#305648');
+   const h=2.45+(i*7%5)*.18;
+   D(x,h/2,10,.21,h,'#60493d');
+   for(const d of [-1,0,1])shape(orb,x+d*.87,h+.56-.53*Math.abs(d),10+d*.28,
+    2.24,2.16,2.1,['#316856','#45795e','#27584f'][(i+d+1)%3]);
+   if(i%2===0){
+    D(x+2.63,1.85,9.1,.095,3.62,ink);
+    B(x+2.63,3.65,8.64,.13,.12,1.06,ink);
+    B(x+2.63,3.55,8.27,.4,.12,.75,cream,root,true);
    }
-   B(x,h,13,2.85,.07,.12,i%2?blue:pink,root,true);
+  }
+  // Low storefronts with side streets, awnings and recessed rooftop equipment.
+  for(let i=0;i<20;i++){
+   if(i%5===3)continue;
+   const x=106+i*6.1,z=-5.6-(i*7%3)*.68,h=3.5+(i*3%5)*.83;
+   B(x,h/2-.025,z,5.68,h+.05,6,['#655568','#48546b','#77574e','#555665'][i%4]);
+   B(x,h,z,5.82,.19,6.15,'#353748');
+   B(x+.84,h+.38,z-.5,1.94,.66,1.65,'#484757');
+   B(x,2.23,z+3.27,5.35,.23,.81,['#bc6757','#568787','#c99556'][i%3]);
+   for(const d of [-1.72,0,1.72]){
+    B(x+d,1.03,z+3.025,1.5,1.84,.06,(i%3?cream:'#ffcb95'),root,true);
+    for(let y=3.18;y<h-.4;y+=1.56)
+     B(x+d,y,z+3.025,1.18,.73,.06,(i+Math.round(y)+Math.round(d))%4?'#344259':'#ffda98',root,true);
+   }
   }
   for(const x of [154,208])for(let z=40;z<48;z+=2){
    shape(orb,x,0,z,3+Math.random(),1.2+Math.random(),3,'#2b3649');

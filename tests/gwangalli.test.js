@@ -305,7 +305,7 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
 {
  const boxes=[],labels=[],letters=[];
  const paint={fillRect(){},strokeRect(){},beginPath(){},arc(){},fill(){},fillText(ch){letters.push(ch)}};
- const ctx={B:(...v)=>boxes.push(v),bulb(){},sign:(...v)=>labels.push(v),root:{add(){}},
+ const ctx={D(){},shape(){},orb:{},B:(...v)=>boxes.push(v),bulb(){},sign:(...v)=>labels.push(v),root:{add(){}},
   pi:Math.PI,tau:2*Math.PI,ink:0,gold:1,pink:2,blue:3,red:4,cream:5,
   document:{createElement:()=>({getContext:()=>paint})},
   T:{CanvasTexture:class{},PlaneGeometry:class{},MeshBasicMaterial:class{},Mesh:class{rotation={};position={set(){}}}}};
@@ -319,7 +319,20 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert(sea.includes('smoothstep(56.,86.,abs(x))'));
  assert(lz+ld/2>=shore);
  const blocks=city.filter(([x,y,z,w,h,d])=>w>=2.9&&h>=3&&d>2&&y<h/2);
- assert.equal(blocks.filter(b=>b[0]<120).length,13);
+ assert.equal(blocks.filter(b=>b[0]<120&&b[2]>0).length,13);
+ assert(lz-ld/2<=40-162 && lw/2>=162,'inland floor reaches the mountain cylinder');
+ // Sweep inland sight lines from the disc rim at jump height to the hill backdrop.
+ for(let angle=-90;angle<=90;angle+=2){
+  const dx=Math.sin(angle*Math.PI/180),dz=-Math.cos(angle*Math.PI/180);
+  for(const tilt of [.04,.12,.35,.7,1.2]){
+   const t=(14-ly-lh/2)/tilt,x=176+dx*(4.32+t),z=23+dz*(4.32+t);
+   if(Math.hypot(x-180,z-40)<=162)
+    assert(Math.abs(x-lx)<=lw/2&&Math.abs(z-lz)<=ld/2,'disc view reaches solid land');
+  }
+ }
+ const shops=blocks.filter(b=>b[2]<0&&b[0]<225);
+ assert(shops.length>=12 && shops.every(b=>b[2]+b[5]/2<=-2),'setback behind the road');
+ assert(!blocks.some(([x,y,z,w,h,d])=>x>=124&&x<=198&&z+d/2>0),'open strip behind rides and pocha');
  assert.equal(blocks.filter(b=>b[0]>225).length,24);
  for(const [x,y,z,w,h,d] of city){
   assert(z+d/2<shore,'over the beach: '+[x,z]);
@@ -357,7 +370,8 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert.equal(shores.length,2);
  const banks=calls.filter(([x,y,z,w,h,d])=>d===19.75&&h===1.8);
  assert.equal(banks.length,8);
- assert.equal(scope.points.length/48,144);
+ assert.equal(scope.points.length/48,144+60);
+ assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,144);
  assert(sea.includes('Share the nightclub sky geometry and material unchanged.') && !sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
  for(let layer=0;layer<3;layer++)assert(Math.abs(scope.ridge(-pi,layer)-scope.ridge(pi,layer))<.001);
  for(const dir of [-1,1]){
@@ -391,6 +405,11 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert(scope.points.length>40*48&&scope.points.every(Number.isFinite));
  for(let i=0;i<scope.points.length;i+=3){
   const [x,y,z]=scope.points.slice(i,i+3);
+  if(z<0){
+   assert(z<-17 && Math.abs(x-180)<172);
+   if(i%12===0)assert.equal(y,-.04);
+   continue;
+  }
   assert([...shores,...banks].some(([cx,cy,cz,w,h,d])=>Math.abs(x-cx)<=w/2&&Math.abs(z-cz)<=d/2&&y>=cy+h/2-.001));
   assert(Math.abs(x-180)>24);
   if(i%12===0)assert.equal(y,1.15);
