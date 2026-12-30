@@ -380,6 +380,11 @@ function makeBoxRobot(opts){const M=chibiMats(opts),R=robotMats();
 // Basic streetwear. Each profile runs from hem to neckline, with its UV seam on the back.
 const streetProfiles={
  body:[[.004,0],[.004,.178],[.013,.193],[.062,.195],[.072,.209],[.108,.217],[.22,.212],[.365,.2],[.423,.204],[.459,.174],[.485,.109],[.49,.1],[.51,.099],[.517,.083],[.517,0]],
+ // Modern cotton cuts (hem-to-neck). Original body/sleeve profiles remain untouched.
+ teeFitted:[[.012,0],[.012,.191],[.021,.205],[.039,.206],[.12,.203],[.22,.195],[.35,.198],[.407,.205],[.444,.185],[.472,.137],[.495,.092],[.507,.085],[.507,0]],
+ teeBoxy:[[-.009,0],[-.009,.213],[.001,.228],[.02,.229],[.14,.225],[.29,.221],[.372,.225],[.407,.229],[.447,.207],[.473,.146],[.494,.098],[.507,.087],[.507,0]],
+ teeSleeve:[[-.174,0],[-.174,.069],[-.166,.081],[-.146,.082],[-.065,.086],[.012,.086],[.046,.072],[.064,.049],[.075,0]],
+ teeBoxSleeve:[[-.197,0],[-.197,.077],[-.187,.093],[-.168,.094],[-.074,.096],[.001,.096],[.038,.087],[.064,.058],[.079,0]],
  sleeve:[[-.208,0],[-.208,.058],[-.2,.066],[-.168,.067],[-.156,.079],[-.125,.082],[-.04,.086],[.003,.085],[.04,.074],[.065,.05],[.075,0]],
  jeans:[[-.324,0],[-.324,.074],[-.314,.08],[-.294,.08],[-.29,.077],[-.27,.078],[-.15,.081],[-.06,.085],[.035,.085],[.058,0]],
  trainer:[[-.42,0],[-.42,.074],[-.414,.084],[-.393,.084],[-.389,.081],[-.375,.082],[-.357,.081],[-.337,.076],[-.31,.067],[-.306,0]]
@@ -387,7 +392,7 @@ const streetProfiles={
 function streetShape(part,full=false){
  const key='street/'+part+(full?'/full':'');
  if(GEOCACHE.has(key))return GEOCACHE.get(key);
- const rows=streetProfiles[part],n=sgN(part==='body'?32:20,12);
+ const rows=streetProfiles[part],n=sgN(['body','teeFitted','teeBoxy'].includes(part)?32:20,12);
  const geo=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),n,Math.PI);
  const uv=geo.attributes.uv,pos=geo.attributes.position,colors=[];
  for(let i=0;i<pos.count;i++){
@@ -431,10 +436,10 @@ function streetShape(part,full=false){
  geo.userData.shared=true;GEOCACHE.set(key,geo);return geo;
 }
 // Trace the supplied two-line wordmark directly into the knit atlas, including its counters.
-function printErrdayDrip(ctx,ink){
+function printErrdayDrip(ctx,ink,cx=256,cy=150,w=119,h=65){
  ctx.save();
- ctx.translate(256,150);
- ctx.scale(119/920,65/512);
+ ctx.translate(cx,cy);
+ ctx.scale(w/920,h/512);
  ctx.translate(-637,-648);
  ctx.fillStyle=ink;
  const glyphs=[
@@ -468,6 +473,46 @@ function streetKnit(col){
    for(const y of [34,209]){band(ink,y,6);band(accent,y+9,3);}
    band(ink,68,2);band(ink,238,3);
    printErrdayDrip(x,light?'#171717':'#fffdf7');
+  },1,1);
+  map.wrapT=THREE.ClampToEdgeWrapping;
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
+// New basic T-shirts share the same cached geometry and unlit-gloss-free cotton material.
+function teeRaglanColor(col){
+ const c=new THREE.Color(col),lum=c.r*.21+c.g*.72+c.b*.07;
+ return lum>.79?'#294b39':lum<.16?'#eee8dc':shade(col,.26);
+}
+function modernTee(col,variant,part){
+ return shareMat('street/modern/'+variant+'/'+part+'/'+colKey(col),()=>{
+  const raglan=variant===4,body=part==='body',sleeve=raglan?teeRaglanColor(col):col;
+  const fabric=body?col:sleeve;
+  const c=new THREE.Color(col),light=c.r*.21+c.g*.72+c.b*.07>.38;
+  const map=canvasTex(512,256,x=>{
+   x.fillStyle=fabric;x.fillRect(0,0,512,256);
+   if(body&&raglan){
+    // Sleeve colour flows diagonally from the crew neck to the underarm, at front and back.
+    x.fillStyle=sleeve;
+    for(const side of [128,384]){
+     x.beginPath();x.moveTo(side-83,0);x.lineTo(side+83,0);
+     x.quadraticCurveTo(side+74,46,side+23,111);
+     x.lineTo(side-23,111);x.quadraticCurveTo(side-74,46,side-83,0);x.closePath();x.fill();
+    }
+   }
+   // Quiet tonal stitching and flat hems, without the old ribbed bands.
+   if(body){
+    const neck=raglan?sleeve:shade(col,.84);
+    x.fillStyle=neck;x.fillRect(0,0,512,13);
+    x.fillStyle=shade(neck,.79);x.fillRect(0,13,512,1.5);
+    x.fillStyle=shade(col,.83);x.fillRect(0,244,512,2);
+    x.fillStyle=shade(col,.93);x.fillRect(0,250,512,6);
+    if(variant===1)printErrdayDrip(x,light?'#171717':'#fffdf7',287,78,46,30);
+    else if(variant===2)printErrdayDrip(x,light?'#171717':'#fffdf7',256,97,122,76);
+    else printErrdayDrip(x,light?sleeve:'#fffdf7',256,83,62,40);
+   }else{
+    x.fillStyle=shade(fabric,.84);x.fillRect(0,242,512,2);
+    x.fillStyle=shade(fabric,.94);x.fillRect(0,249,512,7);
+   }
   },1,1);
   map.wrapT=THREE.ClampToEdgeWrapping;
   return new THREE.MeshLambertMaterial({map});
@@ -951,9 +996,11 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(st==='basic')opts.tee=true;if(opts.tee){top=M.T(col);sleeve=M.skin;pants=M.T(bcol);shoe=M.T('#fbfbf7');cuff=null;} /* 알바: 흰 티 + 청바지 */
  }
  const street=st==='basic'&&!opts.waiter&&!opts.dj;
+ const basicVariant=LOOKS.basicVariant(LK.basicVariant),modern=street&&basicVariant!==0,boxy=modern&&basicVariant===2;
  if(street){
-  top=streetKnit(col);
-  torso.add(mesh(streetShape('body'),top,[0,0,0],[1,1,.77]));
+  top=modern?modernTee(col,basicVariant,'body'):streetKnit(col);
+  torso.add(mesh(modern?streetShape(boxy?'teeBoxy':'teeFitted',true):streetShape('body'),top,[0,0,0],[1,1,modern?.82:.77]));
+  if(modern)sleeve=modernTee(col,basicVariant,'sleeve');
  }else if(!kit)torso.add(mesh(G.cap(.17,.22),top,[0,.27,0],[1.12,1,.8]));
  torso.add(mesh(G.cyl(.07,.08,.08),M.skin,[0,.53,0]));
  // 머리
@@ -994,11 +1041,14 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   if(k!=='m5'&&k!=='hanbok'&&!(k==='special'&&col===LOOKS.SPECIAL.m[1][0]))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 대머리는 구렛나루 없음
  }
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
- const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*((street||kit)?.177:.2),(street||kit)?.401:.43,0);torso.add(a);
+ const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(boxy?.198:(street||kit)?.177:.2),boxy?.392:(street||kit)?.401:.43,0);torso.add(a);
   const wide=st==='hanbok';
   const arm=new THREE.Group();arm.rotation.z=s*.55;a.add(arm);
   if(kit)kit.arm(arm);
-  else if(street)arm.add(mesh(streetShape('sleeve'),top));
+  else if(street){
+   arm.add(mesh(modern?streetShape(boxy?'teeBoxSleeve':'teeSleeve',true):streetShape('sleeve'),modern?sleeve:top));
+   if(modern&&!boxy)arm.add(mesh(G.cyl(.058,.061,.064),M.skin,[0,-.185,0]));
+  }
   else arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
   if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee&&!street){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
   if(!kit&&!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));

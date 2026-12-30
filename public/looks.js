@@ -10,6 +10,11 @@
   return i<0?key:vivid[i];
  }
  const STYLES=['basic','suit','disco','hanbok','aerobic','special'],ACC=['none','glasses','sunglasses'],ACC_NAME={none:'없음',glasses:'안경',sunglasses:'선글라스'};
+ // 1·2·4번 시안과 기존 티셔츠(0). 첫 탭은 1번, 반복 선택은 순환.
+ const BASIC_VARIANTS=Object.freeze([1,2,4,0]);
+ const BASIC_VARIANT_NAMES=Object.freeze({1:'미니멀',2:'스트리트',4:'래글런',0:'기존'});
+ const basicVariant=v=>BASIC_VARIANTS.includes(v)?v:BASIC_VARIANTS[0];
+ const nextBasicVariant=v=>BASIC_VARIANTS[(BASIC_VARIANTS.indexOf(basicVariant(v))+1)%BASIC_VARIANTS.length];
  const HAIR={m:[['','기본'],['m1','포마드'],['m2','가르마'],['m4','장발 파마'],['m5','대머리'],['m6','숏 댄디'],['m7','스포츠'],['m8','호일펌'],['m9','꽁지머리'],['m10','바가지'],['m11','센터 가르마'],['m12','가일컷']] /* 예전 저장값: m1(버즈컷)→포마드, m3(쉐이브)→포마드 */,f:[['','기본'],['f1','단발'],['f2','포니테일'],['f3','긴 파마'],['f4','양갈래'],['f5','뱅 올림머리'],['f6','땋은 양갈래'],['f7','옆가르마 번'],['f8','높은 양갈래'],['f9','뱅 보브'],['f10','롱 웨이브'],['f11','픽시컷']]};
  // 성별/의상별 기본 상의·하의 색
  const uniform=['#355eb5','#23283e'];
@@ -35,7 +40,7 @@
    bottom=aeroColor(bottom);
   }
   const acc=ACC.includes(o.acc)?o.acc:'none';const face=Number.isInteger(+o.face)&&+o.face>=0&&+o.face<FACES?+o.face:0;const beard=g==='m'&&BEARDS.includes(o.beard)?o.beard:'';const hk=g==='m'&&o.hair==='m3'?'m1':o.hair;const hair=HAIR[g].some(h=>h[0]===hk)?hk:'';
-  return{gender:g,style:st,top,bottom,acc,hair,face,beard};}
- const api={SPECIAL,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
+  return{gender:g,style:st,top,bottom,acc,hair,face,beard,basicVariant:basicVariant(o.basicVariant)};}
+ const api={BASIC_VARIANTS,BASIC_VARIANT_NAMES,basicVariant,nextBasicVariant,SPECIAL,HANBOK_PALETTE,AERO_PRINT,AERO_STRIPES,AERO_PALETTE,FACES,BEARDS,PALETTE,STYLES,ACC,ACC_NAME,HAIR,DEF,resolve,HEX};
  if(typeof module!=='undefined')module.exports=api;else root.LOOKS=api;
 })(typeof window!=='undefined'?window:this);

@@ -123,9 +123,19 @@ function renderPalette(){
 }
 $('accs').innerHTML=LOOKS.ACC.map(a=>`<button class="opt a" data-v="${a}">${LOOKS.ACC_NAME[a]}</button>`).join('');
 function renderHairs(){$('hairs').innerHTML=LOOKS.HAIR[me.gender==='f'?'f':'m'].map(([k,n])=>`<button class="opt h${(me.hair||'')===k?' sel':''}" data-v="${k}">${n}</button>` ).join('');}
-function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me.acc=r.acc;me.hair=r.hair;me.face=r.face;me.beard=r.beard;}
+function fillLook(){const r=LOOKS.resolve(me);me.top=r.top;me.bottom=r.bottom;me.acc=r.acc;me.hair=r.hair;me.face=r.face;me.beard=r.beard;me.basicVariant=r.basicVariant;}
 $('skins').innerHTML=SKINS.map(c=>`<span class="swatch sk" data-v="${c}" style="background:${c}"></span>`).join('');
-function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gender==='f'?'f':'m']).map(([k,v])=>`<button class="opt s${me.style===k?' sel':''}" data-v="${k}">${v}</button>`).join('');}
+function renderStyles(){$('styles').innerHTML=Object.entries(STYLE_NAMES[me.gender==='f'?'f':'m']).map(([k,v])=>{
+ const selected=me.style===k;
+ const hint=k==='basic'?(selected?'기본 '+(LOOKS.BASIC_VARIANTS.indexOf(me.basicVariant)+1)+'/4 · '+LOOKS.BASIC_VARIANT_NAMES[me.basicVariant]+' (다시 눌러 변경)':'기본 · 반복 클릭으로 티셔츠 변경'):'';
+ return `<button class="opt s${selected?' sel':''}" data-v="${k}"${hint?' title="'+hint+'" aria-label="'+hint+'"':''}>${v}</button>`;
+ }).join('');}
+function selectOutfitStyle(style,resetCol){
+ if(!LOOKS.STYLES.includes(style))return;
+ if(style==='basic'&&me.style==='basic'){me.basicVariant=LOOKS.nextBasicVariant(me.basicVariant);return;}
+ if(style==='basic')me.basicVariant=LOOKS.BASIC_VARIANTS[0];
+ me.style=style;resetCol();
+}
 // 미리보기 (작은 3D 캔버스)
 let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)throw new Error('no webgl');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cv.style.visibility='hidden';},false);cv.addEventListener('webglcontextrestored',()=>{cv.style.visibility='';},false); /* 미리보기가 끊기면 하얀 원 대신 숨김 */r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
@@ -133,16 +143,16 @@ let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)thro
  const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,.85,3.6);cm.lookAt(0,.75,0);pv={r,sc,cm,c:null,t:0};
  const P=pv;(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
 /* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
-function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
+function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);if(P.c)disposeObj(P.c.root);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
-function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)pv.sc.remove(pv.c.root);pv.cm.position.z=(me.style==="special"||me.style==="hanbok")?4.1:3.6;pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
+function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)disposeObj(pv.c.root);pv.cm.position.z=(me.style==="special"||me.style==="hanbok")?4.1:3.6;pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
 function syncOpts(){fillLook();renderPalette();renderHairs();$('nick').value=me.nick;document.querySelectorAll('#swTop .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.top));document.querySelectorAll('#swBot .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.bottom));document.querySelectorAll('.opt.a').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.acc));document.querySelectorAll('.opt.g').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.gender));renderStyles();
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
 $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{const d=LOOKS.DEF[me.gender==='f'?'f':'m'][me.style];me.top=d[0];me.bottom=d[1];delete me.outfit;};
  if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{const slot=me.style==='special'?LOOKS.SPECIAL[me.gender].findIndex(([c])=>c===me.top):-1;
  me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();
- if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s')){me.style=b.dataset.v;resetCol();} /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
+ if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s'))selectOutfitStyle(b.dataset.v,resetCol); /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
  if(b.classList.contains('sk'))me.skin=b.dataset.v;else if(b.classList.contains('tp')||b.classList.contains('bt')){
   me[b.classList.contains('tp')?'top':'bottom']=b.dataset.v;
   if(me.style==='hanbok'&&b.classList.contains('tp')&&me.top==='#f5f5f5')me.bottom=me.top;
@@ -237,7 +247,7 @@ async function buildAvatar(root,p,mine){if(root._h){HUMANS.delete(root._h);root.
  const h=await makeHuman(root,humanOpts(p));if(!h||root._tok!==token){if(h)h.dispose();return;}root._h=h;h.culled=!root.object3D.visible;h.animInterval=root._avatarAnimMs||0;HUMANS.add(h);h.after=(t,c)=>{dartPose(root,mine?myId:p.id,c);window.rollerSocial?.pose(mine?myId:p.id,c);SkiResort.pose(root,c,mine?myId:p.id);window.ResortLife?.pose(c,mine?myId:p.id);};}
 function upsertOther(p){if(p.id===myId)return;let o=others[p.id];
  if(!o){const el=document.createElement('a-entity');$('others').appendChild(el);o=others[p.id]={el,target:new THREE.Vector3(...GLGuard.safePos(p.pos,[0,0,4])),rot:GLGuard.safeNum(p.rot,0)};el.object3D.position.copy(o.target);}
- const key=[p.nick,p.robot?1:0,p.gender,p.style,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
+ const key=[p.nick,p.robot?1:0,p.gender,p.style,p.basicVariant,p.outfit,p.top,p.bottom,p.acc,p.hair,p.face,p.beard,p.skin,p.skateBoot,p.skateWheel,p.skateLace,p.rollerSkates].join('|');if(o.key!==key){o.key=key;buildAvatar(o.el,p);}if(p.drinks&&o.el._h&&!(o.el._h.drinks||[]).length)o.el._h.drinks=p.drinks.slice();if(GLGuard.finite3(p.pos)){if(ROLLER.inside(o.target.x,o.target.z)!==ROLLER.inside(p.pos[0],p.pos[2]))o.el.object3D.position.set(...p.pos);o.target.set(...p.pos);}o.data=p;o.dance=p.dance||0;applySeatPose(o,p.seat);}
 function applySeatPose(o,seat){if(seat||!o.data?.rollerSkates||!ROLLER.inside(o.target.x,o.target.z))o.skating=null;o.seat=seat;const s=SEATS.find(x=>x.id===seat);if(s){o.target.set(s.x,s.y||0,s.z);o.rot=s.yaw;}}
 /* Character visibility: everyone in the same venue stays visible, regardless of
    distance or crowd size. Budget only adjacent-room avatars near entrances. */
