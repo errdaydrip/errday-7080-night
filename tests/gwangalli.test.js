@@ -372,8 +372,8 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert.equal(shores.length,2);
  const banks=calls.filter(([x,y,z,w,h,d])=>h===1.8&&(d===19.75||d===bankZ-118));
  assert.equal(banks.length,10);
- assert.equal(scope.points.length/48,51+60);
- assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,51);
+ assert.equal(scope.points.length/48,66+60);
+ assert.equal(scope.points.filter((v,i)=>i%48===1&&v===1.15).length,66);
  const facades=[];
  for(let j=0;j<scope.points.length;j+=48){
   const v=scope.points.slice(j,j+48),xs=v.filter((_,i)=>i%3===0),ys=v.filter((_,i)=>i%3===1),zs=v.filter((_,i)=>i%3===2);
@@ -385,10 +385,11 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
  assert(opposite.every(b=>b.x>180&&b.nearEdge>90&&b.height>=15-1e-6),'only the outer left shore has towers');
  assert(shores.every(([x,y,z,w])=>Math.abs(x-180)-w/2>=77),'no seawall behind the main span');
  for(let layer=0;layer<3;layer++){
-  for(let a=-.62;a<1.49;a+=.01)assert(scope.ridge(a,layer)>484,'clear waterline at bridge and left skyline');
+  for(let a=-.62;a<.72;a+=.01)assert(scope.ridge(a,layer)>484,'clear waterline at bridge');
   for(let a=-1.5;a<-.62;a+=.01)assert(scope.ridge(a,layer)>410,'low right headland');
  }
  assert(scope.ridge(-.85,0)<470,'right ridge still visible');
+ assert(scope.ridge(1.245,0)<290 && scope.ridge(.86,0)>360,'east ridge tapers toward the apartments');
  assert.equal(calls.filter(([x,y,z,w,h,d])=>Math.abs(x-180)===18&&Math.abs(z-bridgeZ)===1&&h===14.5).length,4);
 
  assert(sea.includes('Share the nightclub sky geometry and material unchanged.') && !sea.includes('normalize(ray).y') && !sea.includes('sideCity'));
@@ -402,10 +403,10 @@ assert(Math.hypot(cornerGuest.pos[0]-153,cornerGuest.pos[2]-23)<.25);
    assert.equal(y+h/2,1.15);
    const local=[];
    for(let j=0;j<scope.points.length;j+=48){
-    const px=scope.points[j],pz=scope.points[j+2];
+    const {x:px,z:pz}=facades[j/48];
     if(Math.abs(px-x)<=w/2&&Math.abs(pz-z)<=d/2)local.push(px);
    }
-   assert.equal(local.length,[10,10,4,0,0][i]);
+   assert.equal(local.length,(dir>0?[10,10,7,5,7]:[10,10,4,0,0])[i]);
    assert.equal(z+d/2,i===4?bankZ:39+(i+1)*19.75,'continuous coastline to the far landing');
   }
   assert(scope.ridge(dir*2.25,0)<350);

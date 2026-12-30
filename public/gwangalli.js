@@ -388,13 +388,14 @@ window.Gwangalli=(()=>{
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,24),orb=new T.SphereGeometry(.5,10,7);
   const batches=new Map(),temp=new T.Object3D();
   const pink='#ff4f90',gold='#ffcd61',blue='#55e7ff',cream='#fff0c2',ink='#172034',red='#db392c';
+  let bridgeDay=null;
   function shape(geo,x,y,z,w,h,d,color,parent=root,lit=false,rot=0){
    const key=geo.uuid+lit;
    const obj=parent===root?temp:new T.Mesh(geo,lit?new T.MeshBasicMaterial({color}):new T.MeshLambertMaterial({color}));
    obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,0,rot);obj.updateMatrix();
    if(parent!==root){parent.add(obj);return obj;}
    if(!batches.has(key))batches.set(key,{geo,lit,list:[]});
-   batches.get(key).list.push([obj.matrix.clone(),new T.Color(color)]);
+   batches.get(key).list.push([obj.matrix.clone(),new T.Color(color),bridgeDay]);
   }
   const B=(...a)=>shape(box,...a),D=(x,y,z,w,h,c,g,l)=>shape(round,x,y,z,w,h,w,c,g,l);
   const bulb=(x,y,z,r,c)=>shape(orb,x,y,z,r,r,r,c,root,true);
@@ -472,7 +473,12 @@ window.Gwangalli=(()=>{
    const peaks=.77+.14*Math.cos(7*angle+j)+.09*Math.sin(15*angle+2*j)
     +.045*Math.cos(32*angle)+.023*Math.sin(75*angle+j)+.012*Math.cos(177*angle);
    const headland=angle<0?fade(.62,.81)*(55+12*Math.cos(14*a+j)+5*Math.sin(29*a)):0;
-   const coast=489-(1-j*.23)*headland;
+   // East shore profile, from the outer apartments back toward the city.
+   const peak=(at,w)=>Math.exp(-(((a-at)/w)**2));
+   const east=angle>0?fade(.72,.82)*(86+43*peak(.925,.032)+66*peak(1.045,.048)+20*peak(.824,.021)
+    +123*peak(1.245+j*.048,.144)+67*peak(1.48,.102)
+    +7*Math.sin(61*a+j)+3*Math.cos(131*a+2*j)):0;
+   const coast=489-(1-j*.23)*(headland+east);
    return coast+(477-(1-j*.23)*(241+67*Math.sin(angle)**2)*peaks-coast)*inland;
   };
   let seed=7080;
@@ -571,6 +577,13 @@ window.Gwangalli=(()=>{
   // A compact skyline at screen left, well outside the central suspension span.
   for(const [i,d,z,h] of [[0,94,12,15],[1,101,11,20],[2,108,10,17]])
    highrise(180+d,bankZ+z,5.8,h,i);
+  // Two staggered rows on the east bank, leaving the promenade clear.
+  for(const [i,d,z,h] of [
+   [0,119,82,11],[1,119,90,12],[2,117,98,14],[3,116,105,14],
+   [0,115,112,12],[1,114,119,10],[2,113,126,8],[3,115,133,7],
+   [1,102,102,7],[2,102,110,7.5],[3,102,117,6],[0,102,124,6.5],
+   [1,102,130.25,13],[2,108,135,16],[3,102,135.5,17.5]
+  ])highrise(180+d,z,5.4,h,i);
   // Keep the existing side streets and inland city stable when editing the bridge.
   seed=844803960;
   // Wrap the distant banks around both sides. Each tier sits on dry ground
@@ -628,6 +641,7 @@ window.Gwangalli=(()=>{
   blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
   root.add(new T.Mesh(blocks,new T.MeshBasicMaterial({map:facadeMap,side:T.DoubleSide})));
   // Diamond Bridge. Curved approaches descend to both boulevards.
+  bridgeDay=new T.Color("#9cb3c5");
   function deckPoint(dir,i){
    const a=i*pi/32;
    return [180+dir*(60+20*Math.sin(a)),4-2.77*(1-Math.cos(a)),bridgeZ+14*(1-Math.cos(a))];
@@ -640,7 +654,7 @@ window.Gwangalli=(()=>{
    temp.scale.set(length+.10,height,width);temp.updateMatrix();
    const key=box.uuid+lit;
    if(!batches.has(key))batches.set(key,{geo:box,lit,list:[]});
-   batches.get(key).list.push([temp.matrix.clone(),new T.Color(color)]);
+   batches.get(key).list.push([temp.matrix.clone(),new T.Color(color),bridgeDay]);
   }
   for(const dir of [-1,1]){
    for(let i=0;i<16;i++){
@@ -681,6 +695,7 @@ window.Gwangalli=(()=>{
    if(Math.abs(i)>3&&Math.abs(i)!==7&&i!==-10)B(x,1.4,bridgeZ,.68,3.5,1.1,'#8d8fad');
    for(let k=0;k<6;k++)bulb(x+k,4.19,bridgeZ-1,.12,cream);
   }
+  bridgeDay=new T.Color("#c1d5e3");
   for(const x of [162,198]){
    B(x,.15,bridgeZ,3.35,.74,4.15,'#576b87');
    B(x,.56,bridgeZ,2.42,.14,3.48,moonWhite,root,true);
@@ -690,12 +705,14 @@ window.Gwangalli=(()=>{
    for(const y of [5,10,13.7])B(x,y,bridgeZ,1.2,.48,3,cream,root,true);
    bulb(x,14.55,bridgeZ-1,.4,pink);
   }
+  bridgeDay=new T.Color("#627f98");
   const cable=x=>x<18?6.1+8*(x/18)**2:4.15+10*Math.max(0,(44-x)/26)**2;
   for(let i=-44;i<44;i++){
    const y=cable(Math.abs(i));bar(180+i,y,181+i,cable(Math.abs(i+1)),bridgeZ-1,.105,cream);
    if(i%2===0)B(180+i,(y+4)/2,bridgeZ-1,.045,y-4,.045,i%4?pink:blue,root,true);
    bulb(180+i,y,bridgeZ-1,.2,i%2?cream:gold);
   }
+  bridgeDay=null;
   // Facing the sea, east (+X) is on the left. Keep the central horizon clear.
   // Layer the waterfront: low street frontage, then three recessed rows of towers.
   for(let i=0;i<4;i++){
@@ -1117,6 +1134,18 @@ window.Gwangalli=(()=>{
    const mesh=new T.InstancedMesh(geo,lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),list.length);
    list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
    mesh.frustumCulled=false;root.add(mesh);
+   const accents=[];
+   list.forEach(([,night,day],i)=>{if(day)accents.push([i,night,day]);});
+   if(accents.length){
+    let lastDay=false;
+    NightStreet.observe(mode=>{
+     const day=mode==='day';
+     if(day===lastDay)return;
+     lastDay=day;
+     for(const [index,base,daylight] of accents)mesh.setColorAt(index,day?daylight:base);
+     mesh.instanceColor.needsUpdate=true;
+    });
+   }
    if(lit)NightStreet.observe(v=>mesh.material.color.set(v==='day'?0xf2f2f2:0xffffff));
   }
  }
