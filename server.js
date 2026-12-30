@@ -513,13 +513,13 @@ const SKI_BASE=[W(-6,254.5),W(-9,257),W(-8.5,260),W(-10,261),W(-2,257),W(3,256),
 const SKI_PEAK=[[-500,38],[-506,40],[-494,41],[-512,36],[-489,36],[-524,40],[-500,33],[-486,38]];
 // 장애물 + 안전 여유(약 0.5m) — 렌탈샵(-6,271) 남쪽 위치 반영
 function skiBlocked(a,b,peak){return peak?[-24,-7,7].some(v=>Math.abs(a-v)<2.2&&Math.abs(b-32.2)<1.1):
-(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b));}
-// 옮겨진 스케이트장(대여샵 서쪽, 둥근 모서리 x -35.5~-12.5, z 252~273.5) 펜스. 동쪽 출입문(z 260.8~264.2)만 통과
-function skiRinkFence(a,b){const x0=-35.5,x1=-12.5,z0=252,z1=273.5,r=4.5,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2-r,hz=(z1-z0)/2-r;
+(Math.abs(a-17)<2.75&&b<253.1)||(Math.abs(a-17)<1.0&&[255,259,263].some(v=>Math.abs(b-v)<1.0))||(Math.abs(a+6)<4.7&&b>267.4)||(!peak&&skiRinkFence(a,b))||(!peak&&b>=180&&b<=260.6&&Math.abs(a+51)<11.35);}
+// 옮겨진 스케이트장(대여샵 서쪽, 둥근 모서리 x -35.5~-12.5, z 260~281.5) 펜스. 동쪽 출입문(z 268.8~272.2)만 통과
+function skiRinkFence(a,b){const x0=-35.5,x1=-12.5,z0=260,z1=281.5,r=4.5,cx=(x0+x1)/2,cz=(z0+z1)/2,hx=(x1-x0)/2-r,hz=(z1-z0)/2-r;
  const qx=Math.abs(a-cx)-hx,qz=Math.abs(b-cz)-hz,d=Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-r;
- return Math.abs(d)<.6&&!(a>x1-1.2&&a<x1+1.2&&b>260.8&&b<264.2);}
+ return Math.abs(d)<.6&&!(a>x1-1.2&&a<x1+1.2&&b>268.8&&b<272.2);}
 function skiInArea(a,b,peak){return peak?(a>=-36&&a<=20&&b>=29&&b<=49):
- (a>=-37&&a<=45&&b<=268.8&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
+ (a>=-37&&a<=45&&b<=284.5&&(b>=250||(Math.abs(a-10)<3&&b>=246.5)));}
 const skiFree=(a,b,peak)=>skiInArea(a,b,peak)&&!skiBlocked(a,b,peak);
 // 0.1m 간격으로 검사: 0.3m 간격이면 대여샵 모서리(-1.3,267.4)를 비스듬히 스치는 경로를 통과로 보고, 실제 이동 한 걸음은 모서리에 막혀 제자리에 멈춤
 function skiSegClear(ax,az,bx,bz,peak){const d=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.ceil(d/.1));
