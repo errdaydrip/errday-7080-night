@@ -103,7 +103,7 @@ function renderPalette(){
   if($('swTop').dataset.palette!==key){
    $('swTop').dataset.palette=key;
    $('swTop').innerHTML=LOOKS.SPECIAL[me.gender].map(([color,,name])=>
-    '<button type="button" class="swatch tp" data-v="'+color+'" style="background:'+color+';width:auto;min-width:64px;height:30px;padding:0 9px;border-radius:16px;color:white;font-weight:bold;text-shadow:0 1px 3px #000" title="'+name+'">'+name+'</button>').join('');
+    '<span class="swatch tp" data-v="'+color+'" title="'+name+'" aria-label="'+name+'" style="background:'+color+'"></span>').join('');
    $('swBot').innerHTML='';
   }
   return;

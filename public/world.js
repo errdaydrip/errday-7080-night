@@ -392,6 +392,14 @@ function streetShape(part,full=false){
  }
  if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();}
  // Lift the front panel over seated knees while keeping the waistband anchored.
+ if(part==='dragonRobe'){
+  const seated=pos.clone();
+  for(let i=0;i<pos.count;i++){
+   const y=pos.getY(i),z=pos.getZ(i),t=Math.min(1,Math.max(0,(.14-y)/.435));
+   seated.setY(i,y+t*(.214+z*.52));seated.setZ(i,z*(1+.18*t)+t*.16);
+  }
+  geo.morphAttributes.position=[seated];
+ }
  if(part==='chima'||part==='skirt'){
   const seated=pos.clone(),long=part==='chima';
   for(let i=0;i<pos.count;i++){
@@ -451,6 +459,7 @@ Object.assign(streetProfiles,{
  leotard:[[-.095,0],[-.09,.077],[-.065,.135],[-.018,.173],[.062,.18],[.14,.169],[.22,.174],[.32,.192],[.407,.191],[.456,.16],[.49,.12],[.506,.097],[.506,0]],
  blazer:[[-.038,0],[-.038,.2],[-.023,.21],[.09,.193],[.19,.179],[.34,.197],[.414,.204],[.451,.177],[.487,.108],[.51,.085],[.51,0]],
  blouse:[[.012,0],[.012,.184],[.023,.196],[.17,.174],[.33,.195],[.415,.201],[.46,.173],[.504,.089],[.504,0]],
+ dragonRobe:[[-.295,0],[-.295,.263],[-.279,.265],[-.16,.251],[0,.231],[.165,.208],[.21,.207],[.33,.216],[.417,.204],[.466,.16],[.51,.088],[.51,0]],
  tunic:[[.012,0],[.012,.217],[.035,.222],[.28,.203],[.42,.201],[.47,.158],[.51,.088],[.51,0]],
  jacket:[[.25,0],[.25,.215],[.265,.218],[.41,.203],[.46,.176],[.51,.094],[.51,0]],
  wideSleeve:[[-.207,0],[-.207,.093],[-.19,.096],[-.1,.095],[.005,.086],[.045,.072],[.069,.047],[.078,0]],
@@ -697,6 +706,7 @@ function royalKit(f,col,bcol,M,torso,hips){
    const band=(color,y,h)=>{c.fillStyle=color;c.fillRect(0,y,1024,h)};
    const arc=(x,y,r,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.stroke()};
    for(let i=0;i<32;i++)for(let j=0;j<12;j++)arc(i*32+(j%2)*16,j*46,14,'#ffe3ab26',2);
+   if(!f)c.scale(1,.62);
    c.save();c.translate(512,200);c.scale(.82,1);
    c.fillStyle=f?'#80252a':'#a51724';c.beginPath();c.arc(0,0,109,0,7);c.fill();
    arc(0,0,107,'#ffd878',6);arc(0,0,96,'#f5b739',3);
@@ -714,19 +724,15 @@ function royalKit(f,col,bcol,M,torso,hips){
    arc(-24,37,10,'#ffde84',5);c.restore();
    c.strokeStyle='#fff7da';c.lineWidth=21;
    for(const side of [-1,1]){c.beginPath();c.moveTo(512+side*90,0);c.lineTo(512-side*16,106);c.stroke()}
-   if(!f){
-    band('#2d2027',282,80);
-    for(let i=0;i<16;i++){arc(i*64,322,21,'#facf65',8);arc(i*64,322,9,'#ffe399',5)}
-    band('#ffc350',283,4);band('#ffc350',357,4);
-   }else band('#e9bb4f',486,8);
+   if(f)band('#e9bb4f',486,8);
   },1,1);
   map.wrapT=THREE.ClampToEdgeWrapping;
   return new THREE.MeshLambertMaterial({map});
  });
- const skirt=shareMat('royalHem/'+f,()=>{
+ const skirt=f&&shareMat('royalHem/'+f,()=>{
   const map=canvasTex(512,256,c=>{
-   c.fillStyle=f?bcol:col;c.fillRect(0,0,512,256);
-   if(f)for(let i=0;i<512;i+=16){
+   c.fillStyle=bcol;c.fillRect(0,0,512,256);
+   for(let i=0;i<512;i+=16){
     const g=c.createLinearGradient(i,0,i+16,0);g.addColorStop(0,'#590a1940');g.addColorStop(1,'#ffb49818');c.fillStyle=g;c.fillRect(i,0,16,256);
    }
    c.fillStyle='#f5bd56';for(const y of [204,243])c.fillRect(0,y,512,4);
@@ -734,19 +740,47 @@ function royalKit(f,col,bcol,M,torso,hips){
   },1,1);
   return new THREE.MeshLambertMaterial({map});
  });
- torso.add(mesh(streetShape('tunic',true),silk,[0,f?.089:.028,0],[f?1.08:1,f?.82:.94,.83]));
- const panel=mesh(streetShape('chima',true),skirt,[0,f?-.062:-.011,0],[f?1:.77,f?.82:.56,f?.92:.78]);
- panel.userData.longHanbok=f;hips.add(panel);hips.skirtPanel=panel;
- if(f){
+ if(!f){
+  const robe=mesh(streetShape('dragonRobe',true),silk,[0,0,0],[1,1,.87]);
+  torso.add(robe);hips.skirtPanel=robe;robe.userData.royal=true;
+  // Raised oval belt and metal fittings follow the upper body.
+  torso.add(mesh(G.cyl(.222,.224,.059,36),black,[0,.189,0],[1,1,.88]));
+  for(const y of [.16,.218])torso.add(mesh(G.cyl(.225,.225,.005,36),M.T('#533b2b'),[0,y,0],[1,1,.88]));
+  for(const i of [-2,-1,1,2]){
+   const a=i*.65;
+   torso.add(mesh(G.cyl(.023,.023,.014,16),gold,[.224*Math.sin(a),.189,.198*Math.cos(a)],null,[Math.PI/2,0,-a]));
+  }
+  torso.add(mesh(G.box(.089,.054,.019),gold,[0,.189,.201]));
+  torso.add(mesh(G.box(.071,.038,.012),M.T('#713323'),[0,.189,.213]));
+  torso.add(mesh(G.box(.021,.021,.009),gold,[0,.189,.22],null,[0,0,.785]));
+ }else{
+  torso.add(mesh(streetShape('tunic',true),silk,[0,.089,0],[1.08,.82,.83]));
+  const panel=mesh(streetShape('chima',true),skirt,[0,-.062,0],[1,.82,.92]);
+  panel.userData.royal=true;
+  hips.add(panel);hips.skirtPanel=panel;
   torso.add(mesh(G.box(.127,.04,.032),red,[-.025,.408,.174]));
   torso.add(mesh(G.box(.036,.285,.022),red,[-.081,.269,.175],null,[-.12,0,-.1]));
  }
  return {
   arm(a){
-   a.add(mesh(streetShape('wideSleeve',true),M.T(col),[0,.013,0],[1.21,1.14,1.2]));
-   a.add(mesh(G.cyl(.111,.11,.019,18),gold,[0,-.196,0]));
-   a.add(mesh(G.sph(.052),gold,[0,-.012,.097],[1,.94,.24]));
-   a.add(mesh(G.sph(.029),red,[0,-.012,.108],[1,1,.22]));
+   const side=Math.sign(a.rotation.z);
+   const brocade=shareMat('royalSleeve/'+col+'/'+side,()=>{
+    const map=canvasTex(512,256,c=>{
+     c.fillStyle=col;c.fillRect(0,0,512,256);
+     c.translate(256+side*68,74);c.scale(1,.73);
+     const ring=(r,color,w)=>{c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()};
+     c.fillStyle=f?'#9f2321':'#af1726';c.beginPath();c.arc(0,0,87,0,7);c.fill();
+     ring(86,'#ffe496',6);ring(76,'#edab32',4);ring(48,'#ffce53',4);
+     for(let i=0;i<12;i++){
+      c.rotate(Math.PI/6);c.save();c.translate(0,62);ring(9,'#ffda72',6);c.restore();
+     }
+     c.strokeStyle='#ffda72';c.lineWidth=10;c.lineCap='round';c.beginPath();
+     c.moveTo(25,-23);c.bezierCurveTo(-21,-53,-56,4,0,3);c.bezierCurveTo(43,5,19,44,-24,22);c.stroke();
+     c.translate(19,-18);ring(8,'#fff0a4',7);
+    },1,1);
+    return new THREE.MeshLambertMaterial({map});
+   });
+   a.add(mesh(streetShape('wideSleeve',true),brocade,[0,.013,0],[1.21,1.14,1.2]));
   },
   leg(l){l.add(mesh(streetShape('jeans',true),black,[0,0,0]))},
   foot(l){l.add(mesh(G.sph(.078),black,[0,-.37,.035],[1,.65,1.45]))}
@@ -757,14 +791,25 @@ function royalHead(head,M,f){
  const bead=(m,x,y,z,a,b=a,d=a)=>head.add(mesh(G.sph(1,18,12),m,[x,y,z],[a,b,d]));
  if(!f){
   gatHair(head);
-  head.add(mesh(G.cyl(.278,.352,.245,40),black,[0,.556,0],[1,1,.95]));
-  head.add(mesh(G.cyl(.348,.354,.026,40),gold,[0,.453,0],[1,1,.95]));
-  bead(black,0,.68,-.105,.265,.168,.18);
-  bead(black,0,.664,.056,.276,.079,.226);
-  bead(gold,0,.589,.297,.019,.12,.025);
-  bead(gold,0,.567,.313,.048,.043,.016);
-  bead(ruby,0,.567,.329,.021);
-  for(const side of [-1,1])bead(gold,side*.21,.536,.226,.022);
+  const ink=M.T('#14191f'),edge=M.T('#252c32');
+  // 익선관의 둥근 앞턱, 뒤쪽으로 높은 관체와 두 개의 망사 날개
+  head.add(mesh(G.cyl(.252,.315,.368,40),ink,[0,.63,-.079],[1,1,.82],[-.09,0,0]));
+  bead(ink,0,.798,-.095,.253,.084,.205);
+  head.add(mesh(new THREE.SphereGeometry(1,36,14,0,Math.PI*2,0,Math.PI/2),edge,[0,.453,.012],[.351,.245,.316]));
+  head.add(mesh(G.cyl(.351,.354,.029,40),ink,[0,.445,.01],[1,1,.91]));
+  const gauze=shareMat('royal/gauze',()=>{
+   const map=canvasTex(128,128,c=>{
+    c.fillStyle='#252c32';
+    for(let i=6;i<128;i+=16){c.fillRect(i,0,4,128);c.fillRect(0,i,128,4)}
+   },1,1);
+   return new THREE.MeshLambertMaterial({map,alphaTest:.4,side:THREE.DoubleSide});
+  });
+  for(const side of [-1,1]){
+   const wing=new THREE.Group();head.add(wing);
+   wing.position.set(side*.103,.826,-.213);wing.rotation.z=side*.16;
+   wing.add(mesh(new THREE.TorusGeometry(.096,.009,6,24),ink,[0,0,0],[1,1.35,1]));
+   wing.add(mesh(new THREE.CircleGeometry(.096,24),gauze,[0,0,0],[1,1.35,1]));
+  }
   return;
  }
  salon(head,M,'chignon');
@@ -1363,6 +1408,7 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
  else{bob=Math.sin(k*.5)*.012;tilt=Math.sin(k*.35)*.05;armA=Math.sin(k*.5)*.06;}
  const panel=c.hips.skirtPanel;
  if(panel)panel.morphTargetInfluences[0]=sit;
+ if(panel&&panel.userData.royal&&!sit)legA*=.46;
  if(panel&&panel.userData.longHanbok){
   const walking=state==='walk'&&!c.skatesOn;
   for(const leg of c.legs)leg.visible=!walking;
