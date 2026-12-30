@@ -1675,7 +1675,7 @@ io.on('connection',s=>{
   if(!best)return;const n=Date.now();if(n-(pl.lastAct||0)<500)return;pl.lastAct=n;const tb=tables[best];const fs=tb.items.indexOf(null);if(fs<0){s.emit('chat',{sys:true,text:'테이블이 꽉 찼어요 (최대 '+MAX_ITEMS+'개)'});return;}tb.items[fs]={k:pl.carry,u:USES};tb.t=n;pl.carry=null;io.emit('carry',{id:s.id,kind:null});(io.emit('tableUses',usesPub()),io.emit('table',tablePub()));});
  s.on('allChat',text=>{const pl=players[s.id];if(!pl||pl.isNpc)return;text=cleanText(String(text).slice(0,200));if(!text.trim())return;
   if(ADMIN_PW&&text.includes(ADMIN_PW)){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요'});return;}
-  const m={id:s.id,nick:pl.nick,text,t:Date.now(),loc:locLabel(pl)};
+  const m={id:s.id,nick:pl.nick,text,t:Date.now(),loc:locLabel(pl),section:chatSectionOf(pl)};
   allChatHist.push(m);if(allChatHist.length>50)allChatHist.shift();
   for(const [id,sock] of io.sockets.sockets){const q=players[id];if(q&&!q.isNpc&&!q.gone)sock.emit('allChat',m);}});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);

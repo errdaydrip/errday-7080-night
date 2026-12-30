@@ -848,7 +848,9 @@ socket.on('chatHistory',h=>{$('msgs').innerHTML='';if(!h||!h.length)return;const
 socket.on('chat',m=>{if(m.sys){sys(m.text);return;}bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a" data-kid="${esc(m.id||'')}" data-knick="${esc(m.nick)}">${esc(m.nick)}</b>: ${esc(m.text)}`);});
 let npcSet=new Set(),onlineRows=[],allRows=[];
 function addAllMsg(html){const m=$('allMsgs');if(!m)return;const d=document.createElement('div');d.innerHTML=html;m.appendChild(d);while(m.children.length>100)m.firstChild.remove();m.scrollTop=m.scrollHeight;}
-socket.on('allChat',m=>{addAllMsg(`<b style="color:#7dd8ff">${esc(m.nick)}</b> <small style="color:#888">[${esc(m.loc||'')}]</small>: ${esc(m.text)}`);});
+socket.on('allChat',m=>{addAllMsg(`<b style="color:#7dd8ff">${esc(m.nick)}</b> <small style="color:#888">[${esc(m.loc||'')}]</small>: ${esc(m.text)}`);
+ const p=rig.object3D.position,mySec=p.x<-400?'ski':Coast.inside(p.x)?'sea':'night';
+ if(m.section===mySec){bubble(m.id,m.text);addMsg(`<b style="color:#ffd84a">${esc(m.nick)}</b> <small style="color:#7dd8ff">[전체]</small>: ${esc(m.text)}`);}});
 socket.on('allChatHistory',h=>{const m=$('allMsgs');if(!m)return;m.innerHTML='';for(const x of h||[])addAllMsg(`<span style="opacity:.55"><b style="color:#7dd8ff">${esc(x.nick)}</b> <small>[${esc(x.loc||'')}]</small>: ${esc(x.text)}</span>`);});
 socket.on('allOnline',rows=>{if(Array.isArray(rows)){allRows=rows;paintOnline();}});
 function chatRoster(){
