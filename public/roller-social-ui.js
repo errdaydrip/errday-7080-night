@@ -3,7 +3,7 @@
  panel.innerHTML='<button type="button" id="rollerTrainButton" aria-pressed="false">기차놀이</button><button type="button" id="rollerBackButton" aria-pressed="false">뒤로타기</button>';
  $('hud').append(panel);
  const train=$('rollerTrainButton'),back=$('rollerBackButton');
- let states={},armed=false,pending=false,tryingAt=0;
+ let states={},armed=false,pending=false,tryingAt=0,hist=[];
  function own(){return states[myId]||{};}
  const follows=m=>!!m.leader&&!m.npcLeading;
  function manual(){ /* route and direction changes never release a train */ }
@@ -39,10 +39,23 @@
   train.setAttribute('aria-pressed',String(armed||active));back.setAttribute('aria-pressed',String(!!m.backwards));
   if(document.body.classList.contains('chatStage')){train.textContent=active?'기차 해제':'기차';back.textContent='뒤로';}
   if(follows(m)){
-   resetRollerMovement();p.lerp(new THREE.Vector3(...m.pos),1-Math.exp(-dt*10));myYaw=m.rot;
+   resetRollerMovement();
+   // NPC skaters render on a ~680ms delayed playback timeline; rendering the
+   // follower at the current server position puts it ahead of the NPC on screen.
+   // Buffer our own positions and render on the same delayed timeline.
+   const now=performance.now();
+   if(!hist.length||hist.at(-1).pos.join()!==m.pos.join())hist.push({t:now,pos:m.pos,rot:m.rot});
+   while(hist.length>2&&now-hist[0].t>1500)hist.shift();
+   const delay=others[m.leader]?.skating?680:0,at=now-delay;
+   let a=hist[0],b=hist.at(-1);
+   for(let i=0;i<hist.length-1;i++){if(hist[i].t<=at&&hist[i+1].t>=at){a=hist[i];b=hist[i+1];break;}}
+   const k=b.t>a.t?Math.max(0,Math.min(1,(at-a.t)/(b.t-a.t))):0;
+   const target=new THREE.Vector3(a.pos[0]+(b.pos[0]-a.pos[0])*k,a.pos[1]+(b.pos[1]-a.pos[1])*k,a.pos[2]+(b.pos[2]-a.pos[2])*k);
+   p.lerp(target,1-Math.exp(-dt*10));myYaw=a.rot+(b.rot-a.rot)*k;
    moving=['skate','run','jump'].includes(m.motion);
    return true;
   }
+  hist=[];
   if(armed&&!pending&&performance.now()-tryingAt>700){
    const candidates=Object.entries(others).filter(([id,o])=>{
     const d=states[id];if(d?.leader===myId||Object.values(states).some(s=>s.leader===id))return false;
