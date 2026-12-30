@@ -410,9 +410,9 @@ const NightSeats={
   return true;
  }
 };
-let jumpV=null,spinT=-1,spinBase=0;function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
+let jumpV=null,spinT=-1,spinBase=0,spinTurns=1,spinDur=.65;function jump(){if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
  // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
- if(jumpV!==null&&spinT<0&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;spinBase=myYaw;jumpV=Math.max(jumpV,3.5);return;}
+ if(jumpV!==null&&spinT<0&&Math.hypot(rig.object3D.position.x-176,rig.object3D.position.z-23)<6.8){spinT=0;spinBase=myYaw;spinTurns=(Math.random()<.5?-1:1)*(Math.random()<.35?2:1);spinDur=.65*Math.abs(spinTurns);jumpV=Math.max(jumpV,3.5);return;}
  if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
@@ -602,7 +602,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(moving)rollerMotion=(keys.ShiftLeft||window.RUN_HOLD)?'run':'skate';
  if(jumpV!==null)rollerMotion='jump';
  if(following)rollerMotion=window.rollerSocial.motion();
- if(spinT>=0){spinT+=dt/.65;const u=Math.min(1,spinT);myYaw=spinBase+Math.PI*2*(u*u*(3-2*u));if(spinT>=1){spinT=-1;myYaw=spinBase;}}
+ if(spinT>=0){spinT+=dt/spinDur;const u=Math.min(1,spinT);myYaw=spinBase+Math.PI*2*spinTurns*(u*u*(3-2*u));if(spinT>=1){spinT=-1;myYaw=spinBase;}}
  myAv.object3D.rotation.y=myYaw+(window.IN_ROLLER&&window.rollerSocial?.backwards()?Math.PI:0);
  if(myAv._h){
   Gwangalli.rest(myAv._h,mySeat);
