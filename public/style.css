@@ -814,3 +814,71 @@ body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(1
  body.iosChatKeyboardTight #hud.showChat #chatTitle{display:none!important}
  body.iosChatKeyboardTight #hud.showChat #chatForm{padding-top:0}
 }
+
+/* Touch landscape: one contextual rail left of the movement controls.
+   Preserve the bottom dock and the portrait/keyboard layout. */
+@media (orientation:landscape) and (pointer:coarse){
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard){
+  --land-run-y:calc(var(--dock-y) + var(--dock-h) + var(--run-lift,0px));
+  --land-rail-right:calc(var(--move-right) + var(--stick-size) + 12px);
+  --land-rail-top:calc(54px + env(safe-area-inset-top,0px));
+ }
+ /* Normal and seated bars have the whole safe height, not just the narrow space above jump. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):is(.seated,:not(.seated)) #hud #actBar,
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):is(.seated,:not(.seated)) #hud #actBar:has(> :not(.mainAction):not(.dockLow)){
+  --land-rail-bottom:var(--dock-y);
+  bottom:var(--land-rail-bottom)!important;top:auto!important;right:var(--move-right)!important;
+  max-height:max(0px,calc(100dvh - var(--land-rail-top) - var(--land-rail-bottom)))!important;
+  max-width:calc(100vw - 160px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))!important;
+  flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;
+  justify-content:flex-start!important;gap:4px!important;
+  box-sizing:border-box;padding:2px;overflow-x:hidden!important;overflow-y:auto!important;
+  touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ }
+ /* Keep the special horn centred over its dismount button. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard).seated #hud #actBar.bumperRide:has(> :not(.mainAction):not(.dockLow)){align-items:center!important}
+ /* Multiple bottom-dock actions must not rise over the movement buttons. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):not(.seated) #hud #actBar:not(.bumperRide):not(:has(> :not(.mainAction):not(.dockLow))):has(> :nth-child(2)){
+  flex-direction:row!important;max-width:calc(100vw - 150px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))!important;
+ }
+ /* Extra actions that used to stack above jump now stack beside run. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):not(.seated) #hud #actBar:not(.bumperRide):has(> :not(.mainAction):not(.dockLow)){
+  --land-rail-bottom:var(--land-run-y);
+  right:var(--land-rail-right)!important;
+  max-width:calc(100vw - var(--land-rail-right) - 150px - env(safe-area-inset-left,0px))!important;
+ }
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #hud #actBar:not(.bumperRide) :is(button,.lbl){
+  flex:0 0 auto;margin:0;box-sizing:border-box;min-height:40px;padding:7px 12px;font-size:14px;
+ }
+ /* The bottom group stays in its original location; the auxiliary rail is above/left of it. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #hud #actBar:not(.bumperRide) > .dockLowGroup{
+  max-width:calc(100vw - 150px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+ }
+ /* Roller actions and the ski trick button share the same left-side column, without overlap. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #rollerSocialControls{
+  right:var(--land-rail-right)!important;bottom:var(--land-run-y)!important;top:auto!important;
+ }
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #rollerSocialControls button{margin:0}
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):not(.seated):has(#rollerSocialControls:not([hidden])) #hud #actBar:not(.bumperRide):has(> :not(.mainAction):not(.dockLow)){
+  --land-rail-bottom:calc(var(--land-run-y) + 112px);
+ }
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard).skiView.skiRun #hud #flipBtn{
+  right:var(--land-rail-right)!important;bottom:var(--land-run-y)!important;top:auto!important;
+ }
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard):not(.seated).skiView.skiRun:not(.skiLift):not(.skiSled) #hud #actBar:not(.bumperRide):has(> :not(.mainAction):not(.dockLow)){
+  --land-rail-bottom:calc(var(--land-run-y) + var(--stick-size) + 8px);
+ }
+ /* Order window is centered; keep the header/close button visible and scroll the menu itself. */
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #orderMenu{
+  top:50%;bottom:auto;left:50%;transform:translate(-50%,-50%);
+  width:min(440px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));
+  min-width:0;max-width:100%;
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;overflow:hidden;touch-action:pan-y;
+ }
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #orderMenu .ohead{flex:0 0 auto}
+ body:not(.chatStage):not(.typing):not(.iosChatKeyboard) #orderMenu .olist{
+  flex:1 1 auto;min-height:0;overflow-y:auto;grid-template-columns:repeat(3,minmax(0,1fr));
+  touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ }
+}

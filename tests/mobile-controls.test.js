@@ -30,3 +30,15 @@ assert.match(css,/body:not\(\.chatStage\) #hud :is\(#jumpBtn,#runBtn\)\{\s*top:a
 assert.match(css,/--move-bottom:calc\(8px \+ env\(safe-area-inset-bottom,0px\)\)/);
 assert.match(css,/right:calc\(var\(--move-right\) \+ var\(--move-size\) \+ 6px\)!important/);
 console.log('PASS mobile bottom row, stacked action/roller controls, chat stage and desktop fallback');
+
+// Landscape touch overrides must only apply outside the chat stage/keyboard;
+// do not reserve two movement-button heights for a seated taxi or food list.
+const landscape=css.slice(css.indexOf('/* Touch landscape:'));
+assert.match(landscape,/@media \(orientation:landscape\) and \(pointer:coarse\)/);
+assert.match(landscape,/body:not\(\.chatStage\):not\(\.typing\):not\(\.iosChatKeyboard\)/);
+assert.match(landscape,/--land-rail-right:calc\(var\(--move-right\) \+ var\(--stick-size\) \+ 12px\)/);
+assert.match(landscape,/--land-rail-bottom:var\(--dock-y\);[^}]*max-height:max\(0px,calc\(100dvh - var\(--land-rail-top\) - var\(--land-rail-bottom\)\)\)!important;[^}]*justify-content:flex-start!important;[^}]*overflow-y:auto!important;[^}]*touch-action:pan-y/);
+assert.match(landscape,/#actBar:not\(\.bumperRide\):has\(> :not\(\.mainAction\):not\(\.dockLow\)\)\{\s*--land-rail-bottom:var\(--land-run-y\);\s*right:var\(--land-rail-right\)!important/);
+assert.match(landscape,/#orderMenu\{\s*top:50%;bottom:auto;left:50%;transform:translate\(-50%,-50%\)/);
+assert.match(landscape,/#orderMenu \.olist\{[^}]*overflow-y:auto;[^}]*touch-action:pan-y/);
+console.log('PASS landscape touch action rail, keyboard isolation, centered scrollable orders');
