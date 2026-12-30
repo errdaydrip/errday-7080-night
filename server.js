@@ -477,7 +477,9 @@ async function checkYtLive(){
   return ytLivePub();
 }
 if(!process.env.YT_LIVE_OFF){checkYtLive();
-setInterval(()=>{if(npc?npc.realCount():Object.keys(players).length)checkYtLive();},60000).unref();} /* NPC 만 있을 땐 라이브 확인 안 함 */
+/* 라이브가 아닐 땐 5분마다, 라이브 중일 땐 종료 감지를 위해 1분마다 확인. NPC 만 있을 땐 확인 안 함 */
+setInterval(()=>{if(!(npc?npc.realCount():Object.keys(players).length))return;
+ if(ytLiveAuto.active||Date.now()-(ytLiveDiag.at||0)>=300000)checkYtLive();},60000).unref();}
 const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k):[],
  menu:tb=>tb[0]==='R'?ROLLER.MENU.slice():['Y','B'].includes(tb[0])?ORDER_ANJU.concat(ORDER_DRINK):[],
  canOrder:tb=>{if(!tables[tb]||!/^[YRB]/.test(tb))return false;const w=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
