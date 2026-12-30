@@ -200,18 +200,12 @@ window.ResortLife=(()=>{
  const flare=new T.Mesh(new T.SphereGeometry(.108,10,8),new T.MeshBasicMaterial({color:0xffed9d}));
  flare.visible=false;
  const shotCloud=new T.Group();
- let focus=null;
  function effects(p,t,dt){
-  focus=null;
   for(const [id,it] of items){
    if(it.start===null||!it.prop)continue;
    const age=(t-it.start)/1000,k=it.kind;
    const tip=it.prop.localToWorld(new T.Vector3(0,k==='wire'?Math.max(.08,.44-.36*age/9.5):k==='rocket'?.51:.45,0));
    const gain=Math.max(0,1-tip.distanceTo(p)/32);
-   if(id===myId&&k==='fountain'){
-    const remaining=Coast.fireworks[k].ms/1000-age;
-    focus={at:tip.clone().add(new T.Vector3(0,1.3,0)),mix:Math.max(0,Math.min(.85,age*2,remaining*2))};
-   }
    if(k==='wire'||k==='fountain'){
     const wire=k==='wire';
     if(wire){it.fuel.scale.y=Math.max(.001,.36*(1-age/9.5));it.fuel.position.y=.08+it.fuel.scale.y/2}
@@ -262,10 +256,6 @@ window.ResortLife=(()=>{
    const up=(rocket?9:4.6)*e;
    const sx=Math.sin(yaw),sz=Math.cos(yaw);
    const at=new T.Vector3(origin.x+sx*fwd+sz*side,origin.y+up,origin.z+sz*fwd-sx*side);
-   if(!mySeat&&myId===id&&rocket){
-    const mix=Math.min(1,u*3,Math.max(0,(3.65-(t-t0)/1000)*2));
-    if(mix>0)focus={at,mix:mix*.88};
-   }
    if(u<1){
     light.position.copy(at);
     const flight=flights[j],prev=flight.prev||origin;
@@ -282,11 +272,6 @@ window.ResortLife=(()=>{
    if(!rocket||t-t0>3650)flights.splice(j,1);
   }
   draw(dt);
- }
- function track(camera){
-  if(!focus||mySeat)return;
-  const original=camera.quaternion.clone();
-  camera.lookAt(focus.at);camera.quaternion.slerp(original,1-focus.mix);
  }
  function tick(p,dt){
   if(!bar){build();scene.object3D.add(cloud,shotCloud)}
@@ -306,7 +291,7 @@ window.ResortLife=(()=>{
    if(job&&u===1&&!job.poured){job.poured=true;worker.drink('pour')}
   }
   if(sea)effects(p,t,dt);
-  else{focus=null;cloud.visible=false;if(flights.length)shotCloud.clear();particles.length=flights.length=0}
+  else{cloud.visible=false;if(flights.length)shotCloud.clear();particles.length=flights.length=0}
  }
- return {actions,pose,tick,track,menuOpen:()=>mode};
+ return {actions,pose,tick,menuOpen:()=>mode};
 })();
