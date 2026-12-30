@@ -348,7 +348,7 @@ body.chatStage.seated #hud #runBtn,body.chatStage.thseat #hud #runBtn,body.chatS
    참여자 창은 채팅창 위가 아니라 오른쪽 옆으로 열어 화면 밖으로 안 잘리게 함. 모바일(<=700px·터치)은 영향 없음 */
 @media (min-width:701px) and (pointer:fine){
  #hud #chat{display:flex;flex-direction:column;box-sizing:border-box;width:clamp(340px,34vw,420px);height:min(540px,calc(100vh - 150px));min-height:260px}
- #hud #chat #msgs{flex:1 1 auto;height:auto;min-height:0}
+ #hud #chat #msgs,#hud #chat #allMsgs{flex:1 1 auto;height:auto;min-height:0}
  #hud #chat #chatForm{flex:0 0 auto;margin-top:6px}
  #hud #chat #chatTitle{flex:0 0 auto}
  #hud #chat #ytChatPane{flex:1 1 auto;height:auto;min-height:0;margin-top:4px}
