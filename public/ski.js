@@ -582,17 +582,35 @@ window.SkiResort=(()=>{
    box(wood,x,.065,z,1.87,.13,.65);
    box(teal,x,.14,z,1.52,.025,.53);
   }
-  // Flat-roofed timber kiosk. All trim stays inside x=15.1..20.9,
-  // beyond the return canopy (14.575) and clear of the east slope (21.5).
+  // One barrel roof over the return wheel and rental counter, inside x=8.7..21.2.
   const cedar=0xa96642,frame=0x193844;
-  box(frame,18,1.77,249.96,5.3,3.54,3.4);
+  box(frame,18,2.1,249.96,5.3,4.2,3.4);
   for(const side of [-1,1]){
-   for(let j=0;j<13;j++)box(j%2?cedar:0x945537,18+side*2.67,1.69,248.39+j*.257,.09,3.34,.22);
-   box(cedar,18+side*2.54,1.63,251.71,.21,3.24,.19);
+   for(let j=0;j<13;j++)box(j%2?cedar:0x945537,18+side*2.67,2.05,248.39+j*.257,.09,4.1,.22);
+   box(cedar,18+side*2.54,2,251.71,.21,4,.19);
   }
-  box(frame,18,3.56,250.19,5.8,.23,4.22);
-  box(snow,18,3.75,250.19,5.78,.16,4.2);
-  box(0xffd388,18,3.405,252.21,5.51,.052,.07);
+  for(let i=0;i<24;i++)box(i%2?cedar:0x915136,15.6+.209*i,3.33,251.72,.185,1.39,.09);
+  box(frame,14.95,4.48,249.64,12.4,1.04,5.42);
+  box(cedar,14.95,3.99,249.64,12.43,.14,5.46);
+  box(0xffdc91,14.95,3.91,252.31,12.31,.055,.09);
+  box(cedar,14.96,4.48,252.38,.13,1.02,.08);
+  for(const x of [9.25,14.15]){
+   box(frame,x,2,248,.26,4,.32);
+   box(cedar,x,1.95,248.18,.15,3.9,.06);
+   box(frame,x,.31,248,.38,.62,.45);
+  }
+  const arch=t=>5.08+1.43*(1-t*t);
+  for(let i=0;i<20;i++){
+   const a=i/10-1,b=a+.1,x=14.95+6.2*(a+.05),dy=arch(b)-arch(a);
+   const y=(arch(a)+arch(b))/2,angle=Math.atan2(dy,.62),span=Math.hypot(.62,dy)+.012;
+   box(frame,x,y,249.64,span,.22,5.84,0,0,angle);
+   box(snow,x,y+.155,249.64,span,.12,5.75,0,0,angle);
+   for(const z of [246.96,252.32]){
+    box(frame,x,(y+4.9)/2,z,.621,y-4.9,.13);
+    if(y>5.3)box(i%3===0?0x6595a5:0x387082,x,(y+5)/2,z+(z>249?.08:-.08),.56,y-5.19,.045);
+   }
+   if(i%2===0)box(0x527281,x-.31,arch(a)+.2,249.64,.046,.08,5.77);
+  }
   for(let i=0;i<5;i++){
    const x=16.02+i*.99;
    box(i===4?0x396573:0xffcb83,x,1.86,251.69,.91,1.55,.05);
@@ -618,8 +636,7 @@ window.SkiResort=(()=>{
   sign('스키 & 보드 대여',SHOP_X,3.82,SHOP_Z-2.82,7.26,1.21,'#075658',Math.PI);
   box(0xffe6a8,SHOP_X,3.82+.57+.12,SHOP_Z-2.78,8*.8+.2,.08,.1);
   // 매점 건물 정면 & 매점 카운터 앞면
-  sign('매점',16.21,3.04,251.87,1.53,.69,'#ab4128');
-  sign('스키 보드 대여',18.97,3.04,251.87,3.81,.69,'#075658');
+  sign('스키 & 보드 대여',18,4.47,252.41,5.65,.9,'#193844');
   sign('따뜻한 커피   ·   라면',17,.68,252.36,3.95,.85,'#285353');
 
   // 1차 정상 산장 & 전망대
@@ -710,9 +727,13 @@ window.SkiResort=(()=>{
    const L=liftMetrics(def);lifts.push(L);
    // 하단·상단 스테이션 캐노피 + 회전 바퀴
    for(const [z,y] of [[L.zBot,L.yBot],[L.zTop,L.yTop]]){
+    L.wheels.push(makeWheel(L.xMid,y+2.85,z,L.rad));
+    if(L.id===0&&z===L.zBot){
+     sign('리프트 ↑',11.79,4.47,252.41,5.65,.9,'#193844');
+     continue;
+    }
     for(const s of [-1,1])post(navy,L.xMid+s*2.45,y+2.2,z,.17,4.4);
     box(red,L.xMid,y+4.65,z,5.6,.95,4.6);box(snow,L.xMid,y+5.2,z,5.75,.24,4.7);
-    L.wheels.push(makeWheel(L.xMid,y+2.85,z,L.rad));
     // 리프트 승강장 캐노피 간판(예전 위치 기준 복원)
     sign(z===L.zBot?'리프트 ↑':'정상',L.xMid,y+4.67,z+2.32,4.85,.8,'#cf372c');
    }
@@ -895,15 +916,28 @@ window.SkiResort=(()=>{
  function boardPaint({top,accent}){
   const key=top+'/'+accent;
   if(!boardPaints.has(key)){
-   const cv=document.createElement('canvas');cv.width=128;cv.height=512;
-   const ctx=cv.getContext('2d');
-   ctx.fillStyle='#'+new T.Color(top).getHexString();ctx.fillRect(0,0,128,512);
-   ctx.translate(64,256);ctx.scale(320,288);
-   ctx.fillStyle='#'+new T.Color(accent).getHexString();
-   ctx.fillRect(-.035,-.56,.07,1.12);
-   for(const s of [-1,1]){
-    ctx.fillRect(s*.1-.011,-.45,.022,.9);
-    ctx.fillRect(-.135,s*.6-.025,.27,.05);
+   // Two horizontal faces on one atlas. Keep the script forward of the bindings.
+   const cv=document.createElement('canvas');cv.width=1024;cv.height=448;
+   const ctx=cv.getContext('2d'),color=n=>'#'+new T.Color(n).getHexString();
+   const ink=new T.Color(top).getHSL({}).l>.57||new T.Color(top).g>.53?'#10182b':'#fffaf0';
+   const stripe=(x,w,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w,0);ctx.lineTo(x+w-90,224);ctx.lineTo(x-90,224);ctx.fill()};
+   for(const baseFace of [false,true]){
+    ctx.save();ctx.translate(0,baseFace?224:0);
+    ctx.fillStyle=color(top);ctx.fillRect(0,0,1024,224);
+    stripe(0,baseFace?144:229,color(accent));stripe(baseFace?159:245,13,ink);
+    stripe(baseFace?1009:975,196,color(accent));stripe(baseFace?985:946,12,ink);
+    if(baseFace){
+     ctx.fillStyle=ink;ctx.textAlign='center';ctx.font='900 170px Arial, sans-serif';
+     ctx.fillText('ERRDAY',512,173,676);
+    }else{
+     stripe(285,6,color(accent));
+     // Hand-lettered "errday" independent of installed cursive fonts.
+     ctx.translate(695,108);ctx.scale(1.07,1.07);
+     ctx.lineJoin=ctx.lineCap='round';
+     const script=new Path2D('M-5 8 C21 0 20 -24 6 -13 C-14 5 -1 27 20 6 L31 -16 Q36 -26 33 -11 Q36 -6 45 -13 L39 7 L54 -15 Q60 -27 56 -11 Q59 -6 68 -13 L63 5 Q62 15 73 7 C96 -22 82 -21 74 -8 C62 16 82 20 93 -6 L108 -49 C89 -15 81 27 101 5 C122 -24 106 -19 100 -6 C89 20 110 11 117 -13 Q104 26 128 0 L133 -14 Q119 32 147 -1 L153 -13 C138 31 123 54 118 37 Q115 26 169 0 M9 30 Q61 18 113 20');
+     ctx.strokeStyle=ink;ctx.lineWidth=6;ctx.stroke(script);
+    }
+    ctx.restore();
    }
    const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
    map.userData.shared=true;
@@ -923,7 +957,9 @@ window.SkiResort=(()=>{
   const g=new T.ExtrudeGeometry(sh,{depth:.02,bevelEnabled:true,bevelThickness:.005,bevelSize:.005,bevelSegments:1,curveSegments:7});
   g.rotateX(-Math.PI/2);
   const pos=g.attributes.position;
-  for(let i=0;i<pos.count;i++){const z=pos.getZ(i),t=Math.max(0,(Math.abs(z)-.6)/.26);pos.setY(i,pos.getY(i)+.075*t*t);g.attributes.uv.setXY(i,.5+pos.getX(i)*2.5,.5-z*288/512);}
+  for(let i=0;i<pos.count;i++){const z=pos.getZ(i),t=Math.max(0,(Math.abs(z)-.6)/.26);const upper=pos.getY(i)>.01;
+   pos.setY(i,pos.getY(i)+.075*t*t);
+   g.attributes.uv.setXY(i,.5+(upper?-z:z)/1.76,(upper?.75:.25)-pos.getX(i)*1.27);}
   g.computeVertexNormals();g.userData.shared=true;boardGeo=g;return g;
  }
  const lift=(z,flat,end)=>flat+.075*Math.max(0,(Math.abs(z)-.6)/.26)**2;
@@ -1300,7 +1336,10 @@ window.SkiResort=(()=>{
   const m=$('skiCustom');if(!m)return;
   $('skiCustomTitle').textContent=kind==='board'?'나만의 스노보드':'나만의 스키';
   if(!preview)preview={camPitch,camDist,camYaw,myYaw};
-  path=null;coast=0;camGoal=null;camPitch=.79;camDist=4.1;camYaw=2.58;myYaw=0;
+  path=null;coast=0;camGoal=null;// Look in from the plaza, never through the station or the opposite shop.
+  const station=rig.object3D.position.x-X>14.55;
+  camPitch=station?.94:.79;camDist=station?3.55:4.1;camYaw=station?.48:2.58;
+  myYaw=station?(kind==='board'?-.88:-.12):0;
   renderCustom();
   m.classList.remove('hidden');
  }
