@@ -523,9 +523,9 @@ Object.assign(streetProfiles,{
  leotard:[[-.095,0],[-.09,.077],[-.065,.135],[-.018,.173],[.062,.18],[.14,.169],[.22,.174],[.32,.192],[.407,.191],[.456,.16],[.49,.12],[.506,.097],[.506,0]],
  blazer:[[-.038,0],[-.038,.2],[-.023,.21],[.09,.193],[.19,.179],[.34,.197],[.414,.204],[.451,.177],[.487,.108],[.51,.085],[.51,0]],
  showShirt:[[-.021,0],[-.021,.164],[.05,.175],[.16,.168],[.29,.176],[.405,.195],[.446,.16],[.48,.111],[.511,.087],[.511,0]],
- showPuffSleeve:[[-.131,0],[-.131,.065],[-.119,.072],[-.087,.077],[-.04,.096],[.006,.103],[.047,.1],[.073,.079],[.09,.036],[.096,0]],
+ showPuffSleeve:[[-.2,0],[-.2,.061],[-.17,.064],[-.131,.07],[-.119,.072],[-.087,.077],[-.04,.096],[.006,.103],[.047,.1],[.073,.079],[.09,.036],[.096,0]],
  showLeatherSleeve:[[-.213,0],[-.213,.06],[-.204,.069],[-.177,.067],[-.162,.073],[-.128,.069],[-.094,.077],[-.059,.078],[-.009,.089],[.033,.08],[.064,.051],[.078,0]],
- showWrist:[[-.215,0],[-.215,.05],[-.183,.057],[-.143,.061],[-.115,.062],[-.115,0]],
+ showWrist:[[-.3,0],[-.3,.052],[-.26,.056],[-.2,.061],[-.15,.063],[-.115,.063],[-.115,0]],
  showPants:[[-.341,0],[-.341,.087],[-.328,.09],[-.29,.083],[-.245,.08],[-.22,.076],[-.197,.081],[-.15,.075],[-.103,.081],[-.055,.087],[.023,.088],[.065,.08],[.065,0]],
  blouse:[[.012,0],[.012,.184],[.023,.196],[.17,.174],[.33,.195],[.415,.201],[.46,.173],[.504,.089],[.504,0]],
  dragonRobe:[[-.295,0],[-.295,.263],[-.279,.265],[-.16,.251],[0,.231],[.165,.208],[.21,.207],[.33,.216],[.417,.204],[.466,.16],[.51,.088],[.51,0]],
@@ -808,25 +808,26 @@ function blackShowEarrings(head){
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5;head.add(mesh(G.sph(.008,10,8),gold,[s*.338+.014*Math.cos(a),.205+.014*Math.sin(a),.077]));}
  }
 }
-// Full swept 1980s layers. One shaped crown retains a clean forehead and flowing side locks.
+// Full swept 1980s layers. The part sits on the viewer's right, with the fringe sweeping to the left (mirrored angle).
 function blackShowHair(head,f){
  const {PI,sin,cos,abs}=Math;
  const mat=shareMat('blackShow/hair/'+f,()=>new THREE.MeshStandardMaterial({color:f?0x452b21:0x211917,roughness:.64,side:THREE.DoubleSide}));
- // One connected, swept 3D shell; shaped waves in the surface avoid floating strands
- // or skin-coloured gaps. The female cut has a higher crown and longer waved ends.
- const crown=lookSurface('blackShow/crown/'+f,sgN(140,90),sgN(55,36),(u,v)=>{
-  const a=(u-.5)*2*PI,b=abs(a),side=sstep(.73,1.55,b),back=sstep(1.62,2.72,b);
+ // One connected, swept 3D shell. The female cut is a long, full perm falling past the shoulders;
+ // the male cut is fuller and hangs over the ears.
+ const crown=lookSurface('blackShow/crown3/'+f,sgN(140,90),sgN(55,36),(u,v)=>{
+  const a=-(u-.5)*2*PI,b=abs(a),side=sstep(.73,1.55,b),back=sstep(1.62,2.72,b);
   const front=1.03+.18*sin(2*a+.54)+.045*cos(6*a-.8);
-  const end=front*(1-side)+(f?2.13+.45*back:1.85+.38*back)*side+(f?.07:.045)*sin(9*a+1)*side;
+  const end=front*(1-side)+(f?2.95+.55*back:2.2+.3*back)*side+(f?.1:.05)*sin(9*a+1)*side;
   const t=v*end,w=sin(Math.min(PI/2,t)),d=Math.max(0,t-PI/2);
   const flow=a+(f?.43:.55)*sin(t*2.4)-.15*sin(3*a+t*2);
-  const wave=(f?.072:.045)*cos((f?10:11)*flow+(f?1.8:1.1)*cos(5*t))+.016*cos(20*flow+t*3);
-  const lift=(f?.22:.14)*(1-sstep(.85,1.95,t));
+  const wave=(f?.15:.06)*cos((f?9:11)*flow+(f?1.8:1.1)*cos(5*t))+.02*cos(20*flow+t*3)+(f?.075*Math.cos(7*a+5.5*t)*sstep(1.2,2.0,t):0);
+  const lift=(f?.34:.2)*(1-sstep(.85,1.95,t));
   const p=1+lift+.063*sin(t)*cos(a+.8)+wave*sstep(.12,.62,t);
-  const taper=1-(f?.26:.31)*sstep(1.85,2.73,t);
+  // Long female ends flare outward and stay full instead of tapering into the neck.
+  const taper=f?1+.34*sstep(1.6,2.8,t)-.12*sstep(3.1,3.6,t):1-(f?.26:.31)*sstep(1.85,2.73,t)+.06*side;
   const x=.352*p*w*sin(a)*taper,z=.335*p*w*cos(a)*taper;
-  const y=.265+(d?-.305*d:.344*cos(t)*p)+(f?.078:.036)*sstep(.21,.78,1-t/end)
-   +(f?.018:.008)*sin(7*a+t*4)*sin(Math.min(PI,t))*side;
+  const y=.265+(d?-.305*d:.344*cos(t)*p)+(f?.1:.05)*sstep(.21,.78,1-t/end)
+   +(f?.03:.012)*sin(7*a+t*4)*sin(Math.min(PI,t))*side;
   return [x,y,z];
  });
  head.add(mesh(crown,mat));
