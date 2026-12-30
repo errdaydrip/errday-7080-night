@@ -39,7 +39,7 @@ for(const fps of [30,60,120]){
    last=state.air;
    if(state.phase==='base')break;
   }
-  assert.equal(hops,8);assert.equal(state.phase,'base');
+  assert.equal(hops,target>12.5?8:0);assert.equal(state.phase,'base');
   let frames=0;
   while(SkiResort.sitting('player')){
    const z=p.z;
@@ -56,13 +56,13 @@ const x=p.x;SkiResort.jump();
 let prev=0;
 for(let i=0;i<25;i++){
  const state=step(1/60,0,1,false);
- assert(state.air>0&&Math.abs(state.myYaw-prev)<=.05001);
+ assert(state.air>0&&Math.abs(state.myYaw-prev)<=3.2/60+1e-6);
  prev=state.myYaw;
 }
 assert(p.x<x-1);
 for(let i=0;i<60;i++)step(1/60,0,-1,false);
 assert(p.x>x);
-console.log('PASS hanbok swatches, boost, braking, eight crests, steering and yaw');
+console.log('PASS hanbok swatches, boost, braking, low-speed contact and boosted hops, steering and yaw');
 
 assert.equal(LOOKS.HAIR.m.find(([key])=>key==='m8')[1],'호일펌');
 for(const side of [-1,1]){
@@ -72,6 +72,11 @@ for(const side of [-1,1]){
   assert((next-yaw)*side<0);
   yaw=next;
  }
- assert(Math.abs(yaw)>Math.PI*2);
+ assert(Math.abs(yaw)>10.6);
 }
 console.log('PASS continuous turns, seated glide to a stop and saved perm selection');
+
+const {sledHop}=ctx.window.SkiPark;
+assert.equal(sledHop(88.9,89.1,12.5,.016,0,0)[0],0);
+assert(sledHop(88.9,89.1,17,.016,0,0)[0]>0);
+assert(sledHop(89.1,89.2,6,.016,.25,1)[0]>.25);

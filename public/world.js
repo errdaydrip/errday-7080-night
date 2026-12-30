@@ -527,6 +527,16 @@ function wardrobeFabric(style,part,col,f,skin){
      }
      if(f){rect('#babfcb',253,76,6,175);dot(256,85,6,'#eeeef1')}
      else{band(200,44,'#422d29');band(200,4,'#785949');for(const x of [199,303])rect('#389aa9',x,199,10,46)}
+    }else if(['1a1a1a','000000'].includes(colKey(col))){
+     c.save();c.scale(1,f?1.6:1);
+     for(const s of [-1,1]){
+      c.save();c.translate(256,0);c.scale(s,1);
+      poly(f?'#90264f':dark,32,0,66,0,-27,105,-46,96);
+      poly('#fff7ee',32,0,44,0,-35,101,-46,96);c.restore();
+     }
+     c.restore();
+     if(f)band(219,37,'#fff9e8');
+     else rect(dark,227,95,3,161);
     }else{
      c.save();c.scale(1,f?1:.53);
      // 동정은 안깃 위로 겉깃이 이어지도록 저고리 표면에 그린다.
@@ -674,44 +684,68 @@ function patrolCap(head,M,f){
  add(G.sph(.024),blue,[0,.139,.42]);
  add(G.sph(.016),gold,[0,.2,.411]);
 }
-// The knot and both ribbons follow the same radial profiles as the jacket and skirt.
-function jeogoriTie(torso,col,M,f){
- const accents={'a1cf64':'#882257','29734b':'#f0d4a5','724a39':'#efd1b5','e0262e':'#f7daa6',
-  'ffd400':'#873551','2f7bff':'#f9e6cb','24306e':'#deb4cd','7b2cbf':'#efccec','ff69b4':'#842e50',
-  'f5f5f5':'#f5f5f5','ffffff':'#ffffff','1a1a1a':'#1a1a1a','000000':'#080808'};
- const fabric=M.T(accents[colKey(col)]||shade(col,.42),{side:THREE.DoubleSide});
- function depth(rows,y,x,scale){
+function plainHanbok(part,col,f){
+ return shareMat('plainHanbok/'+colKey(col)+'/'+part+'/'+f,()=>{
+  const white=new THREE.Color(col).r>.5;
+  const map=canvasTex(512,256,c=>{
+   c.fillStyle=col;c.fillRect(0,0,512,256);
+   const trim=white?'#dadada':'#303030';
+   c.fillStyle=trim;
+   if(part==='body'){
+    c.save();c.scale(1,f?1.65:1);
+    c.strokeStyle=trim;c.lineWidth=18;
+    c.beginPath();c.moveTo(199,0);c.lineTo(289,104);c.moveTo(311,0);c.lineTo(219,106);c.stroke();
+    c.fillRect(214,100,84,13);c.fillRect(270,105,15,106);
+    c.translate(276,103);c.rotate(.32);c.fillRect(-6,0,12,77);c.restore();
+    c.fillRect(0,240,512,7);
+   }else if(part==='arm')c.fillRect(0,214,512,7);
+   else if(f){
+    c.globalAlpha=.45;for(let i=0;i<512;i+=16)c.fillRect(i,0,4,256);
+    c.globalAlpha=1;c.fillRect(0,236,512,5);
+   }
+  },1,1);
+  return new THREE.MeshLambertMaterial({map});
+ });
+}
+// Keep the original thick ribbon edges and fit the back of each tail to the garment.
+function skirtRibbon(side){
+ const key='jeogoriTail/'+side;
+ if(GEOCACHE.has(key))return GEOCACHE.get(key);
+ const length=side<0?.32:.235;
+ const g=new THREE.BoxGeometry(.037,length,.022,4,32,1),p=g.attributes.position;
+ function front(rows,x,y,scale){
   for(let i=1;i<rows.length;i++){
    const [a,r]=rows[i-1],[b,s]=rows[i];
-   if(y<a||y>b||b===a)continue;
+   if(y<a||y>b||a===b)continue;
    const radius=r+(s-r)*(y-a)/(b-a);
    return scale*Math.sqrt(Math.max(0,radius*radius-x*x));
   }
   return 0;
  }
- function ribbon(id,shape){
-  const g=lookSurface('goreum/'+f+'/'+id,8,22,(u,v)=>{
-   const [x,y,fold]=shape(u,v);
-   const z=f?Math.max(depth(streetProfiles.jacket,y,x,.79),depth(streetProfiles.chima,y,x,.92)):depth(streetProfiles.tunic,y,x,.79);
-   return [x,y,z+.003+fold];
-  });
-  torso.add(mesh(g,fabric));
+ for(let i=0;i<p.count;i++){
+  const down=length/2-p.getY(i),x=p.getX(i)-.053+side*.023-down*.13,y=.352-down;
+  const surface=Math.max(front(streetProfiles.jacket,x,y,.79),front(streetProfiles.chima,x,y,.92));
+  p.setXYZ(i,x,y,surface+.008+p.getZ(i));
  }
- for(const side of [-1,1])ribbon('tail'+side,(u,v)=>[
-  -.048+side*.017+(u-.5)*.034-(side<0?.056:.018)*v,
-  .333-v*(side<0?.244:.174)*(f?1:1.17)+.005*(u-.5),.002*Math.sin(Math.PI*u)]);
- ribbon('loop',(u,v)=>[-.05+.116*u,.34+.012*u+(.5-v)*(.022+.025*u),.004+.007*Math.sin(Math.PI*v)]);
- ribbon('knot',(u,v)=>[-.071+.044*u,.365-.049*v,.006+.01*Math.sin(Math.PI*u)]);
+ g.computeVertexNormals();g.userData.shared=true;GEOCACHE.set(key,g);return g;
 }
 function dressChibi(st,f,col,bcol,M,torso,hips){
  if(st==='special')return policeKit(f,col,bcol,M,torso,hips);
  if(st==='aerobic')return aerobicKit(col,bcol,M,torso);
  const suit=st==='suit',silk=st==='hanbok',skirt=f&&(silk||suit);
  const blackSleeves=silk&&['1a1a1a','000000'].includes(colKey(col));
- const fabric=(part,color)=>wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
+ const whiteTop=silk&&['f5f5f5','ffffff'].includes(colKey(col));
+ const fabric=(part,color)=>whiteTop&&part!=='lower'?plainHanbok(part,col,f):wardrobeFabric(st,part,color,f,'#'+M.skin.color.getHexString());
  const body=silk?(f?'jacket':'tunic'):suit&&!f?'blazer':'blouse';
  torso.add(mesh(streetShape(body,true),fabric('body',col),[0,0,0],[1,1,.79]));
- if(silk)jeogoriTie(torso,col,M,f);
+ if(silk&&!whiteTop){
+  const knot=M.T(f?'#882257':'#48281e'),y=f?.342:.4;
+  torso.add(mesh(G.box(.122,.048,.035),knot,[-.025,y,.168],null,[0,0,-.07]));
+  for(const s of [-1,1]){
+   if(f)torso.add(mesh(skirtRibbon(s),knot));
+   else torso.add(mesh(G.box(.037,s<0?.32:.235,.022),knot,[-.084+s*.024,y-(s<0?.148:.102),.177],null,[.02,0,-.13]));
+  }
+ }
  const lower=fabric('lower',bcol);
  if(skirt){
   const panel=mesh(streetShape(silk?'chima':'skirt',true),lower,[0,0,0],[1,1,silk?.92:.82]);
@@ -720,7 +754,7 @@ function dressChibi(st,f,col,bcol,M,torso,hips){
   if(!silk)hips.add(mesh(G.sph(.17),M.T(bcol),[0,-.01,0],[1,.67,.82]));
  }
  else hips.add(mesh(G.sph(.17),M.T(bcol),[0,.055,0],[1.01,.39,.71]));
- const solidSleeve=silk&&f&&colKey(col)!==colKey(LOOKS.DEF.f.hanbok[0]);
+ const solidSleeve=silk&&f&&!whiteTop&&colKey(col)!==colKey(LOOKS.DEF.f.hanbok[0]);
  const armMat=blackSleeves||solidSleeve?M.T(col):fabric('arm',col);
  return {
   arm(a){a.add(mesh(streetShape(silk?'wideSleeve':'sleeve',true),armMat))},

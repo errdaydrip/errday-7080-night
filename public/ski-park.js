@@ -31,6 +31,8 @@
  function sledHop(from,to,speed,dt,air,vy){
   // Impulse only on the uphill-to-downhill transition, never on landing.
   if(air<=0&&vy<=0){
+   // Only boosted riders leave the snow. Manual jumps and airborne motion bypass this gate.
+   if(speed<=12.5)return [0,0];
    const crest=waveStart+period*(Math.floor((from-waveStart)/period+.5)+.5);
    if(crest>to||crest<=from||sledWave(crest)<.1)return [0,0];
    dt*=(to-crest)/(to-from);

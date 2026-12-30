@@ -189,7 +189,7 @@ window.SkiResort=(()=>{
   turn+=(r-turn)*(1-Math.exp(-dt*13));
   svx+=(-turn*(flying?7:8.5)-svx)*(1-Math.exp(-dt*(flying?6:9)));
   // 회전각과 횡이동을 분리해 회전 중에도 화면 기준으로 조향한다.
-  if(Math.abs(r)>.1)sledYaw-=turn*(flying?2.85:2.45)*dt;
+  if(Math.abs(r)>.1)sledYaw-=turn*(flying?3.2:2.75)*dt;
   else{
    const delta=Math.atan2(Math.sin(sledYaw),Math.cos(sledYaw));
    sledYaw-=clamp(delta,-3*dt,3*dt);
