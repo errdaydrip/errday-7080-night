@@ -2021,6 +2021,14 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   if(inside){const t=TEX.wall();t.repeat.set(w/2,h/8);t.offset.y=(y0)/8;texMesh(el,t);}else texMesh(el,TEX.brick(w,h));};
  const C2=THEATER.CLUB_DOOR,cl=C2.x-C2.w/2,cr=C2.x+C2.w/2;
  [true,false].forEach(i=>{seg(-12,dl,0,8,i);seg(dr,cl,0,8,i);seg(cr,12,0,8,i);seg(dl,dr,DOOR.h,8,i);seg(cl,cr,C2.h,8,i);});
+ // Exterior brick shell. Return the side walls over the front corners without
+ // changing the two open doorways or the inward-facing room materials.
+ const brick=TEX.brick(24.2,8);
+ for(const [position,rotation] of [['12.10 4 0','0 90 0'],['-12.10 4 0','0 -90 0'],['0 4 -12.10','0 180 0']]){
+  texMesh(E('a-plane',{position,rotation,width:24.2,height:8,material:'color:#3b3532;roughness:1'}),brick);
+ }
+ for(const x of [-12.04,12.04])E('a-box',{position:x+' 4 12',width:.14,height:8,depth:.13,color:'#392324'});
+ E('a-box',{position:'0 8.09 0',width:24.36,height:.18,depth:24.36,color:'#302532'});
  // 문틀 + 열린 문짝
  [[dl-.06,DOOR.h/2,.12,DOOR.h],[dr+.06,DOOR.h/2,.12,DOOR.h],[DOOR.x,DOOR.h+.06,DOOR.w+.24,.12]].forEach(([x,y,w,h])=>E('a-box',{position:`${x} ${y} 12`,width:w,height:h,depth:.3,material:'color:#d4a017;metalness:.7;roughness:.3'}));
  E('a-box',{position:`${dl+.05} ${DOOR.h/2-.05} 12.5`,rotation:'0 90 0',width:.95,height:DOOR.h-.15,depth:.05,material:'color:#5a1010;roughness:.6'});
@@ -2044,7 +2052,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   const ground=new T.Mesh(new T.PlaneGeometry(372,372),groundMat),district=new T.Mesh(new T.PlaneGeometry(82,100),roadMat);
   ground.rotation.x=district.rotation.x=-Math.PI/2;ground.position.set(0,-.23,20);district.position.set(4,-.075,22);
   W.object3D.add(ground,district);
-  const parts=[],windows=[],geo=new T.BoxGeometry(),m=new T.Object3D();
+  const gables=[],parts=[],windows=[],geo=new T.BoxGeometry(),m=new T.Object3D();
   const add=(list,x,y,z,w,h,d,c,rx=0,ry=0,rz=0)=>{
    m.position.set(x,y,z);m.scale.set(w,h,d);m.rotation.set(rx,ry,rz);m.updateMatrix();list.push([m.matrix.clone(),new T.Color(c)]);
   };
@@ -2057,7 +2065,13 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
    add(parts,x,h/2,z,w,h,d,wall);
    add(parts,x,h+.11,z,w+.42,.24,d+.42,roof);
    // Low gabled roofs and rooftop utility rooms recall older Korean neighborhoods.
-   if(rand()<.73)for(const side of [-1,1])add(parts,x+side*w*.25,h+.73,z,w*.60,.19,d+.55,roof,0,0,-side*.41);
+   if(rand()<.73){
+    for(const side of [-1,1]){
+     add(parts,x+side*w*.25,h+.73,z,w*.60,.19,d+.55,roof,0,0,-side*.41);
+     const end=z+side*d/2,peak=h+.73+Math.tan(.41)*w*.25;
+     gables.push(x-w/2,h+.2,end,x+w/2,h+.2,end,x,peak,end);
+    }
+   }
    else {add(parts,x,h+.55,z,w*.36,1,d*.37,wall);add(parts,x,h+1.10,z,w*.40,.14,d*.41,roof);}
    for(let level=0;level<Math.max(1,Math.floor(h/1.42));level++)for(const side of [-1,1]){
     const y=.95+level*1.40;
@@ -2077,6 +2091,59 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   for(const x of [-19,29,-41,50])add(parts,x,-.01,21,1.4,.09,91,0x90918b);
   for(const z of [-18,59])add(parts,3,-.01,z,54,.09,1.4,0x90918b);
   for(const z of [-23,-33,64,74])for(let x=-13;x<=24;x+=9)home(x,z);
+  // Stagger the last houses around the corners of the district.
+  for(const x of [-32,-23,34,43])for(const z of [-32,72])home(x,z);
+  for(const x of [-23,34])home(x,62);
+  const ends=new T.BufferGeometry();
+  ends.setAttribute('position',new T.Float32BufferAttribute(gables,3));
+  ends.computeVertexNormals();
+  W.object3D.add(new T.Mesh(ends,new T.MeshLambertMaterial({color:0x938575,side:T.DoubleSide})));
+
+  // Two staggered rows beyond the houses. One window texture for all towers.
+  const cv=document.createElement('canvas');cv.width=cv.height=512;
+  const ctx=cv.getContext('2d'),map=new T.CanvasTexture(cv);
+  map.colorSpace=T.SRGBColorSpace;
+  const panes=Array.from({length:32*32},rand);
+  let painted;
+  NightStreet.observe(mode=>{
+   if(mode===painted)return;
+   painted=mode;
+   const day=mode==='day',night=mode==='night';
+   ctx.fillStyle=day?'#c1bab1':night?'#191828':'#756674';ctx.fillRect(0,0,512,512);
+   for(let i=0;i<panes.length;i++){
+    const x=i%32*16,y=Math.floor(i/32)*16,v=panes[i];
+    ctx.fillStyle=day?'#a59c95':night?'#252237':'#645968';
+    ctx.fillRect(x,y,i%4===0?3:1,16);
+    ctx.fillStyle=day?(v<.6?'#829fb3':'#a9bfcb'):v<.67?'#30314a':v<.79?'#877c82':v<.93?'#deb37e':'#a2bfd6';
+    ctx.fillRect(x+4,y+4,9,8);
+   }
+   map.needsUpdate=true;
+  });
+  const pts=[],uv=[],idx=[];
+  function face(x,z,X,Z,h){
+   const n=pts.length/3,u=Math.floor(rand()*20)/32,v=Math.floor(rand()*10)/32;
+   const U=u+Math.round(Math.hypot(X-x,Z-z))/32,V=v+Math.round(h/1.35)/32;
+   pts.push(x,-.23,z,X,-.23,Z,X,h,Z,x,h,z);
+   uv.push(u,v,U,v,U,V,u,V);idx.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  for(const side of [-1,1])for(let row=0;row<2;row++){
+   for(let i=-5;i<=5;i++){
+    const offset=i*11+row*5,dist=65+row*16+rand()*4;
+    for(const alongX of [false,true]){
+     const x=4+(alongX?offset:side*dist),z=20+(alongX?side*dist:offset);
+     const w=3.1+rand()*1.4,d=2.6+rand(),h=9+row*5+Math.floor(rand()*8)+2*Math.cos(i*1.9);
+     const l=x-w,r=x+w,f=z-d,b=z+d;
+     face(l,f,r,f,h);face(r,f,r,b,h);face(r,b,l,b,h);face(l,b,l,f,h);
+     add(parts,x,h,z,w*2+.25,.28,d*2+.25,0x484657);
+     add(parts,x+.6,h+.58,z,w,.95,d,0x595360);
+    }
+   }
+  }
+  const skyline=new T.BufferGeometry();
+  skyline.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+  skyline.setAttribute('uv',new T.Float32BufferAttribute(uv,2));skyline.setIndex(idx);
+  // Night fog is tuned for the room and would erase the distant skyline.
+  W.object3D.add(new T.Mesh(skyline,new T.MeshBasicMaterial({map,side:T.DoubleSide,fog:false,toneMapped:false})));
   const wallMat=new T.MeshLambertMaterial(),windowMat=new T.MeshBasicMaterial();
   for(const [list,mat] of [[parts,wallMat],[windows,windowMat]]){
    const batch=new T.InstancedMesh(geo,mat,list.length);

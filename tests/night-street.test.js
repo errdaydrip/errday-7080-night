@@ -45,3 +45,34 @@ assert.equal(changed['light-intensity'],0);
 assert(Math.abs(changed['material-emissiveIntensity']-.072)<1e-8);
 setTime('night');assert.equal(changed['light-intensity'],2.2);assert.equal(changed['material-emissiveIntensity'],.9);
 console.log('PASS indoor fog restoration, outdoor state changes, daylight fixtures and night restoration');
+
+// Exercise the exterior builders without loading A-Frame or a GPU.
+{
+ const world=require('node:fs').readFileSync(require.resolve('../public/world.js'),'utf8');
+ const slice=(a,b)=>world.slice(world.indexOf(a),world.indexOf(b,world.indexOf(a)));
+ const entities=[],vm=require('node:vm');
+ vm.runInNewContext(slice(' const seg=(x0,x1,y0,y1,inside)',' // 문틀 + 열린 문짝'),{
+  E:(tag,attrs)=>entities.push(attrs),texMesh:noop,TEX:{wall:()=>({repeat:{set:noop},offset:{}}),brick:noop},
+  dl:-4.3,dr:-2.3,DOOR:{h:3},THEATER:require('../public/theater')
+ });
+ for(const side of [-1,1]){
+  assert(entities.some(o=>o.position===(side*12.1).toFixed(2)+' 4 0'&&o.rotation==='0 '+side*90+' 0'&&o.width>=24.2&&o.height===8));
+ }
+ assert(entities.some(o=>o.position==='0 4 -12.10'&&o.rotation==='0 180 0'));
+ assert(entities.some(o=>o.position==='0 8.09 0'&&o.width>=24.2&&o.depth>=24.2));
+ const front=entities.filter(o=>o.position.endsWith(' 12.01'));
+ for(const x of [-3.3,9.6]){
+  const overDoor=front.filter(o=>Math.abs(Number(o.position.split(' ')[0])-x)<o.width/2);
+  assert.equal(overDoor.length,1);
+  assert.equal(Number(overDoor[0].position.split(' ')[1])-overDoor[0].height/2,3);
+ }
+ const scope={};
+ vm.runInNewContext(slice('  const pts=[],uv=[],idx=[];','  const skyline=new T.BufferGeometry()')+
+  'this.xyz=pts;this.tex=uv;this.indices=idx;',Object.assign(scope,{parts:[],add:noop,rand:()=>.5}));
+ assert.equal(scope.xyz.length,88*4*12);
+ assert(scope.tex.every(v=>v>=0&&v<=1));
+ assert(scope.indices.every(i=>i>=0&&i<scope.xyz.length/3));
+ for(let i=0;i<scope.xyz.length;i+=3)
+  assert(Math.abs(scope.xyz[i]-4)>60||Math.abs(scope.xyz[i+2]-20)>60);
+ console.log('PASS nightclub shell, doorway clearances and distant apartment setbacks');
+}
