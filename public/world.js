@@ -1038,7 +1038,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  hair(head,M,opts,st);
  if(!f&&!opts.robot&&!opts.dj){
   const k=opts.hair||st;
-  if(k!=='m5'&&k!=='hanbok'&&!(k==='special'&&col===LOOKS.SPECIAL.m[1][0]))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 대머리는 구렛나루 없음
+  if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&col===LOOKS.SPECIAL.m[1][0]))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
  }
  // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
  const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(boxy?.198:(street||kit)?.177:.2),boxy?.392:(street||kit)?.401:.43,0);torso.add(a);
@@ -1252,8 +1252,8 @@ function salon(head,M,k,material){
  const mat=material||shareMat('salon',()=>new THREE.MeshStandardMaterial({color:0x41271e,side:THREE.DoubleSide,roughness:.68}));
  const add=(g,p,s,r)=>head.add(mesh(g,mat,p,s,r));
  const tied=['f5','f6','f7','f8'].includes(k),bob=k==='formalF'||k==='clubF',afro=k==='clubM';
- const parted=['formalF','formalM','m11','f7','f8','chignon'].includes(k);
- const seam=k==='m11'||k==='chignon'?0:k==='f7'?-.42:.38;
+ const parted=['formalF','formalM','f7','f8','chignon'].includes(k);
+ const seam=k==='chignon'?0:k==='f7'?-.42:.38;
  const key='salon/'+k;
  if(!GEOCACHE.has(key)){
   const hairline=(f,a)=>{
@@ -1308,9 +1308,9 @@ function salon(head,M,k,material){
  add(GEOCACHE.get(key));
  const oval=(p,s,r)=>add(G.sph(1,24,16),p,s,r);
  if(k==='clubF')for(const s of [-1,1]){for(let i=0;i<3;i++)oval([s*(.295+.032*sin(i*2)),.369-.146*i,.043],[.121,.137,.162]);oval([s*.111,.513,.192],[.151,.115,.136],[0,0,-s*.56]);}
- if(k==='formalM'||k==='m11'||k==='formalF'){
+ if(k==='formalM'||k==='formalF'){
   for(const s of [-1,1]){
-   const large=s<0&&k!=='m11';
+   const large=s<0;
    oval([s*(large?.094:.158),.512,.16],[large?.27:.193,.117,.165],[0,0,-s*(large?.36:.51)]);
   }
  }
@@ -1378,28 +1378,61 @@ function guileCut(head){
   });head.add(mesh(g,m));
  }
 }
+// Two clean, single-shell partings: a low 2:8 side part and a soft curtain perm.
+function partedCut(head,k){
+ const perm=k==='m11',{sin,cos,abs,exp,PI}=Math;
+ const mat=shareMat('partedHair',()=>new THREE.MeshStandardMaterial({color:0x41271f,side:THREE.DoubleSide,roughness:.72}));
+ const g=lookSurface('partedHair/'+k,IS_MOBILE?86:128,IS_MOBILE?36:50,(u,v)=>{
+  const a=(u-.5)*PI*2,f=abs(a);
+  const side=sstep(.77,1.43,f),back=sstep(1.55,2.54,f);
+  // The forehead is a clean boundary. Sideburns grow from the shell, not a painted fade.
+  const temple=.27*exp(-(((f-1.18)/.125)**2));
+  const lockTip=(center,width,height)=>height*exp(-(((f-center)/width)**2));
+  const flutter=-.024*sin(a);
+  const fringe=perm?.81+.30*sstep(.045,.25,f)
+   +lockTip(.265+flutter,.13,.20)+lockTip(.58-flutter,.12,.15)+lockTip(.86+flutter,.13,.105)
+   :1.025-.10*sstep(-.72,.8,a)-.075*exp(-(((a-.74)/.16)**2));
+  const edge=fringe*(1-side)+(1.32+.82*back-.072*sstep(2.53,PI,f))*side+temple;
+  const t=Math.min(1,v/.95)*edge,st=sin(t),ct=cos(t),x=st*sin(a),z=st*cos(a);
+  const tuck=sstep(.95,1,v);
+  let r;
+  if(perm){
+   // Continuous, swept roots form the middle part; softly curved channels end in the fringe.
+   const front=sstep(-.3,.4,z),crown=1-sstep(1.23,1.83,t);
+   const root=exp(-(((x)/.077)**2))*front;
+   const flow=f-.28*sin(t*1.72)+.10*sin(t*5.3-f*2.3+flutter*9);
+   const waves=(.032*cos(21*flow)+.009*cos(43*flow+t*2.6))*sstep(.12,.62,t)*(1-.75*sstep(2.48,PI,f));
+   r=1+.137*crown+.031*front-.073*root*crown+waves*crown;
+  }else{
+   // Off-centre part, lying close to the scalp; comb lines are shallow geometry, not colour.
+   const seam=x-(.46+.16*z),crease=exp(-((seam/.045)**2))*sstep(-.65,.05,z);
+   const flow=(seam<0?1:-1)*(z+.24*x)+.23*x*x;
+   r=1+.035*(1-sstep(1.0,1.75,t))-.043*crease+.005*cos(48*flow)*sstep(.13,.62,t)*(1-sstep(1.25,2,t));
+  }
+  // The last strip rolls under the head surface for a closed, clean edge on all face shapes.
+  r-=.10*tuck;
+  return [.350*x*r,.260+.325*ct*r,.326*z*r];
+ });
+ head.add(mesh(g,mat));
+}
 function winterCut(head,k){
- const {cos,sin,PI,abs}=Math,part=k==='m2',perm=k==='m4',bob=k==='f9',long=k==='f10',pixie=k==='f11';
+ const {cos,sin,PI,abs}=Math,perm=k==='m4',bob=k==='f9',long=k==='f10',pixie=k==='f11';
  const mat=shareMat('winterCut',()=>new THREE.MeshStandardMaterial({color:0x41271f,side:THREE.DoubleSide,roughness:.67}));
  const surface=lookSurface('winter/'+k,IS_MOBILE?72:108,IS_MOBILE?30:46,(u,v)=>{
-  const a=(u-.5)*PI*2,b=abs(a),seam=part?.5:pixie?-.53:0;
-  const front=part?1.07-.185*a:perm?1.095+.064*cos(a*10):bob?1.15+.03*cos(14*a):long?.93+.34*abs(sin(2*a)):1.04+.22*a+.04*sin(9*a);
+  const a=(u-.5)*PI*2,b=abs(a),seam=pixie?-.53:0;
+  const front=perm?1.095+.064*cos(a*10):bob?1.15+.03*cos(14*a):long?.93+.34*abs(sin(2*a)):1.04+.22*a+.04*sin(9*a);
   const side=sstep(perm||long?.64:.78,1.42,b),back=sstep(1.36,2.05,b);
-  const edge=part||pixie?1.37+.49*back:perm?2.13+.16*back+.046*sin(12*a):bob?2.38+.12*back:3.35+.15*cos(5*a);
+  const edge=pixie?1.37+.49*back:perm?2.13+.16*back+.046*sin(12*a):bob?2.38+.12*back:3.35+.15*cos(5*a);
   const t=v*(front+(edge-front)*side),w=sin(Math.min(PI/2,t)),d=Math.max(0,t-PI/2);
   const curl=perm?.069*cos(10*a+1.45*cos(10*t))+.035*sin(13*t+a*6):long?.045*cos(11*a+1.2*sin(7*t)):.009*cos(23*a+t*3);
-  const puff=part?.035:perm?.136:bob?.086:long?.098:.055;
-  const groove=(part||pixie||long)?.065*Math.exp(-(((a-seam)/.09)**2))*w:0;
+  const puff=perm?.136:bob?.086:long?.098:.055;
+  const groove=(pixie||long)?.065*Math.exp(-(((a-seam)/.09)**2))*w:0;
   const r=1+puff+curl*w-groove+(perm?.12*d:bob?-.1*d*d:long?.035*d:0);
   const y=.267+.327*(d?-d:cos(t)*r);
   return [.35*r*w*sin(a),y,.335*r*w*cos(a)];
  });
  head.add(mesh(surface,mat));
  const lock=(p,s,r)=>head.add(mesh(G.sph(1,28,18),mat,p,s,r));
- if(part){
-  lock([-.096,.492,.194],[.261,.086,.118],[0,0,.35]);
-  lock([.226,.472,.166],[.144,.079,.119],[0,0,-.62]);
- }
  if(pixie)lock([.072,.496,.203],[.274,.092,.128],[0,0,-.36]);
  if(perm||long)for(const side of [-1,1]){
   const g=lookSurface('wave/'+k+side,14,26,(u,v)=>{
@@ -1408,7 +1441,7 @@ function winterCut(head,k){
   });head.add(mesh(g,mat));
  }
 }
-function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(['m2','m4','f9','f10','f11'].includes(k))return winterCut(head,k);if(/^(m([6-9]|1[012])|f[5-8])$/.test(k))return salon(head,M,k);const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
+function hairPick(head,M,H0,k){if(k==='m12')return guileCut(head);if(k==='m2'||k==='m11')return partedCut(head,k);if(['m4','f9','f10','f11'].includes(k))return winterCut(head,k);if(/^(m([6-9]|1[012])|f[5-8])$/.test(k))return salon(head,M,k);const H=H0.clone();H.side=THREE.DoubleSide;H.roughness=.55;H.metalness=.05;const P=Math.PI;const add=(g,p,sc,r)=>head.add(mesh(g,H,p||[0,0,0],sc,r));
  const sidePart=(ph,th)=>{const a=Math.atan2(Math.sin(ph),Math.cos(ph));return th<Math.PI*.38?-.05*Math.exp(-(((a-1.0)/.08)**2))*(1-th/(Math.PI*.38)):0;}; // 옆 가르마
  if(k==='m5'){ // 대머리: 이마·정수리는 민머리, 귀 위 옆머리와 뒷머리 둘레만 짧게 남음
   const end=f=>P*.5+P*.12*sstep(P*.5,P*.85,f),w=f=>sstep(P*.3,P*.5,f);

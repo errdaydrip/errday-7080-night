@@ -155,7 +155,6 @@ $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{con
  if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s'))selectOutfitStyle(b.dataset.v,resetCol); /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
  if(b.classList.contains('sk'))me.skin=b.dataset.v;else if(b.classList.contains('tp')||b.classList.contains('bt')){
   me[b.classList.contains('tp')?'top':'bottom']=b.dataset.v;
-  if(me.style==='hanbok'&&b.classList.contains('tp')&&me.top==='#f5f5f5')me.bottom=me.top;
   delete me.outfit;
  }
  if(b.classList.contains('h'))me.hair=b.dataset.v;if(b.classList.contains('a'))me.acc=b.dataset.v;me.nick=$('nick').value;syncOpts();});
