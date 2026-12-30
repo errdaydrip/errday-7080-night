@@ -250,14 +250,34 @@ window.SkiResort=(()=>{
    (groups[type]??=[]).push([tmp.matrix.clone(),new T.Color(color)]);
   }
   const box=(...a)=>put('box',...a),post=(c,x,y,z,r,h)=>put('pole',c,x,y,z,r,h,r);
-  // 스케이트장: 쇼트트랙 경기장. 바닥 선 없이 커브마다 작은 검은 콘만
  {
-  const cx=RINK_CX,cz=RINK_CZ,r=RINK.r,ex=RINK_EX;
+  // Paint the oval onto the existing ice surface. Its inner edge follows all 14 cones.
+  const cx=RINK_CX,cz=RINK_CZ,r=RINK.r,ex=RINK_EX,rad=5.2;
   const sh=new T.Shape();sh.absarc(ex,0,r,-Math.PI/2,Math.PI/2,false);sh.absarc(-ex,0,r,Math.PI/2,Math.PI*1.5,false);sh.closePath();
-  const iceFloor=new T.Mesh(new T.ShapeGeometry(sh,32),new T.MeshLambertMaterial({color:0xf3fbff,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+  const ice=new T.ShapeGeometry(sh,32),{position,uv}=ice.attributes;
+  for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getX(i)/(2*(ex+r)),.5+position.getY(i)/(2*r));
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=512;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#f3fbff';ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.translate(cv.width/2,cv.height/2);ctx.scale(cv.width/(2*(ex+r)),cv.height/(2*r));
+  function oval(radius,color,weight,fill){
+   ctx.beginPath();ctx.arc(ex,0,radius,-Math.PI/2,Math.PI/2);
+   ctx.arc(-ex,0,radius,Math.PI/2,Math.PI*1.5);ctx.closePath();
+   if(fill){ctx.fillStyle=fill;ctx.fill()}
+   ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.stroke();
+  }
+  const outer=r-1.15;
+  oval(outer,'#528cc1',.105,'#e1f3ff');
+  oval(rad,'#255999',.15,'#f3fbff');
+  // Start ticks and finish stripe across the straight, clear of the entrances.
+  ctx.fillStyle='#28619b';ctx.fillRect(-ex,-outer,.13,outer-rad);
+  for(let i=0;i<5;i++)ctx.fillRect(-ex,-outer+.42+i*.92,.62,.09);
+  ctx.fillStyle='#d33950';ctx.fillRect(ex-.15,rad,.18,outer-rad);
+  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const iceFloor=new T.Mesh(ice,new T.MeshLambertMaterial({map,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
   iceFloor.rotation.x=-Math.PI/2;iceFloor.position.set(cx,.02,cz);root.add(iceFloor);
   for(const sx of [-1,1])for(let k=0;k<7;k++){
-   const a=-Math.PI/2+Math.PI*k/6,rad=5.2;
+   const a=-Math.PI/2+Math.PI*k/6;
    put('cone',0x111418,cx+sx*(ex+rad*Math.cos(a)),.17,cz+rad*Math.sin(a),.17,.3,.17);
   }
  }
@@ -1207,7 +1227,7 @@ window.SkiResort=(()=>{
  }
  function phaseTo(v){
   restLock=false;restView=null;
-  trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;queued=liftN=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
+  trick=0;spinV=0;flipT=-1;leap=null;merge=false;pipeAir=pipeFlipped=false;lastPipe=0;liftN=0;phase=v;resetRollerMovement();air=vy=0;kickAir=false;turn=speed=0;
   if(v!=='base')sledOut=false;
   document.body.classList.toggle('skiLift',v==='lift');document.body.classList.toggle('skiSled',v==='sled');
   sendKit();refreshAct(true);
@@ -1320,7 +1340,7 @@ window.SkiResort=(()=>{
  function snowTable(){const m=/^SNOWCAFE-(\d)-/.exec(mySeat||'');return m?'S'+(+m[1]+1):null}
  function actions(p){
   if(!active||panel)return [];
-  const button=(label,fn,id)=>[label,fn,'ski-'+id];
+  const button=(label,fn,id,selected)=>[label,fn,'ski-'+id,0,null,selected];
   if(phase==='lift'||phase==='liftWait')return [button('정상 바로 도착',()=>arriveTop(p),'skip')];
   const x=p.x-X,z=p.z;
   if(mySeat?.startsWith('SNOWREST-'))return [button('일어나기',up,'stand')];
@@ -1348,7 +1368,7 @@ window.SkiResort=(()=>{
   if(cab)return [cab];
   const nearShop=Math.abs(x-SHOP_X)<5&&z>263.2,nearLift=Math.abs(x-10)<3.4&&z<255;
   if(nearShop){
-   const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k));
+   const a=['ski','board'].map(k=>button((k==='ski'?'⛷ 스키':'🏂 스노보드'),()=>{if(gear===k)openCustom(k);else{closeCustom();rent(k)}},k,gear===k));
    if(gear)a.push(button('반납',()=>{closeCustom();rent('')},'return'));
    return a;
   }
@@ -1377,13 +1397,13 @@ window.SkiResort=(()=>{
   const target=phase==='base'&&seats.find(s=>!seatTaken(s)&&Math.hypot(hit.x-s.x,hit.z-s.z)<.94);
   path=target?{x:target.x,z:target.z,target}:{x:hit.x,z:hit.z};
  }
- // 기술 버튼(E): 무작위 기술. 땅에선 알아서 점프하며 기술. 공중 점프 입력: 돌기. 연타는 다른 동작으로 이어짐(대기 1개까지)
- let lastTurn=0,queued=0,liftN=0; // queued 1=기술 2=돌기, liftN=이번 공중에서 늘려 준 체공 횟수
+ // 기술(E)과 공중 회전은 동작 중 입력을 예약하지 않는다.
+ let lastTurn=0,liftN=0;
  const TURNS=[5,3,4,6,7],TRICKS={ski:[1,8,9],board:[2,10,11]};
  function flip(){requestMove(1)}
  function requestMove(kind){
   if(!TRICKS[gear]||panel||mySeat||phase!=='run')return;
-  if(flipT>=0){queued=kind;return}
+  if(flipT>=0)return;
   startMove(kind);
  }
  function startMove(kind){
@@ -1408,21 +1428,14 @@ window.SkiResort=(()=>{
   flipT=0;flipDir=1;
   socket.emit('skiFlip','trick',trick,trickDur);
  }
- function chainStep(){
-  if(phase!=='run'){queued=0;return}
-  if(queued&&flipT<0&&(air||vy>0||leap)){
-   const k=queued;queued=0;
-   startMove(k);
-  }
- }
  function jump(){
-  if(panel||mySeat||sledGliding()||phase==='lift'||phase==='liftWait')return;
+  if(flipT>=0||panel||mySeat||sledGliding()||phase==='lift'||phase==='liftWait')return;
   if(phase==='sled'){if(sledGo&&air<=0&&vy<=0){vy=6.6;air=.001;}return}
   if(air>0||vy>0||leap){
    if(phase==='run')requestMove(2);
    return;
   }
-  queued=0;liftN=0;
+  liftN=0;
   trick=0;
   vy=phase==='run'?6.3:5;
 
@@ -1797,7 +1810,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 위치·속도는 그대로 두고 아래 코스로 이어서 하강
      course=G.next;speed=G.sp;mergeZ=G.z1;leap=null;merge=true;
-     queued=liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
+     liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
     }
    }else if(air||vy){
     const surface=feature(p.x-X,p.z)+kicker(p.x-X,p.z);
@@ -1810,7 +1823,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 하프파이프 점프 착지: 파이프 안쪽(벽 아래)으로 속도를 이어 내려감
      if(pipeHop&&pipeAir){slide=-pipeHop.side*5;turn=0;pipeHop=null}
-     queued=liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
+     liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
     if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
@@ -1819,7 +1832,6 @@ window.SkiResort=(()=>{
   }
   if(sledGliding())p.y=sledY(p.z)+.06;
   syncSledGlide();
-  chainStep();
   document.body.classList.toggle('skiRun',phase==='run'&&!!gear);
   inputHeld=Math.hypot(f,r)>.15;
   snowSound(dt);

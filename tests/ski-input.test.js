@@ -13,10 +13,10 @@ const ctx={
 vm.runInNewContext(source.replace('return {get descending()',`
  window.start=(kit,ramp)=>{
   phase='run';gear=kit;speed=10;air=ramp?1:0;vy=ramp?3:0;
-  flipT=-1;trick=jumpCount=pendingTricks=0;lastTrick=lastTurn=0;
+  flipT=-1;trick=liftN=0;leap=null;pipeAir=false;lastTrick=lastTurn=0;
  };
  window.stride=walkPose;
- window.finish=()=>{flipT=-1;trick=0;air=.5;vy=-4;chainStep()};
+ window.finish=()=>{flipT=-1;trick=0;air=1;vy=3};
  window.pass=(x,z,flag,alt=0)=>{
   course=flag?longCourse:upper;speed=14;air=alt;vy=turn=slide=hop=0;
   leap=null;merge=kickAir=pipeAir=false;
@@ -37,36 +37,34 @@ for(const kit of ['ski','board'])for(const ramp of [false,true]){
    vm.runInNewContext('Math.random=()=>'+(i+.5)/ids.length,ctx);
    start(kit,ramp);
    events.length=0;
-   if(rotate)flip();
-   else{
+   if(rotate){
+    if(!ramp){
+     jump();
+     assert.equal(events.length,0,'ordinary jump before aerial rotation');
+    }
     jump();
-    assert.equal(events.length,0,'first press must not trigger a trick');
-    jump();jump();
-   }
+   }else flip();
    assert.equal(events.length,1);
    assert.deepEqual(events[0].slice(0,3),['skiFlip','trick',id]);
    assert.ok(events[0][3]>0&&events[0][3]<=.72);
   });
  }
 }
-// The first complete pair during a flip, another queued pair, then a pair
-// straddling the animation boundary all trigger separate equipment tricks.
-for(const kit of ['ski','board']){
- start(kit,false);
- events.length=0;
- flip();
- jump();jump();jump();jump();jump();
+// E starts an equipment trick. Jump while airborne starts a rotation.
+// Neither repeat taps nor mixed inputs may schedule another action.
+for(const kit of ['ski','board'])for(const first of [flip,jump]){
+ start(kit,true);events.length=0;
+ first();
+ for(const tap of [first,flip,jump,flip,jump])tap();
  assert.equal(events.length,1);
  ctx.window.finish();
+ assert.equal(events.length,1);
+ first();
+ assert.equal(events.length,2);
+ assert.notEqual(events[0][2],events[1][2]);
  ctx.window.finish();
- jump();
- ctx.window.finish();
- ctx.window.finish();
- assert.equal(events.length,4);
- for(const [,kind,id] of events.slice(1)){
-  assert.equal(kind,'trick');
-  assert.ok((kit==='ski'?[1,8,9]:[2,10,11]).includes(id));
- }
+ (first===flip?jump:flip)();
+ assert.equal(events.length,3);
 }
 const {top2,BIG,height,JUMPS}=ctx.window.slope;
 assert.ok(BIG.lip-top2>280);

@@ -1360,7 +1360,13 @@ function updateTone(key,recognized,utterance){
   const P=['#1a1a1a','#f5f5f5','#e0262e','#ff8c00','#ffd400','#2f9e44','#2f7bff','#24306e','#7b2cbf','#ff69b4'];
   const HAIR={m:['','m1','m2','m4','m5','m1','m2'],f:['','f1','f2','f3','f4']};const SK=['#ff2d95','#ff5252','#ff8a00','#faff00','#b6ff00','#00ff66','#00ffd5','#00cfff','#2685ff','#bd4dff'];
   const raw={gender:g,style:pick(['basic','suit','disco','disco','hanbok','aerobic','suit','basic']),top:Math.random()<.6?pick(P):'',bottom:Math.random()<.5?pick(P):'',acc:pick(['none','none','none','glasses','sunglasses','sunglasses']),hair:HAIR[g][traits[0]%HAIR[g].length],face:traits[1]%5,beard:g==='m'?['','','','stubble','goatee','full','mustache'][traits[2]%7]:'',skin:SKINS[traits[3]%SKINS.length],skateBoot:pick(SK),skateWheel:pick(SK),skateLace:pick(SK)};
-  return look?look(raw):raw;}
+  const outfit=look?look(raw):raw;
+  // All special sets, including future ones, are reserved for players.
+  if(outfit.style==='special'){
+   const [top,bottom]=require('./public/looks.js').DEF[g].suit;
+   return {...outfit,style:'suit',top,bottom,outfit:''};
+  }
+  return outfit;}
  const open=z=>z==='club'?getClubOpen():z==='roller'?getRollerOpen():true;
  function population(size){
   const zones=['club','pocha','roller'].filter(open);

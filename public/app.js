@@ -714,8 +714,32 @@ $('chatIn').addEventListener('blur',()=>{window._typT=setTimeout(()=>document.bo
   ['pointerdown','touchstart','mousedown'].forEach(ev=>cc.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));}
 })();
 
-{const jb=$('jumpBtn');if(jb){jb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump();});jb.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();e.stopPropagation();},{passive:false});}}
-{const fb=$('flipBtn');if(fb)fb.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();window.SkiResort?.flip?.();});}
+// Keep short taps visible without delaying or repeating the action.
+function bindActionPress(id,code,run){
+ const b=$(id);if(!b)return;
+ const held=new Set();let timer,until=0;
+ function down(key){
+  clearTimeout(timer);held.add(key);until=performance.now()+140;b.classList.add('on');
+ }
+ function up(key){
+  if(!held.delete(key)||held.size)return;
+  timer=setTimeout(()=>b.classList.remove('on'),Math.max(0,until-performance.now()));
+ }
+ b.addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();down(e.pointerId);
+  if(b.hasPointerCapture?.(e.pointerId)===false&&e.isTrusted)b.setPointerCapture(e.pointerId);
+  run();
+ });
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>up(e.pointerId));
+ b.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault();e.stopPropagation()},{passive:false});
+ window.addEventListener('keydown',e=>{
+  if(e.code===code&&!e.repeat&&!typing()&&joined&&b.getClientRects().length)down(code);
+ });
+ window.addEventListener('keyup',e=>{if(e.code===code)up(code)});
+ window.addEventListener('blur',()=>{clearTimeout(timer);held.clear();b.classList.remove('on')});
+}
+bindActionPress('jumpBtn','Space',jump);
+bindActionPress('flipBtn','KeyE',()=>window.SkiResort?.flip?.());
 /* 채팅 입력칸: contenteditable (안드로이드 크롬 자동완성 바 방지) */
 const CHAT_MAX=200;
 function chatInText(){const el=$('chatIn');return (el.innerText||el.textContent||'').replace(/\u00a0/g,' ').replace(/[\r\n]+/g,' ');}
@@ -947,8 +971,8 @@ function markEKey(){
   b.classList.toggle('eKey',on);if(on)done=true;
  }
 }
-let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')).join('|')+myCarry;if(!force&&k===actKey){markEKey();return}actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
- for(const [t,f,id,n,ic] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn'||id==='fire-use')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);b._eOk=!!f;if(id==='ski-ski'||id==='ski-board')b.classList.toggle('skiOn',window.SkiResort?.worn===id.slice(4));}
+let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')+(a[5]??'')).join('|')+myCarry;if(!force&&k===actKey){markEKey();return}actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
+ for(const [t,f,id,n,ic,selected] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn'||id==='fire-use')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);b._eOk=!!f;if(typeof selected==='boolean')b.setAttribute('aria-pressed',String(selected));}
  // 단일 상황 버튼·스키 대여소 스키/스노보드는 우측 제일 하단(달리기 밑)으로. 반납은 점프 위 유지
  {const kids=[...bar.children],seated=document.body.classList.contains('seated'),special=bar.classList.contains('taxiDest')||bar.classList.contains('bumperRide');
   let rental=false;
