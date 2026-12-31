@@ -1191,6 +1191,21 @@ function applyHairDye(head,start,color,base){
   });
  });
 }
+// 모든 의상의 공통 크기 규칙. 미리보기, 내 캐릭터, 다른 사용자의 캐릭터에 적용된다.
+// 새 의상도 기본 캐릭터의 몸과 머리 크기를 유지한다. 모자·헤어 등 장식으로 몸 크기를 바꾸지 않는다.
+function fixCharacterSize(c){
+ c.root.position.set(0,0,0);
+ c.root.scale.set(1,1,1);
+ c.hips.position.y=.42;
+ c.hips.scale.set(1,1,1);
+ c.torso.position.set(0,0,0);
+ c.torso.scale.set(1,1,1);
+ c.head.position.set(0,.54,0);
+ c.head.scale.setScalar(1.12);
+ c.arms.forEach(a=>a.scale.set(1,1,1));
+ c.legs.forEach(l=>{l.position.y=0;l.scale.set(1,1,1);});
+ return c;
+}
 function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMats(opts),f=opts.gender==='f',st=LOOKS.STYLES.includes(opts.style)?opts.style:'suit';
  const LK=(window.LOOKS?LOOKS.resolve(opts):{top:opts.outfit,bottom:opts.outfit,acc:'none',hair:''});const npc=opts.dj||opts.waiter||(!opts.top&&st!=='special'); // NPC 는 예전 한 가지 색 그대로
  const col=npc?(opts.outfit||OUTFIT_DEFAULTS[f?'f':'m'][st]):LK.top,bcol=npc?col:LK.bottom;opts={...opts,top:col,bottom:bcol,acc:npc?'none':LK.acc,hair:npc?'':LK.hair,pig:!npc&&f&&!LK.hair&&st==='basic'}; /* 기본 의상만 양갈래, 나머지 의상은 원래 의상별 기본 머리 */
@@ -1298,7 +1313,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   [-1,1].forEach(s=>g.add(mesh(G.cyl(.07,.07,.02,20),new THREE.MeshStandardMaterial({color:'#111',metalness:1,roughness:.1}),[s*.11,0,0],null,[Math.PI/2,0,0])));g.add(mesh(G.box(.08,.015,.01),M.black));
   head.add(mesh(new THREE.TorusGeometry(.4,.025,8,24,Math.PI),M.black,[0,.3,0],null,[0,Math.PI/2,0]));
   [-1,1].forEach(s=>head.add(mesh(G.cyl(.09,.09,.07,20),new THREE.MeshStandardMaterial({color:'#ff3cac',emissive:'#ff3cac',emissiveIntensity:.5}),[s*.37,.25,0],null,[0,0,Math.PI/2])));}
- shareGeos(root);return {root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)};}
+ shareGeos(root);return fixCharacterSize({root,hips,torso,head,arms,legs,M,skatesOn:!!opts.rollerSkates,skateColours:ROLLER.colours(opts)});}
 function T2(M,c){return M.T(c);}
 function curls(head,H,pts,r){pts.forEach(([x,y,z,k=1])=>head.add(mesh(G.sph(r*k,18,14),H,[x,y,z])));}
 function aerobicHair(head,f){

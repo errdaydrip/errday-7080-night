@@ -136,13 +136,10 @@ const npcIdList=()=>Object.keys(players).filter(id=>players[id].isNpc&&!players[
 function sendNpcIds(sock){if(sock&&isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',npcIdList());}
 function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets.sockets)if(isAdmin(sock.data&&sock.data.adminToken))sock.emit('npcIds',ids);}
 // Keep the counter and its popup on the same authoritative chat roster.
+// 전체 채팅과 접속자 목록에 표시하는 위치만 통일한다.
 function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
  if(p[0]<-400)return '스키장';
  if(Coast.inside(p[0]))return '바닷가';
- if(p[0]>-2&&p[0]<22&&p[2]>29.7&&p[2]<51.7)return '롤라장';
- if(p[0]>14.2&&p[0]<24.8&&p[2]>12.8&&p[2]<23.4)return '극장';
- if(NightStreet.alley.contains(p[0],p[2]))return '공터';
- if(p[2]>12)return '포차';
  return '나이트';}
 function bcOnline(force){
  const groups={night:[],sea:[],ski:[]},all=[];
