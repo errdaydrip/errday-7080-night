@@ -386,28 +386,94 @@ const streetProfiles={
  teeSleeve:[[-.174,0],[-.174,.069],[-.166,.081],[-.146,.082],[-.065,.086],[.012,.086],[.046,.072],[.064,.049],[.075,0]],
  teeBoxSleeve:[[-.197,0],[-.197,.077],[-.187,.093],[-.168,.094],[-.074,.096],[.001,.096],[.038,.087],[.064,.058],[.079,0]],
  sleeve:[[-.208,0],[-.208,.058],[-.2,.066],[-.168,.067],[-.156,.079],[-.125,.082],[-.04,.086],[.003,.085],[.04,.074],[.065,.05],[.075,0]],
- jeans:[[-.324,0],[-.324,.074],[-.314,.08],[-.294,.08],[-.29,.077],[-.27,.078],[-.15,.081],[-.06,.085],[.035,.085],[.058,0]],
- trainer:[[-.42,0],[-.42,.074],[-.414,.084],[-.393,.084],[-.389,.081],[-.375,.082],[-.357,.081],[-.337,.076],[-.31,.067],[-.306,0]]
+ jeans:[[-.324,0],[-.324,.074],[-.314,.08],[-.294,.08],[-.29,.077],[-.27,.078],[-.15,.081],[-.06,.085],[.035,.085],[.058,0]]
 };
+// Basic low-top. One indexed mesh and atlas shared by both feet and all avatars.
+function streetLowTop(){
+ const key='street/lowTop';
+ if(GEOCACHE.has(key))return mesh(GEOCACHE.get(key),MATCACHE.get(key));
+ const cv=document.createElement('canvas');cv.width=1024;cv.height=512;
+ const c=cv.getContext('2d');c.scale(3.2,3.2);
+ const fill=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+ const line=(path,color,w,dash=[])=>{c.strokeStyle=color;c.lineWidth=w;c.setLineDash(dash);c.stroke(new Path2D(path));};
+ fill('#19191c',0,0,320,160);
+ c.lineCap='round';
+ // Both quarter panels use the same elevation projection, toe to heel.
+ c.fillStyle='#28282b';c.fill(new Path2D('M67 98 Q67 73 83 55 L165 9 L220 14 L255 96 Z'));
+ line('M87 73 C113 82 145 43 169 52 S206 74 243 70','#0e0e10',16);
+ line('M87 72 C113 81 145 42 169 51 S206 73 243 69','#fcfcf7',12);
+ for(const dy of [-4,4]){
+  c.save();c.translate(0,dy);line('M87 72 C113 81 145 42 169 51 S206 73 243 69','#bbbcb7',.65,[1.6,1.6]);c.restore();
+ }
+ c.fillStyle='#121215';c.fill(new Path2D('M221 98 Q236 55 285 33 L300 96Z M66 65 L153 5 L192 8 L78 66Z'));
+ for(const path of ['M69 98 Q67 74 81 55','M75 79 C92 97 143 75 169 98','M225 97 Q239 56 286 36','M77 61 L166 10']){
+  for(const dx of [0,3]){c.save();c.translate(dx,0);line(path,'#d4d2cb',.92,[2.3,1.7]);c.restore();}
+ }
+ line('M190 23 Q224 50 276 19','#858486',1.2,[2,1.8]);
+ fill('#f7f6f1',0,97,290,33);fill('#18181b',0,100,290,3.6);
+ fill('#e4e2dd',0,126,290,5);
+ line('M74 104 L64 128','#c1bfba',1.1);
+ const palette=['#fdfcf8','#101013','#a6a5a1','#a97140','#cd3230'];
+ palette.forEach((v,i)=>fill(v,294,i*24,26,24));
+ fill('#c72c28',0,134,65,26);c.fillStyle='#fff';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText('ERRDAY',32,151);
+ const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+ const mat=shareMat(key,()=>new THREE.MeshStandardMaterial({map:tex,roughness:.87,metalness:0}));
+ const p=[],uv=[],idx=[];
+ function point(x,y,z,k=-1,lift=0){
+  p.push(x*.001,y*.001-.42,z*.001);
+  uv.push(k<0?(195-z)/320:307/320,1-(k<0?130-y+lift:12+k*24)/160);
+  return p.length/3-1;
+ }
+ function bridge(a,b,n){for(let j=0;j<n;j++)idx.push(a+j,a+j+1,b+j,b+j,a+j+1,b+j+1);}
+ // Cross sections (mm): length, half-width, height, toe spring.
+ const rows=[[-90,0,70,2],[-87,30,96,1],[-78,54,108,0],[-60,71,112,0],[-34,79,105,0],[0,80,102,0],[36,78,108,0],[64,77,117,0],[79,78,117,0],[98,80,105,0],[117,82,93,0],[136,82,81,1],[155,78,73,3],[174,67,69,6],[182,57,67,7.5],[188,44,64,9],[192,31,61,10],[194,19,57,10.5],[195,0,51,11]];
+ let prev;
+ for(const [z,w,h,lift] of rows){
+  const side=[[0,0,3],[.91,0,3],[.99,4],[1,9],[1,30],[.97,33],[.94,34],[.93,34+(h-lift-34)*.51],[.85,(h-lift)*.86],[.62,(h-lift)*.97],[.38,h-lift],[0,h-lift]];
+  const start=p.length/3;
+  for(const [x,y,k] of side.concat(side.slice(1,-1).reverse().map(([x,y,k])=>[-x,y,k]),[side[0]]))point(w*x,y+lift,z,k,lift);
+  if(prev!==undefined)bridge(prev,start,22);
+  prev=start;
+ }
+ // Curved flat laces with dark tongue, bound eyelets and a heel patch.
+ function strip(n,fn){let last;for(let j=0;j<=n;j++){const a=p.length/3;fn(j/n);if(j)bridge(last,a,1);last=a;}}
+ const rise=z=>117-(z-79)*12/19;
+ strip(8,t=>{const z=147-t*72;for(const x of [-35,35])point(x,Math.min(118,rise(z))+1,z,1);});
+ for(let j=0;j<5;j++){
+  const z=91+j*12.5;
+  for(const s of [-1,1]){
+   const x=s*39,y=rise(z);
+   for(const [r,k] of [[6,2],[4.25,1]]){
+    const center=point(x,y+(k===1?1:0),z,k);
+    for(let a=0;a<=10;a++){
+     const dx=r*Math.cos(a*Math.PI/5),dz=-r*Math.sin(a*Math.PI/5);
+     const q=point(x+dx,y-dz*.63+(k===1?1:0),z+dz,k);
+     if(a)idx.push(center,q-1,q);
+    }
+   }
+  }
+  strip(10,t=>{const v=t*2-1,x=v*39,arch=7.6*(1-v*v);
+   for(const d of [-1,1]){const Z=z+d*3.9+v*(j%2?1.3:-1.3);point(x,rise(Z)+arch+1,Z,0);}
+  });
+ }
+ strip(8,t=>{const x=42*t-21,z=-91+2*(x/21)**2;for(const y of [10,26]){point(x,y,z,4);uv.splice(-2,2,(61-58*t)/320,1-(y===10?158:136)/160);}});
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+ geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geo.setIndex(idx);geo.computeVertexNormals();geo.userData.shared=true;
+ GEOCACHE.set(key,geo);return mesh(geo,mat);
+}
 function streetShape(part,full=false){
  const key='street/'+part+(full?'/full':'');
  if(GEOCACHE.has(key))return GEOCACHE.get(key);
  const rows=streetProfiles[part],n=sgN(['body','teeFitted','teeBoxy'].includes(part)?32:20,12);
  const geo=new THREE.LatheGeometry(rows.map(([y,r])=>new THREE.Vector2(r,y)),n,Math.PI);
- const uv=geo.attributes.uv,pos=geo.attributes.position,colors=[];
+ const uv=geo.attributes.uv,pos=geo.attributes.position;
  for(let i=0;i<pos.count;i++){
   const y=pos.getY(i);
   if(full)uv.setY(i,(y-rows[0][0])/(rows[rows.length-1][0]-rows[0][0]));
   if(part==='body')uv.setY(i,(y-.004)/.513*.75);
   if(!full&&part==='sleeve')uv.setY(i,.75+(y+.208)/.283*.25);
-  if(part==='trainer'){
-   const lift=Math.max(0,(y+.375)/.069);
-   pos.setZ(i,pos.getZ(i)*(1.49-.42*lift)+.035*(1-lift));
-   /* 반스 올드스쿨: 검정 갑피 + 흰 밑창 + 옆 흰 줄무늬 */
-   const sx=Math.abs(pos.getX(i)),sz=pos.getZ(i);
-   const tint=y<-.393?'#f5f5f5':y<-.389?'#151515':(sx>.05&&y>-.378&&y<-.348&&sz>-.07&&sz<.1)?'#ffffff':'#151515';
-   colors.push(...new THREE.Color(tint).toArray());
-  }
  }
  if(part==='leotard'){
   for(let i=0;i<pos.count;i++){
@@ -416,7 +482,6 @@ function streetShape(part,full=false){
   }
   geo.computeVertexNormals();
  }
- if(colors.length){geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();}
  // Lift the front panel over seated knees while keeping the waistband anchored.
  if(part==='dragonRobe'){
   const seated=pos.clone();
@@ -1298,7 +1363,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   if(st==='aerobic'&&cuff)l.add(mesh(G.cyl(.075,.075,.09),cuff,[0,-.2,0]));
   const shoeStart=l.children.length;
   if(kit)kit.foot(l);
-  else if(street)l.add(mesh(streetShape('trainer'),M.T('#ffffff',{vertexColors:true})));
+  else if(street)l.add(streetLowTop());
   else if(shoe===M.silver){l.add(mesh(G.box(.13,.07,.2),M.silver,[0,-.4,.03]));l.add(mesh(G.sph(.075),M.silver,[0,-.35,.04],[1,.6,1.3]));}
   else l.add(mesh(G.sph(.075),shoe,[0,-.37,.035],[1,.6,1.45]));
   const normalShoes=l.children.slice(shoeStart);
