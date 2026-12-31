@@ -697,7 +697,7 @@ window.SkiResort=(()=>{
    seat('SNOWREST-'+x+'-'+(i+1),'SNOWREST',sx,z,y+.08,0,[sx,z+1.55]);
   }
   [[.35,.38],[-.6,-.38],[-.6,.38]].forEach(([dx,dz],i)=>seat('SNOWCAB-'+(i+1),'SNOWCAB',CAB_X+dx,CAB_Z+dz,.22,Math.PI/2,[CAB_X+dx,CAB_Z-1.6]));
-  for(let j=0;j<33;j++)box(j%2?0x98654d:0x88563c,15.5,.012,252+j*.39,10,.046,.385);
+  for(let j=-10;j<33;j++)box(j%2?0x98654d:0x88563c,17,.012,252+j*.39,7,.046,.385);
   box(wood,17,.57,252,4,1.1,.66);box(navy,17,1.16,252,4.26,.13,.78);
   for(let i=0;i<3;i++){
    const z=255+i*4;
