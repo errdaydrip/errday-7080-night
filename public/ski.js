@@ -1485,12 +1485,14 @@ window.SkiResort=(()=>{
   path=target?{x:target.x,z:target.z,target}:{x:hit.x,z:hit.z};
  }
  // 기술(E)과 공중 회전은 동작 중 입력을 예약하지 않는다.
- let lastTurn=0,liftN=0;
+ let lastTurn=0,liftN=0,turnUsed=false;
  const TURNS=[5,3,4,6,7],TRICKS={ski:[1,8,9],board:[2,10,11]};
  function flip(){requestMove(1)}
  function requestMove(kind){
   if(!TRICKS[gear]||panel||mySeat||phase!=='run')return;
   if(flipT>=0)return;
+  // 돌기(공중 점프키)는 한 번의 체공에서 1회만. 착지해야 다시 가능. 기술키(E)는 제한 없음
+  if(kind===2&&turnUsed)return;
   startMove(kind);
  }
  function startMove(kind){
@@ -1511,6 +1513,7 @@ window.SkiResort=(()=>{
   const pool=(turning?TURNS:TRICKS[gear]).filter(m=>m!==(turning?lastTurn:lastTrick));
   trick=pool[Math.floor(Math.random()*pool.length)];
   if(turning)lastTurn=trick;else lastTrick=trick;
+  if(turning)turnUsed=true;
   trickDur=Math.min(FLIP_DUR,Math.floor(left*100)/100);
   flipT=0;flipDir=1;
   socket.emit('skiFlip','trick',trick,trickDur);
@@ -1523,7 +1526,7 @@ window.SkiResort=(()=>{
    if(phase==='run')requestMove(2);
    return;
   }
-  liftN=0;
+  liftN=0;turnUsed=false;
   trick=0;
   vy=phase==='run'?6.3:5;
 
@@ -1910,7 +1913,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 위치·속도는 그대로 두고 아래 코스로 이어서 하강
      course=G.next;speed=G.sp;mergeZ=G.z1;leap=null;merge=true;
-     liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
+     liftN=0;turnUsed=false;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;turn=slide=0;wasAir=false;myYaw=flyYaw;
     }
    }else if(air||vy){
     const surface=feature(p.x-X,p.z)+kicker(p.x-X,p.z);
@@ -1923,7 +1926,7 @@ window.SkiResort=(()=>{
     if(!air){
      // 하프파이프 점프 착지: 파이프 안쪽(벽 아래)으로 속도를 이어 내려감
      if(pipeHop&&pipeAir){slide=-pipeHop.side*5;turn=0;pipeHop=null}
-     liftN=0;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
+     liftN=0;turnUsed=false;vy=spin=spinV=0;flipT=-1;trick=0;flipDir=1;flipSide=0;kickAir=false;pipeAir=false;pipeFlipped=false}
     if(flipT>=0){flipT+=dt;if(flipT>=(trick?trickDur:FLIP_DUR)){flipT=-1;trick=0;if(flipDir<0)flyYaw=pipeYaw}}
 
    }
