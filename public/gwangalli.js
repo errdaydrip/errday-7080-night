@@ -822,10 +822,6 @@ window.Gwangalli=(()=>{
      B(x+d,y,z+3.025,1.18,.73,.06,(i+Math.round(y)+Math.round(d))%4?'#344259':'#ffda98',root,true);
    }
   }
-  for(const x of [154,208])for(let z=40;z<48;z+=2){
-   shape(orb,x,0,z,3+Math.random(),1.2+Math.random(),3,'#2b3649');
-   bulb(x,1.2,z,.18,blue);
-  }
   for(const x of [161,166,199,203]){
    D(x,1.12,44,.07,2.24,cream);
    const shade=new T.Mesh(new T.ConeGeometry(1.62,.73,12),new T.MeshLambertMaterial({color:x%2?red:blue,side:T.DoubleSide}));
@@ -865,12 +861,6 @@ window.Gwangalli=(()=>{
   blocks.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(faces);
   root.add(new T.Mesh(blocks,new T.MeshBasicMaterial({map:facadeMap,side:T.DoubleSide})));
-  // Promenade.
-  for(let x=157;x<=205;x+=6){
-   if(x===169||x===175||x===205)continue;
-   B(x,1.55,39,.09,3.1,.09,ink);bulb(x,3.2,39,.45,cream);
-   if(x!==163)for(let j=1;j<6&&x<199;j++)bulb(x+j,3.1-.48*Math.sin(j*pi/6),39,.13,j%2?gold:pink);
-  }
   // Keep the original outdoor tables clear of the roof and its camera limits.
   const {left,right,front:lip,back}=canopy;
   const middle=(back+lip)/2;
