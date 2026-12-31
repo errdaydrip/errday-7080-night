@@ -1268,7 +1268,7 @@ io.on('connection',s=>{
  function notifySmoke(event,venue){emitVenue(venue,false,event,[s.id,venue]);}
  function endSmokeIfMoved(pos){
   const start=s.data.smokeOrigin,venue=s.data.smokeVenue;
-  if(!start||pos&&Math.hypot(pos[0]-start[0],pos[1]-start[1],pos[2]-start[2])<=.02)return;
+  if(!start||pos&&Math.hypot(pos[0]-start[0],pos[2]-start[2])<=1.8)return; /* 3걸음 정도 벗어나면 자동 끄기 */
   s.data.smokeOrigin=null;s.data.smokeVenue=null;
   if(venue)notifySmoke('beachSmokeEnd',venue);
  }

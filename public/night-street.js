@@ -362,7 +362,7 @@
   };
   h.after=(t,c)=>{
    prev?.(t,c);
-   if(!active()||(origin&&origin.distanceTo(position)>.02)){
+   if(!active()){
     h.stopSmoke();
    }else if(h.dT>=0)pose.hide();
    else pose.draw(((performance.now()-start)/1000)%7.2,c);

@@ -409,8 +409,7 @@ AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();i
      h.root.quaternion.setFromAxisAngle(new THREE.Vector3(...ax),Math.PI*2*k);
      h.root.position.set(0,-.68,0).applyQuaternion(h.root.quaternion);h.root.position.y+=.68;}}}
   if(!h||h.culled)continue;
- if(o.smokeVenue){const venue=o.smokeVenue,nearSmoke=()=>{const q=o.target;return !o.seat&&(venue==='night'?NightStreet.alley.near(q.x,q.y,q.z):Coast.nearAshtray(q.x,q.y,q.z));};
-  if(nearSmoke())NightStreet.startSmoke(o.el,null,()=>o.smokeVenue===venue&&nearSmoke());}
+ if(o.smokeVenue&&!o.seat){const venue=o.smokeVenue;NightStreet.startSmoke(o.el,null,()=>o.smokeVenue===venue&&!o.seat);}
  Gwangalli.rest(h,o.seat);
  if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
@@ -1175,8 +1174,9 @@ function actions(){const A=[];
  if(Coast.inside(rig.object3D.position.x)&&!window.IN_ARCADE&&!mySeat){
   const pos=rig.object3D.position;
   const cab=NightSeats.taxi(pos,Coast.taxi,'CAB','cab');if(cab)A.push(cab);
-  if(Coast.nearAshtray(pos.x,pos.y,pos.z)&&!$('myAvatar')._h?.smoking)
-   A.push(['담배',()=>socket.emit('beachSmoke'),'smoke']);
+  {const smoking=!!$('myAvatar')._h?.smoking;
+   if(Coast.nearAshtray(pos.x,pos.y,pos.z)||smoking)
+    A.push([smoking?'담배 끄기':'담배 피기',()=>socket.emit(smoking?'beachSmokeStop':'beachSmoke'),'smoke',0,null,smoking]);}
   const [bx,bz]=Coast.booths[0];
   if(near({x:bx,z:bz},2.35)||(window.BEACH_ALBA&&near(window.BEACH_ALBA,2)))
    A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
@@ -1198,8 +1198,8 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(t
   else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
  {const p=rig.object3D.position,smoking=!!myAv._h?.smoking;
-  if(NightStreet.alley.near(p.x,p.y,p.z))
-   A.push([smoking?'담배 끄기':'담배',()=>socket.emit(smoking?'beachSmokeStop':'beachSmoke'),'smoke',0,null,smoking]);
+  if(NightStreet.alley.near(p.x,p.y,p.z)||smoking)
+   A.push([smoking?'담배 끄기':'담배 피기',()=>socket.emit(smoking?'beachSmokeStop':'beachSmoke'),'smoke',0,null,smoking]);
  }
  if(inBarZone()){A.push(['위스키',()=>serve('whiskey'),'s-whiskey',0,'whiskey'],['칵테일',()=>serve('cocktail'),'s-cocktail',0,'cocktail']);return A;}
  if(!mySeat&&((window.WAITERS||[]).some(w=>w.near)||(window.ALBA&&near(window.ALBA,2))))A.push(['💝 후원하기',()=>window.open('https://toon.at/donate/errdaydrip','_blank','noopener'),'donate']);
