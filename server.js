@@ -9,6 +9,7 @@ const NightStreet=require('./public/night-street.js');
 const skiPark=require('./public/ski-park');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
 const renderTraffic=require('./render-traffic').create(process.env);
+const metamoa=require('./metamoa');
 const PORT=process.env.PORT||8080, UP=path.join(__dirname,'uploads');
 fs.mkdirSync(UP,{recursive:true});
 const ADMIN_PW=process.env.ADMIN_PASSWORD||null; // Disable admin login when no password is configured.
@@ -158,6 +159,7 @@ function bcOnline(force){
 setInterval(()=>bcOnline(false),1000).unref();
 function sweep(){for(const id in players){if(players[id].isNpc)continue;const so=io.sockets.sockets.get(id);if((!so||!so.connected)&&!players[id].gone){const pl=players[id];delete players[id];io.emit('leave',id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});}}bcOnline();}
 setInterval(sweep,15000).unref();
+metamoa.start(()=>Object.values(players).filter(p=>!p.isNpc&&!p.gone).length);
 const chatHist=[],allChatHist=[];
 function chatSectionOf(pl){return pl?.pos?.[0]<-400?'ski':pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
 function deliverChat(msg,section){
