@@ -10,3 +10,4 @@ data/
 
 # ERRDAY DRIP raw research dumps (large)
 npc-lore/errdaydrip-raw/
+.secrets/

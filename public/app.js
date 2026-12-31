@@ -97,15 +97,15 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
 // ---------- 입장 화면 ----------
 function renderPalette(){
  const special=me.style==='special';
- $('swBot').closest('.row').style.display=special?'none':'';
  if(special){
   const key='special-'+me.gender;
   if($('swTop').dataset.palette!==key){
    $('swTop').dataset.palette=key;
    $('swTop').innerHTML=LOOKS.SPECIAL[me.gender].map(([color,,name])=>
     '<span class="swatch tp" data-v="'+color+'" title="'+name+'" aria-label="'+name+'" style="background:'+color+'"></span>').join('');
-   $('swBot').innerHTML='';
   }
+  const bot=(LOOKS.SPECIAL[me.gender].find(([c])=>c===me.top)||[])[1]||me.bottom;
+  $('swBot').innerHTML='<span class="swatch bt sel" data-v="'+bot+'" style="background:'+bot+'"></span>';
   return;
  }
  const aerobic=me.style==='aerobic',hanbok=me.style==='hanbok';
@@ -141,7 +141,7 @@ function selectOutfitStyle(style,resetCol){
 let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)throw new Error('no webgl');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cv.style.visibility='hidden';},false);cv.addEventListener('webglcontextrestored',()=>{cv.style.visibility='';},false); /* 미리보기가 끊기면 하얀 원 대신 숨김 */r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight('#fff',1.4));const dl=new THREE.DirectionalLight('#fff',1.6);dl.position.set(1,2,3);sc.add(dl);
- const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,.85,3.6);cm.lookAt(0,.75,0);pv={r,sc,cm,c:null,t:0};
+ const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,1.02,3.6);cm.lookAt(0,.92,0);pv={r,sc,cm,c:null,t:0};
  const P=pv;(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
 /* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
 function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);if(P.c)disposeObj(P.c.root);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}

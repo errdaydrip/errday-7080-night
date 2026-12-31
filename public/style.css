@@ -952,15 +952,6 @@ body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(1
  #entry:not(.hidden){justify-content:flex-start}
 }
 
-/* 스페셜 의상: PC와 모바일 모두 하의 줄과 설명 고정 */
-#entry > .seoIntro .specialBottomNote{display:block}
-#entry > .row:has(> #swBot)[style*="display: none"] #swBot{
- cursor:default;pointer-events:none;
-}
-#entry > .row:has(> #swBot)[style*="display: none"] #swBot::after{
- content:"고정";
- color:#fff;opacity:.65;font-size:12px;white-space:nowrap;padding-left:3px;
-}
 @media (max-width:700px),(pointer:coarse){
  #entry > .row:has(> #swBot),
  #entry > .row:has(> #swTop){
@@ -983,3 +974,7 @@ body.skiView #hud #actBar [data-act="ski-sled-note"]{position:fixed;right:calc(1
 @media (max-width:370px){
  #entry > .row:has(> #swBot) > b{flex-basis:30px;width:30px}
 }
+
+/* 캐릭터 설정: 닉네임 왼쪽, 버튼은 글자만큼만 (PC·모바일 공통) */
+#entry > label{justify-content:flex-start!important;text-align:left}
+#entry .row button.opt{flex:0 0 auto!important;width:auto!important;padding:5px 7px!important}
