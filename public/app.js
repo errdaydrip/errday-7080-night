@@ -105,7 +105,7 @@ function renderPalette(){
     '<span class="swatch tp" data-v="'+color+'" title="'+name+'" aria-label="'+name+'" style="background:'+color+'"></span>').join('');
   }
   const bot=(LOOKS.SPECIAL[me.gender].find(([c])=>c===me.top)||[])[1]||me.bottom;
-  $('swBot').innerHTML='<span class="swatch bt sel" data-v="'+bot+'" style="background:'+bot+'"></span>';
+  $('swBot').innerHTML='<span class="swatch bt sel" data-v="'+bot+'" style="background:'+bot+'"></span><span style="opacity:.65;font-size:12px">고정</span>';
   return;
  }
  const aerobic=me.style==='aerobic',hanbok=me.style==='hanbok';

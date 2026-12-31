@@ -403,7 +403,9 @@ function streetShape(part,full=false){
   if(part==='trainer'){
    const lift=Math.max(0,(y+.375)/.069);
    pos.setZ(i,pos.getZ(i)*(1.49-.42*lift)+.035*(1-lift));
-   const tint=y<-.415?'#b8a78e':y<-.39?'#fff8e9':y<-.38?'#34415a':y<-.35?'#fdfbf4':'#dae0e6';
+   /* 반스 올드스쿨: 검정 갑피 + 흰 밑창 + 옆 흰 줄무늬 */
+   const sx=Math.abs(pos.getX(i)),sz=pos.getZ(i);
+   const tint=y<-.393?'#f5f5f5':y<-.389?'#151515':(sx>.05&&y>-.378&&y<-.348&&sz>-.07&&sz<.1)?'#ffffff':'#151515';
    colors.push(...new THREE.Color(tint).toArray());
   }
  }
