@@ -696,14 +696,12 @@ function applyClubCulling(){
  const p=rig.object3D.position,W=$('world');if(!W)return;
  const inside=!isOut(p.z,p.x)&&Math.abs(p.x)<13&&!window.IN_ROLLER&&!window.IN_ARCADE&&!window.IN_THEATER;
  for(const child of W.children){
-  if(child.id==='rollerWorld')continue;
-  const cp=child.object3D.position,inPocha=cp.z>13.8&&cp.x<13.5;
-  if(inside&&inPocha){
+  const cp=child.object3D.position;
+  const outside=child.id==='rollerWorld'||child.id==='arcadeWorld'||cp.z>13.8;
+  if(inside&&outside){
    if(child.dataset.clubKeep===undefined){
     let hasLight=false;child.object3D.traverse(o=>{if(o.isLight)hasLight=true;});
-    let big=false;
-    try{const b=new THREE.Box3().setFromObject(child.object3D),sz=b.getSize(new THREE.Vector3());big=Math.max(sz.x,sz.y,sz.z)>4;}catch(e){}
-    child.dataset.clubKeep=(hasLight||big)?'1':'0';
+    child.dataset.clubKeep=hasLight?'1':'0';
    }
    if(child.dataset.clubKeep==='0'&&child.object3D.visible){child.object3D.visible=false;child.dataset.clubHidden='1';}
   }else if(child.dataset.clubHidden){child.object3D.visible=true;delete child.dataset.clubHidden;}
