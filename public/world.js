@@ -2623,7 +2623,10 @@ window.createAlba({home:[.2,18.4]});
    for(let c=0;c<COLS&&c0+c<Pc;c++)for(let r=0;r<ROWS;r++){const i=((r*DOT+DOT/2)*W+(c*DOT+DOT/2))*4;const o=(r*Pc+c0+c)*4;data[o]=d[i]>110?255:0;data[o+3]=255;}}
   const tex=new THREE.DataTexture(data,Pc,ROWS,THREE.RGBAFormat);tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   if(maskTex)maskTex.dispose();maskTex=tex;uni.uMask.value=tex;uni.uPc.value=Pc;lastCells=-1;window.TICKER_TEX=tex;};
- window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';text=window.TICKER_IDLE||DEF;build();t0=lastT;};build();window.setDonations=()=>{};
+ let donText='';
+ const refreshText=()=>{text=[window.TICKER_IDLE||DEF,donText].filter(Boolean).join(' ★ ');build();t0=lastT;};
+ window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';refreshText();};build();
+ window.setDonations=l=>{donText=(Array.isArray(l)?l:[]).slice(0,5).map(d=>'💝 '+d.name+' '+(+d.amount||0).toLocaleString('ko-KR')+'원'+(d.msg?': '+d.msg:'')).join(' ★ ');refreshText();};
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>build());
  window.TICKER_STATE=()=>({text});
  AFRAME.registerComponent('don-ticker',{tick(t){lastT=t;

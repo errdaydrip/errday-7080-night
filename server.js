@@ -114,7 +114,7 @@ function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(j.world
  arcadeScores.restore(j.arcadeScores);
  try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,50);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
-const STATE_HAD=fs.existsSync(STATE);load();startRank(); /* 후원 티커 연결은 끔: 일반 LED 전광판으로 바뀜 */
+const STATE_HAD=fs.existsSync(STATE);load();startRank();startTicker();
 const DEFAULT_LIST='PL1cIIyrjZ9L3YEUl8DAz_R6uTf2-80wWY';let defLoading=false;
 async function ensureDefault(){if(music.playlist.length||defLoading||music.cleared)return; /* 관리자가 전체삭제했으면 기본목록 다시 안 채움 */defLoading=true;try{const items=await ytPlaylist(DEFAULT_LIST);
   if(items.length&&!music.playlist.length){music.playlist=items.map(it=>({type:'yt',id:'yt_'+it.id+'_def',videoId:it.id,title:it.title||'YouTube',by:'기본 재생목록'}));
@@ -1524,7 +1524,7 @@ io.on('connection',s=>{
  });
  life.connect(s);
  s.emit('glasses',glassPub());
- s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
+ s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);if(donList.length)s.emit('donations',donList);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
  s.on('drink',type=>{const pl=players[s.id];if(!pl||!pl.seat||!DRINKS.includes(type))return;if(!canDrink(pl.seat,type))return;const n=Date.now();if(n-(pl.lastDrink||0)<2000)return;pl.lastDrink=n;
   if(!['cola','cider','coffee'].includes(type)){pl.drunkN=(pl.drunkN||0)+1;const keep=(pl.drinks||[]).length>=20?6*3600e3:1800000;pl.drinks=(pl.drinks||[]).filter(x=>n-x<keep).concat(n).slice(-24);}
   if(BAR_Z[pl.seat]!==undefined){delete glasses[pl.seat];io.emit('glasses',glassPub());}const tb=pochaTable(pl.seat);if(tb)useItem(tb,type);io.emit('drink',{id:s.id,type});});
