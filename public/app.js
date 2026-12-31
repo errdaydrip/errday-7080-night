@@ -90,11 +90,10 @@ const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한
 scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
  /* 글자 텍스처 선명하게: 비스듬히 봐도 덜 뭉개지게 최대 이방성 필터 */const AN=R.capabilities.getMaxAnisotropy?R.capabilities.getMaxAnisotropy():4;window.MAX_AN=AN; /* 이후 만들어지는 글자 텍스처는 처음부터 최대 이방성으로 생성 */
  const fixAniso=()=>scene.object3D.traverse(o=>{const m=o.material,t=m&&m.map;if(t&&t.isCanvasTexture&&t.anisotropy!==AN){t.anisotropy=AN;t.needsUpdate=true;}});fixAniso();document.addEventListener('models-ready',fixAniso,{once:true});window.fixAniso=fixAniso; /* 1.5초마다 장면 전체를 훑던 반복 제거 → 처음 한 번만 */
- const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=(IS_MOBILE?[MAXPR,1.75,1.5]:[MAXPR,1.5,1.25,1]).filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i);
- const KEY=IS_MOBILE?'prLvl2':'prLvlPc';
- let lvl=+(localStorage.getItem(KEY)||0);if(!(lvl>=0&&lvl<STEPS.length))lvl=0;const apply=()=>{R.setPixelRatio(STEPS[lvl]);const s=scene.canvas;if(s)R.setSize(s.clientWidth,s.clientHeight,false);window.MOBILE_PR=STEPS[lvl];};apply();
- let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<2000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
-  if(fps<(IS_MOBILE?38:50)&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem(KEY,lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem(KEY,lvl);}}else good=0;})();});
+ if(!IS_MOBILE)return;const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=[MAXPR,1.75,1.5].filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i); /* 글자 흐림 방지: 최소 1.5 까지만 낮춤 */
+ let lvl=+(localStorage.getItem('prLvl2')||0);if(!(lvl>=0&&lvl<STEPS.length))lvl=0;const apply=()=>{R.setPixelRatio(STEPS[lvl]);const s=scene.canvas;if(s)R.setSize(s.clientWidth,s.clientHeight,false);window.MOBILE_PR=STEPS[lvl];};apply();
+ let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<3000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
+  if(fps<38&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem('prLvl2',lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem('prLvl2',lvl);}}else good=0;})();});
 // ---------- 입장 화면 ----------
 function renderPalette(){
  const special=me.style==='special';
