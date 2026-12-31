@@ -73,7 +73,7 @@ setInterval(pushWorldTime,5000).unref();
 let clubOpen=true,rollerOpen=true;let rankUrl=DON.RANK_URL,rankData=null,rankWs=null,boards={ticker:true,rank:true};
 const boardsPub=()=>({...boards,idle:tickerIdle});
 function startRank(){if(rankWs)rankWs.stop();rankWs=process.env.TICKER_OFF||!boards.rank?null:DON.startRank({url:rankUrl,clean:t=>cleanText(t),onRank:r=>{rankData=r;save();io.emit('ranking',rankData);},log:m=>console.log(m)});}
-function startTicker(){if(donTicker)donTicker.stop();donTicker=process.env.TICKER_OFF||!boards.ticker?null:DON.start({url:tickerUrl,clean:t=>cleanText(t),onDonation:(l,ds)=>{donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});}
+function startTicker(){if(donTicker)donTicker.stop();donTicker=process.env.TICKER_OFF?null:DON.start({url:tickerUrl,clean:t=>cleanText(t),onDonation:(l,ds)=>{donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});}
 const STATE=process.env.STATE_FILE||path.join(__dirname,'data','state.json');
 const dartRecs=[[],[],[]];
 const REMOTE=require('./remote-state').create(process.env,m=>console.log(m)); // 곡 목록·게임 점수 등을 Upstash 에도 복사(채팅 제외)
