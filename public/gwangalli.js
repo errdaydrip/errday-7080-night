@@ -919,17 +919,7 @@ window.Gwangalli=(()=>{
   for(const y of [.3,.65,1.03])B(214.36,y,33.9,9.84,.065,.08,y===1.03?gold:'#49526b');
   // Brushed steel pedestal, recessed bowl and three slots.
   const {x:ax,z:az}=C.ashtray;
-  D(ax,.045,az,.45,.09,ink);
-  D(ax,.48,az,.33,.84,'#8794a4');
-  D(ax,.14,az,.346,.055,'#344156');
-  D(ax,.84,az,.345,.075,'#344156');
-  D(ax,.894,az,.35,.022,gold);
-  D(ax,.93,az,.41,.056,'#ced4db');
-  D(ax,.962,az,.32,.012,'#272633');
-  for(let n=0;n<3;n++){
-   const a=n*tau/3;
-   D(ax+.166*Math.cos(a),.962,az+.166*Math.sin(a),.055,.016,ink);
-  }
+  NightProps.ashtray(extras,ax,az);
   for(const side of [-1,1]){
    const holder=E('a-entity',{position:(210.27+side*.62)+' 0 34.88',rotation:'0 '+(-side*55)+' 0'},extras);
    makeHuman(holder,{gender:'m',style:side<0?'suit':'basic',skin:'#e6b08b',outfit:side<0?'#423947':'#345473',face:2}).then(h=>{

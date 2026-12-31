@@ -184,6 +184,13 @@ const NightProps={
   E('a-cylinder',{position:'0 .2 0',radius:.17,'radius-bottom':.2,height:.4,'segments-radial':10,material:'color:#d01e1e;roughness:.5'},el);
   el.dataset.seat=id;el.classList.add('seat');return el;
  },
+ ashtray(parent,x,z,y=0){ /* 모든 재떨이 공통 형태 (바닷가 재떨이 기준) */
+  const g=E('a-entity',{position:[x,y,z].join(' ')},parent);
+  const cyl=(cy,r,h,col,cx=0,cz=0)=>E('a-cylinder',{position:[cx,cy,cz].join(' '),radius:r,height:h,'segments-radial':24,material:'color:'+col+';metalness:0;roughness:1'},g);
+  cyl(.045,.225,.09,'#172034');cyl(.48,.165,.84,'#8794a4');cyl(.14,.173,.055,'#344156');cyl(.84,.1725,.075,'#344156');cyl(.894,.175,.022,'#ffcd61');cyl(.93,.205,.056,'#ced4db');cyl(.962,.16,.012,'#272633');
+  for(let n=0;n<3;n++){const a=n*Math.PI*2/3;cyl(.962,.0275,.016,'#172034',.166*Math.cos(a),.166*Math.sin(a));}
+  return g;
+ },
  taxiHit(parent,s){
   const el=E('a-box',{position:[s.x,.75,s.z].join(' '),width:.6,height:.6,depth:.6,material:'opacity:0;transparent:true;depthWrite:false'},parent);
   el.dataset.seat=s.id;el.classList.add('seat');return el;
@@ -2095,9 +2102,7 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   const A=NightStreet.alley;
   const g=E('a-entity',{id:'nightAlley'},W);
   const ash=A.ashtray;
-  const cyl=(y,r,h,col,x=ash.x,z=ash.z)=>E('a-cylinder',{position:[x,y,z].join(' '),radius:r,height:h,segmentsRadial:24,material:'color:'+col+';metalness:0;roughness:1'},g);
-  cyl(.045,.225,.09,'#172034');cyl(.48,.165,.84,'#8794a4');cyl(.14,.173,.055,'#344156');cyl(.84,.1725,.075,'#344156');cyl(.894,.175,.022,'#ffcd61');cyl(.93,.205,.056,'#ced4db');cyl(.962,.16,.012,'#272633');
-  for(let n=0;n<3;n++){const a=n*Math.PI*2/3;cyl(.962,.0275,.016,'#172034',ash.x+.166*Math.cos(a),ash.z+.166*Math.sin(a));}
+  NightProps.ashtray(g,ash.x,ash.z);
   OBSTACLES.push({x:ash.x,z:ash.z,r:.30});
   E('a-entity',{position:[ash.x,2.6,ash.z-.8].join(' '),light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
   A.locals.forEach((local,i)=>{
