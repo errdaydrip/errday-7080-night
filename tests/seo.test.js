@@ -33,7 +33,7 @@ function get(p){return new Promise((ok,no)=>{
   a.strictEqual(s.status,200);
   a.match(s.body.toString('utf8'),/<loc>https:\/\/errdaydrip\.onrender\.com\/<\/loc>/);
 
-  const og=await get('/og-image-v3.png');
+  const og=await get('/og-image-v4.png');
   a.strictEqual(og.status,200);
   a.ok(/image\/png/i.test(og.headers['content-type']||''));
 
