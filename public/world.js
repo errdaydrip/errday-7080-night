@@ -2623,10 +2623,7 @@ window.createAlba({home:[.2,18.4]});
    for(let c=0;c<COLS&&c0+c<Pc;c++)for(let r=0;r<ROWS;r++){const i=((r*DOT+DOT/2)*W+(c*DOT+DOT/2))*4;const o=(r*Pc+c0+c)*4;data[o]=d[i]>110?255:0;data[o+3]=255;}}
   const tex=new THREE.DataTexture(data,Pc,ROWS,THREE.RGBAFormat);tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   if(maskTex)maskTex.dispose();maskTex=tex;uni.uMask.value=tex;uni.uPc.value=Pc;lastCells=-1;window.TICKER_TEX=tex;};
- let donText='';
- const refreshText=()=>{text=[window.TICKER_IDLE||DEF,donText].filter(Boolean).join(' ★ ');build();t0=lastT;};
- window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';refreshText();};build();
- window.setDonations=l=>{window.__donList=l;window.__rankDraw&&window.__rankDraw();donText=(Array.isArray(l)?l:[]).slice(0,5).map(d=>'💝 '+d.name+' '+(+d.amount||0).toLocaleString('ko-KR')+'원'+(d.msg?': '+d.msg:'')).join(' ★ ');refreshText();};
+ window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';text=window.TICKER_IDLE||DEF;build();t0=lastT;};build();window.setDonations=()=>{};
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>build());
  window.TICKER_STATE=()=>({text});
  AFRAME.registerComponent('don-ticker',{tick(t){lastT=t;
@@ -2651,11 +2648,9 @@ window.createAlba({home:[.2,18.4]});
  const draw=()=>{x.fillStyle='#0a0210';x.fillRect(0,0,W,H);neon('🏆 '+((data&&data.title)||'후원랭킹'),W/2,100,96,'#ffd23c','center');
   x.fillStyle='#ff3cac';x.fillRect(80,160,W-160,4);const L=(data&&data.list)||[];
   if(!L.length)neon('아직 랭킹이 없어요',W/2,H/2,54,'#3cd8ff','center');
-  L.slice(0,5).forEach((r,i)=>{const y=250+i*118,c=['#ffd23c','#d8e4f0','#e09050'][r.rank-1]||'#3cd8ff';neon(r.rank+'등',60,y,64,c);let nm=r.name;x.font=`bold 54px ${FONT}`;while(nm.length>1&&x.measureText(nm).width>470)nm=nm.slice(0,-1);neon(nm,205,y-22,54,'#ff3cac');neon(fmt(r.cash)+'원',W-60,y+28,48,'#3cd8ff','right');});
-  const D=(window.__donList||[]).slice(0,3);
-  if(D.length){x.fillStyle='#3cd8ff';x.fillRect(80,830,W-160,3);D.forEach((d,i)=>{let t='💝 '+d.name+' '+fmt(d.amount)+'원'+(d.msg?': '+d.msg:'');x.font=`bold 40px ${FONT}`;while(t.length>1&&x.measureText(t).width>W-140)t=t.slice(0,-1);neon(t,70,880+i*48,40,'#7cff5c');});}
+  L.slice(0,5).forEach((r,i)=>{const y=290+i*160,c=['#ffd23c','#d8e4f0','#e09050'][r.rank-1]||'#3cd8ff';neon(r.rank+'등',60,y,76,c);let nm=r.name;x.font=`bold 62px ${FONT}`;while(nm.length>1&&x.measureText(nm).width>520)nm=nm.slice(0,-1);neon(nm,215,y-28,62,'#ff3cac');neon(fmt(r.cash)+'원',W-60,y+36,56,'#3cd8ff','right');});
   tex.needsUpdate=true;};
- window.setRanking=r=>{data=r;draw();};window.setRankVis=v=>boards.forEach(board=>board.setAttribute('visible',v));window.__rankDraw=draw;draw();})();
+ window.setRanking=r=>{data=r;draw();};window.setRankVis=v=>boards.forEach(board=>board.setAttribute('visible',v));draw();})();
 /* 나이트 문 닫힘 표시: 두 출입문에 셔터 + CLOSED 네온 (관리자 토글) */
 (function clubDoorClosed(){const g=[];for(const D of [window.DOOR,THEATER.CLUB_DOOR]){
   for(const z of [12.08]){const e=E('a-entity',{position:`${D.x} 0 ${z}`,visible:false});E('a-box',{position:`0 ${D.h/2} 0`,width:D.w+.1,height:D.h,depth:.06,material:'color:#4a4a52;metalness:.5;roughness:.5'},e);
