@@ -88,7 +88,6 @@ window.SEATS=[];window.OBSTACLES=[]; // {x,z,r} 원형 / {x0,x1,z0,z1} 사각
  // 스윕 스포트라이트
  ['#ff0055','#00e5ff','#ffd400','#7cff00'].forEach((c,i)=>{const x=-6+i*4;
   const g=E('a-entity',{position:`${x} 7.8 -4`,sweep:'phase:'+i*1.6});
-  E('a-entity',{light:`type:spot;color:${c};intensity:2.5;angle:25;penumbra:.5;distance:20`,rotation:'-90 0 0'},g);
   E('a-cone',{position:'0 -3.5 0','radius-bottom':1.4,'radius-top':.05,height:7,material:`color:${c};opacity:.1;transparent:true;shader:flat;side:double;depthWrite:false`},g);});
  // 댄스 플로어
  const cols=['#ff0066','#00ccff','#ffcc00','#9900ff'];
@@ -196,7 +195,6 @@ function buildTables(){
   prop('rugRound',{pos:[tx,.005,tz],scale:3.6,tint:'#5a0a22'});
   prop('tableRound',{pos:[tx,0,tz],scale:2.2,tint:'#2a1206'});
   prop('lampRoundTable',{pos:[tx,.81,tz],scale:1.3,emissive:'#ffb347'});
-  if(!IS_MOBILE)E('a-entity',{position:`${tx} 1.25 ${tz}`,light:`type:point;color:#ffb347;intensity:.5;distance:3`}); /* 모바일은 밝기 0이던 조명 객체를 아예 만들지 않음 */
   window.POCHA_TABLES=window.POCHA_TABLES||{};POCHA_TABLES[id]=[tx,tz,.81,2.3];
 
   OBSTACLES.push({x:tx,z:tz,r:.85});
