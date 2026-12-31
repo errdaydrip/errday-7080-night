@@ -2305,61 +2305,14 @@ window.WAITERS=[];
 
 // ---------- 80년대 거리 보강: 낮은 상가 + 주차된 자동차 ----------
 (function street80(){
- let shopConcrete=null;
  const W=document.getElementById('world'),preStreet=new Set(W.children);
  // 영업중 가게(샷다 올림, 내부 보임)
  const openShop=window.openStreetShop=(x,z,w,h,d,ry,col,sign,sc,kind,parent)=>{const g=E('a-entity',{position:`${x} 0 ${z}`,rotation:`0 ${ry} 0`},parent);const F=d/2;
-  // 창문 무늬 없는 일반 시멘트 외벽
-  if(!shopConcrete){
-   shopConcrete=canvasTex(512,512,(x,W,H)=>{
-    let seed=7080;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-    const layers=[[4,8],[12,4.5],[48,2.8]].map(([n,amp])=>({n,amp,v:Array.from({length:n*n},()=>rnd()*2-1)}));
-    const img=x.createImageData(W,H);
-    for(let j=0;j<H;j++)for(let i=0;i<W;i++){
-     let v=155;
-     for(const l of layers){
-      const u=i/W*l.n,t=j/H*l.n,ix=Math.floor(u),iy=Math.floor(t);
-      let fx=u-ix,fy=t-iy;fx=fx*fx*(3-2*fx);fy=fy*fy*(3-2*fy);
-      const at=(a,b)=>l.v[((b%l.n)*l.n)+(a%l.n)];
-      const top=at(ix,iy)*(1-fx)+at(ix+1,iy)*fx,bot=at(ix,iy+1)*(1-fx)+at(ix+1,iy+1)*fx;
-      v+=(top*(1-fy)+bot*fy)*l.amp;
-     }
-     v+=(rnd()-.5)*15;if(rnd()<.018)v-=20-rnd()*8;
-     const k=(j*W+i)*4;img.data[k]=v+1;img.data[k+1]=v;img.data[k+2]=v-2;img.data[k+3]=255;
-    }
-    x.putImageData(img,0,0);
-    // 빗물이 살짝 흘러내린 옅은 얼룩
-    for(let i=0;i<14;i++){
-     const px=30+rnd()*(W-60),len=70+rnd()*200,wd=12+rnd()*24;
-     x.save();x.translate(px,0);x.scale(wd/120,1);
-     const gr=x.createRadialGradient(0,0,0,0,0,len);gr.addColorStop(0,'rgba(55,53,49,.12)');gr.addColorStop(1,'rgba(55,53,49,0)');
-     x.fillStyle=gr;x.fillRect(-len,0,len*2,len);x.restore();
-    }
-   },1,1);
-   shopConcrete.anisotropy=window.MAX_AN||8;
-  }
-  const ft=shopConcrete,concrete={emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.30,bumpMap:ft,bumpScale:.012,roughness:.96};
-  [[-w/2+.15,.3],[w/2-.15,.3]].forEach(([px,pw])=>{const b=E('a-box',{position:px+' '+h/2+' 0',width:pw,height:h,depth:d,material:'roughness:1'},g);texMesh(b,ft,concrete);});
-  texMesh(E('a-box',{position:'0 '+(h+2.6)/2+' '+(F-.15),width:w,height:h-2.6,depth:.3,material:'roughness:1'},g),ft,concrete);
-  E('a-box',{position:'0 '+h/2+' '+(-F+.05),width:w,height:h,depth:.1,material:'color:'+(kind==='hoe'?'#dfe8ee':'#f0dcb0')+';roughness:1'},g);
-  // 뒷벽 바깥쪽만 시멘트로 마감하고 실내 벽은 유지
-  texMesh(E('a-plane',{position:'0 '+h/2+' '+(-F-.006),rotation:'0 180 0',width:w,height:h,material:'roughness:1'},g),ft,concrete);
-  // 바깥쪽 하단 걸레받이와 지붕 아래 수평 띠
-  const trim=(x,y,z,width,height,depth,color)=>E('a-box',{position:[x,y,z].join(' '),width,height,depth,material:'color:'+color+';roughness:1'},g);
-  for(const side of [-1,1]){
-   trim(side*(w/2+.018),.19,0,.036,.38,d+.036,'#777774');
-   trim(side*(w/2+.012),.395,0,.024,.03,d+.024,'#a3a29d');
-   trim(side*(w/2-.15),.19,F+.018,.3,.38,.036,'#777774');
-   trim(side*(w/2-.15),.395,F+.012,.3,.03,.024,'#a3a29d');
-   trim(side*(w/2+.025),h-.1,0,.05,.16,d+.05,'#b0afaa');
-   trim(side*(w/2+.006),2.65,0,.012,.025,d,'#8f8e89');
-  }
-  trim(0,.19,-F-.024,w+.072,.38,.036,'#777774');
-  trim(0,.395,-F-.018,w+.048,.03,.024,'#a3a29d');
-  trim(0,h-.1,-F-.025,w+.1,.16,.05,'#b0afaa');
-  trim(0,h-.1,F+.025,w+.1,.16,.05,'#b0afaa');
-  trim(0,2.65,F+.012,w,.10,.024,'#aeada8');
-  trim(0,2.65,-F-.010,w,.025,.016,'#8f8e89');
+  // 기존 외벽 색과 질감은 유지하고 창문 무늬만 제거
+  const ft=canvasTex(256,256,(x,W,H)=>{x.fillStyle=col;x.fillRect(0,0,W,H);},Math.max(1,Math.round(w/4)),Math.max(1,Math.round(h/4)));
+  [[-w/2+.15,.3],[w/2-.15,.3]].forEach(([px,pw])=>{const b=E('a-box',{position:`${px} ${h/2} 0`,width:pw,height:h,depth:d,material:'roughness:1'},g);texMesh(b,ft,{emissiveMap:ft,emissive:new THREE.Color('#ffffff'),emissiveIntensity:.45});});
+  E('a-box',{position:`0 ${(h+2.6)/2} ${F-.15}`,width:w,height:h-2.6,depth:.3,material:`color:${col};roughness:1`},g);
+  E('a-box',{position:`0 ${h/2} ${-F+.05}`,width:w,height:h,depth:.1,material:`color:${kind==='hoe'?'#dfe8ee':'#f0dcb0'};roughness:1`},g);
   E('a-box',{position:`0 .01 0`,width:w-.6,height:.02,depth:d,material:`color:${kind==='hoe'?'#9aa8b0':'#b08060'};roughness:.9`},g);
   E('a-box',{position:`0 2.6 0`,width:w,height:.04,depth:d,material:'color:#eee8d8;emissive:#fff2d0;emissiveIntensity:.5'},g);
   E('a-box',{position:`0 ${h+.15} 0`,width:w+.2,height:.3,depth:d+.2,color:'#3a302a'},g);
@@ -2370,7 +2323,6 @@ window.WAITERS=[];
   E('a-entity',{position:`0 2.2 .3`,light:`type:point;color:${kind==='hoe'?'#e8f4ff':'#ffd8a0'};intensity:1.3;distance:6;decay:1.5`},g);
   // 간판
   E('a-box',{position:`0 ${h-.6} ${F+.12}`,width:w*.9,height:.8,depth:.14,material:`color:${kind==='hoe'?'#f4f8ff':'#ffd23a'};emissive:${kind==='hoe'?'#9ad0ff':'#ff9a20'};emissiveIntensity:.35`},g);
-  E('a-box',{position:`0 ${h-.6} ${F+.2}`,width:w*.9,height:.1,depth:.02,color:kind==='hoe'?'#1a5ab8':'#d02018'},g);
   E('a-entity',{position:`0 ${h-.6} ${F+.21}`,ktext:hand(kind==='hoe'?'싱싱 횟집':'옛날 통닭',{c:kind==='hoe'?'#1a5ab8':'#d02018',g:'',s:80,w:3})},g);
   // 메뉴판 (뒷벽)
   E('a-box',{position:`0 1.85 ${-F+.12}`,width:2.2,height:.9,depth:.03,material:`color:${kind==='hoe'?'#1a4a8a':'#7a1a10'}`},g);
