@@ -2095,9 +2095,9 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   const A=NightStreet.alley;
   const g=E('a-entity',{id:'nightAlley'},W);
   const ash=A.ashtray;
-  const cyl=(y,r,h,col)=>E('a-cylinder',{position:[ash.x,y,ash.z].join(' '),radius:r,height:h,material:'color:'+col+';metalness:.55;roughness:.5'},g);
-  cyl(.045,.225,.09,'#1c1e2e');cyl(.48,.165,.84,'#8794a4');cyl(.14,.173,.055,'#344156');cyl(.84,.1725,.075,'#344156');cyl(.894,.175,.022,'#c9a24b');cyl(.93,.205,.056,'#ced4db');cyl(.962,.16,.012,'#272633');
-  for(let n=0;n<3;n++){const a=n*Math.PI*2/3;E('a-box',{position:[ash.x+.083*Math.cos(a),.962,ash.z+.083*Math.sin(a)].join(' '),width:.028,height:.016,depth:.028,color:'#1c1e2e'},g);}
+  const cyl=(y,r,h,col,x=ash.x,z=ash.z)=>E('a-cylinder',{position:[x,y,z].join(' '),radius:r,height:h,segmentsRadial:24,material:'color:'+col+';metalness:0;roughness:1'},g);
+  cyl(.045,.225,.09,'#172034');cyl(.48,.165,.84,'#8794a4');cyl(.14,.173,.055,'#344156');cyl(.84,.1725,.075,'#344156');cyl(.894,.175,.022,'#ffcd61');cyl(.93,.205,.056,'#ced4db');cyl(.962,.16,.012,'#272633');
+  for(let n=0;n<3;n++){const a=n*Math.PI*2/3;cyl(.962,.0275,.016,'#172034',ash.x+.166*Math.cos(a),ash.z+.166*Math.sin(a));}
   OBSTACLES.push({x:ash.x,z:ash.z,r:.30});
   E('a-entity',{position:[ash.x,2.6,ash.z-.8].join(' '),light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
   A.locals.forEach((local,i)=>{
