@@ -749,7 +749,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
   if(!following&&!mySeat&&!moving&&!goal&&jumpV===null){stillT+=dt;if(stillT>NightSeats.wait){const s=NightSeats.idle(p,SEATS);if(s)sit(s);stillT=0;}}else stillT=0;
   if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;trickUsed=false;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
- if((moving||mySeat||jumpV!==null)&&myAv._h?.smoking){myAv._h.stopSmoke?.();socket.emit("beachSmokeStop");}
+ if((mySeat||jumpV!==null)&&myAv._h?.smoking){myAv._h.stopSmoke?.();socket.emit("beachSmokeStop");}
  if(!snow&&!myAv._h?.smoking&&!onBoat&&!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
  let rollerMotion='idle';
  if(moving)rollerMotion=(keys.ShiftLeft||keys.ShiftRight||window.RUN_HOLD)?'run':'skate';
