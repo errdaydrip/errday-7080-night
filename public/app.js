@@ -329,7 +329,7 @@ $('chatIn').addEventListener('focus',()=>{$('hud').classList.add('showChat');$('
 // 이름표: 머리/머리카락(아프로·갓 등) 실제 높이에 맞춰 위치 (앉기/춤 포즈도 추적)
 const _bx=new THREE.Box3(),_v=new THREE.Vector3();
 function labelLayer(){let L=document.getElementById('labelLayer');if(!L){L=document.createElement('div');L.id='labelLayer';L.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden';document.body.appendChild(L);}return L;}
-const _lp=new THREE.Vector3();
+const _lp=new THREE.Vector3(),_wp=new THREE.Vector3(),_cp=new THREE.Vector3(),_mp=new THREE.Vector3();
 /* 이름표 위치 계산: 예전엔 이름표마다 매 프레임 화면 크기를 다시 재서(강제 레이아웃) 사람·NPC 가 많을수록 버벅임 → 0.5초마다 한 번만 재고, 위치가 그대로면 안 건드림 */
 let _cvR=null,_cvRT=0,_cvRC=null;function cvRect(cv){const n=performance.now();if(!_cvR||_cvRC!==cv||n-_cvRT>500){_cvR=cv.getBoundingClientRect();_cvRT=n;_cvRC=cv;}return _cvR;}addEventListener('resize',()=>{_cvR=null;});
 AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.div=document.createElement('div');d.className='nameLabel';
@@ -337,8 +337,12 @@ AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.
   d.textContent=this.el.dataset.nick||'';labelLayer().appendChild(d);},
  remove(){this.div.remove();},
  tick(){const m=this.el.getObject3D('mesh');if(m)m.visible=false;const sc=this.el.sceneEl,cam=sc.camera,cv=sc.canvas;
-  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)&&!(this.el.parentNode&&this.el.parentNode._culled&&!this.el.parentNode._tagOnly)){this.el.object3D.getWorldPosition(_lp);_lp.project(cam);const r=cvRect(cv);
-   if(_lp.z<1&&_lp.z>-1&&Math.abs(_lp.x)<1.1&&Math.abs(_lp.y)<1.1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
+  if(cam&&cv&&this.el.isConnected&&!(mySeat&&mySeat.startsWith('TH-'))&&!(this.el.parentNode&&this.el.parentNode.object3D&&this.el.parentNode.object3D.visible===false)&&!(this.el.parentNode&&this.el.parentNode._culled&&!this.el.parentNode._tagOnly)){this.el.object3D.getWorldPosition(_wp);_lp.copy(_wp).project(cam);const r=cvRect(cv);
+   /* 내 얼굴 뒤에 있는 이름표는 얼굴을 뚫고 나오지 않게 숨김 */
+   cam.getWorldPosition(_cp);_mp.copy(rig.object3D.position);_mp.y+=1.1;
+   const dTag=_cp.distanceTo(_wp),dMe=_cp.distanceTo(_mp);
+   const behindMe=dTag>dMe+.3&&_wp.clone().sub(_cp).normalize().angleTo(_mp.clone().sub(_cp).normalize())<Math.atan2(.5,Math.max(dMe,.1));
+   if(!behindMe&&_lp.z<1&&_lp.z>-1&&Math.abs(_lp.x)<1.1&&Math.abs(_lp.y)<1.1){if(this._d!==''){this._d='';this.div.style.display='';}const tf=`translate(${Math.round((r.left+(_lp.x+1)/2*r.width)*2)/2}px,${Math.round((r.top+(1-_lp.y)/2*r.height)*2)/2}px) translate(-50%,-100%)`;if(tf!==this._tf){this._tf=tf;this.div.style.transform=tf;}}else if(this._d!=='none'){this._d='none';this.div.style.display='none';}}
   else if(this._d!=='none'){this._d='none';this.div.style.display='none';}
   const root=this.el.parentNode,h=root&&root._h;if(!h||!h.root)return;
  if(root.object3D.visible===false||this._d==='none'||h.culled)return; /* 숨겨지거나 화면 밖인 이름표는 모델 높이 계산 생략 */
