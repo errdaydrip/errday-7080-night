@@ -88,7 +88,7 @@ window.SEATS=[];window.OBSTACLES=[]; // {x,z,r} 원형 / {x0,x1,z0,z1} 사각
  // 스윕 스포트라이트
  ['#ff0055','#00e5ff','#ffd400','#7cff00'].forEach((c,i)=>{const x=-6+i*4;
   const g=E('a-entity',{position:`${x} 7.8 -4`,sweep:'phase:'+i*1.6});
-  E('a-cone',{position:'0 -3.5 0','radius-bottom':1.4,'radius-top':.05,height:7,material:`color:${c};opacity:.1;transparent:true;shader:flat;side:double;depthWrite:false`},g);});
+  E('a-cone',{position:'0 -3.5 0','radius-bottom':1.0,'radius-top':.05,height:7,material:`color:${c};opacity:.08;transparent:true;shader:flat;depthWrite:false`},g);});
  // 댄스 플로어
  const cols=['#ff0066','#00ccff','#ffcc00','#9900ff'];
  E('a-box',{position:'0 .01 -3.5',width:6.4,depth:6.4,height:.02,material:'color:#d4a017;metalness:.8'});
