@@ -2096,7 +2096,8 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   const g=E('a-entity',{id:'nightAlley'},W);
   const ash=A.ashtray;
   const cyl=(y,r,h,col)=>E('a-cylinder',{position:[ash.x,y,ash.z].join(' '),radius:r,height:h,material:'color:'+col+';metalness:.55;roughness:.5'},g);
-  cyl(.08,.34,.16,'#454852');cyl(.47,.23,.78,'#787c83');cyl(.88,.29,.09,'#999da2');cyl(.93,.23,.025,'#27272c');
+  cyl(.045,.45,.09,'#1c1e2e');cyl(.48,.33,.84,'#8794a4');cyl(.14,.346,.055,'#344156');cyl(.84,.345,.075,'#344156');cyl(.894,.35,.022,'#c9a24b');cyl(.93,.41,.056,'#ced4db');cyl(.962,.32,.012,'#272633');
+  for(let n=0;n<3;n++){const a=n*Math.PI*2/3;E('a-box',{position:[ash.x+.166*Math.cos(a),.962,ash.z+.166*Math.sin(a)].join(' '),width:.055,height:.016,depth:.055,color:'#1c1e2e'},g);}
   OBSTACLES.push({x:ash.x,z:ash.z,r:.30});
   E('a-entity',{position:[ash.x,2.6,ash.z-.8].join(' '),light:'type:point;color:#ffcd8b;intensity:.85;distance:7;decay:1.3'},g);
   A.locals.forEach((local,i)=>{
