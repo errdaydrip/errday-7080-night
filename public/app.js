@@ -697,7 +697,8 @@ function applyClubCulling(){
  const inside=!isOut(p.z,p.x)&&Math.abs(p.x)<13&&!window.IN_ROLLER&&!window.IN_ARCADE&&!window.IN_THEATER;
  for(const child of W.children){
   const cp=child.object3D.position;
-  const outside=child.id==='rollerWorld'||child.id==='arcadeWorld'||cp.z>13.8;
+  /* 포차는 보이게 두고, 그 뒤 게임랜드·롤라장·극장 쪽만 숨김 */
+  const outside=child.id==='rollerWorld'||child.id==='arcadeWorld'||cp.z>29||(cp.z>13.8&&cp.x>=13.5);
   if(inside&&outside){
    if(child.dataset.clubKeep===undefined){
     let hasLight=false;child.object3D.traverse(o=>{if(o.isLight)hasLight=true;});
