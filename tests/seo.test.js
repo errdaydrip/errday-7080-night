@@ -33,7 +33,7 @@ function get(p){return new Promise((ok,no)=>{
   a.strictEqual(s.status,200);
   a.match(s.body.toString('utf8'),/<loc>https:\/\/errdaydrip\.onrender\.com\/<\/loc>/);
 
-  const og=await get('/og-image-v2.png');
+  const og=await get('/og-image-v3.png');
   a.strictEqual(og.status,200);
   a.ok(/image\/png/i.test(og.headers['content-type']||''));
 
@@ -73,7 +73,7 @@ function get(p){return new Promise((ok,no)=>{
   a.strictEqual(man.short_name,'얼데이드립');
 
   a.match(html,/rel="canonical" href="https:\/\/errdaydrip\.onrender\.com\/"/);
-  a.match(html,/property="og:image" content="https:\/\/errdaydrip\.onrender\.com\/og-image-v2\.png"/);
+  a.match(html,/property="og:image" content="https:\/\/errdaydrip\.onrender\.com\/og-image-v3\.png"/);
   a.match(html,/name="twitter:card" content="summary_large_image"/);
   a.match(html,/application\/ld\+json/);
   a.match(html,/WebApplication/);
