@@ -156,7 +156,12 @@ function syncOpts(){fillLook();renderPalette();renderHairs();setNick(me.nick);do
  document.querySelectorAll('#skins .swatch').forEach(b=>b.classList.toggle('sel',b.dataset.v===me.skin));updatePreview();}
 syncOpts();
 $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{const d=LOOKS.DEF[me.gender==='f'?'f':'m'][me.style];me.top=d[0];me.bottom=d[1];delete me.outfit;};
- if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{const slot=me.style==='special'?LOOKS.SPECIAL[me.gender].findIndex(([c])=>c===me.top):-1;
+ if(b.classList.contains('g')){const rb=()=>LOOKS.BEARDS[Math.floor(Math.random()*LOOKS.BEARDS.length)];if(me.gender===b.dataset.v){me.face=((+me.face||0)+1)%LOOKS.FACES;
+ if(pv?.c?.setExpression){
+  me.beard=me.gender==='m'?rb():'';
+  pv.c.setExpression(me.face,me.beard);
+  return;
+ }} /* 같은 성별 버튼 다시 누르면 다음 얼굴 */else{const slot=me.style==='special'?LOOKS.SPECIAL[me.gender].findIndex(([c])=>c===me.top):-1;
  me.gender=b.dataset.v;me.hair='';me.face=0;resetCol();
  if(slot>0&&LOOKS.SPECIAL[me.gender][slot])me.top=LOOKS.SPECIAL[me.gender][slot][0];}me.beard=me.gender==='m'?rb():'';}if(b.classList.contains('s'))selectOutfitStyle(b.dataset.v,resetCol); /* 의상 바꿔도 직접 고른 머리는 그대로 (안 고른 상태면 의상 기본 머리) */
  if(b.classList.contains('hc'))me.hairColor=LOOKS.hairColor(b.dataset.v);
