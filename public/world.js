@@ -1214,14 +1214,14 @@ function applyHairDye(head,start,color,base){
 function fixCharacterSize(c){
  c.root.position.set(0,0,0);
  c.root.scale.set(1,1,1);
- c.hips.position.y=.42*1.08;
+ c.hips.position.y=.42;
  c.hips.scale.set(1,1,1);
  c.torso.position.set(0,0,0);
- c.torso.scale.set(1,1.05,1);
+ c.torso.scale.set(1,1,1);
  c.head.position.set(0,.54,0);
- c.head.scale.set(1.12,1.12/1.05,1.12);
+ c.head.scale.setScalar(1.12);
  c.arms.forEach(a=>a.scale.set(1,1,1));
- c.legs.forEach(l=>{l.position.y=0;l.scale.set(1,1.08,1);});
+ c.legs.forEach(l=>{l.position.y=0;l.scale.set(1,1,1);});
  return c;
 }
 function addFaceFeatures(head,M,f,FC,BD){
@@ -1304,34 +1304,19 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
   if(!['m2','m11','m5','hanbok'].includes(k)&&!(k==='special'&&(col===LOOKS.SPECIAL.m[1][0]||col===LOOKS.SPECIAL_BLACK)))barberFinish(head,k,!['m4','m9','disco','aerobic'].includes(k)); // 가르마 두 종류는 자체 구렛나루로 마감, 대머리는 생략
  }
  if(LK.hairColor)applyHairDye(head,hairStart,LK.hairColor,M.hair);
- // Use the original sleeve material, with a second joint below the sleeve.
- const arms=[-1,1].map(s=>{
-  const a=new THREE.Group(),arm=new THREE.Group(),elbow=new THREE.Group(),grip=new THREE.Group();
-  const wide=st==='hanbok'||(st==='special'&&col===LOOKS.SPECIAL[f?'f':'m'][1][0]);
-  const police=st==='special'&&col===LOOKS.SPECIAL[f?'f':'m'][0][0];
-  const short=street||police||st==='aerobic'||!kit;
-  a.position.set(s*(wide?.209:boxy?.204:.187),boxy?.392:.401,0);
-  torso.add(a);arm.rotation.z=s*(wide?.30:.145);a.add(arm);
+ // 팔 (짧게, 비스듬히 벌림) + 공 모양 손
+ const arms=[-1,1].map(s=>{const a=new THREE.Group();a.position.set(s*(boxy?.198:(street||kit)?.177:.2),boxy?.392:(street||kit)?.401:.43,0);torso.add(a);
+  const wide=st==='hanbok';
+  const arm=new THREE.Group();arm.rotation.z=s*.55;a.add(arm);
   if(kit)kit.arm(arm);
   else if(street){
-   arm.add(mesh(modern?streetShape(boxy?'teeBoxSleeve':'teeSleeve',true):streetShape('sleeve'),modern?sleeve:top,[0,0,0],[.94,.86,.94]));
-   arm.add(mesh(G.cyl(.054,.057,.096),M.skin,[0,-.149,0]));
-  }else arm.add(mesh(G.cap(.057,.136),sleeve,[0,-.089,0]));
-  if(opts.tee&&!street)arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));
-  const glove=kit?.hand&&f?arm.children[1]:null;
-  const handMat=glove?glove.material:M.skin;
-  if(glove)arm.remove(glove);
-  const fabric=short?M.skin:glove?handMat:arm.children[0].material;
-  const depth=wide?.202:.194,r=wide?.083:short?.054:.061;
-  elbow.position.y=-depth;arm.add(elbow);
-  elbow.add(mesh(G.sph(r,14,10),fabric));
-  elbow.add(mesh(G.cyl(r,wide?.077:short?.041:.053,.122,16),fabric,[0,-.061,0]));
-  elbow.add(mesh(G.sph(.055,16,12),handMat,[0,-.144,.005],[.85,1.11,.94]));
-  elbow.add(mesh(G.sph(.022,10,8),handMat,[-s*.031,-.136,.04],[.85,1.3,1]));
-  // Existing items use a local palm centre at y=-.24.
-  grip.position.y=.096;elbow.add(grip);a.elbow=elbow;a.grip=grip;a.wide=wide;
-  return a;
- });
+   arm.add(mesh(modern?streetShape(boxy?'teeBoxSleeve':'teeSleeve',true):streetShape('sleeve'),modern?sleeve:top));
+   if(modern&&!boxy)arm.add(mesh(G.cyl(.058,.061,.064),M.skin,[0,-.185,0]));
+  }
+  else arm.add(wide?mesh(G.cyl(.065,.09,.2),sleeve,[0,-.1,0]):mesh(G.cap(.06,.13),sleeve,[0,-.09,0]));
+  if(cuff)arm.add(mesh(G.cyl(.065,.065,.035),cuff,[0,-.18,0]));if(opts.tee&&!street){arm.add(mesh(G.cyl(.07,.072,.09),top,[0,-.03,0]));arm.add(mesh(G.sph(.071,18,12),top,[0,.0,0]));} /* 반팔 + 어깨까지 상의색 */
+  if(!kit&&!f&&st==='suit')arm.add(mesh(G.cyl(.062,.062,.03),M.white,[0,-.18,0]));
+  if(kit?.hand)kit.hand(arm);else arm.add(mesh(G.sph(.07),M.skin,[0,-.24,0]));return a;});
  // 다리
  const legs=[-1,1].map(s=>{const l=new THREE.Group();l.position.set(s*.085,0,0);hips.add(l);
   if(kit)kit.leg(l);
@@ -1354,7 +1339,7 @@ function makeChibi(opts){if(opts.robot)return makeBoxRobot(opts);const M=chibiMa
  if(!kit&&!opts.trackAthlete)outfit(torso,hips,M,{...opts,style:st,col,bcol});accessory(head,opts.acc);
  if(opts.waiter){torso.add(mesh(G.box(.16,.26,.02),M.white,[0,.3,.142]));torso.add(mesh(G.box(.05,.035,.03),M.T('#c8102e'),[0,.47,.15]));[-1,1].forEach(s=>torso.add(mesh(G.cone?G.cone:new THREE.ConeGeometry(.03,.06,8),M.T('#c8102e'),[s*.04,.47,.15],null,[0,0,s*Math.PI/2])));
   torso.add(mesh(G.box(.09,.03,.01),new THREE.MeshBasicMaterial({color:'#ffd84a'}),[.1,.38,.15]));
-  const tr=new THREE.Group();tr.position.set(0,-.26,.12);tr.add(mesh(G.cyl(.17,.17,.015,24),M.silver,[0,0,0]));tr.add(mesh(G.cyl(.03,.025,.1,12),new THREE.MeshStandardMaterial({color:'#f2b632',transparent:true,opacity:.85}),[.05,.06,0]));tr.add(mesh(G.cyl(.02,.02,.06,10),new THREE.MeshStandardMaterial({color:'#2e9a4a'}),[-.06,.04,.03]));arms[1].grip.add(tr);}
+  const tr=new THREE.Group();tr.position.set(0,-.26,.12);tr.add(mesh(G.cyl(.17,.17,.015,24),M.silver,[0,0,0]));tr.add(mesh(G.cyl(.03,.025,.1,12),new THREE.MeshStandardMaterial({color:'#f2b632',transparent:true,opacity:.85}),[.05,.06,0]));tr.add(mesh(G.cyl(.02,.02,.06,10),new THREE.MeshStandardMaterial({color:'#2e9a4a'}),[-.06,.04,.03]));arms[1].children[0].add(tr);}
  if(opts.dj){const g=new THREE.Group();g.position.set(0,.28,.3);head.add(g);
   [-1,1].forEach(s=>g.add(mesh(G.cyl(.07,.07,.02,20),new THREE.MeshStandardMaterial({color:'#111',metalness:1,roughness:.1}),[s*.11,0,0],null,[Math.PI/2,0,0])));g.add(mesh(G.box(.08,.015,.01),M.black));
   head.add(mesh(new THREE.TorusGeometry(.4,.025,8,24,Math.PI),M.black,[0,.3,0],null,[0,Math.PI/2,0]));
@@ -1867,28 +1852,20 @@ function animateChibi(c,state,t,o){const k=t*Math.PI*2;let bob=0,armA=0,legA=0,l
   const walking=state==='walk'&&!c.skatesOn;
   for(const leg of c.legs)leg.visible=!walking;
   // Keep the waistband anchored while the hem follows the walking bob.
-  const extension=((sit?0:.0336)+(walking?.042+bob:0))/(.292+.373);
+  const extension=walking?(.042+bob)/(.292+.373):0;
   panel.scale.y=1+extension;
   panel.position.y=-.292*extension;
  }
- c.hips.position.y=.42+(c.arms[0].elbow&&!sit?.0336:0)+(c.skatesOn?.07:0)+bob+(sit?.04:0);c.hips.position.z=sit?-.08:0;c.torso.rotation.x=lean-(sit?.08:0);c.torso.rotation.z=sway;c.head.rotation.z=tilt;c.head.rotation.x=armUp?Math.abs(Math.sin(ph0))*.15:0;c.hips.rotation.y=twist;c.torso.rotation.y=-twist*.6;
+ c.hips.position.y=.42+(c.skatesOn?.07:0)+bob+(sit?.04:0);c.hips.position.z=sit?-.08:0;c.torso.rotation.x=lean-(sit?.08:0);c.torso.rotation.z=sway;c.head.rotation.z=tilt;c.head.rotation.x=armUp?Math.abs(Math.sin(ph0))*.15:0;c.hips.rotation.y=twist;c.torso.rotation.y=-twist*.6;
  c.arms.forEach((a,i)=>{const s=i?1:-1;if(armUp===1){const ph=Math.sin(ph0+(i?Math.PI:0));a.rotation.set(-.4,0,s*(1.9+ph*.6));}
-  else if(armUp===2){const up=Math.sin(ph0/2)>0;a.rotation.set(0,0,(i===(up?1:0))?s*2.6:s*.12);}
-  else if(armUp===3){a.rotation.set(-1.2+Math.sin(ph0+(i?Math.PI:0))*.3,0,s*.4);}else{a.rotation.set(sit?-.5:armA*s*-1,0,sit?s*.1:s*.08);}
-  if(!a.elbow)return;
-  const walk=state==='walk',skating=state==='skate'||state==='skateRun';
-  if(walk||skating)a.rotation.x=armA*s*.8;
-  if(armUp===3)a.rotation.x*=.57;
-  const flex=armUp===3?1.18:armUp===1?.54+.19*Math.sin(ph0+s):armUp===2?.18:
-    sit?.74:walk?.45+.13*Math.max(0,-a.rotation.x):skating?.62:.14;
-  a.elbow.rotation.set(-flex*(a.wide?.72:1),0,armUp===3?-s*.35:0);
- });
+  else if(armUp===2){const up=Math.sin(ph0/2)>0;a.rotation.set(0,0,(i===(up?1:0))?s*2.6:s*-.3);}
+  else if(armUp===3){a.rotation.set(-1.2+Math.sin(ph0+(i?Math.PI:0))*.3,0,s*.4);}else{a.rotation.set(sit?-.5:armA*s*-1,0,sit?s*.1:s*.08);}});
  c.legs.forEach((l,i)=>{const s=i?1:-1;l.rotation.x=sit?-1.45:state==='skateJump'?-.6:legA*s;l.rotation.z=state==='skate'||state==='skateRun'?s*(.08+Math.max(0,Math.sin(k*(state==='skateRun'?1.7:1.05))*s)*.2):state==='skateJump'?s*.15:0;});}
 window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.object3D.add(c.root);let state='idle',t=Math.random()*10;
  const map={Idle_Loop:'idle',Walk_Loop:'walk',Sitting_Idle_Loop:'sit',Dance_Loop:'dance1',Dance_1:'dance1',Dance_2:'dance2',Dance_3:'dance3',Skate_Loop:'skate',Skate_Run:'skateRun',Skate_Jump:'skateJump'};
  // Facing +Z, the character's right shoulder is on the negative X side.
  const [rightArm,leftArm]=c.arms;
- const rightHand=rightArm.grip||rightArm.children[0],leftHand=leftArm.grip||leftArm.children[0];
+ const rightHand=rightArm.children[0],leftHand=leftArm.children[0];
  const h={root:c.root,chibi:c,cur:null,play(name){this.cur=name;state=map[name]||'idle';},drinks:[],cup:null,dT:-1,
   carry(kind){if(this.held){disposeObj(this.held);this.held=null;}this.carryKind=kind||null;if(kind){this.held=makeItem(kind,true);(this.cup&&!this.pouring?leftHand:rightHand).add(this.held);}},
   setSkates(on){
@@ -1913,8 +1890,7 @@ window.makeHuman=async function(holder,opts){const c=makeChibi(opts);holder.obje
    if(h.after)h.after(t,c);
    if(h.dT>=0){h.dT=(performance.now()-h.d0)/1000;const q=h.dT/2,r=q<.3?q/.3:q<.75?1:Math.max(0,1-(q-.75)/.25),e=r*r*(3-2*r);
     const a=h.pouring?leftArm:rightArm;if(h.pouring){a.rotation.x=a.rotation.x*(1-e)-1.5*e;a.rotation.z=a.rotation.z*(1-e)+.5*e;if(h.cup)h.cup.rotation.x=e*1.6;c.head.rotation.x+=.2*e;}else{a.rotation.x=a.rotation.x*(1-e)-2.3*e;// Fold the right forearm inward and keep the rim above the grip.
-     if(a.elbow)a.elbow.rotation.x*=1-e;
-     const bend=.52-a.children[0].rotation.z;
+     const bend=.52-rightHand.rotation.z;
      a.rotation.z=a.rotation.z*(1-e)+bend*e;
      h.cup.rotation.set(1.55*e,0,-.52*e,'ZXY');
      c.head.rotation.x+=-.4*e*(q>.25&&q<.8?1:.6);}

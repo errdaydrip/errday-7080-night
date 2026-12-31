@@ -290,7 +290,7 @@
     mesh.position.set(x,y,z);mesh.scale.set(w,height,d);parent.add(mesh);return mesh;
    };
     // Preserve both original sleeves, cuffs and round hands.
-    const joint=h.chibi.arms[1],arm=joint.grip||joint.children[0];
+    const joint=h.chibi.arms[1],arm=joint.children[0];
     const stick=new T.Group();arm.add(stick);
     stick.position.set(0,-.24,0);
     B(0,0,-.105,.022,.022,.055,'#ac7546',stick);
@@ -321,10 +321,9 @@
      draw=draw*draw*(3-2*draw);
      // Mirror the relaxed pose, then lift the shoulder and turn the head slightly.
      c.head.rotation.x=.22*draw;c.head.rotation.y=.29*draw;
-     joint.position.set(home.x,home.y+.048*draw,.055*draw);
-     if(joint.elbow)joint.elbow.rotation.x=-.14-.53*draw;
+     joint.position.set(.2,.43+.108*draw,.086*draw);
      const rest=c.arms[0].rotation;
-     joint.rotation.set(rest.x*(1-draw)-1.81*draw,0,-rest.z*(1-draw)-.61*draw);
+     joint.rotation.set(rest.x*(1-draw)-1.99*draw,0,-rest.z*(1-draw)-.50*draw);
      c.head.localToWorld(tip.set(0,.15,.295));
      arm.localToWorld(hand.set(0,-.24,0));
      aim.copy(hand).sub(tip).normalize();
