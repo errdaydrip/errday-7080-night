@@ -142,9 +142,25 @@ let pv=null;function initPreview(){const cv=$('preview');if(window.NO_WEBGL)thro
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();cv.style.visibility='hidden';},false);cv.addEventListener('webglcontextrestored',()=>{cv.style.visibility='';},false); /* 미리보기가 끊기면 하얀 원 대신 숨김 */r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(cv.clientWidth||150,cv.clientHeight||162,false);
  const sc=new THREE.Scene();sc.add(new THREE.AmbientLight('#fff',1.4));const dl=new THREE.DirectionalLight('#fff',1.6);dl.position.set(1,2,3);sc.add(dl);
  const cm=new THREE.PerspectiveCamera(30,(cv.clientWidth||150)/(cv.clientHeight||162),.1,20);cm.position.set(0,.85,3.6);cm.lookAt(0,.75,0);pv={r,sc,cm,c:null,t:0};
- const P=pv;(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
+ const P=pv;
+const desktopPreview=matchMedia('(min-width:701px) and (not (pointer:coarse))');
+if(window.ResizeObserver){
+ let lastW=cv.clientWidth,lastH=cv.clientHeight,wasDesktop=desktopPreview.matches;
+ const ro=new ResizeObserver(()=>{
+  if(pv!==P){ro.disconnect();return;}
+  const w=cv.clientWidth,h=cv.clientHeight,isDesktop=desktopPreview.matches;
+  if(!w||!h)return;
+  if((isDesktop||wasDesktop)&&(w!==lastW||h!==lastH)){r.setSize(w,h,false);cm.aspect=w/h;cm.updateProjectionMatrix();}
+  lastW=w;lastH=h;wasDesktop=isDesktop;
+ });
+ P.resizeObserver=ro;ro.observe(cv);
+ P.syncSize=()=>{if(desktopPreview.matches&&(cv.clientWidth!==lastW||cv.clientHeight!==lastH)){
+   const w=cv.clientWidth,h=cv.clientHeight;if(w&&h){r.setSize(w,h,false);cm.aspect=w/h;cm.updateProjectionMatrix();lastW=w;lastH=h;wasDesktop=true;}
+ }};
+}
+(function loop(){if(pv!==P)return;P.raf=requestAnimationFrame(loop);if(P.syncSize)P.syncSize();if(document.hidden||!P.c)return;P.t+=1/60;P.c.root.rotation.y=Math.sin(P.t*.8)*.6;animateChibi(P.c,'idle',P.t,{});r.render(sc,cm);})();}
 /* 입장하면 미리보기 3D(두 번째 WebGL)를 완전히 끄고, 입장 화면이 다시 열리면 새로 만듦 */
-function stopPreview(){if(!pv)return;const P=pv;pv=null;cancelAnimationFrame(P.raf);if(P.c)disposeObj(P.c.root);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
+function stopPreview(){if(!pv)return;const P=pv;P.resizeObserver?.disconnect();pv=null;cancelAnimationFrame(P.raf);if(P.c)disposeObj(P.c.root);try{P.r.dispose();P.r.forceContextLoss();}catch(e){}const cv=$('preview');if(cv&&cv.parentNode){const nc=cv.cloneNode(false);cv.parentNode.replaceChild(nc,cv);}}
 new MutationObserver(()=>{if($('entry').classList.contains('hidden'))stopPreview();else if(!pv)updatePreview();}).observe($('entry'),{attributes:true,attributeFilter:['class']});
 function updatePreview(){if(!pv){try{initPreview();}catch(e){window.GLGuard&&GLGuard.noWebgl&&GLGuard.noWebgl();return;}}if(pv.c)disposeObj(pv.c.root);pv.cm.position.z=(me.style==="special"||me.style==="hanbok")?4.1:3.6;pv.c=makeChibi(humanOpts(me));pv.sc.add(pv.c.root);}
 const nickVal=()=>($('nick').textContent||'').replace(/\u00a0/g,' ');
