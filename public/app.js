@@ -93,8 +93,8 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
  const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=(IS_MOBILE?[MAXPR,1.75,1.5]:[MAXPR,1.5,1.25,1]).filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i);
  const KEY=IS_MOBILE?'prLvl2':'prLvlPc';
  let lvl=+(localStorage.getItem(KEY)||0);if(!(lvl>=0&&lvl<STEPS.length))lvl=0;const apply=()=>{R.setPixelRatio(STEPS[lvl]);const s=scene.canvas;if(s)R.setSize(s.clientWidth,s.clientHeight,false);window.MOBILE_PR=STEPS[lvl];};apply();
- let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<3000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
-  if(fps<38&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem(KEY,lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem(KEY,lvl);}}else good=0;})();});
+ let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<2000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
+  if(fps<(IS_MOBILE?38:50)&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem(KEY,lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem(KEY,lvl);}}else good=0;})();});
 // ---------- 입장 화면 ----------
 function renderPalette(){
  const special=me.style==='special';
