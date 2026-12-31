@@ -1,8 +1,9 @@
 // 캐릭터 꾸미기 옵션 (브라우저 + 서버 + 테스트 공용)
 (function(root){
- const PALETTE=[['#1a1a1a','검정'],['#f5f5f5','흰색'],['#e0262e','빨강'],['#e6d7b8','베이지'],['#ffd400','노랑'],['#2f9e44','초록'],['#2f7bff','파랑'],['#24306e','남색'],['#7b2cbf','보라'],['#ff69b4','분홍']];
+ const beige='#c7b199';
+ const PALETTE=[['#1a1a1a','검정'],['#f5f5f5','흰색'],['#e0262e','빨강'],[beige,'베이지'],['#ffd400','노랑'],['#2f9e44','초록'],['#2f7bff','파랑'],['#24306e','남색'],['#7b2cbf','보라'],['#ff69b4','분홍']];
  // Map old saved colours onto the aerobic palette without changing other outfits.
- const vivid=['#080810','#ffffff','#ff1335','#e8dcc0','#ffed00','#00ec57','#009aff','#2534ef','#9a12ff','#ff209b'];
+ const vivid=['#080810','#ffffff','#ff1335',beige,'#ffed00','#00ec57','#009aff','#2534ef','#9a12ff','#ff209b'];
  const AERO_PRINT=vivid[8],AERO_STRIPES=['#00a9ff',vivid[9],vivid[3],vivid[4]];
  const AERO_PALETTE=PALETTE.map(([,label],i)=>[vivid[i],label]);
  function aeroColor(c){
@@ -41,7 +42,10 @@
   const legacy=HEX.test(o.outfit||'')?o.outfit:null,legacyBottom=g==='f'&&st==='hanbok';
   let top=HEX.test(o.top||'')?o.top:(legacy&&!legacyBottom?legacy:d[0]);
   let bottom=HEX.test(o.bottom||'')?o.bottom:(legacy&&legacyBottom?legacy:d[1]);
-  if(st!=='hanbok'&&st!=='special'){if(top.toLowerCase()==='#ff8c00')top='#e6d7b8';if(bottom.toLowerCase()==='#ff8c00')bottom='#e6d7b8';}
+  if(st!=='hanbok'&&st!=='special'){
+   const saved=c=>['#ff8c00','#e6d7b8','#e8dcc0',beige].includes(c.toLowerCase())?beige:c;
+   top=saved(top);bottom=saved(bottom);
+  }
   if(st==='special')[top,bottom]=SPECIAL[g].find(([color])=>color===top.toLowerCase())||uniform;
   if(st==='aerobic'){
    top=aeroColor(top);
