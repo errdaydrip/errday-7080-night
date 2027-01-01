@@ -271,9 +271,9 @@
  #arcadeOverlay.garden-game .arcade-cover{gap:5px}
 }
 
-#arcadeOverlay.muhan-game .arcade-shell{width:min(680px,100%);max-height:100%;overflow:auto}
+#arcadeOverlay.muhan-game .arcade-shell{width:min(880px,100%);max-height:100%;overflow:auto}
 .muhan-game .arcade-stage{align-items:center;container-type:size;flex:1 1 auto;height:min(65dvh,675px);min-height:150px}
-.muhan-game #arcadeCanvas{width:min(100cqw,80cqh);height:auto;aspect-ratio:4/5}
+.muhan-game #arcadeCanvas{width:min(100cqw,133.333cqh);height:auto;aspect-ratio:4/3}
 .muhan-game .arcade-instructions{font-size:clamp(11px,3vw,16px);text-align:center}
 .muhan-game .arcade-info{justify-content:space-between;font-size:clamp(12px,3vw,17px)}
 .muhan-game .arcade-footer{display:none}
@@ -302,3 +302,16 @@
 .muhan-game .arcade-close{white-space:nowrap;font-size:14px;padding:8px 11px}
 .muhan-game .arcade-kicker{letter-spacing:1px;font-size:10px}
 @media(max-width:440px){.muhan-game .arcade-kicker{display:none}}
+.muhan-game .arcade-stage{height:min(68dvh,632px,68vw)}
+.muhan-game .arcade-info{display:none}
+.muhan-game #arcadeCanvas{image-rendering:pixelated}
+@media (orientation:portrait) and (max-width:600px){
+ .muhan-game .arcade-stage{height:calc((100vw - 42px)*.75)}
+ .muhan-game .arcade-cover{gap:7px}
+ .muhan-game .arcade-cover h3{font-size:25px}
+ .muhan-game .arcade-cover p{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #arcadeOverlay.muhan-game .arcade-shell{grid-template-columns:minmax(244px,34%) 1fr}
+ .muhan-game .arcade-stage{height:88dvh}
+}

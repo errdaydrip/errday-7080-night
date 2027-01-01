@@ -1086,27 +1086,78 @@
  }
 
 
- // ---- 무한대: 목포의 주먹남 (Kung-Fu Master style) ----
- // Fixed encounters keep each street passable even if the player stops moving.
- const docks=[
-  [0,'fist'],[280,'blade'],[510,'fist','rear'],[840,'heavy','blade'],
-  [1160,'rear','blade'],[1390,'heavy','fist'],[1660,'blade','rear'],
-  [1960,'fist','blade','rear'],[2280,'heavy','rear','blade'],[2600,'boss']
+ // ---- 무한대 ----
+ // Encounter codes: fists, rear ambush, knife, heavy. A stage ends only on its boss KO.
+ const streets=[
+  ['항구','철권','F F K FR H KF FR',10,'punch'],
+  ['시장 골목','쌍칼','FR K FH KR FF KH FFR KF',14,'blade'],
+  ['화물 창고','불도저','H FR KF HH KR HF KFR HR FHK',18,'rush'],
+  ['네온 거리','독사','KR HF KK FR FH KFR KH HFR KKR FHK',22,'counter'],
+  ['본부 옥상','최종 두목','FR KH HFR KF KR HH FKR KH HR KFR KHF',28,'chief']
  ];
+ function enterStreet(s,stage){
+  const [area,bossName,route,bossHP,style]=streets[stage];
+  const waves=route.split(' ').concat('B');
+  Object.assign(s,{stage,area,bossName,bossHP,style,waves,final:stage===streets.length-1,
+   px:106,py:0,vy:0,face:1,walk:0,atk:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
+   combo:0,comboT:0,fx:[],crouch:false,superKick:false,bufferT:0,clearT:0,
+   items:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.7});
+ }
  function initMuhan(s){
-  Object.assign(s,{hp:100,px:104,py:0,vy:0,face:1,walk:0,atk:0,atkKind:'punch',hurt:0,
-   dist:0,wave:0,enemies:[],kills:0,combo:0,comboT:0,fx:[],crouch:false,gauge:0,
-   items:[],knives:[],boss:false,saved:false,ending:0,msg:'여자친구를 구하러 시장으로!',msgT:2});
+  Object.assign(s,{hp:100,lives:3,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
+  enterStreet(s,0);
+ }
+ function spawnStreetWave(s){
+  const group=s.waves[s.wave++];
+  for(let i=0;i<group.length;i++){
+   const type=group[i],boss=type==='B',rear=type==='R';
+   const hp=boss?s.bossHP:type==='H'?4:type==='K'?2:1;
+   s.enemies.push({type,boss,knife:type==='K'||boss&&s.style==='blade',
+    x:rear?-26:670+i*102,face:rear?1:-1,hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,cool:.4,turn:0});
+   if(boss){s.boss=true;s.msg='BOSS   /   '+s.bossName;s.msgT=1.6;}
+  }
+  if(s.stage===0&&s.wave===3){s.msg='높은 칼은 ↓ 앉기    낮은 칼은 ↑ 점프';s.msgT=2.2;}
+ }
+ function enemyMove(s,e,d,side,dt){
+  if((e.hit&&!e.boss)||e.swing)return;
+  if(e.wind){
+   e.wind=Math.max(0,e.wind-dt);
+   if(e.wind)return;
+   e.swing=.24;e.cool=e.boss?.49-.045*s.stage:.86;e.turn++;
+   if(e.throwing){
+    const speed=e.boss?312:245;
+    s.knives.push({x:e.x+e.face*25,y:e.low?366:303,vx:e.face*speed});
+    if(e.boss)s.knives.push({x:e.x+e.face*15,y:e.low?303:366,vx:e.face*speed,delay:.62});
+    s.cue='blade';
+   }else{
+    if(e.rush)e.x=clamp(e.x+e.face*Math.min(196,Math.max(0,d-34)),22,618);
+    if(side===e.face&&Math.abs(s.px-e.x)<(e.boss?84:58)&&s.py<54&&!(s.crouch&&!e.low))
+     muhanDamage(s,e.boss?14+s.stage:e.knife?12:9);
+   }
+   return;
+  }
+  const style=e.boss?s.style:'';
+  const rush=(style==='rush'||style==='chief'&&e.turn%2===0)&&d<225;
+  const throwing=(e.knife||style==='chief')&&!rush&&d>115&&d<402;
+  if(!e.cool&&e.x>=12&&e.x<=628&&(d<=(e.boss?70:49)||rush||throwing)){
+   e.throwing=throwing;e.rush=rush;e.low=style==='counter'?e.turn%3!==1:e.turn%2===1;
+   e.wind=throwing?.58:rush?.55:style==='counter'?.23:e.boss?.32:.37;
+  }else if(d>40||e.x<12||e.x>628){
+   e.x+=side*(e.boss?137+s.stage*9:e.type==='H'?109:e.type==='R'?175:148)*dt;e.walk+=dt*6;
+  }
  }
  function muhanAtk(s,kind='punch'){
-  if(s.saved||s.over||s.atk>.12)return;
+  if(s.saved||s.clearT||s.over||s.atk>.12)return;
   s.buffer=kind;s.bufferT=.14;
  }
- function muhanJump(s){if(!s.py&&!s.vy&&!s.over&&!s.saved){s.vy=510;s.event++;}}
+ function muhanJump(s){if(!s.py&&!s.vy&&!s.over&&!s.saved&&!s.clearT){s.vy=405;s.event++;}}
  function muhanDamage(s,n){
   if(s.hurt>0||s.superKick)return;
   s.hp=Math.max(0,s.hp-n);s.hurt=.78;s.combo=0;s.event++;s.cue='wound';s.hit=.15;
-  if(!s.hp)s.over=true;
+  if(!s.hp){
+   if(--s.lives===0)s.over=true;
+   else{s.hp=100;s.hurt=2;s.msg='다시 도전  ·  남은 목숨 '+s.lives;s.msgT=1.4;}
+  }
  }
  function updateMuhan(s,dt,input){
   for(const key of ['msgT','hurt','atk','comboT'])s[key]=Math.max(0,s[key]-dt);
@@ -1116,85 +1167,73 @@
   for(const e of s.enemies)if(!e.hp)e.dead+=dt;
   s.enemies=s.enemies.filter(e=>e.dead<.55);
   s.py=Math.max(0,s.py+s.vy*dt);s.vy=s.py?s.vy-1150*dt:0;
+  if(s.clearT){
+   s.clearT=Math.max(0,s.clearT-dt);
+   if(!s.clearT){s.hp=100;enterStreet(s,s.stage+1);}
+   return;
+  }
   if(s.saved){
    s.ending+=dt;s.face=1;
-   if(Math.abs(s.px-198)>3){s.px+=Math.sign(198-s.px)*Math.min(155*dt,Math.abs(198-s.px));s.walk+=dt*7;}
+   if(Math.abs(s.px-292)>3){s.px+=Math.sign(292-s.px)*Math.min(205*dt,Math.abs(292-s.px));s.walk+=dt*7;}
    if(s.ending>=4)s.over=true;
    return;
   }
   s.crouch=!!input.down&&!s.py;
   const dir=Number(!!input.right)-Number(!!input.left);
   const live=s.enemies.filter(e=>e.hp);
-  const next=docks[s.wave];
+  const next=s.wave*336;
   if(dir){
    s.face=dir;s.walk+=dt*6;
-   const step=dir*(s.crouch?60:155)*dt;
-   const limit=next&&!live.length?next[0]:s.dist;
-   const scroll=Math.min(Math.max(0,Math.min(step,s.px+step-232)),limit-s.dist);
+   let step=dir*(s.crouch?60:155)*dt;
+   if(s.py<47)for(const e of live){
+    const ahead=(e.x-s.px)*dir;
+    if(ahead>0)step=dir*Math.min(Math.abs(step),Math.max(0,ahead-35));
+   }
+   const limit=!s.boss&&!live.length?next:s.dist;
+   const scroll=Math.min(Math.max(0,Math.min(step,s.px+step-280)),limit-s.dist);
    s.dist+=scroll;
    for(const a of [...s.items,...s.knives,...s.enemies])a.x-=scroll;
-   s.px=Math.max(44,Math.min(436,s.px+step-scroll));
+   s.px=Math.max(32,Math.min(608,s.px+step-scroll));
   }
-  if(next&&s.dist>=next[0]&&!live.length){
-   s.wave++;
-   next.slice(1).forEach((type,i)=>{
-    const boss=type==='boss',rear=type==='rear',hp=boss?18:type==='heavy'?4:type==='blade'?2:1;
-    s.enemies.push({type,boss,knife:type==='blade',x:rear?-42:535+i*85,face:rear?1:-1,
-     hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,cool:.45,turn:0});
-    if(boss){s.boss=true;s.msg='두목 등장';s.msgT=1.5;}
-   });
-   if(s.wave===2){s.msg='높은 칼은 ↓ 앉기   낮은 칼은 ↑ 점프';s.msgT=2.3;}
-   if(s.wave===6){s.msg='목포 시장 골목';s.msgT=1.6;}
-  }
+  if(!s.boss&&s.dist>=next&&!live.length)spawnStreetWave(s);
   if(!s.atk){
    s.superKick=false;
    const kind=s.bufferT>0?s.buffer:input.kick?'kick':input.punch?'punch':null;
    if(kind){
     s.bufferT=0;s.atkKind=kind;s.atkHit=false;s.superKick=kind==='kick'&&s.gauge===100;
-    s.atk=s.superKick?.45:kind==='kick'?.35:.215;
+    s.atk=s.atkTime=s.superKick?.45:kind==='kick'?.35:.245;
     if(s.superKick){s.gauge=0;s.knives=[];}
     s.event++;
    }
   }
   if(s.bufferT>0)s.bufferT-=dt;
-  const kick=s.atkKind==='kick',reach=kick?116:94;
+  const kick=s.atkKind==='kick',reach=kick?72:57;
+  const activeStrike=s.atk>0&&(s.crouch?
+   s.atk<=s.atkTime*.69&&s.atk>=s.atkTime*.34:
+   s.atk>.075&&s.atkTime-s.atk>=.025);
   for(const e of s.enemies){
    if(!e.hp)continue;
    const dx=s.px-e.x,d=Math.abs(dx),side=Math.sign(dx)||-s.face;
    e.hit=Math.max(0,e.hit-dt);e.swing=Math.max(0,e.swing-dt);e.cool=Math.max(0,e.cool-dt);
    if(!e.wind&&!e.swing)e.face=side;
-   if(s.atk>.09&&!s.atkHit&&(s.superKick?d<172:side===-s.face&&d<reach)){
+   if(activeStrike&&!s.atkHit&&(s.superKick?d<111:side===-s.face&&d<reach)){
     if(!s.superKick)s.atkHit=true;
     e.hp=Math.max(0,e.hp-(s.superKick?4:kick?2:1));e.hit=e.boss?.105:.21;
-    e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?7:kick?34:18)));
+    e.x=Math.max(12,Math.min(628,e.x-side*(e.boss?5:kick?23:12)));
     if(!e.boss){e.wind=0;e.swing=0;}
     s.combo++;s.comboT=1.8;s.score+=100+s.combo*20;s.cue='strike';s.event++;
     if(!s.superKick)s.gauge=Math.min(100,s.gauge+12);
-    for(let i=0;i<12;i++)s.fx.push({x:e.x,y:500-(s.crouch?62:133)-s.py*.35,vx:(s.random()-.5)*370,vy:70-s.random()*260,t:0});
+    for(let i=0;i<12;i++)s.fx.push({x:s.px-side*Math.min(d,reach-9),y:388-(s.crouch?(kick?14:44):67)-s.py*.35,vx:(s.random()-.5)*370,vy:70-s.random()*260,t:0});
     if(!e.hp){
-     s.kills++;s.score+=e.boss?3000:200;
-     if(e.boss){s.saved=true;s.won=true;s.knives=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
-     if([5,9,14].includes(s.kills))s.items.push({x:e.x,kind:s.kills===9?'gauge':'heal',t:0});
+     s.kills++;s.stageKO++;s.score+=e.boss?3000:200;
+     if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
+      s.superKick=false;s.knives=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
+     if([4,8,12,18,22].includes(s.stageKO))s.items.push({x:e.x,kind:s.stageKO===8?'gauge':'heal',t:0});
      continue;
     }
    }
-   if(e.hit&&!e.boss||e.swing)continue;
-   if(e.wind){
-    e.wind=Math.max(0,e.wind-dt);
-    if(!e.wind){
-     e.swing=.24;e.cool=e.boss?.42:.85;e.turn++;
-     if(e.throwing){
-      s.knives.push({x:e.x+e.face*42,y:e.low?461:352,vx:e.face*(e.boss?345:270)});
-      s.cue='blade';
-     }else if(side===e.face&&d<(e.boss?125:99)&&s.py<72&&!(s.crouch&&!e.low))muhanDamage(s,e.boss?18:e.knife?12:9);
-     if(s.over)return;
-    }
-   }else if(!e.cool&&e.x>=10&&e.x<=470&&(d<=(e.boss?104:82)||((e.knife||e.boss)&&d>150&&d<365))){
-    e.throwing=d>150;e.low=e.turn%2===1;
-    e.wind=e.throwing?.62:e.boss?.32:.36;
-   }else if(d>70||e.x<10||e.x>470){
-    e.x+=side*(e.boss?120:e.type==='heavy'?94:e.type==='rear'?156:128)*dt;e.walk+=dt*6;
-   }
+   enemyMove(s,e,d,side,dt);
+   if(s.over)return;
   }
   for(const it of s.items){
    it.t+=dt;
@@ -1206,12 +1245,13 @@
   }
   s.items=s.items.filter(i=>!i.got&&i.x>-20);
   for(const k of s.knives){
+   if(k.delay>0){k.delay-=dt;continue;}
    k.x+=k.vx*dt;
-   if(Math.abs(k.x-s.px)<23&&(k.y<400?!s.crouch:s.py<48)){
+   if(Math.abs(k.x-s.px)<15&&(k.y<330?!s.crouch:s.py<48)){
     k.gone=true;muhanDamage(s,14);if(s.over)return;
    }
   }
-  s.knives=s.knives.filter(k=>!k.gone&&k.x>-40&&k.x<520);
+  s.knives=s.knives.filter(k=>!k.gone&&k.x>-40&&k.x<680);
  }
  function init(s){s.parts=[];s.pops=[];s.cue='';
   if(s.kind==='garden')initGarden(s);else if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);else if(s.kind==='muhan')initMuhan(s);}
@@ -1228,6 +1268,6 @@
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
   if(s.kind==='garden')updateGarden(s,dt,input);else if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);else if(s.kind==='muhan')updateMuhan(s,dt,input);
   fx(s,dt);}
- const api={ORBIT_GOAL,gardenAim,gardenLine,gardenFloor,fruitSize,OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
+ const api={streets,ORBIT_GOAL,gardenAim,gardenLine,gardenFloor,fruitSize,OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
 })(typeof window!=='undefined'?window:this);
