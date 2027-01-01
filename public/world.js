@@ -2654,7 +2654,7 @@ window.createAlba({home:[.2,18.4]});
   let y=245,scroll=false;
   L.slice(0,5).forEach(r=>{const c=['#ffd23c','#d8e4f0','#e09050'][r.rank-1]||'#3cd8ff';neon(r.rank+'등',60,y,64,c);let nm=r.name;x.font=`bold 54px ${FONT}`;while(nm.length>1&&x.measureText(nm).width>470)nm=nm.slice(0,-1);neon(nm,205,y,54,'#ff3cac');neon(fmt(r.cash)+'원',W-60,y,48,'#3cd8ff','right');y+=92;
    const msg=msgs[String(r.name||'').trim()]||byAmt[r.cash];
-   if(msg){const t='💝 '+msg;x.font=`bold 40px ${FONT}`;const tw=x.measureText(t).width,boxW=W-265;
+   if(msg){const t=msg;x.font=`bold 40px ${FONT}`;const tw=x.measureText(t).width,boxW=W-265;
     x.save();x.beginPath();x.rect(205,y-24,boxW,48);x.clip();
     if(tw>boxW){scroll=true;const off=(Date.now()/60)%(tw+120);neon(t,205-off,y,40,'#7cff5c');neon(t,205-off+tw+120,y,40,'#7cff5c');}
     else neon(t,205,y,40,'#7cff5c');
