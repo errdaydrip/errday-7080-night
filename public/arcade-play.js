@@ -1608,7 +1608,7 @@
     const bent=e.low&&!e.toss;
     const casting=e.throwing&&(e.wind||e.swing);
     const stance=bent?20:8;
-    const pose=casting?stance+(e.wind?(e.wind>e.windTime*.52?0:1):2+Math.min(3,Math.floor((.19-e.swing)/.048))):e.guard?9:e.swing?stance+phase(1-e.swing/.19):e.wind?stance+1:e.hit||e.dead?13:Math.abs(e.x-s.px)<=57||e.throwing&&e.cool?8+Math.floor(t*4)%2:Math.floor(e.walk)%8;
+    const pose=casting?stance+(e.wind?(e.wind>e.windTime*.52?0:1):2+Math.min(3,Math.floor((.19-e.swing)/.048))):e.guard?9:e.swing?stance+phase(1-e.swing/.19):e.wind?stance+1:e.hit||e.dead?13:(e.boss?!e.moving:Math.abs(e.x-s.px)<=57||e.throwing&&e.cool)?8+Math.floor(t*4)%2:Math.floor(e.walk)%8;
     ctx.save();
     if(e.dead)ctx.globalAlpha=Math.max(0,1-e.dead/.55);
     actor(gangSprite(e,s.stage),pose,e.x,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):e.hit?-.18:0);

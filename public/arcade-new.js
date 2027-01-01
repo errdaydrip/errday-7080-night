@@ -1113,7 +1113,10 @@
   s.enemies.push({type,boss,knife:type==='K'||boss&&s.style==='blade',
    x:rear?-26-offset:506+offset,face:rear?1:-1,hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,
    cool:type==='T'||type==='K'?.08:.3,shots:0,chain:0,turn:0,guard:0,hits:0});
-  if(boss){s.boss=true;s.msg='BOSS   /   '+s.bossName;s.msgT=1.5;}
+  if(boss){
+   Object.assign(s.enemies[s.enemies.length-1],{bossPhase:'approach',approachT:0,recoveryT:0,moving:false});
+   s.boss=true;s.msg='BOSS   /   '+s.bossName;s.msgT=1.5;
+  }
   if(!s.stage&&s.wave===2&&!offset){s.msg='소주병이 날아온다! 옆으로 피하세요';s.msgT=1.3;}
   if(!s.stage&&s.wave===3&&!offset){s.msg='높은 칼은 ↓ 앉기    낮은 칼은 ↑ 점프';s.msgT=1.3;}
  }
@@ -1163,7 +1166,101 @@
   if(!e.chain&&rank>=2&&s.random()<.16*rank)e.chain=rank===4&&s.random()<.35?2:1;
   else if(e.chain)e.chain--;
  }
+ // Bosses commit to attacks, then give the player a real, unguarded opening.
+ function bossWalk(s,e,target,speed,dt){
+  const dir=Math.sign(target-e.x);
+  let step=Math.min(Math.abs(target-e.x),speed*dt);
+  const ahead=(s.px-e.x)*dir;
+  if(ahead>0&&s.py<47)step=Math.min(step,Math.max(0,ahead-54));
+  if(step>.001){e.x+=dir*step;e.walk+=step/13;e.moving=true;}
+ }
+ function bossRecover(s,e){
+  const side=Math.sign(s.px-e.x)||e.face;
+  e.bossPhase='recover';e.recoveryT=0;
+  e.recoveryDuration=2.65-s.stage*.15;
+  e.retreatTo=clamp(e.x-side*76,30,450);
+  // At the edge, make a short forward/back patrol instead of chasing.
+  e.patrolTo=clamp(e.x-side*14,30,450);
+  if(Math.abs(e.retreatTo-e.patrolTo)<25)e.patrolTo=clamp(e.x+side*38,30,450);
+  e.guard=0;e.hits=0;e.chain=0;e.throwing=false;e.rush=false;e.toss=false;e.cool=0;
+ }
+ function bossMelee(s,e){
+  const dx=s.px-e.x;
+  if((Math.sign(dx)||e.face)===e.face&&Math.abs(dx)<95&&s.py<54&&!(s.crouch&&!e.low)){
+   muhanDamage(s,17+s.stage*2);
+   return true;
+  }
+  return false;
+ }
+ function bossMove(s,e,d,side,dt){
+  e.moving=false;
+  if(e.bossPhase==='strike'){
+   if(e.swing){
+    if(e.rush){
+     bossWalk(s,e,e.rushTo,780,dt);
+     if(!e.strikeDone)e.strikeDone=bossMelee(s,e);
+    }
+    return;
+   }
+   bossRecover(s,e);
+  }
+  if(e.bossPhase==='recover'){
+   e.recoveryT+=dt;
+   const f=e.recoveryT/e.recoveryDuration;
+   // Step away, make one short forward step, retreat again, then pause.
+   // These are fixed waypoints, never a renewed pursuit of the player.
+   if(f<.36)bossWalk(s,e,e.retreatTo,135,dt);
+   else if(f<.62)bossWalk(s,e,e.patrolTo,112,dt);
+   else if(f<.80)bossWalk(s,e,(e.retreatTo+e.patrolTo)/2,105,dt);
+   if(f>=1){e.bossPhase='approach';e.approachT=0;e.cool=0;}
+   return;
+  }
+  if(e.guard>0){
+   e.guard=Math.max(0,e.guard-dt);
+   return;
+  }
+  if(e.wind){
+   e.wind=Math.max(0,e.wind-dt);
+   if(e.wind)return;
+   e.bossPhase='strike';e.swing=e.rush?.24:.19;e.turn++;
+   e.strikeDone=false;
+   if(e.throwing){
+    const h=[159,153,172,156,169][s.stage],speed=284+s.stage*23;
+    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed});
+    e.shots++;s.cue='blade';
+   }else if(!e.rush)e.strikeDone=bossMelee(s,e);
+   return;
+  }
+  // Even towards the end of the game, the player can outrun an approaching boss.
+  // A player waiting at the edge must not trap the entrance offscreen.
+  if(e.x<12||e.x>468){
+   const edge=clamp(e.x,12,468);
+   const step=Math.min(Math.abs(edge-e.x),(116+s.stage*7)*dt);
+   e.x+=Math.sign(edge-e.x)*step;e.walk+=step/13;e.moving=step>.001;
+   return;
+  }
+  e.approachT=(e.approachT||0)+dt;
+  const style=s.style;
+  const rush=(style==='rush'||style==='chief'&&e.turn%2===0)&&d<225&&d>86;
+  const throwing=(e.knife||style==='chief')&&!rush&&d>115&&d<402;
+  if(d<=84||rush||throwing){
+   e.face=side;e.throwing=throwing;e.rush=rush;e.toss=false;e.chain=0;
+   if(throwing){
+    knifeWindup(s,e);e.chain=0;e.wind=e.windTime=Math.max(.43,e.wind+.09);
+   }else{
+    e.low=style==='counter'?e.turn%3!==1:s.random()<.5;
+    e.wind=rush?.63:.53-s.stage*.035;
+    if(rush)e.rushTo=clamp(e.x+e.face*Math.min(174,Math.max(0,d-54)),30,450);
+   }
+   return;
+  }
+  if(e.approachT>2.1+s.stage*.08){
+   bossRecover(s,e);return;
+  }
+  bossWalk(s,e,e.x+side*Math.max(0,d-65),116+s.stage*7,dt);
+ }
  function enemyMove(s,e,d,side,dt){
+  if(e.boss)return bossMove(s,e,d,side,dt);
   if((e.hit&&!e.boss)||e.swing)return;
   if(e.guard>0){
    e.guard=Math.max(0,e.guard-dt);
@@ -1203,9 +1300,6 @@
    if(throwing){knifeWindup(s,e);return;}
    e.chain=0;e.low=e.boss?(style==='counter'?e.turn%3!==1:s.random()<.5):e.turn%2===1;
    e.wind=toss?.52:rush?.55:style==='counter'?.25:e.boss?.34-.018*s.stage:.32;
-  }else if(e.boss&&e.cool>0&&d<150&&e.x>40&&e.x<440){
-   // Boss backs off between attacks so the player can escape.
-   e.x-=side*135*dt;e.walk+=135*dt/13;
   }else if(d>56||e.x<28||e.x>452){
    const fast=e.type==='F'||e.type==='R';
    if(e.throwing&&e.cool&&d>138)return;
@@ -1295,9 +1389,8 @@
    if(activeStrike&&!s.atkHit&&!(s.superKick&&e.superHit)&&(s.superKick?d<111:side===-s.face&&d<reach)){if(s.superKick)e.superHit=true;
     if(!s.superKick)s.atkHit=true;
     if(e.guard>0&&!s.superKick)continue;
-    if(e.boss&&++e.hits>=(s.stage>=3?3:4)){
-     e.hits=0;
-     if(!e.wind&&!e.swing)e.guard=.35;
+    if(e.boss&&e.bossPhase==='approach'&&!e.wind&&!e.swing&&++e.hits>=(s.stage>=3?3:4)){
+     e.hits=0;e.guard=.35;
     }
     e.hp=Math.max(0,e.hp-(s.superKick?2:1));e.hit=e.boss?.105:.21;
     e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?2:kick?23:12)));
