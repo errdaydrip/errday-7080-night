@@ -88,7 +88,12 @@ const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한
 // 모바일 성능: 픽셀 비율 낮추기
 /* 모바일 화질: 예전엔 픽셀비율 1.25 고정 + 안티앨리어싱 꺼짐 → 깨져 보임. 이제 최대 2 로 시작하고 프레임이 떨어지면 자동으로 낮춤 */
 scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
- setInterval(()=>{const g=document.querySelector('#edarts,#poolUI,#arcadeOverlay:not(.hidden)');if(g&&!scene.is('paused'))scene.pause();else if(!g&&scene.is('paused'))scene.play();},400); /* 당구·다트 중엔 뒤 3D 렌더 정지(구형폰) */
+ let gameMarked=false,gamePopping=false;
+ addEventListener('popstate',e=>{if(gamePopping){gamePopping=false;e.stopImmediatePropagation();return;}if(!gameMarked)return;e.stopImmediatePropagation();gameMarked=false;const pc=document.getElementById('poolClose'),ac=document.getElementById('arcadeClose');if(document.getElementById('poolUI')&&pc)pc.click();else if(ac)ac.click();},true);
+ setInterval(()=>{const g=document.querySelector('#edarts,#poolUI,#arcadeOverlay:not(.hidden)');if(g&&!scene.is('paused'))scene.pause();else if(!g&&scene.is('paused'))scene.play();
+  const pg=document.querySelector('#poolUI,#arcadeOverlay:not(.hidden)');
+  if(pg&&!gameMarked&&matchMedia('(max-width:700px), (pointer:coarse)').matches){try{if(!history.state?.errdayGame)history.pushState({errdayGame:1},'',location.href);gameMarked=true;}catch{}}
+  else if(!pg&&gameMarked){gameMarked=false;try{if(history.state?.errdayGame){gamePopping=true;history.back();}}catch{gamePopping=false;}}},400); /* 게임 중 뒤 3D 정지 + 뒤로가기는 게임 닫기 */
  /* 글자 텍스처 선명하게: 비스듬히 봐도 덜 뭉개지게 최대 이방성 필터 */const AN=R.capabilities.getMaxAnisotropy?R.capabilities.getMaxAnisotropy():4;window.MAX_AN=AN; /* 이후 만들어지는 글자 텍스처는 처음부터 최대 이방성으로 생성 */
  const fixAniso=()=>scene.object3D.traverse(o=>{const m=o.material,t=m&&m.map;if(t&&t.isCanvasTexture&&t.anisotropy!==AN){t.anisotropy=AN;t.needsUpdate=true;}});fixAniso();document.addEventListener('models-ready',fixAniso,{once:true});window.fixAniso=fixAniso; /* 1.5초마다 장면 전체를 훑던 반복 제거 → 처음 한 번만 */
  if(!IS_MOBILE)return;const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=[MAXPR,1.75,1.5,1.25,1].filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i); /* 글자 흐림 방지: 최소 1.5 까지만 낮춤 */
