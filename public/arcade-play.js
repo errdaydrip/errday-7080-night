@@ -279,7 +279,7 @@
    const mkB=(key,label,cls)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.dataset.input=key;
     b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(key);};
     const rel=()=>input[key]=false;b.onpointerup=rel;b.onpointercancel=rel;return b;};
-   pad.append(mkB('left','◀','muhan-dir'),mkB('right','▶','muhan-dir'));
+   pad.append(mkB('left','◀','muhan-dir'),mkB('right','▶','muhan-dir'),mkB('down','▼ 앉기','muhan-down'));
    const btns=document.createElement('div');btns.className='muhan-btns';
    btns.append(mkB('punch','주먹','muhan-act punch'),mkB('kick','발차기','muhan-act kick'));
    el.append(pad,btns);return;}el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
@@ -1426,16 +1426,17 @@
      muhanMan(e.x,gy,e.face,{suit:'#2c2c38',shirt:'#e8e2d4',walk:e.walk,atk:e.swing>0?.2:0,kind:'punch',knife:e.knife,hurt:e.hit,boss:e.boss});
     if(e.boss){ctx.fillStyle='#400';ctx.fillRect(e.x-34,gy-248,68,8);ctx.fillStyle='#e33';ctx.fillRect(e.x-34,gy-248,68*Math.max(0,e.hp/e.maxhp),8);}}
    const hf=s.saved?7:s.atk>0?(s.atkKind==='kick'?5:4):s.hurt>0?6:(input.left||input.right)?Math.floor(s.walk*1.6)%4:0;
-   if(!muhanSprite(muhanHero,hf,s.px,gy-s.py,s.face,216,false))
+   if(!muhanSprite(muhanHero,hf,s.px,gy-s.py,s.face,s.crouch?150:216,false))
     muhanMan(s.px,gy,s.face,{suit:'#efe6d4',shirt:'#16161c',walk:s.walk,atk:s.atk,kind:s.atkKind,hurt:s.hurt,hero:true,py:s.py});
    ctx.fillStyle='rgba(0,0,0,.22)';for(const e of s.enemies){ctx.beginPath();ctx.ellipse(e.x,gy+4,26,6,0,0,7);ctx.fill();}
    ctx.beginPath();ctx.ellipse(s.px,gy+4,26,6,0,0,7);ctx.fill();
    ctx.fillStyle='#ffd23d';for(const f of s.fx){ctx.globalAlpha=1-f.t*2;ctx.beginPath();ctx.arc(f.x,f.y,3.5,0,7);ctx.fill();}ctx.globalAlpha=1;
+   for(const it of s.items){const bob=Math.sin(it.t*5)*5;ctx.font='30px sans-serif';ctx.fillText(it.kind==='heal'?'🍶':'⚡',it.x-15,gy-14+bob);}
    if(s.combo>1){ctx.fillStyle='#ffdf3d';ctx.strokeStyle='#7a2a00';ctx.lineWidth=4;ctx.font='900 30px sans-serif';ctx.strokeText(s.combo+' COMBO',300,140);ctx.fillText(s.combo+' COMBO',300,140);}
    // HUD
    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(10,10,210,52);
    ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText('무한대',20,32);
-   ctx.fillStyle='#500';ctx.fillRect(20,40,170,12);ctx.fillStyle='#e33';ctx.fillRect(20,40,170*Math.max(0,s.hp)/100,12);
+   ctx.fillStyle='#500';ctx.fillRect(20,40,170,12);ctx.fillStyle='#e33';ctx.fillRect(20,40,170*Math.max(0,s.hp)/100,12);ctx.fillStyle='#333';ctx.fillRect(20,54,170,7);ctx.fillStyle=s.gauge>=100?'#ffd23d':'#4db2ff';ctx.fillRect(20,54,170*s.gauge/100,7);
    ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.fillText(market?'목포 시장':'목포 항구',368,32);
    ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(300,42,170,10);ctx.fillStyle='#ffd23d';ctx.fillRect(300,42,170*Math.min(1,s.dist/2600),10);
    if(s.msgT>0){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(60,86,360,36);ctx.fillStyle='#ffd23d';ctx.font='bold 19px sans-serif';ctx.textAlign='center';ctx.fillText(s.msg,240,110);ctx.textAlign='left';}
