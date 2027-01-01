@@ -127,7 +127,23 @@
   fx=Math.sin(v.yaw);fz=Math.cos(v.yaw);rx=fz;rz=-fx;
   v.vx=fx*forward+rx*side;v.vz=fz*forward+rz*side;
   const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
+  v.impact=0;v.scrape=0;
   if(next.valid){v.x=nx;v.z=nz;v.y=next.y;}
+  else if(next.d>HALF-1.07 && next.s>.05 && next.s<courses[next.course].len-.05){
+   // Split momentum into the road tangent and outward normal at contact.
+   const ax=(nx-next.x)/next.d,az=(nz-next.z)/next.d;
+   const hit=Math.max(0,v.vx*ax+v.vz*az),speed=Math.hypot(v.vx,v.vz);
+   const along=(v.vz*ax-v.vx*az)*Math.exp(-dt*.58)*(1-.22*hit/Math.max(1,speed));
+   const bounce=Math.min(4.8,hit*.20),edge=HALF-1.085;
+   v.vx=-az*along-ax*bounce;v.vz=ax*along-az*bounce;
+   const x=next.x+edge*ax,z=next.z+edge*az,f=surface(x,z,1.07);
+   if(f.valid){v.x=x;v.z=z;v.y=f.y}
+   if(Math.abs(along)>1){
+    const sign=Math.sign(along)*(forward<0?-1:1);
+    v.yaw+=angle(Math.atan2(-az*sign,ax*sign),v.yaw)*(1-Math.exp(-dt*10));
+   }
+   v.impact=hit;v.scrape=Math.abs(along);
+  }
   else {v.vx*=.44;v.vz*=.44;const a=surface(nx,v.z,1.07),b=surface(v.x,nz,1.07);if(a.valid){v.x=nx;v.y=a.y}else if(b.valid){v.z=nz;v.y=b.y}}
   v.speed=Math.hypot(v.vx,v.vz);v.slip=Math.abs(side);return v;
  }
