@@ -1389,8 +1389,7 @@
    ctx.drawImage(img,(frame%4)*cw,Math.floor(frame/4)*ch,cw,ch,-w/2,-h,w,h);ctx.restore();return true;}
   function drawMuhan(){ctx.imageSmoothingEnabled=false;
    const s=state,gy=500,off=s.dist%960,stage=s.dist>2400?3:s.dist>1700?2:s.dist>900?1:0,market=stage===1||stage===3;
-   const sky=ctx.createLinearGradient(0,0,0,gy);sky.addColorStop(0,market?'#f7d9a8':'#9fd4f2');sky.addColorStop(1,market?'#f2b880':'#e8f3e0');
-   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+   ctx.fillStyle=['#5c94fc','#fcbc74','#101038','#3c1c0c'][stage];ctx.fillRect(0,0,W,H);
    if(!market){ // 목포 항구: 바다, 어선, 크레인, 다리
     ctx.fillStyle='#3d8fc4';ctx.fillRect(0,330,W,120);
     ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=2;for(let i=0;i<8;i++){ctx.beginPath();ctx.moveTo((i*83-off*.3%83),352+i*12);ctx.lineTo((i*83-off*.3%83)+34,352+i*12);ctx.stroke();}
@@ -1435,7 +1434,6 @@
    ctx.fillStyle='#ffd23d';for(const f of s.fx){ctx.globalAlpha=1-f.t*2;ctx.beginPath();ctx.arc(f.x,f.y,3.5,0,7);ctx.fill();}ctx.globalAlpha=1;
    for(const it of s.items){const bob=Math.sin(it.t*5)*5;ctx.font='30px sans-serif';ctx.fillText(it.kind==='heal'?'🍶':'⚡',it.x-15,gy-14+bob);}
    if(s.combo>1){ctx.fillStyle='#ffdf3d';ctx.strokeStyle='#7a2a00';ctx.lineWidth=4;ctx.font='900 30px sans-serif';ctx.strokeText(s.combo+' COMBO',300,140);ctx.fillText(s.combo+' COMBO',300,140);}
-   ctx.fillStyle='rgba(0,0,0,.12)';for(let y=0;y<H;y+=4)ctx.fillRect(0,y,W,2);
    // HUD
    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(10,10,210,52);
    ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText('무한대',20,32);
