@@ -189,6 +189,7 @@
   });
  }
  const runner=new Image();
+ const muhanHero=new Image();muhanHero.src='muhan-hero.webp';const muhanEnemy=new Image();muhanEnemy.src='muhan-enemy.webp';
  function cover(title,desc,button){
   if(state?.kind==='gems'){
    if(title===gameMeta.name){
@@ -1381,6 +1382,11 @@
    ctx.strokeStyle='rgba(120,60,40,.8)';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(8,-154);ctx.lineTo(14,-154);ctx.stroke();
    ctx.restore();
   }
+  function muhanSprite(img,frame,x,gy,face,h,flip){
+   if(!img.complete||!img.naturalWidth)return false;
+   const cw=img.naturalWidth/4,ch=img.naturalHeight/2,w=h*cw/ch;
+   ctx.save();ctx.translate(x,gy);ctx.scale((flip?-face:face),1);
+   ctx.drawImage(img,(frame%4)*cw,Math.floor(frame/4)*ch,cw,ch,-w/2,-h,w,h);ctx.restore();return true;}
   function drawMuhan(){
    const s=state,gy=500,off=s.dist%960,market=s.dist>1300;
    const sky=ctx.createLinearGradient(0,0,0,gy);sky.addColorStop(0,market?'#f7d9a8':'#9fd4f2');sky.addColorStop(1,market?'#f2b880':'#e8f3e0');
@@ -1413,11 +1419,15 @@
     ctx.fillStyle='#f2c29a';ctx.beginPath();ctx.arc(gx,gy-112,13,0,7);ctx.fill();
     ctx.fillStyle='#2a1a1a';ctx.beginPath();ctx.arc(gx,gy-118,14,Math.PI,0);ctx.fill();ctx.fillRect(gx-14,gy-118,7,44);ctx.fillRect(gx+7,gy-118,7,44);
     ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.fillText(s.saved?'고마워요!':'살려줘요!',gx-30,gy-142);}
-   for(const e of s.enemies){if(e.hp<=0){ctx.save();ctx.globalAlpha=Math.max(0,1-e.hit*1.6);ctx.translate(e.x,gy);ctx.rotate(e.face*1.35);ctx.translate(-e.x,-gy);
-     muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':e.type==='tank'?'#3a2c1c':e.type==='fast'?'#1c3a4a':'#2c2c38',shirt:'#e8e2d4',walk:0,knife:e.knife,boss:e.boss||e.type==='tank'});ctx.restore();continue;}
-    muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':e.type==='tank'?'#3a2c1c':e.type==='fast'?'#1c3a4a':'#2c2c38',shirt:e.type==='fast'?'#ffd23d':'#e8e2d4',walk:e.walk,atk:e.swing>0?.2:0,kind:'punch',knife:e.knife,hurt:e.hit,boss:e.boss||e.type==='tank'});
-    if(e.boss){ctx.fillStyle='#400';ctx.fillRect(e.x-34,gy-218,68,8);ctx.fillStyle='#e33';ctx.fillRect(e.x-34,gy-218,68*Math.max(0,e.hp/e.maxhp),8);}}
-   muhanMan(s.px,gy,s.face,{suit:'#efe6d4',shirt:'#16161c',walk:s.walk,atk:s.atk,kind:s.atkKind,hurt:s.hurt,hero:true,py:s.py});
+   for(const e of s.enemies){
+    const eh=e.boss?238:e.type==='tank'?224:206;
+    const ef=e.hp<=0?7:e.swing>0?(e.knife?5:4):e.hit>0?6:Math.floor(e.walk*1.6)%4;
+    if(!muhanSprite(muhanEnemy,ef,e.x,gy,e.face,eh,true))
+     muhanMan(e.x,gy,e.face,{suit:'#2c2c38',shirt:'#e8e2d4',walk:e.walk,atk:e.swing>0?.2:0,kind:'punch',knife:e.knife,hurt:e.hit,boss:e.boss});
+    if(e.boss){ctx.fillStyle='#400';ctx.fillRect(e.x-34,gy-248,68,8);ctx.fillStyle='#e33';ctx.fillRect(e.x-34,gy-248,68*Math.max(0,e.hp/e.maxhp),8);}}
+   const hf=s.saved?7:s.atk>0?(s.atkKind==='kick'?5:4):s.hurt>0?6:(input.left||input.right)?Math.floor(s.walk*1.6)%4:0;
+   if(!muhanSprite(muhanHero,hf,s.px,gy-s.py,s.face,216,false))
+    muhanMan(s.px,gy,s.face,{suit:'#efe6d4',shirt:'#16161c',walk:s.walk,atk:s.atk,kind:s.atkKind,hurt:s.hurt,hero:true,py:s.py});
    ctx.fillStyle='rgba(0,0,0,.22)';for(const e of s.enemies){ctx.beginPath();ctx.ellipse(e.x,gy+4,26,6,0,0,7);ctx.fill();}
    ctx.beginPath();ctx.ellipse(s.px,gy+4,26,6,0,0,7);ctx.fill();
    ctx.fillStyle='#ffd23d';for(const f of s.fx){ctx.globalAlpha=1-f.t*2;ctx.beginPath();ctx.arc(f.x,f.y,3.5,0,7);ctx.fill();}ctx.globalAlpha=1;
