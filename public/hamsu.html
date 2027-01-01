@@ -8,7 +8,7 @@ window.socket={emit(){},timeout(){return{emit(){}}}};
 window.scene={pause(){},play(){},render(){},renderer:{setAnimationLoop(){}}};
 window.rig={object3D:{position:{x:0,y:0,z:0,toArray:()=>[0,0,0]}}};
 window.applyVolume=function(){};window.resetRollerMovement=function(){};window.refreshAct=function(){};
-window.myDance=0;window.myYaw=0;window.muted=false;
+window.IS_MOBILE=matchMedia('(pointer:coarse)').matches;window.myDance=0;window.myYaw=0;window.muted=false;
 </script>
 <script src="arcade.js"></script>
 <script src="arcade-new.js"></script>
