@@ -1432,6 +1432,7 @@
    ctx.fillStyle='rgba(0,0,0,.22)';for(const e of s.enemies){ctx.beginPath();ctx.ellipse(e.x,gy+4,26,6,0,0,7);ctx.fill();}
    ctx.beginPath();ctx.ellipse(s.px,gy+4,26,6,0,0,7);ctx.fill();
    ctx.fillStyle='#ffd23d';for(const f of s.fx){ctx.globalAlpha=1-f.t*2;ctx.beginPath();ctx.arc(f.x,f.y,3.5,0,7);ctx.fill();}ctx.globalAlpha=1;
+   ctx.strokeStyle='#e8e8f0';ctx.lineWidth=4;for(const k of s.knives){ctx.beginPath();ctx.moveTo(k.x,k.y);ctx.lineTo(k.x-Math.sign(k.vx)*22,k.y);ctx.stroke();ctx.fillStyle='#8a5a2b';ctx.fillRect(k.x-Math.sign(k.vx)*30-3,k.y-3,8,6);}
    for(const it of s.items){const bob=Math.sin(it.t*5)*5;ctx.font='30px sans-serif';ctx.fillText(it.kind==='heal'?'🍶':'⚡',it.x-15,gy-14+bob);}
    if(s.combo>1){ctx.fillStyle='#ffdf3d';ctx.strokeStyle='#7a2a00';ctx.lineWidth=4;ctx.font='900 30px sans-serif';ctx.strokeText(s.combo+' COMBO',300,140);ctx.fillText(s.combo+' COMBO',300,140);}
    // HUD
