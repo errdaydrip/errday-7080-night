@@ -33,4 +33,20 @@ function startRank({url=RANK_URL,clean=s=>s,onRank,log=()=>{}}={}){const p=rankP
   ws.on('close',()=>{clearInterval(st.ping);retry();});ws.on('error',()=>{});};
  const retry=()=>{if(st.stopped)return;setTimeout(connect,st.backoff).unref();st.backoff=Math.min(st.backoff*2,60000);};
  connect();return {stop(){st.stopped=true;clearInterval(st.ping);try{st.ws&&st.ws.close();}catch(e){}}};}
-module.exports={start,parse,payloadOf,DEFAULT_URL,RANK_URL,rankPayload,parseRank,startRank};
+// 통합알림창 위젯 (alertbox/<id>/101) : 후원 메시지 포함
+const ALERT_URL='https://toon.at/widget/alertbox/f57b46ea2a24fd9601dc95c3eedd90e3/101';
+function alertPayload(url){const m=/alertbox\/([0-9a-f]{16,64})(?:\/(\d+))?/i.exec(url||'');return m?Buffer.from(JSON.stringify({auth:m[1],service:'alert',type:+(m[2]||101),language:'ko'})).toString('base64'):null;}
+function parseAlert(o,clean){const out=[];const one=x=>{if(!x)return;const c=x.content||x;if(x.code!==undefined&&x.code!==101)return;if(c.gifticon)return;
+  const amount=+c.amount||(c.amount_m?Math.round(c.amount_m*1e-6):0);if(!amount&&!c.message&&!c.comment)return;
+  const name=clean(decode(c.name||c.nickname||'익명').trim().slice(0,20))||'익명';
+  out.push({name,amount,msg:clean(decode(c.message||c.comment||'').replace(/\s+/g,' ').trim().slice(0,80)),t:Date.now()});};
+ if(Array.isArray(o.list))o.list.forEach(one);else one(o);return out;}
+function startAlert({url=ALERT_URL,clean=s=>s,onDonation,log=()=>{}}={}){const p=alertPayload(url);if(!p)return{stop(){}};
+ const st={ws:null,stopped:false,ping:null,backoff:2000};
+ const connect=()=>{if(st.stopped)return;let ws;try{ws=new WS('wss://ws.toon.at/'+p,{headers:{Origin:'https://toon.at','User-Agent':'Mozilla/5.0'}});}catch(e){return retry();}st.ws=ws;
+  ws.on('open',()=>{st.backoff=2000;log('alert: connected');clearInterval(st.ping);st.ping=setInterval(()=>{try{ws.send('#ping');}catch(e){}},12000);});
+  ws.on('message',d=>{const s=d.toString();if(s[0]==='#')return;let o;try{o=JSON.parse(s);}catch(e){return;}const ds=parseAlert(o,clean);if(ds.length&&onDonation)onDonation(ds);});
+  ws.on('close',()=>{clearInterval(st.ping);retry();});ws.on('error',()=>{});};
+ const retry=()=>{if(st.stopped)return;setTimeout(connect,st.backoff).unref();st.backoff=Math.min(st.backoff*2,60000);};
+ connect();return{stop(){st.stopped=true;clearInterval(st.ping);try{st.ws&&st.ws.close();}catch(e){}}};}
+module.exports={start,parse,payloadOf,DEFAULT_URL,RANK_URL,rankPayload,parseRank,startRank,ALERT_URL,alertPayload,parseAlert,startAlert};
