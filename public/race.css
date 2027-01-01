@@ -25,10 +25,8 @@
 #racePedals button.held{background:#fff2ce;color:#182126;border-color:white;transform:translateY(2px);box-shadow:none}
 body.raceView #hud #actBar:not(.hidden){position:fixed!important;top:auto!important;bottom:calc(124px + env(safe-area-inset-bottom))!important;right:calc(12px + env(safe-area-inset-right))!important;left:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:5px!important;max-width:min(260px,62vw)!important;max-height:32vh!important;overflow-y:auto!important;z-index:27!important}
 body.raceView #hud #actBar .dockLowGroup{position:static!important;display:contents!important}
-body.raceView #hud #actBar button{font-size:12px!important;padding:8px 11px!important;border:1px solid #b0c5bd8f!important;background:#1a2d32d9!important;color:#fbf3df!important;border-radius:8px!important;white-space:normal;min-width:unset!important}
-body.raceView #hud #actBar button[data-act="race-rent"],body.raceView #hud #actBar button[data-act="race-start"],body.raceView #hud #actBar button[data-act="race-board"]{background:#d89a37!important;color:#151c22!important;border-color:#ffdc8a!important;font-weight:800!important}
-body.raceView #hud :is(#jumpBtn,#flipBtn,#keyHint){display:none!important}
-body.raceDriving #hud :is(#runBtn,#subsMob,#chat,#videoPanel,#subsBtn){display:none!important}
+body.raceDriving #hud :is(#jumpBtn,#flipBtn,#keyHint){display:none!important}
+body.raceDriving #hud :is(#runBtn,#subsMob,#videoPanel,#subsBtn){display:none!important}
 body.raceView #hud #mob{z-index:31!important;bottom:calc(16px + env(safe-area-inset-bottom))!important;top:auto!important}
 body.raceView #orderMenu.raceRental:not(.hidden){position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(680px,94vw)!important;height:auto!important;max-height:85dvh!important;background:#131f24f5!important;border:1px solid #a2b4af!important;border-radius:15px!important;z-index:60!important;display:flex!important;flex-direction:column!important;box-shadow:0 12px 60px #000a;color:#f9f5e8;overflow:hidden!important}
 #orderMenu.raceRental .ohead{font-weight:800;font-size:17px;padding:12px!important;background:#1b3035;color:#f4ca7c;flex:0 0 auto}
@@ -44,3 +42,13 @@ body.raceView #orderMenu.raceRental:not(.hidden){position:fixed!important;top:50
 @media(max-width:800px){.race-info{width:167px;padding:8px 10px;top:52px}.race-track{font-size:13px}.race-sub{font-size:10px;margin-bottom:6px}.race-stats strong{font-size:24px}.race-stats div+div strong{font-size:16px}.race-progress{margin-top:7px}.race-rank{top:52px;width:134px;padding:3px 6px}.race-rank-row{grid-template-columns:14px 32px minmax(0,1fr);min-height:26px;font-size:10px;gap:4px}.race-rank-row b{font-size:14px}.race-rank-row img{width:32px;height:18px}.race-map{width:100px;bottom:calc(132px + env(safe-area-inset-bottom))}.race-map span{font-size:10px}.race-catalog{grid-template-columns:repeat(3,minmax(0,1fr))}.race-catalog img{height:48px}}
 @media(max-height:490px) and (orientation:landscape){.race-info{top:43px;left:8px;width:156px;padding:6px 8px}.race-rank{top:43px;right:8px}.race-map{bottom:111px;width:85px;left:8px}.race-map canvas{max-height:68px}.race-map span{font-size:9px}#racePedals button{height:56px;width:54px;border-radius:12px}#racePedals button[data-pedal=gas]{height:74px;width:60px}#racePedals button[data-pedal=brake]{height:51px;width:57px}body.raceView #hud #actBar:not(.hidden){bottom:calc(95px + env(safe-area-inset-bottom))!important;max-height:40vh!important}.race-catalog{grid-template-columns:repeat(5,minmax(0,1fr))}.race-catalog img{height:37px}.race-catalog button{min-height:52px}.race-notice{font-size:12px}}
 @media(max-width:430px) and (orientation:portrait){#racePedals{gap:5px}#racePedals button{width:54px;height:67px}#racePedals button[data-pedal=gas]{width:65px;height:88px}#racePedals button[data-pedal=brake]{width:56px;height:60px}.race-map{bottom:calc(154px + env(safe-area-inset-bottom))}.race-catalog{gap:5px}}
+body.raceView #raceHUD .race-map{top:66px;left:292px;bottom:auto;width:116px}
+body.raceView #raceHUD .race-map canvas{max-height:94px}
+body.raceView:not(.raceDriving) .race-stats,body.raceView:not(.raceDriving) .race-progress{display:none}
+body.raceView #hud.showChat ~ #raceHUD .race-map,body.raceView.chatStage #raceHUD,body.raceView:has(#orderMenu.raceRental:not(.hidden)) :is(#raceHUD,#actBar,#mob,#jumpBtn,#runBtn){display:none!important}
+body.raceView #hud #orderMenu.raceRental .olist .race-catalog button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;height:auto;white-space:normal}
+body.raceView #hud #orderMenu.raceRental .olist .race-swatches button{padding:0;min-width:0;width:30px;height:30px}
+body.raceView #hud #actBar.taxiDest{max-height:56dvh!important}
+@media(max-width:800px){body.raceView #raceHUD .race-map{top:160px;left:14px;width:96px}body.raceView:not(.raceDriving) #raceHUD .race-map{top:122px}}
+@media(max-height:510px) and (orientation:landscape){body.raceView #raceHUD .race-map{left:196px;top:44px;width:82px}body.raceView #hud #actBar.taxiDest{bottom:18px!important}}
+@media(max-height:560px){body.raceView #hud:has(#chat:not(.hidden)) ~ #raceHUD .race-map{display:none}}

@@ -1514,6 +1514,13 @@ io.on('connection',s=>{
  });
  s.on('seat',seat=>{
   const pl=players[s.id];if(!pl)return;
+  if(seat&&(venueOf(pl)==='race'||String(seat).startsWith('PASSCAB'))){
+   const v=RaceCore.taxiSeats.find(a=>a.id===seat);
+   if(!v||venueOf(pl)!=='race'||racing.driver.has(s.id)||Math.hypot(pl.pos[0]-v.x,pl.pos[2]-v.z)>4.6||Object.entries(players).some(([id,p])=>id!==s.id&&!p.gone&&p.seat===seat)){
+    s.emit('seatRejected',{seat,error:'택시 빈자리에 가까이 가 주세요'});return;
+   }
+   pl.pos=[v.x,v.y,v.z];pl.rot=v.yaw;dirty.add(s.id);
+  }
   if(seat&&(venueOf(pl)==='ski'||String(seat).startsWith('SNOW'))){
    const pt=Object.hasOwn(snowSeats,seat)&&snowSeats[seat];
    if(!pt||venueOf(pl)!=='ski'||(pt.length===3&&(pl.isNpc||Math.abs(pl.pos[1]-pt[2])>2))||Math.hypot(pt[0]-pl.pos[0],pt[1]-pl.pos[2])>4||
@@ -1536,7 +1543,7 @@ io.on('connection',s=>{
    pl.pos=[target.x,target.y,target.z];dirty.add(s.id);
   }
   if(seat)endSmokeIfMoved();
-  if(pl.carry&&/^(TAXI|CAB|SNOWCAB)-/.test(seat)){
+  if(pl.carry&&/^(TAXI|CAB|SNOWCAB|PASSCAB[0-3])-/.test(seat)){
    pl.carry=null;io.emit('carry',{id:s.id,kind:null});
   }
   if(pl.seat!==seat)life.cancel(s.id);

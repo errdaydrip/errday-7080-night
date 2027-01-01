@@ -539,7 +539,7 @@ const NightSeats={
   return true;
  }
 };
-let jumpV=null,spinT=-1,spinBase=0,spinType=0,trickUsed=false;const pangTricks=new Map();function jump(){if(Racing.inside(rig.object3D.position.x))return;if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
+let jumpV=null,spinT=-1,spinBase=0,spinType=0,trickUsed=false;const pangTricks=new Map();function jump(){if(Racing.inside(rig.object3D.position.x)){Racing.jump();return;}if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
  // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
  if(jumpV!==null&&spinT<0&&!trickUsed&&Coast.onDisc(rig.object3D.position.x,rig.object3D.position.z)){spinT=0;trickUsed=true;spinBase=myYaw;spinType=Math.floor(Math.random()*5);jumpV=Math.max(jumpV,3.5);socket.emit('pangTrick',spinType);return;}
  if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
@@ -670,13 +670,13 @@ function horn(){if(!mySeat?.startsWith('FUN2-'))return;const n=Date.now();if(n-l
 socket.on('beachHorn',d=>{if(!d||d.id===myId)return;const p=rig.object3D.position;if(Coast.inside(p.x))hornSound(.35*Coast.audibility(Math.hypot(d.x-p.x,d.z-p.z),40));});
 function nearestSeat(maxD){return NightSeats.nearest(rig.object3D.position,SEATS,maxD)}
 function tableCenter(t){const ss=SEATS.filter(s=>s.table===t);return{x:ss.reduce((a,s)=>a+s.x,0)/ss.length,z:ss.reduce((a,s)=>a+s.z,0)/ss.length};}
-function sit(s){if(!s||seatTaken(s))return;if(/^(TAXI|CAB|SNOWCAB)$/.test(s.table)){
+function sit(s){if(!s||seatTaken(s))return;if(/^(TAXI|CAB|SNOWCAB|PASSCAB[0-3])$/.test(s.table)){
  NightSeats.locked=s.table;socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw});
  for(const key in keys)keys[key]=false;
  joyId=null;joyX=joyY=0;$('joyKnob').style.transform='';
  }mySeat=s.id;goal=null;goalSeat=null;marker.setAttribute('visible',false);rig.object3D.position.set(s.x,s.y||0,s.z);myYaw=s.yaw;{const bar=s.table==='BAR';camGoal=(s.ride!==undefined||/^(FUN|TAXI|CAB|SNOWCAB)/.test(s.id))?(s.id.startsWith('BED-')?null:s.table==='TH'?THEATER.aim(s):bar?{yaw:myYaw+Math.PI,pitch:.4}:{yaw:myYaw,pitch:.4}):null;}
  socket.emit('seat',s.id);socket.emit('move',{pos:[s.x,s.y||0,s.z],rot:myYaw});updateWhere();}
-function stand(){if(!mySeat)return;boatAction=null;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;NightSeats.lastChair=s;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],0,s.stand[1]);else{const c=tableCenter(s.table);
+function stand(){if(!mySeat)return;boatAction=null;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;NightSeats.lastChair=s;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],s.groundY||0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
 function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!/^FUN[01]-/.test(mySeat));document.body.classList.toggle('barseat',!!mySeat&&mySeat.startsWith('BAR-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=Racing.inside(rig.object3D.position.x)?'🏁 고갯길 레이싱':rig.object3D.position.x < -400?'❄ 스키장':window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 /* Inside the rink, hide every other venue so only the rink renders. */
@@ -1232,7 +1232,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(t
 function eKeyAction(){
  if(!joined)return null;
  const p=rig.object3D.position;
- if(Racing.inside(p.x)){const a=Racing.actions(p)[0];return a?{id:a[2],run:a[1]}:null;}
+ if(Racing.inside(p.x)){if(mySeat)return {id:"stand",run:stand,stand:true};const a=Racing.actions(p).find(a=>/^(race-board|race-off|taxi|race-rent)$/.test(a[2]));return a?{id:a[2],run:a[1]}:null;}
  if(Coast.inside(p.x)){const fire=actions().find(a=>a[2]==='fire-use'&&a[1]);if(fire)return {id:'fire-use',run:fire[1]};}
  if(p.x < -400){
   if(mySeat)return {id:'stand',run:SkiResort.up,stand:true};
@@ -1260,7 +1260,7 @@ function markEKey(){
   b.classList.toggle('eKey',on);if(on)done=true;
  }
 }
-let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')+(a[5]??'')).join('|')+myCarry;if(!force&&k===actKey){markEKey();return}actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
+let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='place')-(b[2]==='place')),k=A.map(a=>a[2]+a[0]+(a[3]||'')+(a[5]??'')).join('|')+myCarry;if(!force&&k===actKey){markEKey();return}actKey=k;const bar=$('actBar');bar.innerHTML='';bar.classList.toggle('hidden',!A.length);bar.classList.toggle('taxiDest',/^(TAXI-|CAB-|SNOWCAB-|PASSCAB[0-3]-)/.test(mySeat||''));bar.classList.toggle('bumperRide',!!mySeat?.startsWith('FUN2-'));
  for(const [t,f,id,n,ic,selected] of A){const b=document.createElement(f?'button':'span');if(ic)b.innerHTML=itemBtnHtml(ic,t);else if(id==='horn')b.innerHTML='<span class="hornIco">📢</span><small>경적</small>';else b.textContent=t;if(n){const c=n>=4?'#3ee05a':n>=2?'#ffd23a':'#ff3b3b';b.classList.add('uses');b.style.background=`linear-gradient(rgba(30,10,40,.9),rgba(30,10,40,.9)) padding-box,conic-gradient(${c} 0 ${n*100/6}%,#3a3a3a 0) border-box`;b.title=n+'/6';}b.dataset.act=id;if(/^(donate|arcade-play|dart|pool|taxi|cab|ride[0-9]+|ski-taxi)$/.test(id)||t.includes('택시 타기'))b.classList.add('mainAction');if(f){if(id==='horn'||id==='fire-use')b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();f();});else b.addEventListener('click',e=>{e.stopPropagation();f();});}else b.className='lbl';bar.appendChild(b);b._eOk=!!f;if(typeof selected==='boolean')b.setAttribute('aria-pressed',String(selected));}
  // 단일 상황 버튼·스키 대여소 스키/스노보드는 우측 제일 하단(달리기 밑)으로. 반납은 점프 위 유지
  {const kids=[...bar.children],seated=document.body.classList.contains('seated'),special=bar.classList.contains('taxiDest')||bar.classList.contains('bumperRide');
@@ -1607,7 +1607,7 @@ let _fovNow=0;function theaterFov(cx,cy,cz){const o=scene.camera;if(!o||!o.isPer
 
 // ---------- 야장 주문 (포차 테이블에 앉으면 🛎 주문하기 → 알바가 가져다 줌) ----------
 const ORDER_MENU={anju:['dakbal','kkom','fish','squid','chicken','hoe'],drink:['soju','beer']};var MY_ORDERS=[],ORDER_NOTE='';let _onT=0;/* 주문 관련 안내는 채팅창이 아니라 행동바에만 잠깐 표시 */function orderNote(t){ORDER_NOTE=t;clearTimeout(_onT);_onT=setTimeout(()=>{ORDER_NOTE='';refreshAct(true);},3000);refreshAct(true);}window.ALBA_JOB=null;window.ROLLER_ALBA_JOB=null;
-function renderOrder(){const m=$('orderMenu');const L=m.querySelector('.olist');L.innerHTML='';
+function renderOrder(){if(Racing.menu)return;const m=$('orderMenu');const L=m.querySelector('.olist');L.innerHTML='';
  const roller=!!(myTable()&&myTable()[0]==='R'),snow=!!(myTable()&&myTable()[0]==='S');
  m.querySelector('.ohead').firstChild.textContent=snow?'🛎 스키장 매점 주문 ':roller?'🛎 롤라장 매점 주문 ':'🛎 야장 주문 ';
  const menu=snow?['ramen','tteokbokki','coffee','cola']:roller?ROLLER.MENU:ORDER_MENU.anju.concat(ORDER_MENU.drink);
@@ -1617,7 +1617,7 @@ function placeOrder(k){socket.emit('order',k,r=>{if(r&&r.ok){MY_ORDERS.push({id:
 $('orderClose').onclick=e=>{e.stopPropagation();$('orderMenu').classList.add('hidden');};
 socket.on('beachAlbaJob',j=>{window.BEACH_ALBA_JOB=j;});socket.on('albaJob',j=>{window.ALBA_JOB=j;});socket.on('rollerAlbaJob',j=>{window.ROLLER_ALBA_JOB=j;});
 socket.on('albaDone',d=>{const i=MY_ORDERS.findIndex(o=>o.id===d.id);if(i>=0){MY_ORDERS.splice(i,1);if(!d.ok)orderNote('자리가 꽉 차서 못 놨어요');refreshAct(true);}});
-setInterval(()=>{const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0]))&&!isBarSeat()&&!(window.ResortLife?.menuOpen?.()==='cart'))$('orderMenu').classList.add('hidden');},300);
+setInterval(()=>{if(Racing.menu)return;const t=mySeat&&myTable();if(!(t&&['Y','R','B','S'].includes(t[0]))&&!isBarSeat()&&!(window.ResortLife?.menuOpen?.()==='cart'))$('orderMenu').classList.add('hidden');},300);
 
 // ---------- 재생목록 프리셋 3개 (관리자) : 모바일=버튼만, PC=버튼+이름/주소 편집 ----------
 let PRESETS=[];

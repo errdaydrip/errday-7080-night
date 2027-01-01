@@ -1,6 +1,6 @@
 'use strict';
 // Authoritative rental ownership, drive inputs, race progress and opponents.
-const C=require('./public/race-core.js');
+const C=require('./public/race-core.js'), Coast=require('./public/coast.js');
 module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  const cars=new Map(),sessions=new Map(),inputs=new Map(),driver=new Set();
  const inRace=p=>p&&C.inside(p.pos?.[0]),byId=id=>players[id]&&!players[id].gone?players[id]:null;
@@ -21,7 +21,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  }
  function ackFn(ack){return typeof ack==='function'?ack:()=>{}}
  function rentSpot(lot,ignore){
-  for(let i=0;i<16;i++){const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
+  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
   return null;
  }
  function connect(s){
@@ -30,12 +30,14 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    // Destination is reached by a taxi or the dedicated racing link, not an arbitrary move packet.
    if(!inRace(p)&&!(/^(TAXI-|CAB-|SNOWCAB-)/.test(p.seat||''))&&!q?.direct)return fail(ack,'택시에서 레이싱 구역을 선택해 주세요.');
    if(inRace(p)&&driver.has(s.id))return fail(ack,'차량에서 먼저 내려 주세요.');
+   if(inRace(p)&&!C.taxiSeats.some(v=>v.id===p.seat))return fail(ack,'택시를 이용해 주세요.');
    const prior=p.pos.slice();release(s.id);const v=C.spawn(q?.course===1?1:0,false);p.seat=null;p.rollerSkates=false;delete p.skiKit;place(s.id,v);notifyTransfer(s,p,prior);ack({ok:true,pos:p.pos,rot:p.rot});publish();
   });
-  s.on('race:exit',ack=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p))return fail(ack,'레이싱 구역이 아닙니다.');
-   const prior=p.pos.slice();release(s.id);p.seat=null;p.pos=[6.6,0,22.2];p.rot=Math.PI;p.dance=0;dirty.add(s.id);notifyTransfer(s,p,prior);ack({ok:true,pos:p.pos,rot:p.rot});publish();
+  s.on('race:exit',(dest,ack)=>{if(typeof dest==='function'){ack=dest;dest='night'}ack=ackFn(ack);const p=byId(s.id);if(!inRace(p))return fail(ack,'레이싱 구역이 아닙니다.');
+   if(!C.taxiSeats.some(v=>v.id===p.seat))return fail(ack,'택시를 이용해 주세요.');
+   const prior=p.pos.slice();release(s.id);p.seat=null;p.pos=dest==='sea'?[Coast.taxiArrive[0],0,Coast.taxiArrive[1]]:dest==='ski'?[-500,0,259]:[6.6,0,22.2];p.rot=dest==='sea'?0:Math.PI;p.dance=0;dirty.add(s.id);notifyTransfer(s,p,prior);ack({ok:true,pos:p.pos,rot:p.rot});publish();
   });
-  s.on('race:rent',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||driver.has(s.id))return fail(ack,'매장에 걸어서 방문해 주세요.');
+  s.on('race:rent',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id))return fail(ack,'매장에 걸어서 방문해 주세요.');
    const lot=C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]);if(!lot)return fail(ack,'렌터카 샵 가까이에서 주문해 주세요.');
    if(!Number.isInteger(q?.model)||!C.models[q.model]||!C.validColor(q.color))return fail(ack,'차종과 색상을 선택해 주세요.');
    if(sessionOf(s.id))return fail(ack,'진행 중인 레이스를 종료해 주세요.');
@@ -43,7 +45,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    release(s.id);const c={...C.vehicle(q.model,q.color,pos),id:s.id,owner:s.id,nick:p.nick,driving:false};cars.set(s.id,c);ack({ok:true,car:pubCar(c)});publish();
   });
   s.on('race:return',ack=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||driver.has(s.id)||!C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]))return fail(ack,'매장에서 반납할 수 있어요.');release(s.id);ack({ok:true});publish();});
-  s.on('race:board',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||!c||driver.has(s.id)||Math.hypot(p.pos[0]-C.OFFSET-c.x,p.pos[2]-c.z)>4.7)return fail(ack,'렌트한 차량 가까이 이동해 주세요.');
+  s.on('race:board',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||p.seat||!c||driver.has(s.id)||Math.hypot(p.pos[0]-C.OFFSET-c.x,p.pos[2]-c.z)>4.7)return fail(ack,'렌트한 차량 가까이 이동해 주세요.');
    driver.add(s.id);c.driving=true;c.vx=c.vz=c.speed=0;place(s.id,c);ack({ok:true,car:pubCar(c)});publish();
   });
   s.on('race:off',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||!c||!driver.has(s.id)||c.speed>1.8)return fail(ack,'차를 멈춘 후 내려 주세요.');
@@ -52,17 +54,19 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    let q;for(const side of [1,-1]){const x=c.x+Math.cos(c.yaw)*side*1.8,z=c.z-Math.sin(c.yaw)*side*1.8,g=C.surface(x,z,.2);if(g.valid){q={x,z,y:g.y,yaw:c.yaw};break;}}
    place(s.id,q||c);ack({ok:true,pos:p.pos,rot:p.rot});publish();
   });
-  s.on('race:walk',q=>{const p=byId(s.id);if(!inRace(p)||driver.has(s.id)||!q||![q.x,q.z,q.yaw].every(Number.isFinite))return;
+  s.on('race:walk',q=>{const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id)||!q||![q.x,q.z,q.yaw].every(Number.isFinite))return;
    const x=q.x,z=q.z,oldX=p.pos[0]-C.OFFSET,oldZ=p.pos[2],dt=Math.min(1,Math.max(.1,(Date.now()-(s.data.raceWalkAt||Date.now()-100))/1000));s.data.raceWalkAt=Date.now();
    const f=C.surface(x,z,.22);if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5){s.emit('race:position',p.pos,p.rot);return;}
    place(s.id,{x,z,y:f.y,yaw:q.yaw});
   });
   s.on('race:input',q=>{if(!driver.has(s.id)||!q||![q.gas,q.steer].every(Number.isFinite))return;inputs.set(s.id,{gas:C.clamp(q.gas,-1,1),steer:C.clamp(q.steer,-1,1),brake:!!q.brake,t:Date.now()});});
-  s.on('race:start',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id),lot=c&&lotNearCar(c);
-   if(!inRace(p)||!c?.driving||!lot||c.speed>2)return fail(ack,'출발 주차장에서 차량을 정차해 주세요.');
+  s.on('race:start',(mode,ack)=>{if(typeof mode==='function'){ack=mode;mode='pass'}ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id),lot=c&&lotNearCar(c);
+   if(!inRace(p)||p.seat||!c?.driving||!lot||c.speed>2)return fail(ack,'출발 주차장에서 차량을 정차해 주세요.');
    if(sessionOf(s.id))return fail(ack,'이미 레이스에 참여했어요.');
-   const key=lot.course+'/'+(lot.top?1:0);let r=sessions.get(key);if(r&&r.phase!=='done'&&r.phase!=='countdown')return fail(ack,'이 코스의 레이스가 진행 중입니다.');
-   if(!r||r.phase==='done'){if(r)clearRace(r);r={key,course:lot.course,reverse:lot.top,start:Date.now()+8500,phase:'countdown',racers:new Map(),created:Date.now()};sessions.set(key,r);}
+   const ridge=mode==='ridge'&&lot.top,city=mode==='city'&&!lot.top&&lot.course===0;
+   const course=city?5:ridge?2:lot.course,reverse=ridge?lot.course===1:!!lot.top;
+   const key=course+'/'+Number(reverse);let r=sessions.get(key);if(r&&r.phase!=='done'&&r.phase!=='countdown')return fail(ack,'이 코스의 레이스가 진행 중입니다.');
+   if(!r||r.phase==='done'){if(r)clearRace(r);r={key,course,reverse,start:Date.now()+8500,phase:'countdown',racers:new Map(),created:Date.now()};sessions.set(key,r);}
    if(r.racers.size>=4)return fail(ack,'출발 정원이 모두 찼습니다.');
    r.racers.set(s.id,{id:s.id,nick:p.nick,model:c.model,progress:0,finished:0,forfeit:false});ack({ok:true});publish();
   });
