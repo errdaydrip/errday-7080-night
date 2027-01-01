@@ -2623,11 +2623,8 @@ window.createAlba({home:[.2,18.4]});
    for(let c=0;c<COLS&&c0+c<Pc;c++)for(let r=0;r<ROWS;r++){const i=((r*DOT+DOT/2)*W+(c*DOT+DOT/2))*4;const o=(r*Pc+c0+c)*4;data[o]=d[i]>110?255:0;data[o+3]=255;}}
   const tex=new THREE.DataTexture(data,Pc,ROWS,THREE.RGBAFormat);tex.minFilter=tex.magFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
   if(maskTex)maskTex.dispose();maskTex=tex;uni.uMask.value=tex;uni.uPc.value=Pc;lastCells=-1;window.TICKER_TEX=tex;};
- let donText='';
- const refreshText=()=>{text=(window.TICKER_IDLE||DEF)+(donText?' ★ '+donText:'');build();t0=lastT;};
- window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';refreshText();};
- window.setDonations=l=>{window.__donList=l;window.__rankDraw&&window.__rankDraw();
-  donText=(l||[]).filter(d=>d.msg).slice(0,5).map(d=>'💝 '+d.name+' '+d.amount.toLocaleString()+'원: '+d.msg).join(' ★ ');refreshText();};
+ window.setTickerIdle=t=>{window.TICKER_IDLE=t||'';text=window.TICKER_IDLE||DEF;build();t0=lastT;};
+ window.setDonations=l=>{window.__donList=l;window.__rankDraw&&window.__rankDraw();};
  build();
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>build());
  window.TICKER_STATE=()=>({text});
