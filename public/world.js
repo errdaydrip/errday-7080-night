@@ -2644,7 +2644,7 @@ window.createAlba({home:[.2,18.4]});
  const pl=E('a-plane',{position:'0 0 .005',width:3.2,height:3.2},board);pl.addEventListener('loaded',()=>{pl.getObject3D('mesh').material=new THREE.MeshBasicMaterial({map:tex,toneMapped:false});});
   boards.push(board);return board;
  };
- window.makeRankBoard({id:'clubRanking',position:'0 4.6 11.88',rotation:'0 180 0'});
+ window.makeRankBoard({id:'clubRanking',position:'0 5.0 11.88',rotation:'0 180 0'});
  const fmt=n=>(+n||0).toLocaleString('ko-KR');let data=null;
  const neon=(t,X,y,px,c,al)=>{x.font=`bold ${px}px ${FONT}`;x.textAlign=al||'left';x.textBaseline='middle';for(const b of [18,0]){x.shadowColor=c;x.shadowBlur=b;x.fillStyle=b?c:'#fff8e6';x.fillText(t,X,y);}x.shadowBlur=0;};
  const draw=()=>{x.fillStyle='#0a0210';x.fillRect(0,0,W,H);neon('🏆 '+((data&&data.title)||'후원랭킹'),W/2,100,96,'#ffd23c','center');
