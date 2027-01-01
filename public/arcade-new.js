@@ -1087,7 +1087,7 @@
 
 
  // ---- 무한대 ----
- // Each street has three locked arenas followed by a separate boss fight.
+ // Each street has four locked arenas followed by a separate boss fight.
  const streets=[
   ['항구','불주먹','FTFKRFH',19,'punch'],
   ['시장 골목','쌍칼','FKTRHFKR',24,'blade'],
@@ -1099,7 +1099,7 @@
   const [area,bossName,route,bossHP,style]=streets[stage];
   Object.assign(s,{stage,area,bossName,bossHP,style,route,final:stage===streets.length-1,
    px:124,py:0,vy:0,jumpBuf:0,knockV:0,knockT:0,face:1,walk:0,walking:false,atk:0,recover:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
-   zone:0,zoneTime:12+stage,remaining:12+stage,nextSpawn:0,travel:0,healDropped:false,
+   zone:0,zoneTotal:4,zoneTime:14+stage,remaining:14+stage,nextSpawn:0,travel:0,healDropped:false,
    combo:0,comboT:0,fx:[],crouch:false,superKick:false,bufferT:0,clearT:0,
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
@@ -1130,7 +1130,7 @@
    s.face=1;s.walking=true;s.walk+=dt*12;
    if(!s.travel){
     s.zone++;
-    if(s.zone===3)spawnStreetEnemy(s,'B');
+    if(s.zone===s.zoneTotal)spawnStreetEnemy(s,'B');
     else{s.remaining=s.zoneTime;s.nextSpawn=0;}
    }
    return;
@@ -1145,7 +1145,7 @@
    s.nextSpawn=(fast?1.82:1.52)-.085*s.stage-.07*s.zone+s.random()*.24;
   }
   if(!s.remaining&&!count&&!s.bottles.length&&!s.knives.length){
-   s.travel=1.4;s.msgT=1.2;s.msg=s.zone===2?'BOSS':'NEXT  ▶';
+   s.travel=1.4;s.msgT=1.2;s.msg=s.zone===s.zoneTotal-1?'BOSS':'NEXT  ▶';
    s.atk=0;s.crouch=false;s.items=[];s.superKick=false;
   }
  }
@@ -1279,7 +1279,7 @@
    e.strikeDone=false;
    if(e.throwing){
     const h=[159,153,172,156,169][s.stage],speed=284+s.stage*23;
-    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed,damage:17+s.stage});
+    s.knives.push({x:e.x+e.face*h*(e.low?.50:.44),y:480-h*(e.low?.45:.74),lane:e.low?450:360,vx:e.face*speed,damage:17+s.stage});
     e.shots++;s.cue='blade';
    }else if(e.attackKind==='rush'){s.cue='dash';}
    else if(e.attackKind==='whip'){s.cue='whip';}

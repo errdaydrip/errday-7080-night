@@ -219,13 +219,14 @@
   });
  }
  const runner=new Image();
- const muhanHero=new Image(),muhanEnemy=new Image(),muhanGirl=new Image(),muhanBossHeads=new Image();
+ const muhanHero=new Image(),muhanEnemy=new Image(),muhanGirl=new Image();
+ const muhanBosses=Array.from({length:5},()=>new Image()),muhanChiefWeapons=new Image(),muhanBossThrows=new Image();
  const suits=new Map();
- function gangSprite(e,stage){
-  if(!muhanEnemy.naturalWidth||e.boss&&!muhanBossHeads.naturalWidth||(!e.boss&&!['T','H','K'].includes(e.type)))return muhanEnemy;
-  const key=e.boss?'boss'+stage:e.type;
+ function gangSprite(e){
+  if(!muhanEnemy.naturalWidth||!['T','H','K'].includes(e.type))return muhanEnemy;
+  const key=e.type;
   if(suits.has(key))return suits.get(key);
-  const rgb=e.boss?[[146,73,33],[30,114,147],[69,106,63],[126,51,142],[165,31,59]][stage]:e.type==='T'?[28,102,87]:e.type==='K'?[128,73,59]:[79,61,86];
+  const rgb=e.type==='T'?[28,102,87]:e.type==='K'?[128,73,59]:[79,61,86];
   const sheet=document.createElement('canvas');sheet.width=1152;sheet.height=736;
   const g=sheet.getContext('2d');g.drawImage(muhanEnemy,0,0);
   let img;
@@ -236,31 +237,9 @@
    const shade=pixels[i+2]/94;
    for(let k=0;k<3;k++)pixels[i+k]=rgb[k]*shade;
   }
-  g.putImageData(img,0,0);
-  if(e.boss){
-   // Neck anchors measured at the collar of each 144x184 source pose.
-   const collars=[[59,67],[57,70],[58,66],[61,64],[61,67],[58,68],[62,67],[55,64],
-    [59,65],[60,67],[57,70],[61,70],[57,68],[60,70],[54,66],[60,66],
-    [56,65],[49,64],[48,64],[55,60],[61,114],[73,113],[66,113],[74,113],
-    [60,113],[62,114],[58,113],[57,113],[55,113],[49,115],[55,114],[55,114]];
-   g.imageSmoothingEnabled=false;
-   collars.forEach(([cx,cy],i)=>{
-    const x=i%8*144+cx,y=Math.floor(i/8)*184+cy;
-    // Preserve the shoulder and the extended sleeve, rebuild the nape inside the lapels.
-    g.clearRect(x-24,y-50,54,38);
-    for(let j=0;j<12;j++)g.clearRect(x-16+j,y-12+j,45-j,1);
-    g.fillStyle='#151125';g.fillRect(x-8,y-16,18,19);
-    g.fillStyle='#ae5735';g.fillRect(x-6,y-14,14,15);
-    g.fillStyle='#e59856';g.fillRect(x-4,y-10,9,11);
-    g.fillStyle='#683229';g.fillRect(x-3,y-7,11,4);
-    g.fillStyle='#151125';g.fillRect(x-8,y-2,4,4);g.fillRect(x-5,y+1,5,3);
-    g.drawImage(muhanBossHeads,stage*48,0,48,48,x-24,y-47,48,48);
-   });
-   for(const old of suits.keys())if(old.startsWith('boss'))suits.delete(old);
-  }
-  suits.set(key,sheet);
-  return sheet;
+  g.putImageData(img,0,0);suits.set(key,sheet);return sheet;
  }
+
  function cover(title,desc,button){
   if(state?.kind==='gems'){
    if(title===gameMeta.name){
@@ -449,7 +428,9 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('muhan-game',m.game==='muhan');overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');if(m.game==='muhan'&&!muhanHero.src){
-   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';muhanGirl.src='muhan-girl-v3.webp';muhanBossHeads.src='muhan-boss-heads.webp';
+   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';muhanGirl.src='muhan-girl-v3.webp';
+   muhanBosses.forEach((img,i)=>img.src='muhan-boss'+(i+1)+'-v4.webp');
+   muhanChiefWeapons.src='muhan-chief-weapons-v4.webp';muhanBossThrows.src='muhan-boss-throws-v4.webp';
   }
   W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H||canvas.width!==W){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝',muhan:'스틱 좌우 이동 · ↓ 앉기 · 점프 버튼 · 공격 길게 눌러 연타'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
@@ -1544,7 +1525,7 @@
      if(n===4){
       for(let i=0;i<14;i++){const x=i*32-Math.floor(d*.46%32);box(x,144,2,41,ink);box(x,144,1,41,'#a37995');}
       box(0,143,320,3,ink);box(0,143,320,1,'#e9adc4');box(0,168,320,2,ink);
-      for(let i=0;i<3;i++){const x=i*210-Math.floor(d*.45%210);box(x,80,3,100,ink);box(x-7,79,17,6,ink);box(x-6,81,15,3,cream);}
+      if(!s.saved)for(let i=0;i<3;i++){const x=i*210-Math.floor(d*.45%210);box(x,80,3,100,ink);box(x-7,79,17,6,ink);box(x-6,81,15,3,cream);}
      }
     }else fade(44,140,'#e79259','#ffda93');
     if(n===1||n===3){
@@ -1604,6 +1585,43 @@
     ctx.drawImage(img,pose%8*144,Math.floor(pose/8)*184,144,184,-54*unit,-182*unit,144*unit,184*unit);
     ctx.restore();
    }
+   // Full-body boss poses, anchored at the hips and feet. The artwork includes all held weapons.
+   function bossActor(e,h,shake){
+    let img=muhanBosses[s.stage],frame=4+Math.floor(t*4)%2,rope=null;
+    const kind=e.attackKind||s.style,low=e.low&&kind!=='rush';
+    const attacking=e.wind>0||e.swing>0;
+    const f=e.swing?1-e.swing/(e.swingTime||.24):0;
+    if(e.dead||e.hit&&!attacking)frame=15;
+    else if(e.guard)frame=5;
+    else if(e.wind)frame=low?13:6;
+    else if(e.swing)frame=low?(f<.78?14:12):(f<.52?7:f<.83?8:9);
+    else if(e.moving)frame=Math.floor(e.walk)%4;
+    if((s.stage===1||s.stage===4)&&kind==='blade'&&e.throwing&&attacking&&muhanBossThrows.naturalWidth){
+     img=muhanBossThrows;frame=(s.stage===4?4:0)+(low?2:0)+(e.swing?1:0);
+    }else if(s.stage===4&&(kind==='blade'||kind==='whip')&&attacking&&muhanChiefWeapons.naturalWidth){
+     img=muhanChiefWeapons;
+     frame=(kind==='blade'?0:4)+(e.swing?(low?3:2):low?0:1);
+     if(kind==='whip'&&e.swing)rope=low?[135,176]:[160,209];
+    }else if(s.stage===3&&kind==='whip'&&e.swing){
+     // Stretch only the part of the pre-drawn leather whip beyond the gripping hand.
+     if(frame===7)rope=[148,210];
+     else if(frame===8)rope=[145,203];
+     else if(frame===14)rope=[145,202];
+    }
+    if(!img.naturalWidth){actor(muhanEnemy,8,e.x,gy,e.face,h);return;}
+    const u=h/160,sx=frame%4*224,sy=Math.floor(frame/4)*184;
+    ctx.save();ctx.translate(Math.round(e.x+shake),Math.round(gy));ctx.scale(e.face,1);
+    if(e.dead)ctx.rotate(-Math.min(1.52,e.dead*7));
+    if(rope){
+     const [cut,tip]=rope;
+     // Full reach coincides with the damaging portion of the existing whip strike.
+     const extend=Math.min(1,Math.max(0,f/.32),Math.max(0,(1-f)/.22));
+     const reach=88+184/u,stretch=1+Math.max(0,(reach-tip)/(tip-cut))*extend;
+     ctx.drawImage(img,sx,sy,cut,184,-88*u,-182*u,cut*u,184*u);
+     ctx.drawImage(img,sx+cut,sy,224-cut,184,(cut-88)*u,-182*u,(224-cut)*u*stretch,184*u);
+    }else ctx.drawImage(img,sx,sy,224,184,-88*u,-182*u,224*u,184*u);
+    ctx.restore();
+   }
    function bottle(x,y,angle){
     ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.rotate(angle);
     box(-5,-23,10,15,ink);box(-9,-11,18,31,ink);box(-7,-9,14,27,'#00854e');
@@ -1659,7 +1677,8 @@
     ctx.save();
     if(e.dead)ctx.globalAlpha=Math.max(0,1-e.dead/.55);
     const shake=e.boss&&e.wind?Math.round(Math.sin(t*91)*3.8):0;
-    actor(gangSprite(e,s.stage),pose,e.x+shake,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):e.hit?-.18:e.boss&&e.rush&&e.swing?.09:0);
+    if(e.boss)bossActor(e,h,shake);
+    else actor(gangSprite(e),pose,e.x,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):e.hit?-.18:0);
     ctx.restore();
     if(e.hp&&e.x>0&&e.x<W){
      if(e.wind&&e.toss)bottle(e.x+e.face*35,gy-h*.76,e.face*(.2-e.wind));
@@ -1672,22 +1691,6 @@
      if(e.wind&&e.throwing&&!e.boss){
       const hand=e.x+e.face*h*.215,y=gy-h*(e.low?.42:.59);
       dagger(hand,y,e.face,17,e.low?10:-19);
-     }
-     if(kind==='blade'){
-      const low=(e.wind||e.swing)&&e.low,extended=e.swing&&!e.throwing;
-      const y=gy-h*(low?.40:.60);
-      dagger(e.x+e.face*h*(extended?.43:.23)+shake,y,e.face,extended?34:19,low?7:-18);
-      dagger(e.x-e.face*h*.12+shake,gy-h*.49,e.face,16,12);
-     }
-     if(kind==='whip'){
-      const y=gy-h*((e.wind||e.swing)&&e.low?.36:.62);
-      const hx=e.x+e.face*h*(e.swing?.38:.22)+shake;
-      const extend=e.swing?Math.max(.38,Math.sin(Math.PI*(1-e.swing/swingTime))):0;
-      const end=e.x+e.face*(184*extend),mid=hx+(end-hx)*.52;
-      ctx.strokeStyle=ink;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(hx,y);
-      if(e.swing)ctx.quadraticCurveTo(mid,y-25*extend,end,y+6);
-      else ctx.bezierCurveTo(hx+e.face*28,y+8,hx+e.face*5,y+58,hx-e.face*12,y+32);
-      ctx.stroke();ctx.strokeStyle='#ae7346';ctx.lineWidth=3;ctx.stroke();
      }
      if(e.boss&&e.wind){
       // Clearly visible wind-up: yellow warning sparks and a short shake.
@@ -1763,7 +1766,7 @@
     box(x,549,26,30,i<=s.stage?gold:'#52405a');box(x+2,551,22,26,i<s.stage?'#21776a':i===s.stage?'#b62e38':ink);
     label(i<s.stage?'✓':String(i+1),x+13,570,15,i<=s.stage?cream:'#ac97ba');
    }
-   const banner=s.saved?(s.ending>2.05?'CLEAR':'♥'):s.gauge===100?'필살기':s.combo>1?s.combo+' COMBO':s.boss?'보스전':(s.zone+1)+' / 3 구간';
+   const banner=s.saved?(s.ending>2.05?'CLEAR':'♥'):s.gauge===100?'필살기':s.combo>1?s.combo+' COMBO':s.boss?'보스전':(s.zone+1)+' / '+s.zoneTotal+' 구간';
    label(banner,237,568,18,cream);
    if(s.saved&&s.ending>2.05&&!s.over){
     ctx.save();ctx.translate(240,222);ctx.rotate(-.065);
