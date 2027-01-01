@@ -1123,7 +1123,7 @@
    if(it.kind==='heal'){s.hp=Math.min(100,s.hp+30);s.msg='회복! +30';}else{s.gauge=100;s.msg='필살기 게이지 MAX!';}s.msgT=1.6;s.score+=50;}}
   s.items=s.items.filter(i=>!i.got&&i.t<12);
   for(const k of s.knives){k.x+=k.vx*dt;
-   if(Math.abs(k.x-s.px)<26&&s.py<40&&!s.crouch&&s.hurt<=0){k.gone=true;s.hp-=14;s.hurt=.7;s.combo=0;s.event++;
+   if(Math.abs(k.x-s.px)<26&&s.hurt<=0&&((k.y<430&&s.py<40&&!s.crouch)||(k.y>=430&&s.py<25))){k.gone=true;s.hp-=14;s.hurt=.7;s.combo=0;s.event++;
     if(s.hp<=0){s.hp=0;s.over=true;s.won=false;s.msg='쓰러졌다...';}}}
   s.knives=s.knives.filter(k=>!k.gone&&k.x>-40&&k.x<520);
   s.enemies=s.enemies.filter(e=>e.hp>0||e.hit<.6);
