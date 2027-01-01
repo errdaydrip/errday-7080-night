@@ -1259,7 +1259,7 @@
   if(travelling||s.travel)return;
   if(dir){
    s.face=dir;
-   let step=dir*(s.crouch?60:155)*dt;
+   let step=dir*(s.crouch?66:175)*dt;
    if(s.py<47)for(const e of live){
     const ahead=(e.x-s.px)*dir;
     if(ahead>0)step=dir*Math.min(Math.abs(step),Math.max(0,ahead-52));
