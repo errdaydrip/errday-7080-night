@@ -1,0 +1,46 @@
+#raceHUD[hidden],#racePedals[hidden],#raceReturn[hidden]{display:none!important}
+#raceHUD{position:fixed;inset:0;z-index:17;pointer-events:none;color:#f7f6ec;font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #091016}
+.race-info,.race-rank,.race-map{background:linear-gradient(135deg,rgba(15,24,29,.94),rgba(18,30,35,.76));border:1px solid #b8c8c33e;box-shadow:0 8px 24px #07101038;border-radius:12px;backdrop-filter:blur(7px)}
+.race-info{position:absolute;left:calc(15px + env(safe-area-inset-left));top:68px;width:224px;padding:12px 14px}
+.race-track{font-weight:900;letter-spacing:.02em;font-size:15px;color:#f9d17b}
+.race-sub{font-size:12px;color:#e0e5dc;margin:3px 0 12px}
+.race-stats{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.race-stats small{display:block;color:#c9d1cc;font-weight:600;font-size:10px}
+.race-stats strong{font-size:30px;line-height:1;font-style:italic;color:#fff;font-weight:900}
+.race-stats div+div strong{font-size:21px;color:#f7d36f}
+.race-stats span{font-size:11px}
+.race-progress{height:4px;background:#ffffff23;border-radius:4px;margin-top:12px;overflow:hidden}
+.race-progress i{height:100%;display:block;background:#f6b94d;border-radius:4px;transition:width .14s linear}
+.race-map{position:absolute;left:calc(15px + env(safe-area-inset-left));bottom:calc(152px + env(safe-area-inset-bottom));width:144px;display:flex;align-items:center;flex-direction:column;padding:5px 6px}
+.race-map canvas{width:100%;height:auto}.race-map span{font-size:12px;color:#f8d47d;font-weight:800}
+.race-rank{position:absolute;right:calc(15px + env(safe-area-inset-right));top:68px;padding:5px 9px;width:190px}
+.race-rank:empty{display:none}.race-rank-row{display:grid;grid-template-columns:20px 48px minmax(0,1fr);align-items:center;gap:6px;min-height:34px;border-bottom:1px solid #ffffff16;font-size:11px}.race-rank-row:last-child{border-bottom:none}.race-rank-row b{font-size:18px}.race-rank-row img{width:48px;height:23px;object-fit:contain;border-radius:4px}.race-rank-row span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.race-rank-row.own{color:#fbd47a}
+.race-notice{position:absolute;top:40%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;background:#122224df;border:1px solid #f3d485;padding:10px 14px;border-radius:10px;transition:opacity .2s;font-size:15px;font-weight:700;max-width:80%;white-space:normal}.race-notice.show{opacity:1}
+#racePedals{display:flex;position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));z-index:34;gap:8px;align-items:flex-end;touch-action:none;user-select:none}
+#racePedals button{color:#fff;width:68px;height:78px;border-radius:18px;border:1px solid #c9d2cc94;background:#14272bd9;box-shadow:0 3px 10px #0005;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;touch-action:none;font-weight:900;font-size:20px;padding:2px}
+#racePedals button[data-pedal=gas]{background:#c99130ed;color:#191c20;border-color:#ffe097;height:100px;width:76px}
+#racePedals button[data-pedal=brake]{width:72px;height:64px;border-radius:22px}
+#racePedals button[data-pedal=brake] span{font-size:13px;color:#ffdb8e}
+#racePedals button small{font-size:10px;line-height:1.2;white-space:normal}
+#racePedals button.held{background:#fff2ce;color:#182126;border-color:white;transform:translateY(2px);box-shadow:none}
+body.raceView #hud #actBar:not(.hidden){position:fixed!important;top:auto!important;bottom:calc(124px + env(safe-area-inset-bottom))!important;right:calc(12px + env(safe-area-inset-right))!important;left:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:5px!important;max-width:min(260px,62vw)!important;max-height:32vh!important;overflow-y:auto!important;z-index:27!important}
+body.raceView #hud #actBar .dockLowGroup{position:static!important;display:contents!important}
+body.raceView #hud #actBar button{font-size:12px!important;padding:8px 11px!important;border:1px solid #b0c5bd8f!important;background:#1a2d32d9!important;color:#fbf3df!important;border-radius:8px!important;white-space:normal;min-width:unset!important}
+body.raceView #hud #actBar button[data-act="race-rent"],body.raceView #hud #actBar button[data-act="race-start"],body.raceView #hud #actBar button[data-act="race-board"]{background:#d89a37!important;color:#151c22!important;border-color:#ffdc8a!important;font-weight:800!important}
+body.raceView #hud :is(#jumpBtn,#flipBtn,#keyHint){display:none!important}
+body.raceDriving #hud :is(#runBtn,#subsMob,#chat,#videoPanel,#subsBtn){display:none!important}
+body.raceView #hud #mob{z-index:31!important;bottom:calc(16px + env(safe-area-inset-bottom))!important;top:auto!important}
+body.raceView #orderMenu.raceRental:not(.hidden){position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(680px,94vw)!important;height:auto!important;max-height:85dvh!important;background:#131f24f5!important;border:1px solid #a2b4af!important;border-radius:15px!important;z-index:60!important;display:flex!important;flex-direction:column!important;box-shadow:0 12px 60px #000a;color:#f9f5e8;overflow:hidden!important}
+#orderMenu.raceRental .ohead{font-weight:800;font-size:17px;padding:12px!important;background:#1b3035;color:#f4ca7c;flex:0 0 auto}
+#orderMenu.raceRental .olist{display:block!important;overflow:auto!important;max-height:72dvh!important;padding:10px!important;touch-action:pan-y}
+.race-catalog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.race-catalog button{background:#29383d;color:#f6f0e2;border:1px solid #61777855;border-radius:8px;min-height:68px;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:5px;padding:4px;font-size:11px;cursor:pointer}
+.race-catalog img{width:100%;height:53px;background:#e9eae7;object-fit:contain;border-radius:4px}
+.race-catalog button[aria-pressed=true]{border-color:#ffcc65;box-shadow:0 0 0 1px #ffcc65;color:#ffda90;background:#3e3f32}
+.race-color{margin-top:12px;padding:10px;border-radius:9px;background:#233337;display:flex;flex-direction:column;gap:10px}.race-selected{font-size:14px;font-weight:700;color:#f8d17d}
+.race-swatches{display:flex;flex-wrap:wrap;gap:7px}.race-swatches button{width:30px;height:30px;border-radius:50%;border:2px solid #d9e5de33}.race-swatches button[aria-pressed=true]{outline:2px solid #fcd889;outline-offset:2px}
+.race-color label{display:flex;align-items:center;gap:8px;font-size:12px}.race-color input{width:42px;height:30px;border:1px solid #91a59e;border-radius:4px;background:transparent}
+.race-rent-actions{display:flex;gap:7px}.race-rent-actions button{border:1px solid #d6b76e;color:#f3e8cf;background:#25363b;border-radius:7px;font-weight:800;padding:11px 14px;flex:1}.race-rent-actions #raceRent{background:#f0b750;color:#192224}
+@media(max-width:800px){.race-info{width:167px;padding:8px 10px;top:52px}.race-track{font-size:13px}.race-sub{font-size:10px;margin-bottom:6px}.race-stats strong{font-size:24px}.race-stats div+div strong{font-size:16px}.race-progress{margin-top:7px}.race-rank{top:52px;width:134px;padding:3px 6px}.race-rank-row{grid-template-columns:14px 32px minmax(0,1fr);min-height:26px;font-size:10px;gap:4px}.race-rank-row b{font-size:14px}.race-rank-row img{width:32px;height:18px}.race-map{width:100px;bottom:calc(132px + env(safe-area-inset-bottom))}.race-map span{font-size:10px}.race-catalog{grid-template-columns:repeat(3,minmax(0,1fr))}.race-catalog img{height:48px}}
+@media(max-height:490px) and (orientation:landscape){.race-info{top:43px;left:8px;width:156px;padding:6px 8px}.race-rank{top:43px;right:8px}.race-map{bottom:111px;width:85px;left:8px}.race-map canvas{max-height:68px}.race-map span{font-size:9px}#racePedals button{height:56px;width:54px;border-radius:12px}#racePedals button[data-pedal=gas]{height:74px;width:60px}#racePedals button[data-pedal=brake]{height:51px;width:57px}body.raceView #hud #actBar:not(.hidden){bottom:calc(95px + env(safe-area-inset-bottom))!important;max-height:40vh!important}.race-catalog{grid-template-columns:repeat(5,minmax(0,1fr))}.race-catalog img{height:37px}.race-catalog button{min-height:52px}.race-notice{font-size:12px}}
+@media(max-width:430px) and (orientation:portrait){#racePedals{gap:5px}#racePedals button{width:54px;height:67px}#racePedals button[data-pedal=gas]{width:65px;height:88px}#racePedals button[data-pedal=brake]{width:56px;height:60px}.race-map{bottom:calc(154px + env(safe-area-inset-bottom))}.race-catalog{gap:5px}}
