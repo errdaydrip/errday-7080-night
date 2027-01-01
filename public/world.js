@@ -2656,7 +2656,7 @@ window.createAlba({home:[.2,18.4]});
    const msg=msgs[String(r.name||'').trim()]||byAmt[r.cash];
    if(msg){const t=msg;x.font=`bold 40px ${FONT}`;const tw=x.measureText(t).width,boxW=W-265;
     x.save();x.beginPath();x.rect(205,y-24,boxW,48);x.clip();
-    if(tw>boxW){scroll=true;const off=(Date.now()/60)%(tw+120);neon(t,205-off,y,40,'#7cff5c');neon(t,205-off+tw+120,y,40,'#7cff5c');}
+    if(tw>boxW){scroll=true;const off=(Date.now()/25)%(tw+120);neon(t,205-off,y,40,'#7cff5c');neon(t,205-off+tw+120,y,40,'#7cff5c');}
     else neon(t,205,y,40,'#7cff5c');
     x.restore();y+=58;}});
   tex.needsUpdate=true;
