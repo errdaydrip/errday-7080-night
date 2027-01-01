@@ -295,7 +295,10 @@ addEventListener('popstate',event=>{
 });
 $('enter').onclick=()=>{markNight();if(window.enterFullscreenMobile&&!window.AUTO_JOIN)enterFullscreenMobile();me.nick=nickVal().trim()||('손님'+Math.floor(Math.random()*1000));setNick(me.nick);localStorage.setItem('profile',JSON.stringify(me));
  $('entry').classList.add('hidden');$('hud').classList.remove('hidden');chatBottom();
- const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);if(SEA_ENTRY&&!(quietResume&&r?.resume))setTimeout(enterSeaDirect,r&&r.resume?90:20);});};
+ const ev=joined?'profile':'join';socket.emit(ev,{...me,clientId:CID,last:lastState()},r=>{if(r&&!r.ok){nickErr(r.error);return;}joined=true;localStorage.setItem('joinedAt',Date.now());enterOk();
+  if(!localStorage.getItem('errdayGuideV1')){localStorage.setItem('errdayGuideV1','1');
+   const lines=['어서 오세요! 저는 안내 로봇 얼봇이에요 🤖','여기는 얼데이드립 메타버스예요. 나이트에서 춤추고, 오락실에서 게임하고, 롤라장·극장·포차도 있어요.','다른 구역은 택시를 타면 갈 수 있어요. 광안리 바닷가랑 스키장도 있으니 꼭 가보세요 🚕','궁금한 건 채팅에 \'얼봇\'이라고 부르고 물어보세요!'];
+   lines.forEach((t,i)=>setTimeout(()=>{addMsg(`<b style="color:#8ff2dc">얼봇</b>: ${esc(t)}`);chatBottom();},1500+i*2600));}if(r&&r.resume)setTimeout(()=>resumeState(r.resume),50);if(SEA_ENTRY&&!(quietResume&&r?.resume))setTimeout(enterSeaDirect,r&&r.resume?90:20);});};
 // 앱(설치 모드)이 백그라운드에서 종료됐다 다시 열려도 이어서: 위치·자리·들고있는 것까지 localStorage 에 (6시간)
 const RESUME_MS=6*3600*1000;
 function lastState(){try{const v=JSON.parse(localStorage.getItem('lastState')||sessionStorage.getItem('lastState')||'null');return v&&Date.now()-v.t<RESUME_MS?v:null;}catch(e){return null;}}
