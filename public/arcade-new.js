@@ -1276,7 +1276,7 @@
     s.bufferT=0;s.atkKind=kind;s.atkHit=false;s.superKick=kind==='kick'&&s.gauge===100;
     s.atk=s.atkTime=s.superKick?.28:kind==='kick'?.215:.175;
     s.recover=s.atkTime+.075;s.cue=s.superKick?'powerHit':kind;
-    if(s.superKick){s.gauge=0;s.knives=[];}
+    if(s.superKick){s.gauge=0;s.knives=[];for(const e of s.enemies)e.superHit=false;}
     s.event++;
    }
   }
@@ -1289,7 +1289,7 @@
    const dx=s.px-e.x,d=Math.abs(dx),side=Math.sign(dx)||-s.face;
    e.hit=Math.max(0,e.hit-dt);e.swing=Math.max(0,e.swing-dt);e.cool=Math.max(0,e.cool-dt);
    if(!e.wind&&!e.swing)e.face=side;
-   if(activeStrike&&!s.atkHit&&(s.superKick?d<111:side===-s.face&&d<reach)){
+   if(activeStrike&&!s.atkHit&&!(s.superKick&&e.superHit)&&(s.superKick?d<111:side===-s.face&&d<reach)){if(s.superKick)e.superHit=true;
     if(!s.superKick)s.atkHit=true;
     if(e.guard>0&&!s.superKick)continue;
     if(e.boss&&++e.hits>=(s.stage>=3?3:4)){
