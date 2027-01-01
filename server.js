@@ -74,8 +74,10 @@ let clubOpen=true,rollerOpen=true;let rankUrl=DON.RANK_URL,rankData=null,rankWs=
 const boardsPub=()=>({...boards,idle:tickerIdle});
 function startRank(){if(rankWs)rankWs.stop();rankWs=process.env.TICKER_OFF||!boards.rank?null:DON.startRank({url:rankUrl,clean:t=>cleanText(t),onRank:r=>{rankData=r;save();io.emit('ranking',rankData);},log:m=>console.log(m)});}
 let donAlert=null;
-function startTicker(){if(donTicker)donTicker.stop();donTicker=process.env.TICKER_OFF||!boards.ticker?null:DON.start({url:tickerUrl,clean:t=>cleanText(t),onDonation:(l,ds)=>{donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});
- if(donAlert)donAlert.stop();donAlert=process.env.TICKER_OFF?null:DON.startAlert({clean:t=>cleanText(t),onDonation:ds=>{donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});}
+function weekStartKST(){const now=new Date(Date.now()+9*3600e3);const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.getTime()-9*3600e3;}
+function pruneDon(){const ws=weekStartKST();donList=donList.filter(d=>d.t>=ws);}
+function startTicker(){if(donTicker)donTicker.stop();donTicker=process.env.TICKER_OFF||!boards.ticker?null:DON.start({url:tickerUrl,clean:t=>cleanText(t),onDonation:(l,ds)=>{pruneDon();donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});
+ if(donAlert)donAlert.stop();donAlert=process.env.TICKER_OFF?null:DON.startAlert({clean:t=>cleanText(t),onDonation:ds=>{pruneDon();donList=[...ds,...donList].slice(0,10);save();io.emit('donations',donList);},log:m=>console.log(m)});}
 const STATE=process.env.STATE_FILE||path.join(__dirname,'data','state.json');
 const dartRecs=[[],[],[]];
 const REMOTE=require('./remote-state').create(process.env,m=>console.log(m)); // 곡 목록·게임 점수 등을 Upstash 에도 복사(채팅 제외)
@@ -1526,7 +1528,7 @@ io.on('connection',s=>{
  });
  life.connect(s);
  s.emit('glasses',glassPub());
- s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);s.emit('donations',donList);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
+ s.emit('tableUses',usesPub());s.emit('table',tablePub());waiterJobs.forEach(j=>j&&s.emit('waiterJob',j));s.emit('tickerIdle',tickerIdle);pruneDon();s.emit('donations',donList);s.emit('boards',boardsPub());s.emit('clubDoor',{open:clubOpen});s.emit('rollerDoor',{open:rollerOpen});if(rankData)s.emit('ranking',rankData);for(const [venue,worker] of Object.entries(albaWorkers))if(worker.job)s.emit(venue==='beach'?'beachAlbaJob':venue==='roller'?'rollerAlbaJob':'albaJob',worker.job);
  s.on('drink',type=>{const pl=players[s.id];if(!pl||!pl.seat||!DRINKS.includes(type))return;if(!canDrink(pl.seat,type))return;const n=Date.now();if(n-(pl.lastDrink||0)<2000)return;pl.lastDrink=n;
   if(!['cola','cider','coffee'].includes(type)){pl.drunkN=(pl.drunkN||0)+1;const keep=(pl.drinks||[]).length>=20?6*3600e3:1800000;pl.drinks=(pl.drinks||[]).filter(x=>n-x<keep).concat(n).slice(-24);}
   if(BAR_Z[pl.seat]!==undefined){delete glasses[pl.seat];io.emit('glasses',glassPub());}const tb=pochaTable(pl.seat);if(tb)useItem(tb,type);io.emit('drink',{id:s.id,type});});
