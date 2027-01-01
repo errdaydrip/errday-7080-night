@@ -272,7 +272,16 @@
   container.append(pad);
  }
  function controls(){const table=['hockey','pingpong'].includes(state.kind);const rhythm=C.isRhythm(state.kind);let bs=table?[['up','↑'],['left','←'],['down','↓'],['right','→']]:state.kind==='pump'?pumpArrows.map((arrow,i)=>['lane'+i,arrow]):rhythm?[['lane0','←'],['lane1','↓'],['lane2','↑'],['lane3','→']]:state.kind==='blocks'?[['left','←'],['down','↓'],['rotate','↻'],['right','→'],['fire','내리기']]:state.kind==='mole'?[]:state.kind==='hockey'?[['left','←'],['up','↑'],['down','↓'],['right','→'],['fire','서브 / 강타']]:state.kind==='racer'?[['left','←'],['boost','↑ 부스터'],['right','→']]:[['left','←'],['right','→'],...(state.kind==='pingpong'?[['fire','서브']]:[])];
-  const el=$('arcadeControls');el.innerHTML='';el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
+  const el=$('arcadeControls');el.innerHTML='';
+  if(state.kind==='muhan'){el.classList.add('muhan-pad');
+   const pad=document.createElement('div');pad.className='muhan-dpad';
+   const mkB=(key,label,cls)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.dataset.input=key;
+    b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(key);};
+    const rel=()=>input[key]=false;b.onpointerup=rel;b.onpointercancel=rel;return b;};
+   pad.append(mkB('left','◀','muhan-dir'),mkB('right','▶','muhan-dir'));
+   const btns=document.createElement('div');btns.className='muhan-btns';
+   btns.append(mkB('punch','주먹','muhan-act punch'),mkB('kick','발차기','muhan-act kick'));
+   el.append(pad,btns);return;}el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
   padSideUI(el);if(['fruit','gems','garden'].includes(state.kind)){return;}if(state.kind==='jump')bs=[['jump','⬆ 점프']];else if(state.kind==='muhan')bs=[['left','◀'],['right','▶'],['jump','⬆ 점프'],['fire','👊 공격']];else if(C.NEW.isNew(state.kind)){bs=state.kind==='snake'?[['boost','⚡  부스터']]:state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:['pinball','orbit'].includes(state.kind)?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
   const cross=['pacman','blocks'].includes(state.kind);el.classList.toggle('pad-cross',cross);
@@ -1405,10 +1414,14 @@
     ctx.fillStyle='#2a1a1a';ctx.beginPath();ctx.arc(gx,gy-118,14,Math.PI,0);ctx.fill();ctx.fillRect(gx-14,gy-118,7,44);ctx.fillRect(gx+7,gy-118,7,44);
     ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.fillText(s.saved?'고마워요!':'살려줘요!',gx-30,gy-142);}
    for(const e of s.enemies){if(e.hp<=0){ctx.save();ctx.globalAlpha=Math.max(0,1-e.hit*1.6);ctx.translate(e.x,gy);ctx.rotate(e.face*1.35);ctx.translate(-e.x,-gy);
-     muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':'#2c2c38',shirt:'#e8e2d4',walk:0,knife:e.knife,boss:e.boss});ctx.restore();continue;}
-    muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':'#2c2c38',shirt:'#e8e2d4',walk:e.walk,atk:e.swing>0?.2:0,kind:'punch',knife:e.knife,hurt:e.hit,boss:e.boss});
+     muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':e.type==='tank'?'#3a2c1c':e.type==='fast'?'#1c3a4a':'#2c2c38',shirt:'#e8e2d4',walk:0,knife:e.knife,boss:e.boss||e.type==='tank'});ctx.restore();continue;}
+    muhanMan(e.x,gy,e.face,{suit:e.boss?'#4a1030':e.type==='tank'?'#3a2c1c':e.type==='fast'?'#1c3a4a':'#2c2c38',shirt:e.type==='fast'?'#ffd23d':'#e8e2d4',walk:e.walk,atk:e.swing>0?.2:0,kind:'punch',knife:e.knife,hurt:e.hit,boss:e.boss||e.type==='tank'});
     if(e.boss){ctx.fillStyle='#400';ctx.fillRect(e.x-34,gy-218,68,8);ctx.fillStyle='#e33';ctx.fillRect(e.x-34,gy-218,68*Math.max(0,e.hp/e.maxhp),8);}}
    muhanMan(s.px,gy,s.face,{suit:'#efe6d4',shirt:'#16161c',walk:s.walk,atk:s.atk,kind:s.atkKind,hurt:s.hurt,hero:true,py:s.py});
+   ctx.fillStyle='rgba(0,0,0,.22)';for(const e of s.enemies){ctx.beginPath();ctx.ellipse(e.x,gy+4,26,6,0,0,7);ctx.fill();}
+   ctx.beginPath();ctx.ellipse(s.px,gy+4,26,6,0,0,7);ctx.fill();
+   ctx.fillStyle='#ffd23d';for(const f of s.fx){ctx.globalAlpha=1-f.t*2;ctx.beginPath();ctx.arc(f.x,f.y,3.5,0,7);ctx.fill();}ctx.globalAlpha=1;
+   if(s.combo>1){ctx.fillStyle='#ffdf3d';ctx.strokeStyle='#7a2a00';ctx.lineWidth=4;ctx.font='900 30px sans-serif';ctx.strokeText(s.combo+' COMBO',300,140);ctx.fillText(s.combo+' COMBO',300,140);}
    // HUD
    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(10,10,210,52);
    ctx.fillStyle='#fff';ctx.font='bold 16px sans-serif';ctx.fillText('무한대',20,32);
