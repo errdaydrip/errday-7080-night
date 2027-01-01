@@ -428,7 +428,7 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('muhan-game',m.game==='muhan');overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');if(m.game==='muhan'&&!muhanHero.src){
-   muhanHero.src='muhan-hero-v5.webp';muhanEnemy.src='muhan-gang-v5.webp';muhanGirl.src='muhan-girl-v5.webp';muhanKnife.src='muhan-knife-v5.webp';muhanBottle.src='muhan-bottle-v5.webp';
+   muhanHero.src='muhan-hero-v6.webp';muhanEnemy.src='muhan-gang-v5.webp';muhanGirl.src='muhan-girl-v5.webp';muhanKnife.src='muhan-knife-v5.webp';muhanBottle.src='muhan-bottle-v5.webp';
    muhanBosses.forEach((img,i)=>img.src='muhan-boss'+(i+1)+'-v4.webp');
    muhanChiefWeapons.src='muhan-chief-weapons-v4.webp';muhanBossThrows.src='muhan-boss-throws-v4.webp';
   }

@@ -1099,12 +1099,12 @@
   const [area,bossName,route,bossHP,style]=streets[stage];
   Object.assign(s,{stage,area,bossName,bossHP,style,route,final:stage===streets.length-1,
    px:124,py:0,vy:0,jumpBuf:0,knockV:0,knockT:0,face:1,walk:0,walking:false,atk:0,recover:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
-   zone:0,zoneTotal:stage<2?5:6,zoneTime:15+stage,remaining:15+stage,nextSpawn:0,travel:0,healDropped:false,
+   zone:0,zoneTotal:stage<2?5:6,zoneTime:15+stage,remaining:15+stage,nextSpawn:0,travel:0,healDropped:false,lifeDropped:false,
    combo:0,comboT:0,fx:[],crouch:false,superKick:false,bufferT:0,clearT:0,
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{introT:0,hp:100,lives:2,kills:0,gauge:0,lifeStage:2+Math.floor(s.random()*2),lifeDropped:false,atkKind:'punch',saved:false,ending:0});
+  Object.assign(s,{introT:0,hp:100,lives:2,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
@@ -1460,8 +1460,8 @@
      s.kills++;s.stageKO++;s.score+=e.boss?3000:200;
      if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
       s.cue='victory';s.superKick=false;s.knives=[];s.bottles=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
-     // Exactly one life item per run, on the randomly selected third or fourth stage.
-     if(!s.lifeDropped&&s.stage===s.lifeStage&&s.stageKO>=4){
+     // Exactly one life item on each of the third and fourth stages.
+     if(!s.lifeDropped&&(s.stage===2||s.stage===3)&&s.stageKO>=4){
       s.lifeDropped=true;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
      }else if(!s.healDropped&&s.hp<70&&s.random()<.065){
       s.healDropped=true;s.items.push({x:e.x,t:0,type:'heal'});
