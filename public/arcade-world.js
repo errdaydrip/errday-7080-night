@@ -164,22 +164,12 @@
    }
   }
   else if(kind==='muhan'){
-   const portrait=new Image();
-   portrait.onload=()=>{
-    c.save();c.beginPath();c.rect(10,43,236,170);c.clip();
-    const sky=c.createLinearGradient(0,43,0,213);
-    sky.addColorStop(0,'#30143c');sky.addColorStop(.56,'#f84442');sky.addColorStop(1,'#ffb044');
-    c.fillStyle=sky;c.fillRect(10,43,236,170);
-    c.fillStyle='#ffdc71';c.beginPath();c.arc(172,134,78,0,7);c.fill();
-    for(let i=0;i<8;i++){c.fillStyle='#f44b3d';c.fillRect(10,140+i*10,236,2+i/2);}
-    c.fillStyle='#281739';
-    for(let i=0;i<20;i++){const h=20+i*17%49;c.fillRect(10+i*13,214-h,12,h);}
-    c.imageSmoothingEnabled=false;c.drawImage(portrait,86,56,158,158);
-    c.translate(76,132);c.rotate(-.12);c.font='1000 39px sans-serif';c.strokeStyle='#1b1133';c.lineWidth=9;c.lineJoin='round';
-    c.strokeText('무한대',0,0);c.fillStyle='#ec2142';c.fillText('무한대',0,4);c.fillStyle='#fff6b9';c.fillText('무한대',0,0);
-    c.restore();screenTextures[kind].needsUpdate=true;
+   const art=new Image();
+   art.onload=()=>{
+    c.drawImage(art,10,10,236,236);
+    screenTextures[kind].needsUpdate=true;
    };
-   portrait.src='muhan-face.webp';
+   art.src='muhan-sea.webp';
   }
   else if(kind==='jump'){
    const art=new Image();

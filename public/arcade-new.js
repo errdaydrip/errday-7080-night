@@ -1107,15 +1107,15 @@
   Object.assign(s,{hp:100,lives:3,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
- function spawnStreetEnemy(s,type){
+ function spawnStreetEnemy(s,type,offset=0){
   const boss=type==='B',rear=type==='R'||((type==='T'||type==='K'||boss)&&s.px>280);
   const hp=boss?s.bossHP:type==='H'?4+(s.stage>=3?1:0):(type==='K'||type==='T')?2:1;
   s.enemies.push({type,boss,knife:type==='K'||boss&&s.style==='blade',
-   x:rear?-26:506,face:rear?1:-1,hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,
-   cool:type==='T'?.08:.3,turn:0,guard:0,hits:0});
+   x:rear?-26-offset:506+offset,face:rear?1:-1,hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,
+   cool:type==='T'||type==='K'?.08:.3,shots:0,chain:0,turn:0,guard:0,hits:0});
   if(boss){s.boss=true;s.msg='BOSS   /   '+s.bossName;s.msgT=1.5;}
-  if(!s.stage&&s.wave===2){s.msg='소주병이 날아온다! 옆으로 피하세요';s.msgT=1.3;}
-  if(!s.stage&&s.wave===4){s.msg='높은 칼은 ↓ 앉기    낮은 칼은 ↑ 점프';s.msgT=1.3;}
+  if(!s.stage&&s.wave===2&&!offset){s.msg='소주병이 날아온다! 옆으로 피하세요';s.msgT=1.3;}
+  if(!s.stage&&s.wave===3&&!offset){s.msg='높은 칼은 ↓ 앉기    낮은 칼은 ↑ 점프';s.msgT=1.3;}
  }
  function arenaClock(s,dt,count){
   if(s.boss)return;
@@ -1134,15 +1134,34 @@
   }
   s.remaining=Math.max(0,s.remaining-dt);
   s.nextSpawn-=dt;
-  if(s.remaining&&s.nextSpawn<=0&&count<(s.stage>2?4:3)){
+  if(s.remaining&&s.nextSpawn<=0&&count<5){
    const type=s.route[s.wave++%s.route.length];
-   spawnStreetEnemy(s,type);
-   s.nextSpawn=1.66-.12*s.stage-.08*s.zone+s.random()*.26;
+   const fast=type==='F'||type==='R';
+   const size=fast?Math.min(5-count,2+Math.floor(s.random()*(2+s.stage*.5))):1;
+   for(let i=0;i<size;i++)spawnStreetEnemy(s,type,i*48);
+   s.nextSpawn=(fast?1.82:1.52)-.085*s.stage-.07*s.zone+s.random()*.24;
   }
   if(!s.remaining&&!count&&!s.bottles.length&&!s.knives.length){
    s.travel=1.4;s.msgT=1.2;s.msg=s.zone===2?'BOSS':'NEXT  ▶';
    s.atk=0;s.crouch=false;s.items=[];s.superKick=false;
   }
+ }
+ // Sample the landing point once. The first street always uses the same range.
+ function bottleAim(s,e){
+  const accuracy=[0,.4,.68,.87,1][s.stage];
+  const base=e.x+e.face*226;
+  return base+(s.px-base)*accuracy;
+ }
+ function knifeWindup(s,e){
+  const rank=Math.min(4,s.stage+(e.boss?1:0));
+  if(!rank)e.low=!!(e.shots%2);
+  else if(rank===1)e.low=e.shots?!e.low:s.random()<.5;
+  else e.low=e.repeat>=2?!e.low:s.random()<.5;
+  e.repeat=e.lastLow===e.low?e.repeat+1:1;e.lastLow=e.low;
+  e.wind=.53-rank*.055+(rank>1?s.random()*.15:0);
+  e.windTime=e.wind;
+  if(!e.chain&&rank>=2&&s.random()<.16*rank)e.chain=rank===4&&s.random()<.35?2:1;
+  else if(e.chain)e.chain--;
  }
  function enemyMove(s,e,d,side,dt){
   if((e.hit&&!e.boss)||e.swing)return;
@@ -1159,9 +1178,12 @@
     s.bottles.push({from:e.x+e.face*26,to:e.target,age:0,dir:e.face});
     s.cue='toss';
    }else if(e.throwing){
-    const speed=e.boss?365:270;
-    s.knives.push({x:e.x+e.face*25,y:e.low?450:356,vx:e.face*speed});
-    if(e.boss)s.knives.push({x:e.x+e.face*15,y:e.low?356:450,vx:e.face*speed,delay:.62});
+    // Release at the extended hand. Each follow-up has a separate anticipation pose.
+    const h=e.boss?[159,153,172,156,169][s.stage]:133;
+    const speed=260+s.stage*23+(e.boss?24:0);
+    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed});
+    e.shots++;
+    e.cool=e.chain?.24:.96-.085*s.stage;
     s.cue='blade';
    }else{
     if(e.rush)e.x=clamp(e.x+e.face*Math.min(196,Math.max(0,d-34)),22,458);
@@ -1172,15 +1194,27 @@
   }
   const style=e.boss?s.style:'';
   const rush=(style==='rush'||style==='chief'&&e.turn%2===0)&&d<225;
-  const toss=style!=='chief'&&e.type==='T'&&d>116&&d<401;
+  const toss=e.type==='T'&&d>128&&d<405;
   const throwing=(e.knife||style==='chief')&&!rush&&d>115&&d<402;
-  if(!e.cool&&e.x>=12&&e.x<=468&&(d<=(e.boss?84:64)||rush||throwing||toss)){
+  if(!e.cool&&e.x>=28&&e.x<=452&&(d<=(e.boss?84:64)||rush||throwing||toss)){
    e.toss=toss;
-   if(toss){e.target=s.px;s.cue='warn';}
-   e.throwing=throwing;e.rush=rush;e.low=e.boss?(style==='counter'?e.turn%3!==1:s.random()<.5):e.turn%2===1;
-   e.wind=toss?.52:throwing?.42:rush?.55:style==='counter'?.25:e.boss?.34-.018*s.stage:.32;
-  }else if(d>56||e.x<12||e.x>468){
-   e.x+=side*(e.boss?174+s.stage*11:e.type==='H'?132:e.type==='R'?208:170+7*s.stage)*dt;e.walk+=dt*13;
+   if(toss){e.target=bottleAim(s,e);s.cue='warn';}
+   e.throwing=throwing;e.rush=rush;
+   if(throwing){knifeWindup(s,e);return;}
+   e.chain=0;e.low=e.boss?(style==='counter'?e.turn%3!==1:s.random()<.5):e.turn%2===1;
+   e.wind=toss?.52:rush?.55:style==='counter'?.25:e.boss?.34-.018*s.stage:.32;
+  }else if(d>56||e.x<28||e.x>452){
+   const fast=e.type==='F'||e.type==='R';
+   if(e.throwing&&e.cool&&d>138)return;
+   const speed=fast?322+s.stage*20:e.boss?174+s.stage*11:e.type==='H'?132:170+7*s.stage;
+   let step=speed*dt;
+   // Keep a tight single file. The next runner closes the gap immediately on KO.
+   if(fast)for(const other of s.enemies){
+    if(!other.hp||other===e||!['F','R'].includes(other.type))continue;
+    const gap=(other.x-e.x)*side;
+    if(gap>0&&gap<d)step=Math.min(step,Math.max(0,gap-46));
+   }
+   e.x+=side*step;e.walk+=step/(fast?15:13);
   }
  }
  function muhanAtk(s){
@@ -1211,9 +1245,9 @@
    return;
   }
   if(s.saved){
-   s.ending+=dt;s.face=s.px>243?-1:1;
-   if(Math.abs(s.px-240)>3){s.px+=Math.sign(240-s.px)*Math.min(205*dt,Math.abs(240-s.px));s.walk+=dt*14;}
-   if(s.ending>=4)s.over=true;
+   s.ending+=dt;s.face=s.px>205?-1:1;
+   if(Math.abs(s.px-202)>3){s.px+=Math.sign(202-s.px)*Math.min(205*dt,Math.abs(202-s.px));s.walk+=dt*14;}
+   if(s.ending>=5.3)s.over=true;
    return;
   }
   s.crouch=!!input.down&&!s.py;
@@ -1264,7 +1298,7 @@
     }
     e.hp=Math.max(0,e.hp-(s.superKick?3:kick?2:1));e.hit=e.boss?.105:.21;
     e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?2:kick?23:12)));
-    if(!e.boss){e.wind=0;e.swing=0;}
+    if(!e.boss){e.wind=0;e.swing=0;e.throwing=false;e.toss=false;e.chain=0;}
     s.combo++;s.comboT=1.8;s.score+=100+s.combo*20;s.cue='strike';s.event++;
     if(!s.superKick)s.gauge=Math.min(100,s.gauge+12);
     for(let i=0;i<12;i++)s.fx.push({x:s.px-side*Math.min(d,reach-9),y:480-(s.crouch?(kick?16:57):93)-s.py*.35,vx:(s.random()-.5)*370,vy:70-s.random()*260,t:0});
@@ -1304,9 +1338,9 @@
   }
   s.bottles=s.bottles.filter(b=>!b.gone);
   for(const k of s.knives){
-   if(k.delay>0){k.delay-=dt;continue;}
+   k.y+=clamp(k.lane-k.y,-dt*310,dt*310);
    k.x+=k.vx*dt;
-   if(Math.abs(k.x-s.px)<15&&(k.y<400?!s.crouch:s.py<48)){
+   if(Math.abs(k.x-s.px)<15&&(k.lane<400?!s.crouch:s.py<48)){
     k.gone=true;muhanDamage(s,14);if(s.over)return;
    }
   }

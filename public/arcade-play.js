@@ -284,7 +284,7 @@
   $('arcadeCover').classList.toggle('street-win',state?.kind==='muhan'&&state.won&&state.over);
   $('arcadeCover').classList.toggle('street-intro',streetIntro);
   if(streetIntro){
-   desc=IS_MOBILE?'스틱 ↑ 점프 · ↓ 앉기  /  공격은 길게 눌러 연타':'← → 이동 · ↑ 점프 · ↓ 앉기  /  Space 공격 · 길게 눌러 연타';
+   desc=IS_MOBILE?'스틱 ↑ 점프 · ↓ 앉기  /  공격은 길게 눌러 연타':'← → 이동 · ↑ 점프 · ↓ 앉기  /  Space 공격';
    button='게임 시작';
   }
   const intro=state?.kind==='jump'&&title===gameMeta.name;
@@ -427,7 +427,7 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('muhan-game',m.game==='muhan');overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');if(m.game==='muhan'&&!muhanHero.src){
-   muhanHero.src='muhan-hero-v3.webp';muhanEnemy.src='muhan-gang-v3.webp';
+   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';
   }
   W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H||canvas.width!==W){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝',muhan:'스틱 좌우 이동 · ↑ 점프 · ↓ 앉기 · 공격은 길게 눌러 연타'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
@@ -1589,13 +1589,53 @@
     box(-7,-4,14,15,'#fffbcf');box(-4,0,8,3,'#0a7756');box(-3,5,6,2,'#67af87');ctx.restore();
    }
    function shadow(x){ctx.fillStyle='#130c2288';ctx.beginPath();ctx.ellipse(x,gy,40,7,0,0,7);ctx.fill();}
+   // The final opponent falls, then the two characters meet on the rooftop.
+   function reunion(){
+    const p=Math.max(0,Math.min(1,(s.ending-.42)/1.65));
+    const x=Math.round(514-244*(p*p*(3-2*p)));
+    const stride=p<1?Math.round(Math.sin(p*25)*5):1;
+    shadow(x);
+    ctx.save();ctx.translate(x,gy);ctx.scale(2.5,2.5);
+    const hair='#26152b',rose='#d62958',red='#901e46',skin='#ffbf8b',light='#ffdfac';
+    const edge=(x,y,w,h,c)=>{box(x-1,y-1,w+2,h+2,ink);box(x,y,w,h,c);};
+    for(const dir of [-1,1]){
+     const foot=dir*(3+stride);
+     const lift=p<1?Math.max(0,Math.round(dir*3*Math.cos(p*25))):0;
+     line(3*dir,-18,foot,-3-lift,ink,6);line(3*dir,-18,foot,-3-lift,skin,4);
+     box(foot-4,-3-lift,7,3,ink);box(foot-4,-3-lift,3,1,rose);
+    }
+    ctx.translate(0,-Math.abs(stride)*.32);
+    edge(-5,-51,12,20,hair);box(0,-48,9,19,hair);box(4,-46,2,13,'#603040');
+    box(7,-39,4,8,hair);box(9,-34,4,4,hair);
+    edge(-7,-48,9,10,skin);box(-7,-46,6,7,light);
+    box(-8,-42,2,2,skin);box(-6,-46,3,1,hair);box(-6,-44,2,2,hair);
+    box(-7,-40,2,1,rose);box(-4,-41,2,1,'#f28e70');box(1,-42,2,3,gold);
+    box(-8,-49,8,3,hair);box(-6,-52,11,4,hair);box(-3,-54,7,2,hair);
+    box(-1,-47,3,4,hair);box(4,-47,4,2,rose);box(5,-48,1,4,gold);
+    box(-3,-37,4,5,skin);
+    edge(-5,-35,10,13,rose);box(-4,-35,6,3,cream);box(-3,-32,4,1,cream);
+    box(-6,-31,3,5,'#ff5676');box(3,-31,3,7,red);
+    poly(ink,-6,-24,6,-24,11,-12,-11,-12);
+    poly(rose,-5,-24,5,-24,9,-13,-9,-13);
+    line(-2,-23,-5,-14,'#ff7388',2);line(3,-23,5,-14,red,2);
+    box(-6,-25,12,2,hair);box(-2,-25,3,2,gold);
+    const hx=p<1?-7:-16,hy=p<1?-31:-30;
+    line(4,-31,1,-25,ink,6);line(1,-25,hx,hy,ink,6);
+    line(4,-31,1,-25,skin,4);line(1,-25,hx,hy,light,4);box(1,-34,6,5,rose);
+    ctx.restore();
+    if(p===1){
+     const heart=['0110110','1111111','1111111','0111110','0011100','0001000'];
+     heart.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')box(225+i*4,297+j*4+4*Math.sin(t*5),4,4,'#ff4269');}));
+    }
+   }
    function phase(f){return Math.min(5,Math.max(0,Math.floor(f*6)));}
    for(const e of s.enemies){
     shadow(e.x);
     const h=e.boss?[159,153,172,156,169][s.stage]:e.type==='H'?147:133;
-    const bent=e.low&&!e.throwing&&!e.toss;
+    const bent=e.low&&!e.toss;
+    const casting=e.throwing&&(e.wind||e.swing);
     const stance=bent?20:8;
-    const pose=e.guard?9:e.swing?stance+phase(1-e.swing/.19):e.wind?stance+1:e.hit||e.dead?13:Math.abs(e.x-s.px)<=57?8+Math.floor(t*4)%2:Math.floor(e.walk)%8;
+    const pose=casting?stance+(e.wind?(e.wind>e.windTime*.52?0:1):2+Math.min(3,Math.floor((.19-e.swing)/.048))):e.guard?9:e.swing?stance+phase(1-e.swing/.19):e.wind?stance+1:e.hit||e.dead?13:Math.abs(e.x-s.px)<=57||e.throwing&&e.cool?8+Math.floor(t*4)%2:Math.floor(e.walk)%8;
     ctx.save();
     if(e.dead)ctx.globalAlpha=Math.max(0,1-e.dead/.55);
     actor(gangSprite(e,s.stage),pose,e.x,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):e.hit?-.18:0);
@@ -1603,7 +1643,10 @@
     if(e.hp&&e.x>0&&e.x<W){
      if(e.wind&&e.toss)bottle(e.x+e.face*35,gy-h*.76,e.face*(.2-e.wind));
      if(e.wind&&e.throwing){
-      const x=e.x+e.face*33;line(x,gy-h*.62,x+e.face*19,gy-h*.76,cream,5);
+      const hand=e.x+e.face*h*.215,y=gy-h*(e.low?.42:.59);
+      const tip=hand+e.face*17,ty=y+(e.low?10:-19);
+      line(hand,y,tip,ty,ink,8);line(hand,y,tip,ty,'#d6eaff',5);
+      line(hand-e.face*5,y,hand+e.face*5,y,gold,3);
      }
      if(e.wind||e.boss){
       const x=Math.max(48,Math.min(W-48,e.x));
@@ -1617,21 +1660,20 @@
     ctx.strokeStyle=Math.floor(t*9)%2?'#ff413e':gold;ctx.lineWidth=3;
     ctx.beginPath();ctx.ellipse(x,gy+3,29,8,0,0,7);ctx.stroke();
    }
+   if(s.saved)reunion();
    shadow(s.px);
-   const walking=s.saved?Math.abs(s.px-240)>3:s.walking;
+   const walking=s.saved?Math.abs(s.px-202)>3:s.walking;
    const idle=Math.floor(t*4)%2;
    const base=(s.crouch?20:8)+(s.atkKind==='kick'?6:0);
-   const hf=s.atk?base+phase(1-s.atk/s.atkTime):s.crouch?20+idle:s.py? (s.vy>0?15:18):
+   const hf=s.saved&&s.ending>2?9:s.atk?base+phase(1-s.atk/s.atkTime):s.crouch?20+idle:s.py? (s.vy>0?15:18):
     walking?Math.floor(s.walk)%8:8+idle;
    ctx.save();
    if(s.hurt&&Math.floor(s.hurt*12)%2)ctx.globalAlpha=.6;
    actor(muhanHero,hf,s.px,gy-s.py,s.face,140,s.hurt>.63&&s.hurt<.79?-.14:0);
    ctx.restore();
-   if(s.superKick&&s.atk){ctx.strokeStyle=gold;ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(s.px,gy-66-s.py,102,34,-.22,s.atk*23,s.atk*23+4);ctx.stroke();}
    for(const f of s.fx)line(f.x,f.y,f.x-f.vx*.07,f.y-f.vy*.07,f.glass?'#64ffa5':f.t<.15?cream:gold,4);
    for(const b of s.bottles)bottle(b.x,b.y,b.dir*b.age*15);
    for(const k of s.knives){
-    if(k.delay>0)continue;
     const u=Math.sign(k.vx);
     line(k.x-54*u,k.y,k.x,k.y,'#fe6954aa',6);line(k.x-35*u,k.y,k.x,k.y,ink,10);
     poly('#fff',k.x+6*u,k.y,k.x-23*u,k.y-5,k.x-23*u,k.y+4);
@@ -1663,11 +1705,11 @@
     box(x,549,26,30,i<=s.stage?gold:'#52405a');box(x+2,551,22,26,i<s.stage?'#21776a':i===s.stage?'#b62e38':ink);
     label(i<s.stage?'✓':String(i+1),x+13,570,15,i<=s.stage?cream:'#ac97ba');
    }
-   const banner=s.saved?'CLEAR':s.gauge===100?'필살기':s.combo>1?s.combo+' COMBO':s.boss?'보스전':(s.zone+1)+' / 3 구간';
+   const banner=s.saved?(s.ending>2.05?'CLEAR':'♥'):s.gauge===100?'필살기':s.combo>1?s.combo+' COMBO':s.boss?'보스전':(s.zone+1)+' / 3 구간';
    label(banner,237,568,18,cream);
-   if(s.saved&&!s.over){
+   if(s.saved&&s.ending>2.05&&!s.over){
     ctx.save();ctx.translate(240,222);ctx.rotate(-.065);
-    const scale=1+.18*Math.max(0,1-s.ending*3);
+    const scale=1+.18*Math.max(0,1-(s.ending-2.05)*3);
     ctx.scale(scale,scale);
     box(-90,-92,180,40,ink);label('구출 성공!',0,-63,24,gold);
     ctx.font='1000 77px sans-serif';ctx.lineJoin='round';ctx.lineWidth=16;
