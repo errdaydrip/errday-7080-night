@@ -284,7 +284,7 @@ function markNight(){
 addEventListener('popstate',event=>{
  if(!nightMarked||window.BYE)return;
  const state=event.state;
- if(state?.errdayNight||state?.errdayChat||state?.errdayAdmin||state?.errdayDarts)return;
+ if(state?.errdayNight||state?.errdayChat||state?.errdayAdmin||state?.errdayDarts||state?.errdayGame)return;
  nightMarked=false;
  if(!joined)return;
  if(!$('entry').classList.contains('hidden')){
