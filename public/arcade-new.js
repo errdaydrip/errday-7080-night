@@ -1104,7 +1104,7 @@
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{hp:100,lives:3,kills:0,gauge:0,lifeDropped:false,atkKind:'punch',saved:false,ending:0});
+  Object.assign(s,{hp:100,lives:2,kills:0,gauge:0,lifeDropped:false,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
@@ -1296,7 +1296,7 @@
      e.hits=0;
      if(!e.wind&&!e.swing)e.guard=.35;
     }
-    e.hp=Math.max(0,e.hp-(s.superKick?3:kick?2:1));e.hit=e.boss?.105:.21;
+    e.hp=Math.max(0,e.hp-(s.superKick?(e.boss?1:2):kick?2:1));e.hit=e.boss?.105:.21;
     e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?2:kick?23:12)));
     if(!e.boss){e.wind=0;e.swing=0;e.throwing=false;e.toss=false;e.chain=0;}
     s.combo++;s.comboT=1.8;s.score+=100+s.combo*20;s.cue='strike';s.event++;
@@ -1307,7 +1307,7 @@
      if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
       s.cue='victory';s.superKick=false;s.knives=[];s.bottles=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
      // A single extra life per run, early in the second street.
-     if(!s.lifeDropped&&s.stage===1&&s.stageKO>=4){
+     if(!s.lifeDropped&&s.stage===2&&s.stageKO>=4){
       s.lifeDropped=true;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
      }else if(!s.healDropped&&s.hp<70&&s.random()<.065){
       s.healDropped=true;s.items.push({x:e.x,t:0,type:'heal'});
