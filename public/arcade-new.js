@@ -1089,7 +1089,7 @@
  // ---- 무한대 ----
  // Each street has three locked arenas followed by a separate boss fight.
  const streets=[
-  ['항구','철권','FTFKRFH',19,'punch'],
+  ['항구','휘발유','FTFKRFH',19,'punch'],
   ['시장 골목','쌍칼','FKTRHFKR',24,'blade'],
   ['화물 창고','불도저','HRTFKRHF',29,'rush'],
   ['네온 거리','독사','KFRHTFKR',34,'counter'],
@@ -1104,7 +1104,7 @@
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{hp:100,lives:3,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
+  Object.assign(s,{hp:100,lives:3,kills:0,gauge:0,lifeDropped:false,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
@@ -1206,7 +1206,7 @@
   }else if(d>56||e.x<28||e.x>452){
    const fast=e.type==='F'||e.type==='R';
    if(e.throwing&&e.cool&&d>138)return;
-   const speed=fast?322+s.stage*20:e.boss?174+s.stage*11:e.type==='H'?132:170+7*s.stage;
+   const speed=fast?272+s.stage*17:e.boss?174+s.stage*11:e.type==='H'?132:170+7*s.stage;
    let step=speed*dt;
    // Keep a tight single file. The next runner closes the gap immediately on KO.
    if(fast)for(const other of s.enemies){
@@ -1306,8 +1306,11 @@
      s.kills++;s.stageKO++;s.score+=e.boss?3000:200;
      if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
       s.cue='victory';s.superKick=false;s.knives=[];s.bottles=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
-     if(!s.healDropped&&s.hp<70&&s.random()<.065){
-      s.healDropped=true;s.items.push({x:e.x,t:0});
+     // A single extra life per run, early in the second street.
+     if(!s.lifeDropped&&s.stage===1&&s.stageKO>=4){
+      s.lifeDropped=true;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
+     }else if(!s.healDropped&&s.hp<70&&s.random()<.065){
+      s.healDropped=true;s.items.push({x:e.x,t:0,type:'heal'});
      }
      continue;
     }
@@ -1319,11 +1322,12 @@
    it.t+=dt;
    if(Math.abs(it.x-s.px)<36&&s.py<50){
     it.got=true;s.cue='pickup';
-    s.hp=Math.min(100,s.hp+25);s.msg='체력 +25';
+    if(it.type==='life'){s.lives++;s.msg='생명 +1';}
+    else{s.hp=Math.min(100,s.hp+25);s.msg='체력 +25';}
     s.msgT=1;s.score+=50;
    }
   }
-  s.items=s.items.filter(i=>!i.got&&i.t<7);
+  s.items=s.items.filter(i=>!i.got&&i.t<(i.type==='life'?12:7));
   for(const b of s.bottles){
    b.age+=dt;
    const u=Math.min(1,b.age/.86);
