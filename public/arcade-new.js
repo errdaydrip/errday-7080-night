@@ -1296,7 +1296,7 @@
      e.hits=0;
      if(!e.wind&&!e.swing)e.guard=.35;
     }
-    e.hp=Math.max(0,e.hp-(s.superKick?1:kick?2:1));e.hit=e.boss?.105:.21;
+    e.hp=Math.max(0,e.hp-(kick?2:1));e.hit=e.boss?.105:.21;
     e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?2:kick?23:12)));
     if(!e.boss){e.wind=0;e.swing=0;e.throwing=false;e.toss=false;e.chain=0;}
     s.combo++;s.comboT=1.8;s.score+=100+s.combo*20;s.cue='strike';s.event++;
