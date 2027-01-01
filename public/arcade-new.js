@@ -1087,19 +1087,19 @@
 
 
  // ---- 무한대 ----
- // Each street has four locked arenas followed by a separate boss fight.
+ // Each street has five or six locked arenas followed by a separate boss fight.
  const streets=[
-  ['항구','불주먹','FTFKRFH',19,'punch'],
-  ['시장 골목','쌍칼','FKTRHFKR',24,'blade'],
-  ['화물 창고','불도저','HRTFKRHF',29,'rush'],
-  ['네온 거리','독사','KFRHTFKR',38,'whip'],
-  ['본부 옥상','최종 두목','FHRKTFRHK',48,'chief']
+  ['항구','불주먹','FTFKRFH',22,'punch'],
+  ['시장 골목','쌍칼','FKTRHFKR',28,'blade'],
+  ['화물 창고','불도저','HRTFKRHF',39,'rush'],
+  ['네온 거리','독사','KFRHTFKR',52,'whip'],
+  ['본부 옥상','최종 두목','FHRKTFRHK',68,'chief']
  ];
  function enterStreet(s,stage){
   const [area,bossName,route,bossHP,style]=streets[stage];
   Object.assign(s,{stage,area,bossName,bossHP,style,route,final:stage===streets.length-1,
    px:124,py:0,vy:0,jumpBuf:0,knockV:0,knockT:0,face:1,walk:0,walking:false,atk:0,recover:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
-   zone:0,zoneTotal:4,zoneTime:14+stage,remaining:14+stage,nextSpawn:0,travel:0,healDropped:false,
+   zone:0,zoneTotal:stage<2?5:6,zoneTime:15+stage,remaining:15+stage,nextSpawn:0,travel:0,healDropped:false,
    combo:0,comboT:0,fx:[],crouch:false,superKick:false,bufferT:0,clearT:0,
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
@@ -1177,56 +1177,64 @@
  function bossRecover(s,e){
   const side=Math.sign(s.px-e.x)||e.face;
   e.bossPhase='recover';e.recoveryT=0;
-  e.recoveryDuration=[2.65,2.50,2.30,1.90,1.65][s.stage];
+  e.recoveryDuration=[2.65,2.50,1.95,1.65,1.40][s.stage]+(s.random()-.5)*.24;
   e.retreatTo=clamp(e.x-side*76,30,450);
   e.patrolTo=clamp(e.x-side*14,30,450);
   if(Math.abs(e.retreatTo-e.patrolTo)<25)e.patrolTo=clamp(e.x+side*38,30,450);
   e.guard=0;e.hits=0;e.chain=0;e.throwing=false;e.rush=false;e.toss=false;e.cool=0;
  }
  function bossChoose(s,e){
-  if(s.style!=='chief')return s.style;
-  if(!e.attackDeck.length){
-   const deck=['punch','blade','rush','whip'];
-   for(let i=deck.length-1;i>0;i--){const j=Math.floor(s.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
-   if(deck[0]===e.attackKind)[deck[0],deck[1]]=[deck[1],deck[0]];
-   e.attackDeck=deck;
-  }
-  return e.attackDeck.shift();
+  // The bosses retain their signature weapon. Later bosses mix in foot techniques.
+  const pool=s.stage===0?['punch']:s.stage===1?['blade']:s.stage===2?['rush','rush','rush','kick']:s.stage===3?['whip','whip','whip','kick']:['punch','blade','rush','whip','kick','blade','whip'];
+  let available=e.attackRepeat>=2?pool.filter(k=>k!==e.attackKind):pool;
+  if(!available.length)available=pool;
+  const kind=available[Math.floor(s.random()*available.length)];
+  e.attackRepeat=kind===e.attackKind?(e.attackRepeat||0)+1:1;
+  return kind;
  }
  function bossPrepare(s,e,side,d){
   const kind=bossChoose(s,e);
   e.attackKind=kind;e.bossPhase='approach';e.approachT=0;
-  const ideal={punch:130,blade:165,rush:175,whip:145}[kind];
-  const advance={punch:105,blade:55,rush:35,whip:78}[kind];
+  const ideal={punch:130,blade:165,rush:175,whip:145,kick:100}[kind];
+  const advance={punch:105,blade:55,rush:35,whip:78,kick:85}[kind];
   // One fixed, short reposition; no tracking or continuous chase.
   const step=d>ideal?Math.min(advance,d-ideal):kind==='blade'||kind==='whip'?-Math.min(30,ideal-d):0;
   e.prepTo=clamp(e.x+side*step,26,454);
  }
  function bossSignal(s,e,side,d){
-  const kind=e.attackKind;
-  e.face=side;e.throwing=kind==='blade'&&d>105;e.rush=kind==='rush';e.toss=false;e.chain=0;
-  e.low=kind==='rush'||(kind==='whip'?(s.stage===3?e.turn%2===1:s.random()<.5):s.random()<.5);
-  if(e.throwing){
-   knifeWindup(s,e);e.chain=0;e.wind=e.windTime=Math.max(s.stage===4?.44:.56,e.wind+.12);
-  }else{
-   e.windTime=e.wind=kind==='rush'?.68:kind==='whip'?(s.stage===4?.48:.56):kind==='blade'?.52:s.stage===4?.47:.62;
+  const kind=e.attackKind,rank=s.stage;
+  e.face=side;e.throwing=kind==='blade'&&(d>105||d>90&&s.random()<.30);e.rush=kind==='rush';e.toss=false;e.chain=0;
+  // Randomly selected stronger specials remain readable via the wind-up cue.
+  e.special=s.random()<[.12,.18,.30,.43,.55][rank];
+  e.low=kind==='rush'||(kind!=='kick'&&s.random()<.5);
+  if(kind==='whip'){
+   if(e.lowRepeat>=2)e.low=!e.lastWhipLow;
+   e.lowRepeat=e.low===e.lastWhipLow?(e.lowRepeat||0)+1:1;e.lastWhipLow=e.low;
   }
-  if(kind==='punch'||kind==='rush'){
-   const limit=kind==='rush'?238:76;
+  if(e.throwing){
+   knifeWindup(s,e);e.chain=0;e.wind=e.windTime=Math.max(rank===4?.36:.50,e.wind+.10);
+  }else{
+   const base=kind==='rush'?.68:kind==='whip'?.56:kind==='blade'?.52:kind==='kick'?.48:.62;
+   const speed=[1,1,.86,.80,.73][rank];
+   e.windTime=e.wind=Math.max(.32,base*speed*(.90+s.random()*.20));
+  }
+  e.reach=kind==='whip'?(e.special?202:184):kind==='blade'?104:kind==='rush'?77:kind==='kick'?100:91;
+  if(kind==='punch'||kind==='rush'||kind==='kick'){
+   const limit=kind==='rush'?(e.special?275:238):kind==='kick'?68:76;
    e.rushTo=clamp(e.x+side*Math.min(limit,Math.max(0,d-54)),22,458);
   }
   e.bossPhase='wind';s.cue='warn';
  }
  function bossImpact(s,e){
   const kind=e.attackKind,dx=s.px-e.x,d=Math.abs(dx);
-  const reach=kind==='whip'?184:kind==='blade'?104:kind==='rush'?77:91;
+  const reach=e.reach||(kind==='whip'?184:kind==='blade'?104:kind==='rush'?77:kind==='kick'?100:91);
   const dodge=kind==='rush'?s.py>=52:e.low?s.py>=50:s.crouch||s.py>=100;
   if((Math.sign(dx)||e.face)!==e.face||d>=reach||dodge)return false;
-  const damage=kind==='rush'?23+s.stage:kind==='whip'?18+s.stage:kind==='blade'?17+s.stage:17+s.stage*2;
+  const damage=(kind==='rush'?23:kind==='whip'?18:kind==='blade'?17:kind==='kick'?17:17)+[0,1,4,7,10][s.stage]+(e.special?4:0);
   const oldHP=s.hp,oldLives=s.lives;
   muhanDamage(s,damage);
   if(kind==='rush'&&(oldHP!==s.hp||oldLives!==s.lives)){
-   s.knockV=e.face*350;s.knockT=.23;
+   s.knockV=e.face*(e.special?420:350);s.knockT=.23;
   }
   return true;
  }
@@ -1247,9 +1255,9 @@
   }
   if(e.bossPhase==='strike'){
    if(e.swing){
-    if(e.attackKind==='rush'||e.attackKind==='punch'){
-     bossWalk(s,e,e.rushTo,e.attackKind==='rush'?710:410,dt);
-     if(!e.strikeDone)e.strikeDone=bossImpact(s,e);
+    if(e.attackKind==='rush'||e.attackKind==='punch'||e.attackKind==='kick'){
+     bossWalk(s,e,e.rushTo,(e.attackKind==='rush'?710:410)*(e.special?1.14:1),dt);
+     if(!e.strikeDone&&(e.attackKind!=='kick'||e.swing<=e.swingTime*.65))e.strikeDone=bossImpact(s,e);
     }else if(e.attackKind==='whip'&&!e.strikeDone&&e.swing<=e.swingTime*.65){
      bossImpact(s,e);e.strikeDone=true;
     }
@@ -1275,11 +1283,11 @@
   if(e.bossPhase==='wind'){
    e.wind=Math.max(0,e.wind-dt);
    if(e.wind)return;
-   e.bossPhase='strike';e.swing=e.swingTime=e.attackKind==='rush'?.35:e.attackKind==='whip'?.24:.22;e.turn++;
+   e.bossPhase='strike';e.swing=e.swingTime=e.attackKind==='rush'?.35:e.attackKind==='whip'?.24:e.attackKind==='kick'?.26:.22;e.turn++;
    e.strikeDone=false;
    if(e.throwing){
     const h=[159,153,172,156,169][s.stage],speed=284+s.stage*23;
-    s.knives.push({x:e.x+e.face*h*(e.low?.50:.44),y:480-h*(e.low?.45:.74),lane:e.low?450:360,vx:e.face*speed,damage:17+s.stage});
+    s.knives.push({x:e.x+e.face*h*(e.low?.50:.44),y:480-h*(e.low?.45:.74),lane:e.low?450:360,vx:e.face*speed,damage:17+[0,1,4,7,10][s.stage]+(e.special?4:0)});
     e.shots++;s.cue='blade';
    }else if(e.attackKind==='rush'){s.cue='dash';}
    else if(e.attackKind==='whip'){s.cue='whip';}
@@ -1308,13 +1316,13 @@
    e.swing=.19;e.cool=e.boss?.32-.035*s.stage:.68;e.turn++;
    if(e.toss){
     e.cool=2.25;
-    s.bottles.push({from:e.x+e.face*26,to:e.target,age:0,dir:e.face});
+    s.bottles.push({from:e.x+e.face*58,to:e.target,age:0,dir:e.face});
     s.cue='toss';
    }else if(e.throwing){
     // Release at the extended hand. Each follow-up has a separate anticipation pose.
     const h=e.boss?[159,153,172,156,169][s.stage]:133;
     const speed=260+s.stage*23+(e.boss?24:0);
-    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed});
+    s.knives.push({x:e.x+e.face*h*(e.low?.49:.42),y:480-h*(e.low?.45:.74),lane:e.low?450:360,vx:e.face*speed});
     e.shots++;
     e.cool=e.chain?.24:.96-.085*s.stage;
     s.cue='blade';

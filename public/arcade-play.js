@@ -219,25 +219,25 @@
   });
  }
  const runner=new Image();
- const muhanHero=new Image(),muhanEnemy=new Image(),muhanGirl=new Image();
+ const muhanHero=new Image(),muhanEnemy=new Image(),muhanGirl=new Image(),muhanKnife=new Image(),muhanBottle=new Image();
  const muhanBosses=Array.from({length:5},()=>new Image()),muhanChiefWeapons=new Image(),muhanBossThrows=new Image();
  const suits=new Map();
  function gangSprite(e){
-  if(!muhanEnemy.naturalWidth||!['T','H','K'].includes(e.type))return muhanEnemy;
-  const key=e.type;
-  if(suits.has(key))return suits.get(key);
-  const rgb=e.type==='T'?[28,102,87]:e.type==='K'?[128,73,59]:[79,61,86];
-  const sheet=document.createElement('canvas');sheet.width=1152;sheet.height=736;
+  if(e.type==='K')return muhanKnife;
+  if(e.type==='T')return muhanBottle;
+  if(e.type!=='H'||!muhanEnemy.naturalWidth)return muhanEnemy;
+  if(suits.has('heavy'))return suits.get('heavy');
+  // Heavy thug shares the newly drawn silhouette, with a muted violet-gray suit.
+  const sheet=document.createElement('canvas');sheet.width=muhanEnemy.naturalWidth;sheet.height=muhanEnemy.naturalHeight;
   const g=sheet.getContext('2d');g.drawImage(muhanEnemy,0,0);
-  let img;
-  try{img=g.getImageData(0,0,sheet.width,sheet.height);}catch{return muhanEnemy;}
-  const pixels=img.data;
-  for(let i=0;i<pixels.length;i+=4){
-   if(!pixels[i+3]||pixels[i+2]<42||pixels[i+2]-pixels[i]<18)continue;
-   const shade=pixels[i+2]/94;
-   for(let k=0;k<3;k++)pixels[i+k]=rgb[k]*shade;
-  }
-  g.putImageData(img,0,0);suits.set(key,sheet);return sheet;
+  try{
+   const img=g.getImageData(0,0,sheet.width,sheet.height),px=img.data;
+   for(let i=0;i<px.length;i+=4){
+    const r=px[i],v=px[i+1],b=px[i+2];if(!px[i+3]||b<34||b-r<10||b-v<4)continue;
+    const shade=b/92;px[i]=Math.min(255,95*shade);px[i+1]=Math.min(255,76*shade);px[i+2]=Math.min(255,105*shade);
+   }
+   g.putImageData(img,0,0);suits.set('heavy',sheet);return sheet;
+  }catch{return muhanEnemy;}
  }
 
  function cover(title,desc,button){
@@ -428,7 +428,7 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('muhan-game',m.game==='muhan');overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');if(m.game==='muhan'&&!muhanHero.src){
-   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';muhanGirl.src='muhan-girl-v3.webp';
+   muhanHero.src='muhan-hero-v5.webp';muhanEnemy.src='muhan-gang-v5.webp';muhanGirl.src='muhan-girl-v5.webp';muhanKnife.src='muhan-knife-v5.webp';muhanBottle.src='muhan-bottle-v5.webp';
    muhanBosses.forEach((img,i)=>img.src='muhan-boss'+(i+1)+'-v4.webp');
    muhanChiefWeapons.src='muhan-chief-weapons-v4.webp';muhanBossThrows.src='muhan-boss-throws-v4.webp';
   }
@@ -1578,12 +1578,23 @@
     ctx.restore();
    }
    scenery();
+   // All new atlas frames are complete body drawings on the same hip/sole anchor.
    function actor(img,pose,x,y,dir,h,tilt=0){
     if(!img.width)return;
     ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(dir,1);ctx.rotate(tilt);
     const unit=h/160;
-    ctx.drawImage(img,pose%8*144,Math.floor(pose/8)*184,144,184,-54*unit,-182*unit,144*unit,184*unit);
+    ctx.drawImage(img,pose%4*224,Math.floor(pose/4)*184,224,184,-88*unit,-182*unit,224*unit,184*unit);
     ctx.restore();
+   }
+   function regularActor(e,h){
+    const armed=e.type==='K'||e.type==='T',casting=armed&&(e.type==='K'?e.throwing:e.toss);
+    const low=e.low&&e.type==='K';
+    let frame=4+Math.floor(t*4)%2;
+    if(e.hit||e.dead)frame=armed?11:15;
+    else if(e.wind)frame=armed?(casting?(low?9:6):4):6;
+    else if(e.swing)frame=armed?(casting?(low?10:7):5):7;
+    else if(Math.abs(e.x-s.px)>57&&!(casting&&e.cool))frame=Math.floor(e.walk)%4;
+    actor(gangSprite(e),frame,e.x,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):0);
    }
    // Full-body boss poses, anchored at the hips and feet. The artwork includes all held weapons.
    function bossActor(e,h,shake){
@@ -1593,8 +1604,8 @@
     const f=e.swing?1-e.swing/(e.swingTime||.24):0;
     if(e.dead||e.hit&&!attacking)frame=15;
     else if(e.guard)frame=5;
-    else if(e.wind)frame=low?13:6;
-    else if(e.swing)frame=low?(f<.78?14:12):(f<.52?7:f<.83?8:9);
+    else if(e.wind)frame=kind==='kick'?10:low?13:6;
+    else if(e.swing)frame=kind==='kick'?(f<.82?11:9):low?(f<.78?14:12):(f<.52?7:f<.83?8:9);
     else if(e.moving)frame=Math.floor(e.walk)%4;
     if((s.stage===1||s.stage===4)&&kind==='blade'&&e.throwing&&attacking&&muhanBossThrows.naturalWidth){
      img=muhanBossThrows;frame=(s.stage===4?4:0)+(low?2:0)+(e.swing?1:0);
@@ -1608,7 +1619,7 @@
      else if(frame===8)rope=[145,203];
      else if(frame===14)rope=[145,202];
     }
-    if(!img.naturalWidth){actor(muhanEnemy,8,e.x,gy,e.face,h);return;}
+    if(!img.naturalWidth){actor(muhanEnemy,4,e.x,gy,e.face,h);return;}
     const u=h/160,sx=frame%4*224,sy=Math.floor(frame/4)*184;
     ctx.save();ctx.translate(Math.round(e.x+shake),Math.round(gy));ctx.scale(e.face,1);
     if(e.dead)ctx.rotate(-Math.min(1.52,e.dead*7));
@@ -1616,7 +1627,7 @@
      const [cut,tip]=rope;
      // Full reach coincides with the damaging portion of the existing whip strike.
      const extend=Math.min(1,Math.max(0,f/.32),Math.max(0,(1-f)/.22));
-     const reach=88+184/u,stretch=1+Math.max(0,(reach-tip)/(tip-cut))*extend;
+     const reach=88+(e.reach||184)/u,stretch=1+Math.max(0,(reach-tip)/(tip-cut))*extend;
      ctx.drawImage(img,sx,sy,cut,184,-88*u,-182*u,cut*u,184*u);
      ctx.drawImage(img,sx+cut,sy,224-cut,184,(cut-88)*u,-182*u,(224-cut)*u*stretch,184*u);
     }else ctx.drawImage(img,sx,sy,224,184,-88*u,-182*u,224*u,184*u);
@@ -1630,21 +1641,17 @@
    }
    function shadow(x){ctx.fillStyle='#130c2288';ctx.beginPath();ctx.ellipse(x,gy,40,7,0,0,7);ctx.fill();}
    function girlSprite(pose,x,y,dir=-1){
-    if(!muhanGirl.naturalWidth)return;
-    ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(dir===1?-1:1,1);
-    ctx.drawImage(muhanGirl,pose*112,0,112,148,-56,-147,112,148);
-    ctx.restore();
+    actor(muhanGirl,pose,x,y,dir,131);
    }
    function introScene(){
     const it=s.introT,grab=Math.max(0,Math.min(1,(it-1.20)/.65)),escape=Math.max(0,(it-1.85)*145);
     const gx=225+escape,lead=Math.max(268,510-it*190)+escape,back=Math.max(184,564-it*310)+escape;
-    const walk=Math.floor(it*12)%8,girlWalk=[0,1,0,2][Math.floor(it*11)%4];
-    const gang=gangSprite({type:'K'},0);
-    shadow(back);actor(gang,escape?walk:it<1.2?walk:10,back,gy,it>=1.2?1:-1,136);
-    shadow(gx);girlSprite(escape?girlWalk:grab>.5?3:0,gx,gy,escape?1:-1);
-    shadow(lead);actor(gang,escape?walk:it<1.2?walk:10,lead,gy,escape?1:-1,136);
+    const walk=Math.floor(it*12)%4,girlWalk=[1,2,3,2][Math.floor(it*11)%4];
+    shadow(back);actor(muhanEnemy,escape||it<1.2?walk:7,back,gy,it>=1.2?1:-1,136);
+    shadow(gx);girlSprite(escape?girlWalk:grab>.5?6:0,gx,gy,escape?1:-1);
+    shadow(lead);actor(muhanEnemy,escape||it<1.2?walk:7,lead,gy,escape?1:-1,136);
     const hx=104+Math.max(0,Math.min(62,(it-2.05)*125));
-    shadow(hx);actor(muhanHero,it<1.25?8:it<2.05?13:walk,hx,gy,1,140,it>=1.3&&it<2.05?-.22:0);
+    shadow(hx);actor(muhanHero,it<1.25?4:it<2.05?15:walk,hx,gy,1,140);
     box(0,0,W,65,ink);box(0,65,W,3,'#ff9568');
     label('무한대',240,45,30,gold);
     box(0,522,W,78,ink);
@@ -1658,7 +1665,7 @@
     const p=Math.max(0,Math.min(1,(s.ending-.42)/1.65));
     const x=Math.round(514-244*(p*p*(3-2*p)));
     shadow(x);
-    const pose=p<1?[0,1,0,2][Math.floor(p*20)%4]:3;
+    const pose=p<1?[1,2,3,2][Math.floor(p*20)%4]:4;
     girlSprite(pose,x,gy);
     if(p===1){
      const heart=['0110110','1111111','1111111','0111110','0011100','0001000'];
@@ -1669,29 +1676,14 @@
    for(const e of s.enemies){
     shadow(e.x);
     const h=e.boss?[159,153,172,156,169][s.stage]:e.type==='H'?147:133;
-    const bent=e.low&&!e.toss;
-    const casting=e.throwing&&(e.wind||e.swing);
-    const stance=bent?20:8;
-    const swingTime=e.swingTime||.19;
-    const pose=casting?stance+(e.wind?(e.wind>e.windTime*.52?0:1):2+Math.min(3,Math.floor((swingTime-e.swing)/.048))):e.guard?9:e.swing?(e.boss&&e.attackKind==='rush'?Math.floor(e.walk)%8:e.boss&&e.attackKind==='whip'?stance+2:stance+phase(1-e.swing/swingTime)):e.wind?stance+1:e.hit||e.dead?13:(e.boss?!e.moving:Math.abs(e.x-s.px)<=57||e.throwing&&e.cool)?8+Math.floor(t*4)%2:Math.floor(e.walk)%8;
     ctx.save();
     if(e.dead)ctx.globalAlpha=Math.max(0,1-e.dead/.55);
     const shake=e.boss&&e.wind?Math.round(Math.sin(t*91)*3.8):0;
     if(e.boss)bossActor(e,h,shake);
-    else actor(gangSprite(e),pose,e.x,gy,e.face,h,e.dead?-Math.min(1.52,e.dead*7):e.hit?-.18:0);
+    else regularActor(e,h);
     ctx.restore();
     if(e.hp&&e.x>0&&e.x<W){
-     if(e.wind&&e.toss)bottle(e.x+e.face*35,gy-h*.76,e.face*(.2-e.wind));
      const kind=e.boss?(e.attackKind||(s.style==='chief'?null:s.style)):null;
-     function dagger(hand,y,dir,length,dy){
-      const tip=hand+dir*length,ty=y+dy;
-      line(hand,y,tip,ty,ink,8);line(hand,y,tip,ty,'#e5edf2',5);
-      line(hand-dir*5,y+4,hand+dir*5,y-4,gold,3);
-     }
-     if(e.wind&&e.throwing&&!e.boss){
-      const hand=e.x+e.face*h*.215,y=gy-h*(e.low?.42:.59);
-      dagger(hand,y,e.face,17,e.low?10:-19);
-     }
      if(e.boss&&e.wind){
       // Clearly visible wind-up: yellow warning sparks and a short shake.
       for(const dir of [-1,1]){
@@ -1700,10 +1692,10 @@
        line(xx+dir*5,gy-h+24,xx+dir*14,gy-h+19,'#ff6a51',3);
       }
      }
-     if(e.wind||e.boss){
-      const msg=e.guard?'방어':e.wind?(e.boss?(kind==='rush'?'돌진! ↑ 점프':kind==='whip'?'채찍! '+(e.low?'↑ 점프':'↓ 앉기'):kind==='blade'?'칼! '+(e.low?'↑ 점프':'↓ 앉기'):'주먹! '+(e.low?'↑ 점프':'↓ 앉기')):(e.toss?'병 투척!':e.low?'↑ 점프':'↓ 앉기')):s.bossName;
+     if(e.wind||e.guard||e.boss&&e.bossPhase==='entry'){
+      const msg=e.guard?'방어':e.wind?(e.boss?(kind==='rush'?'돌진! ↑ 점프':kind==='whip'?'채찍! '+(e.low?'↑ 점프':'↓ 앉기'):kind==='blade'?'칼! '+(e.low?'↑ 점프':'↓ 앉기'):kind==='kick'?'발차기! ↓ 앉기':'주먹! '+(e.low?'↑ 점프':'↓ 앉기')):(e.toss?'병 투척!':e.low?'↑ 점프':'↓ 앉기')):s.bossName;
       const bw=e.boss&&e.wind?142:92,x=Math.max(bw/2+2,Math.min(W-bw/2-2,e.x));
-      box(x-bw/2,gy-h-39,bw,28,e.wind?'#bd2043':ink);label(msg,x,gy-h-19,17,cream);
+      box(x-bw/2,gy-h-39,bw,28,e.wind?(e.special?'#e04a20':'#bd2043'):ink);label(msg,x,gy-h-19,17,cream);
      }
     }
    }
@@ -1715,13 +1707,20 @@
    if(s.saved)reunion();
    shadow(s.px);
    const walking=s.saved?Math.abs(s.px-202)>3:s.walking;
-   const idle=Math.floor(t*4)%2;
-   const base=(s.crouch?20:8)+(s.atkKind==='kick'?6:0);
-   const hf=s.saved&&s.ending>2?9:s.atk?base+phase(1-s.atk/s.atkTime):s.crouch?20+idle:s.py? (s.vy>0?15:18):
-    walking?Math.floor(s.walk)%8:8+idle;
+   const idle=Math.floor(t*4)%2,progress=s.atk?1-s.atk/(s.atkTime||.2):0;
+   let hf=4+idle;
+   if(s.saved&&s.ending>2)hf=4;
+   else if(s.atk){
+    if(s.crouch)hf=progress<.22?12:progress<.86?(s.atkKind==='kick'?14:13):12;
+    else if(s.atkKind==='kick')hf=s.py?11:progress<.22?8:progress<.84?9:4;
+    else hf=progress<.22?6:progress<.84?7:4;
+   }else if(s.hurt>.55)hf=15;
+   else if(s.crouch)hf=12;
+   else if(s.py)hf=10;
+   else if(walking)hf=Math.floor(s.walk)%4;
    ctx.save();
    if(s.hurt&&Math.floor(s.hurt*12)%2)ctx.globalAlpha=.6;
-   actor(muhanHero,hf,s.px,gy-s.py,s.face,140,s.hurt>.63&&s.hurt<.79?-.14:0);
+   actor(muhanHero,hf,s.px,gy-s.py,s.face,140);
    ctx.restore();
    for(const f of s.fx)line(f.x,f.y,f.x-f.vx*.07,f.y-f.vy*.07,f.glass?'#64ffa5':f.t<.15?cream:gold,4);
    for(const b of s.bottles)bottle(b.x,b.y,b.dir*b.age*15);
