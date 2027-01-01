@@ -1,6 +1,6 @@
 // Five new arcade games (pac maze, bubble shooter, pinball, snake, fruit slice). Pure simulation, shared by browser and tests.
 (function(root){
- const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems','orbit','garden'];
+ const KINDS=['pacman','bubble','pinball','snake','fruit','jump','gems','orbit','garden','muhan'];
  const isNew=kind=>KINDS.includes(kind);
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const DIRS={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
@@ -1085,16 +1085,49 @@
   for(let i=0;i<n&&!s.over;i++)gardenStep(s,dt/n);
  }
 
+
+ // ---- 무한대: 목포의 주먹남 (Kung-Fu Master style) ----
+ function initMuhan(s){s.hp=100;s.px=90;s.py=0;s.vy=0;s.face=1;s.walk=0;s.atk=0;s.atkKind='punch';s.atkHit=false;s.hurt=0;s.dist=0;s.spawnT=1;s.enemies=[];s.kills=0;s.boss=false;s.saved=false;s.msg='여자친구를 구하러 간다!';s.msgT=3;}
+ function muhanAtk(s){if(s.atk>0||s.over)return;s.atk=.32;s.atkKind=s.random()<.5?'punch':'kick';s.atkHit=false;s.event++;}
+ function muhanJump(s){if(s.py===0&&!s.over){s.vy=430;s.event++;}}
+ function updateMuhan(s,dt,input){
+  s.msgT=Math.max(0,s.msgT-dt);s.hurt=Math.max(0,s.hurt-dt);s.atk=Math.max(0,s.atk-dt);
+  const dir=(input.right?1:0)-(input.left?1:0);
+  if(dir){s.face=dir;s.walk+=dt*10;const nx=s.px+dir*150*dt;
+   if(dir>0&&nx>300&&!s.enemies.some(e=>e.hp>0)){s.dist+=150*dt;s.px=300;}
+   else s.px=Math.max(40,Math.min(440,nx));}
+  if(s.py>0||s.vy>0){s.py+=s.vy*dt;s.vy-=1100*dt;if(s.py<=0){s.py=0;s.vy=0;}}
+  // stage / boss / rescue
+  if(s.dist>2600&&!s.boss){s.boss=true;s.msg='두목이다! 여자친구가 저기 있다!';s.msgT=3;
+   s.enemies.push({x:560,hp:14,maxhp:14,knife:true,boss:true,atkT:1,hit:0,walk:0,face:-1});}
+  if(s.boss&&!s.enemies.some(e=>e.hp>0)&&!s.over){s.saved=true;s.won=true;s.over=true;s.score+=2000;s.msg='구했다!';return;}
+  s.spawnT-=dt;
+  if(!s.boss&&s.spawnT<=0&&s.enemies.filter(e=>e.hp>0).length<3){s.spawnT=1.6+s.random()*1.4;
+   const fromLeft=s.random()<.25;s.enemies.push({x:fromLeft?-30:510,hp:2+(s.random()<.3?1:0),maxhp:3,knife:s.random()<.45,boss:false,atkT:.6+s.random()*.6,hit:0,walk:s.random()*6,face:fromLeft?1:-1});}
+  const reach=s.atkKind==='kick'?74:58;
+  for(const e of s.enemies){if(e.hp<=0){e.hit+=dt;continue;}
+   e.hit=Math.max(0,e.hit-dt);const dx=s.px-e.x;e.face=dx>0?1:-1;
+   if(Math.abs(dx)>(e.boss?64:52)){e.x+=Math.sign(dx)*(e.boss?55:78)*dt;e.walk+=dt*9;}
+   else{e.atkT-=dt;if(e.atkT<=0){e.atkT=e.boss?.9:1.3;e.swing=.3;
+     if(s.py<40&&s.hurt<=0){s.hp-=e.knife?12:8;s.hurt=.6;s.event++;if(s.hp<=0){s.hp=0;s.over=true;s.won=false;}}}}
+   e.swing=Math.max(0,(e.swing||0)-dt);
+   if(s.atk>.14&&!s.atkHit&&Math.sign(dx)===s.face&&Math.abs(dx)<reach&&s.py<70){s.atkHit=true;e.hp--;e.hit=.25;e.x-=s.face*16;s.score+=100;s.event++;
+    if(e.hp<=0){s.kills++;s.score+=e.boss?1000:200;}}
+  }
+  s.enemies=s.enemies.filter(e=>e.hp>0||e.hit<.6);
+ }
  function init(s){s.parts=[];s.pops=[];s.cue='';
-  if(s.kind==='garden')initGarden(s);else if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);}
+  if(s.kind==='garden')initGarden(s);else if(s.kind==='orbit')initOrbit(s);else if(s.kind==='gems')initGems(s);else if(s.kind==='pacman')initPac(s);else if(s.kind==='bubble')initBubble(s);else if(s.kind==='pinball')initPin(s);else if(s.kind==='snake')initSnake(s);else if(s.kind==='fruit')initFruit(s);else if(s.kind==='jump')initJump(s);else if(s.kind==='muhan')initMuhan(s);}
  function action(s,key){if(s.over)return;
   if(s.kind==='garden'&&key==='fire')gardenDrop(s);else if(s.kind==='orbit'&&key==='down'){orbitPress(s);s.pressed=true;}else if(s.kind==='gems')gemKey(s,key);else if(s.kind==='pacman'&&DIRS[key])s.pac.want=DIRS[key].slice();
   else if(s.kind==='bubble'&&key==='fire')bubbleFire(s);
   else if(s.kind==='snake')snakeTurn(s,key);
   else if(s.kind==='jump'&&(key==='jump'||key==='up'||key==='fire'))jumpDo(s);
+  else if(s.kind==='muhan'&&key==='fire')muhanAtk(s);
+  else if(s.kind==='muhan'&&(key==='jump'||key==='up'))muhanJump(s);
  }
  function update(s,dt,input={}){s.t=(s.t||0)+dt;s.hit=Math.max(0,(s.hit||0)-dt);if(s.over){fx(s,dt);return;}s.cue='';
-  if(s.kind==='garden')updateGarden(s,dt,input);else if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);
+  if(s.kind==='garden')updateGarden(s,dt,input);else if(s.kind==='orbit')updateOrbit(s,dt,input);else if(s.kind==='gems')updateGems(s,dt);else if(s.kind==='pacman')updatePac(s,dt,input);else if(s.kind==='bubble')updateBubble(s,dt,input);else if(s.kind==='pinball')updatePin(s,dt,input);else if(s.kind==='snake')updateSnake(s,dt,input);else if(s.kind==='fruit')updateFruit(s,dt,input);else if(s.kind==='jump')updateJump(s,dt,input);else if(s.kind==='muhan')updateMuhan(s,dt,input);
   fx(s,dt);}
  const api={ORBIT_GOAL,gardenAim,gardenLine,gardenFloor,fruitSize,OWalls,orbitTargets,orbitFlipper,orbitPath,SNAKE_SECONDS,GEM_SECONDS,gemPick,gemColors,gemRuns,isNew,KINDS,init,action,update,MAZE,BCOLORS,FRUITS,PBUMP,PSEG,PARC,PARC_PTS,PPOST,postSeg,FL,flipAngle,flipTip,PA,PR,PSLING,PTARGET,PPOSTS,PLW,PRW,PLANE,SN,BD,BH,BTOP,bpos,bcols,bubbleAim,fruitSwipe,snakeTurn,jumpDo,JX,JGROUND,jumpSpeed,jSingle,jDouble,JBOOST_T,JMAGNET_T,jumpStage,JSTAGE_T};
  if(typeof module!=='undefined')module.exports=api;else root.ARCADE_NEW=api;
