@@ -1089,22 +1089,22 @@
  // ---- 무한대 ----
  // Each street has three locked arenas followed by a separate boss fight.
  const streets=[
-  ['항구','휘발유','FTFKRFH',19,'punch'],
+  ['항구','불주먹','FTFKRFH',19,'punch'],
   ['시장 골목','쌍칼','FKTRHFKR',24,'blade'],
   ['화물 창고','불도저','HRTFKRHF',29,'rush'],
-  ['네온 거리','독사','KFRHTFKR',34,'counter'],
-  ['본부 옥상','최종 두목','FHRKTFRHK',42,'chief']
+  ['네온 거리','독사','KFRHTFKR',38,'whip'],
+  ['본부 옥상','최종 두목','FHRKTFRHK',48,'chief']
  ];
  function enterStreet(s,stage){
   const [area,bossName,route,bossHP,style]=streets[stage];
   Object.assign(s,{stage,area,bossName,bossHP,style,route,final:stage===streets.length-1,
-   px:124,py:0,vy:0,face:1,walk:0,walking:false,atk:0,recover:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
+   px:124,py:0,vy:0,jumpBuf:0,knockV:0,knockT:0,face:1,walk:0,walking:false,atk:0,recover:0,hurt:0,dist:0,wave:0,stageKO:0,enemies:[],
    zone:0,zoneTime:12+stage,remaining:12+stage,nextSpawn:0,travel:0,healDropped:false,
    combo:0,comboT:0,fx:[],crouch:false,superKick:false,bufferT:0,clearT:0,
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{hp:100,lives:2,kills:0,gauge:0,lifeDroppedStage:-1,atkKind:'punch',saved:false,ending:0});
+  Object.assign(s,{introT:0,hp:100,lives:2,kills:0,gauge:0,lifeStage:2+Math.floor(s.random()*2),lifeDropped:false,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
@@ -1114,7 +1114,7 @@
    x:rear?-26-offset:506+offset,face:rear?1:-1,hp,maxhp:hp,walk:0,hit:0,dead:0,wind:0,swing:0,
    cool:type==='T'||type==='K'?.08:.3,shots:0,chain:0,turn:0,guard:0,hits:0});
   if(boss){
-   Object.assign(s.enemies[s.enemies.length-1],{bossPhase:'approach',approachT:0,recoveryT:0,moving:false});
+   Object.assign(s.enemies[s.enemies.length-1],{bossPhase:'entry',entryTo:rear?132:348,approachT:0,recoveryT:0,moving:false,attackKind:null,attackDeck:[]});
    s.boss=true;s.msg='BOSS   /   '+s.bossName;s.msgT=1.5;
   }
   if(!s.stage&&s.wave===2&&!offset){s.msg='소주병이 날아온다! 옆으로 피하세요';s.msgT=1.3;}
@@ -1177,28 +1177,81 @@
  function bossRecover(s,e){
   const side=Math.sign(s.px-e.x)||e.face;
   e.bossPhase='recover';e.recoveryT=0;
-  e.recoveryDuration=2.65-s.stage*.15;
+  e.recoveryDuration=[2.65,2.50,2.30,1.90,1.65][s.stage];
   e.retreatTo=clamp(e.x-side*76,30,450);
-  // At the edge, make a short forward/back patrol instead of chasing.
   e.patrolTo=clamp(e.x-side*14,30,450);
   if(Math.abs(e.retreatTo-e.patrolTo)<25)e.patrolTo=clamp(e.x+side*38,30,450);
   e.guard=0;e.hits=0;e.chain=0;e.throwing=false;e.rush=false;e.toss=false;e.cool=0;
  }
- function bossMelee(s,e){
-  const dx=s.px-e.x;
-  if((Math.sign(dx)||e.face)===e.face&&Math.abs(dx)<95&&s.py<54&&!(s.crouch&&!e.low)){
-   muhanDamage(s,17+s.stage*2);
-   return true;
+ function bossChoose(s,e){
+  if(s.style!=='chief')return s.style;
+  if(!e.attackDeck.length){
+   const deck=['punch','blade','rush','whip'];
+   for(let i=deck.length-1;i>0;i--){const j=Math.floor(s.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+   if(deck[0]===e.attackKind)[deck[0],deck[1]]=[deck[1],deck[0]];
+   e.attackDeck=deck;
   }
-  return false;
+  return e.attackDeck.shift();
+ }
+ function bossPrepare(s,e,side,d){
+  const kind=bossChoose(s,e);
+  e.attackKind=kind;e.bossPhase='approach';e.approachT=0;
+  const ideal={punch:130,blade:165,rush:175,whip:145}[kind];
+  const advance={punch:105,blade:55,rush:35,whip:78}[kind];
+  // One fixed, short reposition; no tracking or continuous chase.
+  const step=d>ideal?Math.min(advance,d-ideal):kind==='blade'||kind==='whip'?-Math.min(30,ideal-d):0;
+  e.prepTo=clamp(e.x+side*step,26,454);
+ }
+ function bossSignal(s,e,side,d){
+  const kind=e.attackKind;
+  e.face=side;e.throwing=kind==='blade'&&d>105;e.rush=kind==='rush';e.toss=false;e.chain=0;
+  e.low=kind==='rush'||(kind==='whip'?(s.stage===3?e.turn%2===1:s.random()<.5):s.random()<.5);
+  if(e.throwing){
+   knifeWindup(s,e);e.chain=0;e.wind=e.windTime=Math.max(s.stage===4?.44:.56,e.wind+.12);
+  }else{
+   e.windTime=e.wind=kind==='rush'?.68:kind==='whip'?(s.stage===4?.48:.56):kind==='blade'?.52:s.stage===4?.47:.62;
+  }
+  if(kind==='punch'||kind==='rush'){
+   const limit=kind==='rush'?238:76;
+   e.rushTo=clamp(e.x+side*Math.min(limit,Math.max(0,d-54)),22,458);
+  }
+  e.bossPhase='wind';s.cue='warn';
+ }
+ function bossImpact(s,e){
+  const kind=e.attackKind,dx=s.px-e.x,d=Math.abs(dx);
+  const reach=kind==='whip'?184:kind==='blade'?104:kind==='rush'?77:91;
+  const dodge=kind==='rush'?s.py>=52:e.low?s.py>=50:s.crouch||s.py>=100;
+  if((Math.sign(dx)||e.face)!==e.face||d>=reach||dodge)return false;
+  const damage=kind==='rush'?23+s.stage:kind==='whip'?18+s.stage:kind==='blade'?17+s.stage:17+s.stage*2;
+  const oldHP=s.hp,oldLives=s.lives;
+  muhanDamage(s,damage);
+  if(kind==='rush'&&(oldHP!==s.hp||oldLives!==s.lives)){
+   s.knockV=e.face*350;s.knockT=.23;
+  }
+  return true;
  }
  function bossMove(s,e,d,side,dt){
   e.moving=false;
+  if(e.bossPhase==='entry'){
+   // Enter the arena first, then pause at a fighting stance.
+   const target=e.entryTo;
+   const prev=e.x;
+   if(e.x<12||e.x>468){
+    const step=Math.min(Math.abs(target-e.x),(112+s.stage*6)*dt);
+    e.x+=Math.sign(target-e.x)*step;e.walk+=step/13;e.moving=true;
+   }else bossWalk(s,e,target,112+s.stage*6,dt);
+   if(Math.abs(e.x-target)<2||Math.abs(e.x-prev)<.001){
+    e.bossPhase='ready';e.readyT=.52;
+   }
+   return;
+  }
   if(e.bossPhase==='strike'){
    if(e.swing){
-    if(e.rush){
-     bossWalk(s,e,e.rushTo,780,dt);
-     if(!e.strikeDone)e.strikeDone=bossMelee(s,e);
+    if(e.attackKind==='rush'||e.attackKind==='punch'){
+     bossWalk(s,e,e.rushTo,e.attackKind==='rush'?710:410,dt);
+     if(!e.strikeDone)e.strikeDone=bossImpact(s,e);
+    }else if(e.attackKind==='whip'&&!e.strikeDone&&e.swing<=e.swingTime*.65){
+     bossImpact(s,e);e.strikeDone=true;
     }
     return;
    }
@@ -1207,57 +1260,39 @@
   if(e.bossPhase==='recover'){
    e.recoveryT+=dt;
    const f=e.recoveryT/e.recoveryDuration;
-   // Step away, make one short forward step, retreat again, then pause.
-   // These are fixed waypoints, never a renewed pursuit of the player.
    if(f<.36)bossWalk(s,e,e.retreatTo,135,dt);
    else if(f<.62)bossWalk(s,e,e.patrolTo,112,dt);
    else if(f<.80)bossWalk(s,e,(e.retreatTo+e.patrolTo)/2,105,dt);
-   if(f>=1){e.bossPhase='approach';e.approachT=0;e.cool=0;}
+   if(f>=1){e.bossPhase='ready';e.readyT=.16;e.cool=0;}
    return;
   }
-  if(e.guard>0){
-   e.guard=Math.max(0,e.guard-dt);
+  if(e.guard>0){e.guard=Math.max(0,e.guard-dt);return;}
+  if(e.bossPhase==='ready'){
+   e.readyT-=dt;
+   if(e.readyT<=0)bossPrepare(s,e,side,d);
    return;
   }
-  if(e.wind){
+  if(e.bossPhase==='wind'){
    e.wind=Math.max(0,e.wind-dt);
    if(e.wind)return;
-   e.bossPhase='strike';e.swing=e.rush?.24:.19;e.turn++;
+   e.bossPhase='strike';e.swing=e.swingTime=e.attackKind==='rush'?.35:e.attackKind==='whip'?.24:.22;e.turn++;
    e.strikeDone=false;
    if(e.throwing){
     const h=[159,153,172,156,169][s.stage],speed=284+s.stage*23;
-    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed});
+    s.knives.push({x:e.x+e.face*h*.44,y:480-h*(e.low?.42:.67),lane:e.low?450:360,vx:e.face*speed,damage:17+s.stage});
     e.shots++;s.cue='blade';
-   }else if(!e.rush)e.strikeDone=bossMelee(s,e);
+   }else if(e.attackKind==='rush'){s.cue='dash';}
+   else if(e.attackKind==='whip'){s.cue='whip';}
+   else if(e.attackKind==='blade'){e.strikeDone=bossImpact(s,e);s.cue='blade';}
+   else e.strikeDone=bossImpact(s,e);
    return;
   }
-  // Even towards the end of the game, the player can outrun an approaching boss.
-  // A player waiting at the edge must not trap the entrance offscreen.
-  if(e.x<12||e.x>468){
-   const edge=clamp(e.x,12,468);
-   const step=Math.min(Math.abs(edge-e.x),(116+s.stage*7)*dt);
-   e.x+=Math.sign(edge-e.x)*step;e.walk+=step/13;e.moving=step>.001;
-   return;
+  // Limited pre-attack footwork, then visibly telegraph the selected technique.
+  e.approachT+=dt;
+  if(Math.abs(e.x-e.prepTo)<2||e.approachT>.72){
+   bossSignal(s,e,side,d);return;
   }
-  e.approachT=(e.approachT||0)+dt;
-  const style=s.style;
-  const rush=(style==='rush'||style==='chief'&&e.turn%2===0)&&d<225&&d>86;
-  const throwing=(e.knife||style==='chief')&&!rush&&d>115&&d<402;
-  if(d<=84||rush||throwing){
-   e.face=side;e.throwing=throwing;e.rush=rush;e.toss=false;e.chain=0;
-   if(throwing){
-    knifeWindup(s,e);e.chain=0;e.wind=e.windTime=Math.max(.43,e.wind+.09);
-   }else{
-    e.low=style==='counter'?e.turn%3!==1:s.random()<.5;
-    e.wind=rush?.63:.53-s.stage*.035;
-    if(rush)e.rushTo=clamp(e.x+e.face*Math.min(174,Math.max(0,d-54)),30,450);
-   }
-   return;
-  }
-  if(e.approachT>2.1+s.stage*.08){
-   bossRecover(s,e);return;
-  }
-  bossWalk(s,e,e.x+side*Math.max(0,d-65),116+s.stage*7,dt);
+  bossWalk(s,e,e.prepTo,116+s.stage*7,dt);
  }
  function enemyMove(s,e,d,side,dt){
   if(e.boss)return bossMove(s,e,d,side,dt);
@@ -1315,10 +1350,14 @@
   }
  }
  function muhanAtk(s){
-  if(s.saved||s.clearT||s.over||s.travel||s.atk>.12)return;
+  if(s.introT||s.saved||s.clearT||s.over||s.travel||s.atk>.12)return;
   s.bufferT=.14;
  }
- function muhanJump(s){if(!s.py&&!s.vy&&!s.over&&!s.saved&&!s.clearT&&!s.travel){s.vy=456;s.jumpCue=true;s.event++;}}
+ function muhanJump(s){
+  if(s.introT||s.over||s.saved||s.clearT||s.travel)return;
+  if(!s.py&&!s.vy){s.vy=456;s.jumpCue=true;s.jumpBuf=0;s.event++;}
+  else s.jumpBuf=.17;
+ }
  function muhanDamage(s,n){
   if(s.hurt>0||s.superKick)return;
   s.hp=Math.max(0,s.hp-n);s.hurt=.78;s.combo=0;s.event++;s.cue='wound';s.hit=.15;
@@ -1328,6 +1367,11 @@
   }
  }
  function updateMuhan(s,dt,input){
+  if(s.introT>0){
+   s.introT+=dt;
+   if(s.introT>=4.3||s.introT>.5&&input.fire){s.introT=0;s.msgT=1.4;}
+   return;
+  }
   if(s.jumpCue){s.cue='hop';s.jumpCue=false;}
   for(const key of ['msgT','hurt','atk','comboT','recover'])s[key]=Math.max(0,s[key]-dt);
   if(!s.comboT)s.combo=0;
@@ -1336,6 +1380,10 @@
   for(const e of s.enemies)if(!e.hp)e.dead+=dt;
   s.enemies=s.enemies.filter(e=>e.dead<.55);
   s.py=Math.max(0,s.py+s.vy*dt);s.vy=s.py?s.vy-1150*dt:0;
+  if(s.jumpBuf>0){
+   s.jumpBuf=Math.max(0,s.jumpBuf-dt);
+   if(!s.py&&!s.vy&&s.jumpBuf>0)muhanJump(s);
+  }
   if(s.clearT){
    s.clearT=Math.max(0,s.clearT-dt);
    if(!s.clearT){s.hp=100;enterStreet(s,s.stage+1);}
@@ -1354,6 +1402,7 @@
   const travelling=s.travel>0;
   arenaClock(s,dt,live.length);
   if(travelling||s.travel)return;
+  if(s.knockT>0){s.px=clamp(s.px+s.knockV*dt,32,448);s.knockT=Math.max(0,s.knockT-dt);s.knockV*=Math.pow(.13,dt/.23);}
   if(dir){
    s.face=dir;
    let step=dir*(s.crouch?66:175)*dt;
@@ -1402,9 +1451,9 @@
      s.kills++;s.stageKO++;s.score+=e.boss?3000:200;
      if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
       s.cue='victory';s.superKick=false;s.knives=[];s.bottles=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
-     // A single extra life per run, early in the second street.
-     if(s.lifeDroppedStage!==s.stage&&s.stage>=2&&s.stageKO>=4){
-      s.lifeDroppedStage=s.stage;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
+     // Exactly one life item per run, on the randomly selected third or fourth stage.
+     if(!s.lifeDropped&&s.stage===s.lifeStage&&s.stageKO>=4){
+      s.lifeDropped=true;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
      }else if(!s.healDropped&&s.hp<70&&s.random()<.065){
       s.healDropped=true;s.items.push({x:e.x,t:0,type:'heal'});
      }
@@ -1441,7 +1490,7 @@
    k.y+=clamp(k.lane-k.y,-dt*310,dt*310);
    k.x+=k.vx*dt;
    if(Math.abs(k.x-s.px)<15&&(k.lane<400?!s.crouch:s.py<48)){
-    k.gone=true;muhanDamage(s,14);if(s.over)return;
+    k.gone=true;muhanDamage(s,k.damage||14);if(s.over)return;
    }
   }
   s.knives=s.knives.filter(k=>!k.gone&&k.x>-40&&k.x<520);
