@@ -271,15 +271,34 @@
  #arcadeOverlay.garden-game .arcade-cover{gap:5px}
 }
 
-#arcadeControls.muhan-pad{display:flex;justify-content:space-between;align-items:center;padding:6px 14px}
-.muhan-dpad{position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#3a4a66,#141e30);border:2px solid #7f91b4;box-shadow:inset 0 0 24px rgba(0,0,0,.6)}
-.muhan-dpad .muhan-dir{position:absolute;top:50%;transform:translateY(-50%);width:56px;height:76px;border:0;background:transparent;color:#dbe6f5;font-size:30px;touch-action:none}
-.muhan-dpad .muhan-dir:first-child{left:2px}.muhan-dpad .muhan-dir:last-child{right:2px}
-.muhan-dpad .muhan-dir:active{color:#ffd23d}
-.muhan-btns{display:flex;gap:16px;align-items:flex-end}
-.muhan-act{width:84px;height:84px;border-radius:50%;border:0;color:#fff;font-size:19px;font-weight:900;touch-action:none;box-shadow:0 6px 0 rgba(0,0,0,.45)}
-.muhan-act.punch{background:radial-gradient(circle at 35% 30%,#ff9a5c,#e65100);margin-bottom:34px}
-.muhan-act.kick{background:radial-gradient(circle at 35% 30%,#ff658e,#c2185b)}
-.muhan-act:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.45)}
-.muhan-dpad .muhan-down{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);border:0;background:transparent;color:#dbe6f5;font-size:22px;font-weight:700;touch-action:none;padding:6px 10px}
-.muhan-dpad .muhan-down:active{color:#ffd23d}
+#arcadeOverlay.muhan-game .arcade-shell{width:min(680px,100%);max-height:100%;overflow:auto}
+.muhan-game .arcade-stage{align-items:center;container-type:size;flex:1 1 auto;height:min(65dvh,675px);min-height:150px}
+.muhan-game #arcadeCanvas{width:min(100cqw,80cqh);height:auto;aspect-ratio:4/5}
+.muhan-game .arcade-instructions{font-size:clamp(11px,3vw,16px);text-align:center}
+.muhan-game .arcade-info{justify-content:space-between;font-size:clamp(12px,3vw,17px)}
+.muhan-game .arcade-footer{display:none}
+.muhan-game .arcade-cover{background:linear-gradient(#080c2466,#080c24df);gap:16px}
+.muhan-game .arcade-cover h3{font-size:36px;color:#ffce65;text-shadow:0 4px #882f36}
+.muhan-game .arcade-cover p{max-width:260px;color:#fff;word-break:keep-all;line-height:1.6}
+#arcadeControls.muhan-pad{display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:3px;margin:7px auto 0;width:min(100%,430px);container-type:inline-size}
+.muhan-dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:min(44cqw,138px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#40516e,#141d33)}
+.muhan-pad button.muhan-dir{min-width:0;min-height:0;border:0;background:transparent;color:#dbe6f5;font-size:24px;padding:0}
+.muhan-dir[data-input=left]{grid-area:2/1}.muhan-dir[data-input=right]{grid-area:2/3}
+.muhan-dir[data-input=jump]{grid-area:1/2}.muhan-dir[data-input=down]{grid-area:3/2}
+.muhan-pad button.muhan-dir:active{color:#ffd23d}
+.muhan-btns{display:flex;gap:3cqw;align-items:flex-end}
+.muhan-pad button.muhan-act{width:min(24cqw,84px);aspect-ratio:1;min-width:0;min-height:0;border-radius:50%;border:0;color:white;padding:0;font-size:clamp(13px,5cqw,18px);font-weight:900;box-shadow:0 5px #060917}
+.muhan-pad .muhan-act.punch{background:radial-gradient(circle at 35% 30%,#ff9047,#b43808);margin-bottom:26px}
+.muhan-pad .muhan-act.kick{background:radial-gradient(circle at 35% 30%,#ff5680,#9d164a)}
+.muhan-act:active{transform:translateY(4px)}
+@media(pointer:fine) and (hover:hover){#arcadeControls.muhan-pad{display:none}}
+@media(orientation:landscape) and (max-height:550px){
+ #arcadeOverlay.muhan-game .arcade-shell{width:100%;padding:6px;grid-template-columns:1fr 1fr;gap:4px}
+ .muhan-game .arcade-stage{height:86dvh}
+ .muhan-game .arcade-kicker,.muhan-game .arcade-instructions{display:none}
+ .muhan-game .arcade-close{padding:6px;font-size:12px}
+}
+.muhan-game .arcade-head-actions{display:flex;gap:6px}
+.muhan-game .arcade-close{white-space:nowrap;font-size:14px;padding:8px 11px}
+.muhan-game .arcade-kicker{letter-spacing:1px;font-size:10px}
+@media(max-width:440px){.muhan-game .arcade-kicker{display:none}}
