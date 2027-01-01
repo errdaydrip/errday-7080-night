@@ -1203,6 +1203,9 @@
    if(throwing){knifeWindup(s,e);return;}
    e.chain=0;e.low=e.boss?(style==='counter'?e.turn%3!==1:s.random()<.5):e.turn%2===1;
    e.wind=toss?.52:rush?.55:style==='counter'?.25:e.boss?.34-.018*s.stage:.32;
+  }else if(e.boss&&e.cool>0&&d<150&&e.x>40&&e.x<440){
+   // Boss backs off between attacks so the player can escape.
+   e.x-=side*135*dt;e.walk+=135*dt/13;
   }else if(d>56||e.x<28||e.x>452){
    const fast=e.type==='F'||e.type==='R';
    if(e.throwing&&e.cool&&d>138)return;
