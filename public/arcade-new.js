@@ -1104,7 +1104,7 @@
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{hp:100,lives:2,kills:0,gauge:0,lifeDropped:false,atkKind:'punch',saved:false,ending:0});
+  Object.assign(s,{hp:100,lives:2,kills:0,gauge:0,lifeDroppedStage:-1,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
@@ -1307,8 +1307,8 @@
      if(e.boss){if(s.final){s.saved=true;s.won=true;}else{s.clearT=2.35;}
       s.cue='victory';s.superKick=false;s.knives=[];s.bottles=[];s.items=[];s.atk=0;s.crouch=false;s.msgT=0;return;}
      // A single extra life per run, early in the second street.
-     if(!s.lifeDropped&&s.stage===2&&s.stageKO>=4){
-      s.lifeDropped=true;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
+     if(s.lifeDroppedStage!==s.stage&&s.stage>=2&&s.stageKO>=4){
+      s.lifeDroppedStage=s.stage;s.items.push({x:clamp(e.x,32,448),t:0,type:'life'});
      }else if(!s.healDropped&&s.hp<70&&s.random()<.065){
       s.healDropped=true;s.items.push({x:e.x,t:0,type:'heal'});
      }
