@@ -1,0 +1,28 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>함수런</title>
+<meta name="description" content="얼데이드립 함수런 - 탭 점프, 2단 점프 러닝 게임">
+<link rel="stylesheet" href="arcade.css">
+<style>body{margin:0;background:#0b0a1e}#arcadeOverlay{position:fixed;inset:0}#arcadeClose{display:none}</style></head>
+<body>
+<script>
+window.socket={emit(){},timeout(){return{emit(){}}}};
+window.scene={pause(){},play(){},render(){},renderer:{setAnimationLoop(){}}};
+window.rig={object3D:{position:{x:0,y:0,z:0,toArray:()=>[0,0,0]}}};
+window.applyVolume=function(){};window.resetRollerMovement=function(){};window.refreshAct=function(){};
+window.myDance=0;window.myYaw=0;window.muted=false;
+</script>
+<script src="arcade.js"></script>
+<script src="arcade-new.js"></script>
+<script src="arcade-core.js"></script>
+<script src="arcade-play.js"></script>
+<script>
+// Open 함수런 (jump) directly, no metaverse.
+window.addEventListener('load',()=>{
+ const m={id:'HAMSU',game:'jump',x:0,z:0,yaw:0,spot:{x:0,z:1}};
+ // openGame is internal; use the exposed opener with a stubbed machine list.
+ const orig=ARCADE.at;
+ ARCADE.at=()=>({machines:[m]});
+ window.openArcadeGame('HAMSU');
+ ARCADE.at=orig;
+});
+</script>
+</body></html>
