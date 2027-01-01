@@ -1300,7 +1300,7 @@
     e.x=Math.max(12,Math.min(468,e.x-side*(e.boss?2:kick?23:12)));
     if(!e.boss){e.wind=0;e.swing=0;e.throwing=false;e.toss=false;e.chain=0;}
     s.combo++;s.comboT=1.8;s.score+=100+s.combo*20;s.cue='strike';s.event++;
-    if(!s.superKick)s.gauge=Math.min(100,s.gauge+4);
+    if(!s.superKick)s.gauge=Math.min(100,s.gauge+12);
     for(let i=0;i<12;i++)s.fx.push({x:s.px-side*Math.min(d,reach-9),y:480-(s.crouch?(kick?16:57):93)-s.py*.35,vx:(s.random()-.5)*370,vy:70-s.random()*260,t:0});
     if(!e.hp){
      s.kills++;s.stageKO++;s.score+=e.boss?3000:200;
