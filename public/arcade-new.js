@@ -1106,8 +1106,8 @@
    s.enemies.push({x:560,hp:14,maxhp:14,knife:true,boss:true,atkT:1,hit:0,walk:0,face:-1});}
   if(s.boss&&!s.enemies.some(e=>e.hp>0)&&!s.over){s.saved=true;s.won=true;s.over=true;s.score+=2000;s.msg='구했다!';return;}
   s.spawnT-=dt;
-  if(!s.boss&&s.spawnT<=0&&s.enemies.filter(e=>e.hp>0).length<3){s.spawnT=1.6+s.random()*1.4;
-   const fromLeft=s.random()<.25,r=s.random(),type=r<.2?'tank':r<.45?'fast':'normal';const hp=type==='tank'?6:type==='fast'?2:3;s.enemies.push({x:fromLeft?-30:510,hp,maxhp:hp,type,knife:type!=='tank'&&s.random()<.45,boss:false,atkT:.6+s.random()*.6,hit:0,walk:s.random()*6,face:fromLeft?1:-1});}
+  if(!s.boss&&s.spawnT<=0&&s.enemies.filter(e=>e.hp>0).length<3){s.spawnT=Math.max(.55,1.5-s.dist/2600)+s.random()*.7;
+   const fromLeft=s.random()<.25,r=s.random(),type=r<.2?'tank':r<.45?'fast':'normal';const hp=type==='tank'?5:type==='fast'?1:2;s.enemies.push({x:fromLeft?-30:510,hp,maxhp:hp,type,knife:type!=='tank'&&s.random()<.45,boss:false,atkT:.6+s.random()*.6,hit:0,walk:s.random()*6,face:fromLeft?1:-1});}
   const reach=(s.atkKind==='kick'?74:58)+(s.crouch?18:0);
   for(const e of s.enemies){if(e.hp<=0){e.hit+=dt;continue;}
    e.hit=Math.max(0,e.hit-dt);const dx=s.px-e.x;e.face=dx>0?1:-1;
