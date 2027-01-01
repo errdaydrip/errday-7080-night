@@ -271,47 +271,43 @@
  #arcadeOverlay.garden-game .arcade-cover{gap:5px}
 }
 
-#arcadeOverlay.muhan-game .arcade-shell{width:min(880px,100%);max-height:100%;overflow:auto}
-.muhan-game .arcade-stage{align-items:center;container-type:size;flex:1 1 auto;height:min(65dvh,675px);min-height:150px}
-.muhan-game #arcadeCanvas{width:min(100cqw,133.333cqh);height:auto;aspect-ratio:4/3}
-.muhan-game .arcade-instructions{font-size:clamp(11px,3vw,16px);text-align:center}
-.muhan-game .arcade-info{justify-content:space-between;font-size:clamp(12px,3vw,17px)}
-.muhan-game .arcade-footer{display:none}
-.muhan-game .arcade-cover{background:linear-gradient(#080c2466,#080c24df);gap:16px}
-.muhan-game .arcade-cover h3{font-size:36px;color:#ffce65;text-shadow:0 4px #882f36}
-.muhan-game .arcade-cover p{max-width:260px;color:#fff;word-break:keep-all;line-height:1.6}
-#arcadeControls.muhan-pad{display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:3px;margin:7px auto 0;width:min(100%,430px);container-type:inline-size}
-.muhan-dpad{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:min(44cqw,138px);aspect-ratio:1;border-radius:50%;background:radial-gradient(#40516e,#141d33)}
-.muhan-pad button.muhan-dir{min-width:0;min-height:0;border:0;background:transparent;color:#dbe6f5;font-size:24px;padding:0}
-.muhan-dir[data-input=left]{grid-area:2/1}.muhan-dir[data-input=right]{grid-area:2/3}
-.muhan-dir[data-input=jump]{grid-area:1/2}.muhan-dir[data-input=down]{grid-area:3/2}
-.muhan-pad button.muhan-dir:active{color:#ffd23d}
-.muhan-btns{display:flex;gap:3cqw;align-items:flex-end}
-.muhan-pad button.muhan-act{width:min(24cqw,84px);aspect-ratio:1;min-width:0;min-height:0;border-radius:50%;border:0;color:white;padding:0;font-size:clamp(13px,5cqw,18px);font-weight:900;box-shadow:0 5px #060917}
-.muhan-pad .muhan-act.punch{background:radial-gradient(circle at 35% 30%,#ff9047,#b43808);margin-bottom:26px}
-.muhan-pad .muhan-act.kick{background:radial-gradient(circle at 35% 30%,#ff5680,#9d164a)}
+/* 무한대 • portrait cabinet */
+#arcadeOverlay.muhan-game{--stick:clamp(94px,15dvh,120px);--cab:min(94vw,calc((100dvh - 91px - var(--stick))*.8),530px);padding:0;background:radial-gradient(ellipse at 50% 15%,#462449,#191326 62%,#0b0918)}
+.muhan-game .arcade-shell{position:relative;display:flex;flex-direction:column;gap:12px;width:var(--cab);padding:0;border:0;box-shadow:none;background:none;max-height:none}
+.muhan-game .arcade-kicker,.muhan-game .arcade-instructions,.muhan-game .arcade-footer,.muhan-game .arcade-info>span:not(:nth-child(2)){display:none}
+.muhan-game .arcade-head{height:40px;gap:4px}
+.muhan-game .arcade-head h2{font-size:20px;font-weight:1000;color:#fff4cf;letter-spacing:-1px}
+.muhan-game .arcade-head-actions{display:flex;gap:5px;flex-wrap:nowrap;max-width:none}
+.muhan-game .arcade-head-actions button{font-size:clamp(11px,3.3vw,15px);background:#ffffff0e;border:1px solid #ffffff38;white-space:nowrap;padding:7px 9px;min-height:35px}
+.muhan-game .arcade-info{position:absolute;top:0;left:70px;height:40px;align-items:center;margin:0;font-size:13px;color:#ebccdd}
+.muhan-game .arcade-info strong{color:#ffd771}
+.muhan-game .arcade-stage{width:100%;flex:none;aspect-ratio:4/5;container-type:size;border:0;border-radius:21px;box-shadow:0 14px 44px #06031699,0 0 0 2px #ae717a44}
+#arcadeOverlay.muhan-game #arcadeCanvas{width:100%;height:100%;max-height:none;aspect-ratio:4/5;image-rendering:pixelated}
+.muhan-game .arcade-cover{box-sizing:border-box;isolation:isolate;gap:4cqh;background:#100e24d9}
+.muhan-game .arcade-cover h3{font-size:9cqw;color:#ffe98c;font-weight:1000}
+.muhan-game .arcade-cover p{font-size:3.7cqw;line-height:1.5;color:#fff5e0;word-break:keep-all}
+.muhan-game .arcade-start{width:80%;min-height:0;min-width:0;border:0;border-radius:17px;box-shadow:0 5px #ab1937,0 9px 20px #17062088;background:linear-gradient(#ff7655,#f02d55);color:white;font-size:5.5cqw;font-weight:950;padding:3cqw}
+.muhan-game .arcade-cover.street-intro{justify-content:flex-end;padding:0 0 5.5cqh;gap:2.5cqh;background:radial-gradient(circle at 50% 43%,#ffdf84 0 33%,transparent 33.3%),repeating-conic-gradient(from 20deg at 50% 44%,#fa634b 0deg 9deg,#ef493e 9deg 18deg)}
+.muhan-game .street-intro:before,.muhan-game .street-intro:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+.muhan-game .street-intro:before{background:url(muhan-face.webp) center 55%/68% auto no-repeat;image-rendering:pixelated}
+.muhan-game .street-intro:after{background:linear-gradient(transparent 57%,#19122b66 66%,#160e27 74%),repeating-linear-gradient(#300e1912 0 1px,transparent 1px 4px)}
+.muhan-game .street-intro h3{position:absolute;top:4%;font-size:21cqw;letter-spacing:-.09em;line-height:1.1;color:#fff3ba;transform:rotate(-6deg) skew(-10deg);paint-order:stroke fill;-webkit-text-stroke:2.5cqw #22132c;text-shadow:0 1.7cqw #e42b48,0 3cqw #22132c}
+#arcadeControls.muhan-pad{width:100%;height:var(--stick);display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:6px;margin:5px 0 0;padding:0 3%;box-sizing:border-box;touch-action:none}
+.muhan-dpad{position:relative;flex:none;width:var(--stick);height:var(--stick);box-sizing:border-box;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,216,74,.55);touch-action:none;user-select:none}
+.muhan-knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,216,74,.75);box-shadow:0 0 12px #ff3cac;pointer-events:none}
+.muhan-btns{display:flex;align-items:flex-end;gap:clamp(7px,3vw,15px)}
+#arcadeControls.muhan-pad .muhan-act{width:min(20vw,calc(var(--stick)*.67));aspect-ratio:1;min-width:0;min-height:0;border-radius:50%;border:1px solid #fff4;color:#fff;font-weight:950;font-size:clamp(13px,4vw,18px);padding:0;touch-action:none;box-shadow:0 5px #12091d,inset 0 -5px #0002}
+.muhan-act.punch{background:linear-gradient(#ffab4d,#e95217);margin-bottom:26px}
+.muhan-act.kick{background:linear-gradient(#ff6170,#dd1955)}
 .muhan-act:active{transform:translateY(4px)}
-@media(pointer:fine) and (hover:hover){#arcadeControls.muhan-pad{display:none}}
-@media(orientation:landscape) and (max-height:550px){
- #arcadeOverlay.muhan-game .arcade-shell{width:100%;padding:6px;grid-template-columns:1fr 1fr;gap:4px}
- .muhan-game .arcade-stage{height:86dvh}
- .muhan-game .arcade-kicker,.muhan-game .arcade-instructions{display:none}
- .muhan-game .arcade-close{padding:6px;font-size:12px}
+@media(max-width:345px),(max-height:670px){.muhan-game .arcade-info{display:none}}
+@media(orientation:landscape) and (max-height:560px){
+ #arcadeOverlay.muhan-game .arcade-shell{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;align-items:center;width:min(96vw,145dvh);gap:6px}
+ .muhan-game .arcade-stage{grid-column:2;grid-row:1/3}
+ .muhan-game .arcade-head,#arcadeControls.muhan-pad{grid-column:1}
 }
-.muhan-game .arcade-head-actions{display:flex;gap:6px}
-.muhan-game .arcade-close{white-space:nowrap;font-size:14px;padding:8px 11px}
-.muhan-game .arcade-kicker{letter-spacing:1px;font-size:10px}
-@media(max-width:440px){.muhan-game .arcade-kicker{display:none}}
-.muhan-game .arcade-stage{height:min(68dvh,632px,68vw)}
-.muhan-game .arcade-info{display:none}
-.muhan-game #arcadeCanvas{image-rendering:pixelated}
-@media (orientation:portrait) and (max-width:600px){
- .muhan-game .arcade-stage{height:calc((100vw - 42px)*.75)}
- .muhan-game .arcade-cover{gap:7px}
- .muhan-game .arcade-cover h3{font-size:25px}
- .muhan-game .arcade-cover p{font-size:13px}
-}
-@media(orientation:landscape) and (max-height:550px){
- #arcadeOverlay.muhan-game .arcade-shell{grid-template-columns:minmax(244px,34%) 1fr}
- .muhan-game .arcade-stage{height:88dvh}
+@media(hover:hover) and (pointer:fine) and (min-height:561px){
+ #arcadeOverlay.muhan-game{--cab:min(94vw,calc((100dvh - 100px)*.8),580px)}
+ #arcadeControls.muhan-pad{display:none}
+ .muhan-game .arcade-instructions{display:block;margin:0;font-size:14px;text-align:center}
 }
