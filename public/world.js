@@ -2650,10 +2650,17 @@ window.createAlba({home:[.2,18.4]});
  const draw=()=>{x.fillStyle='#0a0210';x.fillRect(0,0,W,H);neon('🏆 '+((data&&data.title)||'후원랭킹'),W/2,100,96,'#ffd23c','center');
   x.fillStyle='#ff3cac';x.fillRect(80,160,W-160,4);const L=(data&&data.list)||[];
   if(!L.length)neon('아직 랭킹이 없어요',W/2,H/2,54,'#3cd8ff','center');
-  L.slice(0,5).forEach((r,i)=>{const y=250+i*118,c=['#ffd23c','#d8e4f0','#e09050'][r.rank-1]||'#3cd8ff';neon(r.rank+'등',60,y,64,c);let nm=r.name;x.font=`bold 54px ${FONT}`;while(nm.length>1&&x.measureText(nm).width>470)nm=nm.slice(0,-1);neon(nm,205,y-22,54,'#ff3cac');neon(fmt(r.cash)+'원',W-60,y+28,48,'#3cd8ff','right');});
-  const D=(window.__donList||[]).filter(d=>d.msg).slice(0,3);
-  if(D.length){x.fillStyle='#3cd8ff';x.fillRect(80,830,W-160,3);D.forEach((d,i)=>{let t='💝 '+d.name+': '+d.msg;x.font=`bold 40px ${FONT}`;while(t.length>1&&x.measureText(t).width>W-140)t=t.slice(0,-1);neon(t,70,880+i*48,40,'#7cff5c');});}
-  tex.needsUpdate=true;};
+  const msgs={};(window.__donList||[]).forEach(d=>{if(d.msg&&!msgs[d.name])msgs[d.name]=d.msg;});
+  let y=245,scroll=false;
+  L.slice(0,5).forEach(r=>{const c=['#ffd23c','#d8e4f0','#e09050'][r.rank-1]||'#3cd8ff';neon(r.rank+'등',60,y,64,c);let nm=r.name;x.font=`bold 54px ${FONT}`;while(nm.length>1&&x.measureText(nm).width>470)nm=nm.slice(0,-1);neon(nm,205,y-22,54,'#ff3cac');neon(fmt(r.cash)+'원',W-60,y+28,48,'#3cd8ff','right');y+=92;
+   const msg=msgs[r.name];
+   if(msg){const t='💝 '+msg;x.font=`bold 40px ${FONT}`;const tw=x.measureText(t).width,boxW=W-265;
+    x.save();x.beginPath();x.rect(205,y-24,boxW,48);x.clip();
+    if(tw>boxW){scroll=true;const off=(Date.now()/60)%(tw+120);neon(t,205-off,y,40,'#7cff5c');neon(t,205-off+tw+120,y,40,'#7cff5c');}
+    else neon(t,205,y,40,'#7cff5c');
+    x.restore();y+=58;}});
+  tex.needsUpdate=true;
+  clearTimeout(draw._t);if(scroll)draw._t=setTimeout(draw,80);};
  window.setRanking=r=>{data=r;draw();};window.setRankVis=v=>boards.forEach(board=>board.setAttribute('visible',v));window.__rankDraw=draw;draw();})();
 /* 나이트 문 닫힘 표시: 두 출입문에 셔터 + CLOSED 네온 (관리자 토글) */
 (function clubDoorClosed(){const g=[];for(const D of [window.DOOR,THEATER.CLUB_DOOR]){
