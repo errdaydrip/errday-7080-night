@@ -2634,7 +2634,7 @@ window.createAlba({home:[.2,18.4]});
   const k=Math.floor(t/500)%5,fl=Math.floor(t/120)%9===0?1:0; /* 색 돌아가기·가끔 번쩍 */
   if(k!==lastK){lastK=k;uni.uK.value=k;}if(fl!==lastF){lastF=fl;uni.uFlash.value=fl;}}});
  document.querySelector('a-scene').setAttribute('don-ticker','');})();
-(function rankingBoard(){const W=1024,H=1024,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+(function rankingBoard(){const W=1024,H=1024,cv=document.createElement('canvas');cv.width=W/2;cv.height=H/2;const x=cv.getContext('2d');x.scale(.5,.5);
  const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace||tex.colorSpace;const FONT='"Malgun Gothic","Noto Sans KR",sans-serif';
  const boards=[];
  window.makeRankBoard=(attrs,parent)=>{
