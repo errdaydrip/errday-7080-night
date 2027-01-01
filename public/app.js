@@ -90,7 +90,7 @@ const STYLE_NAMES={m:{basic:'기본',suit:'정장',disco:'디스코',hanbok:'한
 scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
  let gameMarked=false,gamePopping=false;
  addEventListener('popstate',e=>{if(gamePopping){gamePopping=false;e.stopImmediatePropagation();return;}if(!gameMarked)return;e.stopImmediatePropagation();gameMarked=false;const pc=document.getElementById('poolClose'),ac=document.getElementById('arcadeClose');if(document.getElementById('poolUI')&&pc)pc.click();else if(ac)ac.click();},true);
- setInterval(()=>{const g=document.querySelector('#edarts,#poolUI,#arcadeOverlay:not(.hidden)');if(g&&!scene.is('paused'))scene.pause();else if(!g&&scene.is('paused'))scene.play();
+ setInterval(()=>{const g=document.querySelector('#edarts,#poolUI,#arcadeOverlay:not(.hidden)');if(g&&!scene.is('paused'))scene.pause();else if(!g&&scene.is('paused')){scene.play();scene.renderer.setAnimationLoop(scene.render);}
   const pg=document.querySelector('#poolUI,#arcadeOverlay:not(.hidden)');
   if(pg&&!gameMarked&&matchMedia('(max-width:700px), (pointer:coarse)').matches){try{if(!history.state?.errdayGame)history.pushState({errdayGame:1},'',location.href);gameMarked=true;}catch{}}
   else if(!pg&&gameMarked){gameMarked=false;try{if(history.state?.errdayGame){gamePopping=true;history.back();}}catch{gamePopping=false;}}},400); /* 게임 중 뒤 3D 정지 + 뒤로가기는 게임 닫기 */
