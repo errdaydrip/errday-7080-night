@@ -1307,6 +1307,7 @@
    if(e.wind)return;
    e.swing=.19;e.cool=e.boss?.32-.035*s.stage:.68;e.turn++;
    if(e.toss){
+    e.cool=2.25;
     s.bottles.push({from:e.x+e.face*26,to:e.target,age:0,dir:e.face});
     s.cue='toss';
    }else if(e.throwing){
@@ -1337,7 +1338,7 @@
    e.wind=toss?.52:rush?.55:style==='counter'?.25:e.boss?.34-.018*s.stage:.32;
   }else if(d>56||e.x<28||e.x>452){
    const fast=e.type==='F'||e.type==='R';
-   if(e.throwing&&e.cool&&d>138)return;
+   if(e.toss&&e.cool>.45||e.throwing&&e.cool&&d>138)return;
    const speed=fast?272+s.stage*17:e.boss?174+s.stage*11:e.type==='H'?132:170+7*s.stage;
    let step=speed*dt;
    // Keep a tight single file. The next runner closes the gap immediately on KO.

@@ -310,3 +310,65 @@
  #arcadeControls.muhan-pad{display:none}
  .muhan-game .arcade-instructions{display:block;margin:0;font-size:14px;text-align:center}
 }
+
+/* Keep the touch controls independent so jumping never releases the stick. */
+#arcadeControls.muhan-pad .muhan-act[data-input=jump]{
+ flex:none;height:auto;background:linear-gradient(#43bdda,#2659b8);color:#fff;
+}
+@media (orientation:portrait) and (pointer:coarse){
+ #arcadeOverlay.muhan-game{--stick:min(27vw,15dvh,120px)}
+ .muhan-game .arcade-shell{gap:8px}
+ .muhan-game #arcadeControls.muhan-pad{width:min(94vw,540px);align-self:center}
+}
+@media (orientation:landscape) and (any-pointer:coarse), (orientation:landscape) and (max-height:560px){
+ #arcadeOverlay:is(.jump-game,.muhan-game){
+  --left-inset:max(12px,env(safe-area-inset-left,0px));
+  --right-inset:max(12px,env(safe-area-inset-right,0px));
+  --bottom-inset:max(14px,env(safe-area-inset-bottom,0px));
+  --stick:clamp(76px,26dvh,128px);
+  --edge:max(var(--left-inset),var(--right-inset));
+  --rail:calc((100vw - 80dvh)/2 - var(--edge) - 6px);
+  --btn:clamp(48px,min(20dvh,calc((var(--rail) - 8px)/2)),96px);
+  padding:0;overflow:hidden;
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-shell{
+  display:flex;align-items:center;justify-content:center;position:relative;gap:0;
+  width:100%;height:100dvh;max-height:100%;border:0;padding:0;
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-stage{
+  flex:none;width:min(80dvh,calc(100vw - 2 * (var(--edge) + 112px)));height:auto;aspect-ratio:4/5;
+  margin:0;border-radius:0;align-self:center;
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-head{
+  position:absolute;right:var(--right-inset);top:max(9px,env(safe-area-inset-top,0px));height:auto;z-index:2;
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-head>div:first-child,
+ #arcadeOverlay:is(.jump-game,.muhan-game) :is(.arcade-instructions,.arcade-footer),
+ #arcadeOverlay.muhan-game .arcade-info{display:none}
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-head-actions{
+  flex-wrap:wrap;gap:5px;max-width:none;width:clamp(102px,var(--rail),200px);justify-content:flex-end
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) .arcade-head-actions button{
+  padding:0 clamp(7px,1.4vw,14px);font-size:clamp(12px,1.8vw,16px);height:40px;min-height:40px;
+ }
+ #arcadeOverlay:is(.jump-game,.muhan-game) #arcadeControls{
+  position:absolute;bottom:var(--bottom-inset);right:var(--right-inset);width:auto;height:auto;
+  padding:0;margin:0;display:flex;align-items:flex-end;justify-content:flex-end;z-index:2;
+ }
+ #arcadeOverlay.muhan-game #arcadeControls{left:var(--left-inset);justify-content:space-between;pointer-events:none}
+ .muhan-game :is(.muhan-dpad,.muhan-btns){pointer-events:auto}
+ .muhan-game .muhan-btns{gap:8px}
+ .muhan-game .muhan-knob{width:44%;height:44%;margin:-22% 0 0 -22%}
+ #arcadeOverlay.muhan-game #arcadeControls .muhan-act[data-input]{
+  width:var(--btn);height:var(--btn);font-size:clamp(14px,4.4dvh,21px);min-width:0;
+ }
+ #arcadeOverlay.jump-game .arcade-info{
+  position:absolute;left:var(--left-inset);top:max(9px,env(safe-area-inset-top,0px));margin:0;
+  display:flex;align-items:center;gap:0;height:40px;font-size:clamp(14px,4dvh,22px);font-weight:800;
+ }
+ #arcadeOverlay.jump-game .arcade-info>span{display:none}
+ #arcadeOverlay.jump-game .arcade-info>span:first-child{display:inline}
+ #arcadeOverlay.jump-game #arcadeControls .jump-btn{
+  width:clamp(94px,min(var(--rail),29dvh),162px);height:clamp(58px,18dvh,100px);font-size:clamp(18px,5dvh,25px);
+ }
+}

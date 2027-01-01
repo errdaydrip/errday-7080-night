@@ -236,22 +236,26 @@
    const shade=pixels[i+2]/94;
    for(let k=0;k<3;k++)pixels[i+k]=rgb[k]*shade;
   }
-  // Replace the original head across all 32 poses with the boss-specific pixel portrait.
-  const heads=[];
-  if(e.boss)for(let f=0;f<32;f++){
-   const ox=f%8*144,oy=Math.floor(f/8)*184;
-   const at=(x,y)=>((oy+y)*1152+ox+x)*4+3;
-   let top=0;
-   for(;top<130;top++){let n=0;for(let x=0;x<144;x++)if(pixels[at(x,top)]>127)n++;if(n>=4)break;}
-   let left=144,right=0;
-   for(let y=top;y<top+33;y++)for(let x=0;x<144;x++)if(pixels[at(x,y)]>127){left=Math.min(left,x);right=Math.max(right,x);}
-   for(let y=0;y<44;y++)for(let x=Math.max(0,left-2+Math.max(0,y-33));x<=Math.min(143,right+2);x++)pixels[at(x,top+y)]=0;
-   heads.push([ox+right-46,oy+top-4]);
-  }
   g.putImageData(img,0,0);
   if(e.boss){
+   // Neck anchors measured at the collar of each 144x184 source pose.
+   const collars=[[59,67],[57,70],[58,66],[61,64],[61,67],[58,68],[62,67],[55,64],
+    [59,65],[60,67],[57,70],[61,70],[57,68],[60,70],[54,66],[60,66],
+    [56,65],[49,64],[48,64],[55,60],[61,114],[73,113],[66,113],[74,113],
+    [60,113],[62,114],[58,113],[57,113],[55,113],[49,115],[55,114],[55,114]];
    g.imageSmoothingEnabled=false;
-   for(const [x,y] of heads)g.drawImage(muhanBossHeads,stage*48,0,48,48,x,y,48,48);
+   collars.forEach(([cx,cy],i)=>{
+    const x=i%8*144+cx,y=Math.floor(i/8)*184+cy;
+    // Preserve the shoulder and the extended sleeve, rebuild the nape inside the lapels.
+    g.clearRect(x-24,y-50,54,38);
+    for(let j=0;j<12;j++)g.clearRect(x-16+j,y-12+j,45-j,1);
+    g.fillStyle='#151125';g.fillRect(x-8,y-16,18,19);
+    g.fillStyle='#ae5735';g.fillRect(x-6,y-14,14,15);
+    g.fillStyle='#e59856';g.fillRect(x-4,y-10,9,11);
+    g.fillStyle='#683229';g.fillRect(x-3,y-7,11,4);
+    g.fillStyle='#151125';g.fillRect(x-8,y-2,4,4);g.fillRect(x-5,y+1,5,3);
+    g.drawImage(muhanBossHeads,stage*48,0,48,48,x-24,y-47,48,48);
+   });
    for(const old of suits.keys())if(old.startsWith('boss'))suits.delete(old);
   }
   suits.set(key,sheet);
@@ -303,7 +307,7 @@
   $('arcadeCover').classList.toggle('street-win',state?.kind==='muhan'&&state.won&&state.over);
   $('arcadeCover').classList.toggle('street-intro',streetIntro);
   if(streetIntro){
-   desc=IS_MOBILE?'스틱 ↑ 점프 · ↓ 앉기  /  공격은 길게 눌러 연타':'← → 이동 · ↑ 점프 · ↓ 앉기  /  Space 공격';
+   desc=IS_MOBILE?'스틱 ↓ 앉기 · 점프 버튼 · 공격 길게 눌러 연타':'← → 이동 · ↑ 점프 · ↓ 앉기  /  Space 공격';
    button='게임 시작';
   }
   const intro=state?.kind==='jump'&&title===gameMeta.name;
@@ -355,20 +359,15 @@
     b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(key);};
     const rel=()=>input[key]=false;b.onpointerup=rel;b.onpointercancel=b.onlostpointercapture=rel;return b;};
    const knob=document.createElement('div');knob.className='muhan-knob';pad.append(knob);
-   let stickId=null,up=false;
+   let stickId=null;
    function steer(e){
     if(stickId!==e.pointerId||paused||!running)return;
     const r=pad.getBoundingClientRect(),radius=r.width/2;
     const rx=(e.clientX-r.left-radius)/radius,ry=(e.clientY-r.top-radius)/radius;
     const norm=Math.max(1,Math.hypot(rx,ry)),x=rx/norm,y=ry/norm;
     knob.style.transform='translate('+x*radius*.78+'px,'+y*radius*.78+'px)';
-    // Independent horizontal and jump axes: sliding from left/right into a diagonal never drops movement.
     input.left=x<-.18;input.right=x>.18;
-    const rising=ry<-.21&&-ry>Math.abs(rx)*.25;
-    const released=ry>-.11||-ry<Math.abs(rx)*.12;
-    if(rising&&!up){up=true;press('jump');}
-    if(released){up=false;input.jump=false;}
-    input.down=!up&&ry>.29&&ry>Math.abs(rx)*.26;
+    input.down=ry>.29&&ry>Math.abs(rx)*.26;
    }
    pad.onpointerdown=e=>{
     e.preventDefault();e.stopPropagation();
@@ -378,11 +377,11 @@
    pad.onpointermove=steer;
    pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
     if(e.pointerId!==stickId)return;
-    stickId=null;up=false;knob.style.transform='';
-    input.left=input.right=input.down=input.jump=false;
+    stickId=null;knob.style.transform='';
+    input.left=input.right=input.down=false;
    };
    const btns=document.createElement('div');btns.className='muhan-btns';
-   btns.append(mkB('fire','공격','muhan-act'));
+   btns.append(mkB('jump','점프','muhan-act'),mkB('fire','공격','muhan-act'));
    el.append(pad,btns);return;}el.classList.toggle('shooter-pad',state.kind==='shooter');el.classList.remove('pad-center-split','jump-pad');
   padSideUI(el);if(['fruit','gems','garden'].includes(state.kind)){return;}if(state.kind==='jump')bs=[['jump','⬆ 점프']];else if(C.NEW.isNew(state.kind)){bs=state.kind==='snake'?[['boost','⚡  부스터']]:state.kind==='bubble'?[['left','◀'],['fire','발사'],['right','▶']]:['pinball','orbit'].includes(state.kind)?[['left','◀ 플리퍼'],['down','발사'],['right','플리퍼 ▶']]:[['left','←'],['down','↓'],['up','↑'],['right','→']];}if(table){touchPad(el);return;}
   // 팩맨 미로·블록 퍼즐: 키보드 방향키처럼 ㅗ 모양 배열
@@ -450,10 +449,10 @@
    gemLevel=(typeof muted!=='undefined'&&muted)||(typeof volume==='number'&&volume===0)?0:2;gemVolumeLabel();
   }
   overlay.classList.toggle('muhan-game',m.game==='muhan');overlay.classList.toggle('garden-game',m.game==='garden');overlay.classList.toggle('gem-game',m.game==='gems');overlay.classList.toggle('snake-game',m.game==='snake');overlay.classList.toggle('pinball-game',pin);overlay.classList.toggle('jump-game',m.game==='jump');if(m.game==='muhan'&&!muhanHero.src){
-   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';muhanGirl.src='muhan-girl-v2.webp';muhanBossHeads.src='muhan-boss-heads.webp';
+   muhanHero.src='muhan-hero-v4.webp';muhanEnemy.src='muhan-gang-v3.webp';muhanGirl.src='muhan-girl-v3.webp';muhanBossHeads.src='muhan-boss-heads.webp';
   }
   W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H||canvas.width!==W){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
-  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝',muhan:'스틱 좌우 이동 · ↑ 점프 · ↓ 앉기 · 공격은 길게 눌러 연타'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
+  $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝',muhan:'스틱 좌우 이동 · ↓ 앉기 · 점프 버튼 · 공격 길게 눌러 연타'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.at(rig.object3D.position.x).machines.find(q=>q.id===id));
  window.closeArcadeGame=close;$('arcadePause').onclick=togglePause;$('arcadeClose').onclick=close;$('arcadeStart').onclick=start;
