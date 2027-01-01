@@ -118,7 +118,9 @@ function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(j.world
  arcadeScores.restore(j.arcadeScores);
  try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,50);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
-const STATE_HAD=fs.existsSync(STATE);load();startRank();startTicker();
+const STATE_HAD=fs.existsSync(STATE);load();pruneDon();
+if(!donList.some(d=>d.name==='디오'&&d.msg))donList.unshift({name:'디오',amount:5000,msg:'항상 감사합니다 고생하셨어요 _ _ )',t:Date.now()});
+startRank();startTicker();
 const DEFAULT_LIST='PL1cIIyrjZ9L3YEUl8DAz_R6uTf2-80wWY';let defLoading=false;
 async function ensureDefault(){if(music.playlist.length||defLoading||music.cleared)return; /* 관리자가 전체삭제했으면 기본목록 다시 안 채움 */defLoading=true;try{const items=await ytPlaylist(DEFAULT_LIST);
   if(items.length&&!music.playlist.length){music.playlist=items.map(it=>({type:'yt',id:'yt_'+it.id+'_def',videoId:it.id,title:it.title||'YouTube',by:'기본 재생목록'}));
