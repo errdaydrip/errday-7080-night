@@ -14,7 +14,7 @@
   pump:{name:'펌프',subtitle:'PUMP · 5 STEP',colour:'#ffca70',controls:'↙ ↖ ● ↗ ↘ · 하단 판정선을 터치하거나 Z Q S E C 키 또는 숫자패드 1 7 5 9 3 키로 플레이'},
   pacman:{name:'팩맨 미로',subtitle:'PAC MAZE',colour:'#ffe14d',controls:'방향키로 이동 · 점을 먹고 유령을 피하세요 · 파워 알약을 먹으면 유령을 잡을 수 있어요'},
   bubble:{name:'버블 슈터',subtitle:'BUBBLE POP',colour:'#7dffb0',controls:'← → 조준 · Space 발사 · 화면을 터치하면 그쪽으로 발사 · 같은 색 3개 이상 맞추면 터져요'},
-  pinball:{maintenance:true,name:'네온 핀볼',subtitle:'NEON PINBALL',colour:'#ff7ad9',controls:'← → 플리퍼 · ↓ 꾹 눌렀다 떼면 발사 · 화면 왼쪽/오른쪽 터치로 플리퍼 · 공 1개 · 서로 다른 범퍼 3개를 맞히면 잭팟'},
+  muhan:{name:'무한대',subtitle:'무한대 · 항구에서 본부 옥상까지',colour:'#ffd23d',controls:'← → 이동 · ↑ 점프 · ↓ 앉기 · Space 공격 · 길게 눌러 연타'},
   snake:{name:'스네이크 아레나',subtitle:'SNAKE ARENA',colour:'#53ffe0',controls:'90초 안에 점수를 최대한 올리세요 · 마우스 또는 방향키로 이동 · Space로 가속 · 상대가 내 몸에 부딪히면 250점 · 상대 몸이나 경계선에 부딪히면 바로 끝'},
   fruit:{name:'과일 베기',subtitle:'FRUIT SLICE',colour:'#ff9a4d',controls:'마우스를 끌거나 손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요'},
   orbit:{name:'오비탈 핀볼',subtitle:'ORBITAL · DEEP SPACE',colour:'#ffbb55',controls:'좌우 플리퍼 · Space로 발사 및 중력 반전 · 양쪽 워프 게이트를 노리세요'},
@@ -24,7 +24,7 @@
   pingpong:{name:'탁구',subtitle:'VS COMPUTER · 7점 승부',colour:'#7bafff',controls:'마우스·터치로 라켓을 움직여 바운드한 공을 치세요'},
   hockey:{name:'에어하키',subtitle:'VS COMPUTER · 7점 승부',colour:'#ff75c9',controls:'마우스·터치로 패들을 드래그하세요'}
  };
- const SIDE_GAMES={'-1':['blocks','shooter','breaker','racer','mole','rhythm','ddr','garden'],'1':['pacman','snake','bubble','fruit','pinball','jump','gems','orbit'] /* 핀볼 옆(뒤) rhythm 자리를 jump로 교체. rhythm 코드는 그대로 둠 */ /* 오른쪽 줄 8대. 뒤 3대(rhythm,ddr,pump)는 새 게임 3개가 정해지면 여기만 바꾸면 됨 */};
+ const SIDE_GAMES={'-1':['blocks','shooter','breaker','racer','mole','rhythm','ddr','garden'],'1':['pacman','snake','bubble','fruit','muhan','jump','gems','orbit'] /* 핀볼 옆(뒤) rhythm 자리를 jump로 교체. rhythm 코드는 그대로 둠 */ /* 오른쪽 줄 8대. 뒤 3대(rhythm,ddr,pump)는 새 게임 3개가 정해지면 여기만 바꾸면 됨 */};
  const machines=[];for(const [side,x,yaw] of [[-1,T.x0+.75,Math.PI/2],[1,T.x1-.75,-Math.PI/2]])SIDE_GAMES[side].forEach((game,i)=>machines.push({id:`AC-${side<0?'L':'R'}${i}`,game,x,z:33+i*1.65,yaw,spot:{x:x-side*1.65,z:33+i*1.65},box:{x0:x-.65,x1:x+.65,z0:32.25+i*1.65,z1:33.75+i*1.65}}));
  machines.push({id:'AC-PING',game:'pingpong',x:-10,z:51.4,yaw:0,spot:{x:-10,z:48.7},box:{x0:-11.5,x1:-8.5,z0:49.6,z1:53.2}},
  {id:'AC-HOCKEY',game:'hockey',x:-5.2,z:51.4,yaw:0,spot:{x:-5.2,z:48.7},box:{x0:-6.7,x1:-3.7,z0:49.6,z1:53.2}});

@@ -108,7 +108,7 @@
  }
  const screenTextures={};
  function screenTexture(kind){if(screenTextures[kind])return screenTextures[kind];const g=A.GAMES[kind];return screenTextures[kind]=canvasTex(256,256,(c,w,h)=>{
-  c.fillStyle='#080e24';c.fillRect(0,0,w,h);c.strokeStyle=g.colour;c.lineWidth=4;c.strokeRect(8,8,w-16,h-16);c.fillStyle=g.colour;c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(g.subtitle.split(' · ')[0],w/2,38);
+  c.fillStyle='#080e24';c.fillRect(0,0,w,h);c.strokeStyle=g.colour;c.lineWidth=4;c.strokeRect(8,8,w-16,h-16);c.fillStyle=g.colour;c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(kind==='muhan'?'STREET ACTION':g.subtitle.split(' · ')[0],w/2,38);
   if(kind==='blocks'){for(let i=0;i<24;i++){c.fillStyle=['#a786ff','#51e8ee','#ff75bc'][i%3];c.fillRect(40+i%6*28,185-Math.floor(i/6)*27,24,23);}}
   else if(kind==='shooter'){for(let i=0;i<15;i++){c.fillStyle=i%2?'#ff70bb':'#69f5dd';c.fillRect(40+i%5*38,65+Math.floor(i/5)*32,23,15);}c.fillStyle='#fff';c.beginPath();c.moveTo(128,168);c.lineTo(114,191);c.lineTo(142,191);c.fill();}
   else if(kind==='mole'){
@@ -162,6 +162,14 @@
     c.beginPath();c.moveTo(x,y-15);c.lineTo(x+15,y);c.lineTo(x,y+15);c.lineTo(x-15,y);c.closePath();c.fill();
     c.fillStyle='#ffffffaa';c.fillRect(x-5,y-6,6,5);
    }
+  }
+  else if(kind==='muhan'){
+   const art=new Image();
+   art.onload=()=>{
+    c.drawImage(art,10,10,236,236);
+    screenTextures[kind].needsUpdate=true;
+   };
+   art.src='muhan-sea.webp';
   }
   else if(kind==='jump'){
    const art=new Image();
