@@ -4,11 +4,11 @@
 <style>body{margin:0;background:#0b0a1e}#arcadeOverlay{position:fixed;inset:0}#arcadeClose{display:none}</style></head>
 <body>
 <script>
-window.socket={emit(){},timeout(){return{emit(){}}}};
+window.socket={emit(){},timeout(){return{emit(ev,data,cb){if(cb)cb(null,{ok:true,token:'hamsu'});}}}};
 window.scene={pause(){},play(){},render(){},renderer:{setAnimationLoop(){}}};
 window.rig={object3D:{position:{x:0,y:0,z:0,toArray:()=>[0,0,0]}}};
 window.applyVolume=function(){};window.resetRollerMovement=function(){};window.refreshAct=function(){};
-window.IS_MOBILE=matchMedia('(pointer:coarse)').matches;window.myDance=0;window.myYaw=0;window.muted=false;
+window.IS_MOBILE=matchMedia('(pointer:coarse)').matches;window.joined=true;window.myDance=0;window.myYaw=0;window.muted=false;
 </script>
 <script src="arcade.js"></script>
 <script src="arcade-new.js"></script>
@@ -17,12 +17,9 @@ window.IS_MOBILE=matchMedia('(pointer:coarse)').matches;window.myDance=0;window.
 <script>
 // Open 함수런 (jump) directly, no metaverse.
 window.addEventListener('load',()=>{
- const m={id:'HAMSU',game:'jump',x:0,z:0,yaw:0,spot:{x:0,z:1}};
- // openGame is internal; use the exposed opener with a stubbed machine list.
- const orig=ARCADE.at;
- ARCADE.at=()=>({machines:[m]});
- window.openArcadeGame('HAMSU');
- ARCADE.at=orig;
+ const m=ARCADE.machines.find(q=>q.game==='jump');
+ rig.object3D.position.x=m.spot.x;rig.object3D.position.z=m.spot.z;
+ window.openArcadeGame(m.id);
 });
 </script>
 </body></html>
