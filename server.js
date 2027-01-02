@@ -4,6 +4,8 @@ const {Server}=require('socket.io');
 const {parsePlaylistHtml}=require('./yt-playlist');
 const links=require('./links');
 const ytFail=require('./yt-fail');
+const YTL=require('./yt-live');
+let ytLiveChannel=null,ytLiveSubChannel=null,ytLiveSourceTouched=false; // 자동 감시 주소만 영구 저장
 const Coast=require('./public/coast.js');
 const RaceCore=require('./public/race-core.js');
 const NightStreet=require('./public/night-street.js');
@@ -117,8 +119,8 @@ app.post('/upload',(req,res,next)=>isAdmin(req.get('x-admin-token'))?next():res.
  music.playlist.push(t); if(music.index<0){music.index=music.playlist.length-1;music.playing=true;music.startedAt=Date.now();}
  broadcastMusic(); res.json(t);
 }));
-function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,worldTime,worldTimeAutoV1,arcadeScores:arcadeScores.export(),dartRecs,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
-function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(j.worldTimeAutoV1){worldTimeAutoV1=true;if(['auto','day','sunset','night'].includes(j.worldTime))worldTime=j.worldTime;}else{worldTime='auto';}Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);pruneDon();if(!donList.some(d=>d.name==='디오'&&d.msg))donList.unshift({name:'디오',amount:5000,msg:'항상 감사합니다 고생하셨어요 _ _ )',t:Date.now()});if(j.npc)global.__npcSaved=j.npc;
+function save(){try{fs.mkdirSync(path.dirname(STATE),{recursive:true});const str=JSON.stringify({music,durations,played:[...played],presets,tickerUrl,donList,tickerIdle,rankUrl,rankData,boards,clubOpen,rollerOpen,worldTime,worldTimeAutoV1,arcadeScores:arcadeScores.export(),dartRecs,ytLiveChannel,ytLiveSubChannel,npc:npc?npc.settings():undefined});fs.writeFileSync(STATE,str);REMOTE.save(str);}catch(e){}}
+function load(){try{const j=JSON.parse(fs.readFileSync(STATE,'utf8'));if(!ytLiveSourceTouched){ytLiveChannel=YTL.parseChannelLiveUrl(j.ytLiveChannel);ytLiveSubChannel=YTL.parseChannelLiveUrl(j.ytLiveSubChannel);if(ytLiveSubChannel===ytLiveChannel)ytLiveSubChannel=null;}if(j.worldTimeAutoV1){worldTimeAutoV1=true;if(['auto','day','sunset','night'].includes(j.worldTime))worldTime=j.worldTime;}else{worldTime='auto';}Object.assign(music,j.music);Object.assign(durations,j.durations||{});played=new Set(j.played||[]);if(Array.isArray(j.presets)&&j.presets.length===3)presets=j.presets;if(typeof j.tickerUrl==='string'&&DON.payloadOf(j.tickerUrl))tickerUrl=j.tickerUrl;if(typeof j.rankUrl==='string'&&DON.rankPayload(j.rankUrl))rankUrl=j.rankUrl;if(j.rankData&&Array.isArray(j.rankData.list))rankData=j.rankData;if(j.clubOpen===false)clubOpen=false;if(j.rollerOpen===false)rollerOpen=false;if(j.boards)boards={ticker:j.boards.ticker!==false,rank:j.boards.rank!==false};if(typeof j.tickerIdle==='string')tickerIdle=j.tickerIdle.slice(0,120);if(Array.isArray(j.donList))donList=j.donList.slice(0,10);pruneDon();if(!donList.some(d=>d.name==='디오'&&d.msg))donList.unshift({name:'디오',amount:5000,msg:'항상 감사합니다 고생하셨어요 _ _ )',t:Date.now()});if(j.npc)global.__npcSaved=j.npc;
  arcadeScores.restore(j.arcadeScores);
  try{if(Array.isArray(j.dartRecs))j.dartRecs.slice(0,3).forEach((rows,b)=>{if(Array.isArray(rows))dartRecs[b]=rows.filter(r=>r&&typeof r.nick==='string'&&Number.isFinite(r.score)).slice(0,50);});}catch(e){} /* 다트 기록 복원 */
  music.playlist=music.playlist.filter(t=>t.type!=='mp3'||fs.existsSync(path.join(UP,t.id)));if(music.index>=music.playlist.length)music.index=music.playlist.length?0:-1;}catch(e){}}
@@ -449,11 +451,37 @@ function poolShot(id,a,p,sx,sy){sx=Math.max(-1,Math.min(1,+sx||0));sy=Math.max(-
 let npc=null;
 const rollerSocial=require('./roller-social').create({io,players,dirty,isNpcTrainLeader:id=>!!npc?.isUserTrainLeader(id),stopNpcTrain:id=>!!npc?.stopUserTrain(id)}); // 🤖 NPC 손님 (아래에서 생성)
 
-const YTL=require('./yt-live');
-let ytLiveAuto={active:false,videoId:null},ytLiveManual=null,ytLiveLast='';let ytLiveMiss=0;const YT_LIVE_END_MISSES=3; /* 라이브 종료는 '방송 아님' 판정이 연속 3번(약 3분) 나와야 확정 */
+let ytLiveManual=null,ytLiveLast='';
+let ytLiveDiag={at:0,active:false,videoId:null,why:null,http:null,bytes:0,url:null,err:null};
+function makeYtMonitor(name){
+  let last='';
+  return YTL.createLiveMonitor({disabled:!!process.env.YT_LIVE_OFF,onChange:(st,diag)=>{
+    refreshYtDiag();
+    const key=JSON.stringify([diag.why,diag.videoId,diag.err]);
+    if(key!==last){last=key;console.log('yt-live',name,st.status,diag.videoId||'',diag.why,diag.err||'');}
+    ytLiveBroadcast();
+  }});
+}
+const ytMonitor=makeYtMonitor('main'),ytSubMonitor=makeYtMonitor('sub');
 function ytLivePub(){
-  if(ytLiveManual)return {active:true,videoId:ytLiveManual,manual:true,channelUrl:YTL.CHANNEL_URL};
-  return {active:!!ytLiveAuto.active,videoId:ytLiveAuto.videoId||null,manual:false,channelUrl:YTL.CHANNEL_URL};
+  const main=ytMonitor.snapshot(),sub=ytSubMonitor.snapshot(),channels={main,sub};
+  if(ytLiveManual)return {active:true,videoId:ytLiveManual,manual:true,mode:'video',status:'live',channelUrl:YTL.CHANNEL_URL,channels};
+  const st=YTL.selectLiveChannel(main,sub);
+  return {...st,channelUrl:st.channelUrl||YTL.CHANNEL_URL,manual:false,mode:st.channelUrl?'channel':'off',channels};
+}
+function refreshYtDiag(){
+  const selected=ytLivePub().selected;
+  const main=ytMonitor.diagnostic(),sub=ytSubMonitor.diagnostic();
+  ytLiveDiag={...(selected==='sub'?sub:main),main,sub};
+}
+function pollYtChannels(){
+  if(ytLiveChannel&&!ytLiveManual)void ytMonitor.poll();
+  if(ytLiveSubChannel&&!ytLiveManual)void ytSubMonitor.poll();
+}
+function setYtLiveSource(channel,sub,video){
+  ytLiveChannel=channel;ytLiveSubChannel=sub;ytLiveManual=video;
+  ytMonitor.setChannel(channel);ytSubMonitor.setChannel(sub);refreshYtDiag();
+  ytLiveBroadcast(true);save();pollYtChannels();
 }
 // 유튜브 라이브 중에는 재생목록 시계를 멈춰 두고, 방송이 끝나면 멈춘 위치부터 원래 음악을 이어 재생
 function syncLiveMusic(){
@@ -463,7 +491,7 @@ function syncLiveMusic(){
       advance(music,durOf,Date.now(),nextIndex);
       liveMusicOn=true;liveMusicId=id;
       if(music.playing&&music.index>=0)music.pausedAt=Math.max(0,Date.now()-music.startedAt);
-      clearTimeout(timer);
+      clearTimeout(timer);clearErrorSkipTimer();
       broadcastMusic();
     }else if(liveMusicId!==id){liveMusicId=id;broadcastMusic();}
   }else if(liveMusicOn){
@@ -478,28 +506,8 @@ function ytLiveBroadcast(force){
   ytLiveLast=key;io.emit('ytLive',st);
   syncLiveMusic();
 }
-let ytLiveBusy=false,ytLiveDiagKey='',ytLiveDiag={at:0,active:false,videoId:null,why:null,http:null,bytes:0,url:null,err:null};
-async function checkYtLive(){
-  if(ytLiveBusy)return ytLivePub();
-  ytLiveBusy=true;
-  try{
-    const st=process.env.YT_LIVE_OFF?{active:false,videoId:null,why:'disabled',http:0,bytes:0,url:null}:await YTL.fetchLiveStatus();
-    if(st.active){ytLiveMiss=0;ytLiveAuto={active:true,videoId:st.videoId||null};}
-    else if(ytLiveAuto.active&&st.why!=='disabled'&&++ytLiveMiss<YT_LIVE_END_MISSES){console.log('yt-live offline 신호 '+ytLiveMiss+'/'+YT_LIVE_END_MISSES+' (why='+st.why+') → 라이브 유지');}
-    else{ytLiveMiss=0;ytLiveAuto={active:false,videoId:null};}
-    ytLiveDiag={at:Date.now(),active:!!st.active,videoId:st.videoId||null,why:st.why||null,http:st.http||null,bytes:st.bytes||0,url:st.url||null,err:null};
-    const key=(st.active?'on:'+st.videoId:'off')+'|'+st.why+'|'+st.http;
-    if(key!==ytLiveDiagKey){ytLiveDiagKey=key;console.log('yt-live',st.active?'LIVE '+st.videoId:'offline','why='+st.why,'http='+st.http,'bytes='+st.bytes,'url='+st.url);}
-  }
-  catch(e){
-    ytLiveDiag={...ytLiveDiag,at:Date.now(),err:String(e&&e.message||e).slice(0,120)};
-    console.log('yt-live check failed',e&&e.message||e);
-  }
-  finally{ytLiveBusy=false;}
-  ytLiveBroadcast();
-  return ytLivePub();
-}
-/* 유튜브 라이브 자동감지 끔: 관리자가 주소를 넣을 때만 연결 */
+// 등록한 채널만 감시: 접속자 수와 관계없이 서버에서 30초마다 한 번 확인.
+setInterval(pollYtChannels,30000).unref();
 const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k):[],
  menu:tb=>tb[0]==='R'?ROLLER.MENU.slice():['Y','B'].includes(tb[0])?ORDER_ANJU.concat(ORDER_DRINK):[],
  canOrder:tb=>{if(!tables[tb]||!/^[YRB]/.test(tb))return false;const w=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
@@ -1327,7 +1335,14 @@ io.on('connection',s=>{
  s.on('npcDebug',(tok,ack)=>{if(typeof ack!=='function')return;if(!isAdmin(tok))return ack({ok:false});ack({ok:true,list:npc.debug(),...npc.status(),aiUsage:npc&&npc.aiUsage?npc.aiUsage():null,renderTraffic:renderTraffic.get()});});
  s.on('npcSet',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const st=npc.setConfig({enabled:d.enabled,target:d.target});save();ack({ok:true,...st});});
  s.emit('ytLive',ytLivePub());
- s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});const raw=String(d.url||'').trim();if(!raw){ytLiveManual=null;ytLiveBroadcast(true);return ack({ok:true,...ytLivePub()});}const id=YTL.parseVideoId(raw);if(!id)return ack({ok:false,err:'유튜브 라이브 주소나 영상 ID를 확인해 주세요'});ytLiveManual=id;ytLiveBroadcast(true);ack({ok:true,...ytLivePub()});});
+ s.on('ytLiveOverride',(d,ack)=>{if(typeof ack!=='function')ack=()=>{};d=d||{};if(!isAdmin(d.token))return ack({ok:false,err:'관리자만 가능'});
+  const raw=String(d.url||'').trim(),rawSub=String(d.subUrl||'').trim(),channel=YTL.parseChannelLiveUrl(raw),sub=YTL.parseChannelLiveUrl(rawSub),id=channel?null:YTL.parseVideoId(raw);
+  if(raw&&!channel&&!id)return ack({ok:false,err:'유튜브 채널 /live 주소 또는 영상 ID를 확인해 주세요'});
+  if(rawSub&&!sub)return ack({ok:false,err:'서브채널의 유튜브 채널 /live 주소를 확인해 주세요'});
+  if(id&&sub)return ack({ok:false,err:'개별 영상 ID 연결 시 서브채널 주소를 비워 주세요'});
+  if(channel&&sub&&channel.toLowerCase()===sub.toLowerCase())return ack({ok:false,err:'본채널과 서브채널 주소가 같아요'});
+  ytLiveSourceTouched=true;setYtLiveSource(channel,sub,id);ack({ok:true,...ytLivePub()});
+ });
 
  connectDarts(s);
  s.on('adminKick',(q,ack)=>{if(typeof ack!=='function')ack=()=>{};q=q||{};if(!isAdmin(q.token))return ack({ok:false,error:'관리자만 가능'});const id=String(q.id||'');if(id===s.id)return ack({ok:false,error:'자기 자신은 강퇴할 수 없어요'});
@@ -1715,7 +1730,7 @@ io.on('connection',s=>{
   for(const [id,sock] of io.sockets.sockets){const q=players[id];if(q&&!q.isNpc&&!q.gone)sock.emit('allChat',m);}});
  s.on('chat',text=>{const pl=players[s.id];if(!pl)return;text=String(text).slice(0,200);if(danceCommand(text))return;if(!text.trim())return;if(ADMIN_PW&&text.includes(ADMIN_PW)&&/^\s*(\/?(admin|관리자)\s*)?\d+\s*$/i.test(text)||text.trim()===ADMIN_PW){s.emit('chat',{sys:true,text:'🔒 비밀번호는 채팅에 보내지 않았어요. 🔑 버튼으로 로그인하세요'});return;}text=cleanText(text);
   const t=Date.now(),section=chatSectionOf(pl);chatHist.push({nick:pl.nick,text,t,section});if(chatHist.length>100)chatHist.shift();io.emit('chat',{id:s.id,nick:pl.nick,text,t,section});if(section==='sea'){if(!coastRideCommand(pl,text))seaNpc.onChat(s.id,text);}else if(section==='ski'){if(!skiGroupCommand(s.id,text))skiNpc.onChat(s.id,text);}else if(section==='night')npc.onChat(s.id,text);});
- s.on('duration',d=>{const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
+ s.on('duration',d=>{if(liveMusicOn)return;const t=music.playlist[d&&d.index];const sec=+(d&&d.sec);if(!t||!(sec>1&&sec<36000))return;const k=t.type==='yt'?t.videoId:t.id;if(durations[k])return;durations[k]=sec;broadcastMusic();});
  s.on('music',cmd=>{if(!cmd||!isAdmin(cmd.token)&&cmd.type!=='ended'&&cmd.type!=='error'&&cmd.type!=='playing')return;
   if(liveMusicOn&&(cmd.type==='ended'||cmd.type==='error'||cmd.type==='skip'))return; /* 라이브 방송 중에는 재생목록을 넘기지 않음 */
   if(cmd.type==='playing')return;
@@ -1748,6 +1763,6 @@ io.on('connection',s=>{
  s.on('disconnect',()=>{poolLeave(s.id);const pl=players[s.id];if(!pl||s.data.kicked)return;pl.gone=Date.now();clearTimeout(pl.timer);
   pl.timer=setTimeout(()=>{if(players[s.id]!==pl||!pl.gone)return;delete players[s.id];io.emit('leave',s.id);io.emit('chat',{sys:true,text:pl.nick+' 님 퇴장',section:chatSectionOf(pl)});bcOnline();},GRACE_MS);bcOnline();});
 });
-server.listen(PORT,'0.0.0.0',()=>{tick();restoreRemote().then(()=>{tick();ensureDefault();if(!worldTimeAutoV1){worldTime='auto';worldTimeAutoV1=true;save();}});
+server.listen(PORT,'0.0.0.0',()=>{tick();restoreRemote().then(()=>{if(!ytLiveSourceTouched&&(ytLiveChannel||ytLiveSubChannel)){ytMonitor.setChannel(ytLiveChannel);ytSubMonitor.setChannel(ytLiveSubChannel);refreshYtDiag();ytLiveBroadcast(true);pollYtChannels();}tick();ensureDefault();if(!worldTimeAutoV1){worldTime='auto';worldTimeAutoV1=true;save();}});
  const ext=process.env.RENDER_EXTERNAL_URL;if(ext)setInterval(()=>fetch(ext.replace(/\/$/,'')+'/health').catch(()=>{}),10*60*1000);console.log('ERRDAY 7080 나이트 서버: http://localhost:'+PORT);console.log('관리자 로그인: 사용 가능 (고정 비밀번호)');
  const n=require('os').networkInterfaces();for(const k in n)for(const a of n[k])if(a.family==='IPv4'&&!a.internal)console.log('같은 Wi-Fi 친구 접속: http://'+a.address+':'+PORT);});
