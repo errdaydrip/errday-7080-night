@@ -267,16 +267,47 @@
  // Open lot between club and theater. Only the original buildings obstruct the view.
  const alley={
   entrance:[13.05,13.05],turn:[13.05,11.2],
+  parking:{x0:13.65,x1:24.35,z0:-11,z1:5.8,columns:4,rows:[{z0:-11,z1:-5.2,yaw:Math.PI},{z0:0,z1:5.8,yaw:0}]},
   ashtray:{x:14.55,z:8.9},
   locals:[{x:13.1,z:8.45,yaw:65},{x:14.8,z:7.55,yaw:-20},{x:16.1,z:8.5,yaw:-70}]
  };
- alley.contains=(x,z)=>x>=12.35&&z>=6.75&&z<=13.05&&(z<=12.15?x<=24.55:x<=13.64);
+ alley.contains=(x,z)=>x>=12.35&&z>=-11.25&&z<=13.05&&(z<=12.15?x<=24.55:x<=13.64);
  alley.beyond=(x,z)=>x>=12.35&&z<=12.15&&!alley.contains(x,z);
  alley.near=(x,y,z)=>Math.abs(y)<.12&&alley.contains(x,z)&&Math.hypot(x-alley.ashtray.x,z-alley.ashtray.z)<2.3;
  alley.outside=(x,z)=>z>12||alley.contains(x,z);
  // Route around the corner instead of sending click-to-move through the theater.
- alley.waypoints=(x,z,toX,toZ)=>{
+ // Route around occupied stalls and the club wall on touch/click navigation.
+ // Search only the small alley grid; direct sightline shortcutting avoids zigzags.
+ alley.parkingPath=(start,end,blocked=()=>false)=>{
+  const free=(x,z)=>alley.contains(x,z)&&!blocked(x,z),clear=(a,b)=>{
+   const d=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(d/.16));
+   for(let i=0;i<=n;i++)if(!free(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;
+   return true;
+  };
+  if(!free(...end))return null;if(clear(start,end))return [];
+  const x0=12.55,z0=-11.05,step=.40,nx=31,nz=60,N=nx*nz;
+  const point=i=>[x0+i%nx*step,z0+Math.floor(i/nx)*step],valid=new Int8Array(N),prev=new Int32Array(N);prev.fill(-2);
+  const open=i=>{if(i<0||i>=N)return false;if(!valid[i])valid[i]=free(...point(i))?1:-1;return valid[i]>0;};
+  function nearest(pos){let best=-1,d=Infinity;const ix=Math.round((pos[0]-x0)/step),iz=Math.round((pos[1]-z0)/step);
+   for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){const u=ix+dx,v=iz+dz;if(u<0||u>=nx||v<0||v>=nz)continue;const i=v*nx+u,p=point(i),dist=Math.hypot(pos[0]-p[0],pos[1]-p[1]);if(dist<d&&open(i)&&clear(pos,p)){d=dist;best=i;}}return best;
+  }
+  const a=nearest(start),b=nearest(end);if(a<0||b<0)return null;
+  const queue=[a];prev[a]=-1;
+  for(let head=0;head<queue.length&&prev[b]===-2;head++){
+   const i=queue[head],u=i%nx,v=Math.floor(i/nx);
+   for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){if(u+dx<0||u+dx>=nx||v+dz<0||v+dz>=nz)continue;const j=i+dx+dz*nx;
+    if(prev[j]!==-2||!open(j)||!clear(point(i),point(j)))continue;prev[j]=i;queue.push(j);}
+  }
+  if(prev[b]===-2)return null;
+  const nodes=[end];for(let i=b;i>=0;i=prev[i])nodes.push(point(i));nodes.push(start);nodes.reverse();
+  const out=[];for(let i=0;i<nodes.length-1;){let j=nodes.length-1;while(j>i+1&&!clear(nodes[i],nodes[j]))j--;if(j<nodes.length-1)out.push(nodes[j]);i=j;}return out;
+ };
+ alley.waypoints=(x,z,toX,toZ,blocked)=>{
   const from=alley.contains(x,z),to=alley.contains(toX,toZ),points=[];
+  if((from&&z<=6.7)||(to&&toZ<=6.7)){
+   const a=from?[x,z]:alley.entrance,b=to?[toX,toZ]:alley.entrance,path=alley.parkingPath(a,b,blocked);
+   if(path){if(!from)points.push(alley.entrance);points.push(...path);if(!to)points.push(alley.entrance);return points;}
+  }
   if(from&&!to){if(z<=12.15)points.push(alley.turn);points.push(alley.entrance);}
   else if(!from&&to){points.push(alley.entrance);if(toZ<=12.15)points.push(alley.turn);}
   else if(from&&to&&(z<=12.15)!==(toZ<=12.15))points.push(alley.turn);

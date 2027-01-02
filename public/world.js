@@ -2117,10 +2117,15 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   });
  }
 
- // Parked racing cars are scenery behind the smoking alley, not a new
- // accessible zone. Racing assets load later in the page; attach once ready.
- const addAlleyParking=()=>{if(window.RaceVisuals&&W.object3D&&!W.object3D.getObjectByName('Night alley parking'))W.object3D.add(window.RaceVisuals.nightParking());};
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addAlleyParking,{once:true});else addAlleyParking();
+ // Build the full walkable lot and replace the two old display cars behind
+ // the taxi with the same N-tower vehicle meshes. Keep the taxi itself unchanged.
+ const addNightParking=()=>{
+  const V=window.RaceVisuals;if(!V||!W.object3D||W.object3D.getObjectByName('Night alley parking'))return;
+  const lot=V.nightParking(NightStreet.alley.parking),street=V.nightTaxiCars();
+  W.object3D.add(lot,street);
+  for(const item of [...lot.userData.layout,...street.userData.layout])OBSTACLES.push(item.obstacle);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addNightParking,{once:true});else addNightParking();
 
  // Continuous terrain under all buildings and access roads. Keep the decorative
  // neighborhood outside the existing movement boundaries and main entrances.
@@ -2438,7 +2443,7 @@ window.WAITERS=[];
   E('a-box',{position:`0 .35 ${L/2+.05}`,width:W+.05,height:.12,depth:.1,material:'color:#ccc;metalness:.9'},g);E('a-box',{position:`0 .35 ${-L/2-arcadeSedan.bumper/2}`,width:W+.05,height:.12,depth:arcadeSedan.bumper,material:'color:#ccc;metalness:.9'},g);
   E('a-box',{position:`0 .5 ${L/2+.07}`,width:.5,height:.12,depth:.01,color:'#e8e0a0'},g);
   const c=Math.cos(ry*Math.PI/180),sn=Math.sin(ry*Math.PI/180),hx=Math.abs(c)*W/2+Math.abs(sn)*L/2,hz=Math.abs(sn)*W/2+Math.abs(c)*L/2;OBSTACLES.push({x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz});};
- car(1.6,24.1,90,'#2f5fa8',true); /* 트럭과 자리 바꿈, 뒤 차는 택시 */
+ // Two rear display vehicles are generated in addNightParking when shared assets load.
  {const TX=6.6,TZ=24.1;window.TAXI={x:TX,z:TZ};
   /* 손님 3명: 조수석 + 뒷좌석 2 */[['TAXI-1',TX+.35,TZ+.38],['TAXI-2',TX-.6,TZ-.38],['TAXI-3',TX-.6,TZ+.38]].forEach(([id,x,z])=>{const seatEl=NightProps.taxiHit(W,{x,z,id});
    SEATS.push({id,table:'TAXI',x,z,y:.22,yaw:Math.PI/2,el:seatEl,stand:[x,TZ-1.6]});});
@@ -2449,7 +2454,7 @@ window.WAITERS=[];
   };
   NightProps.taxi=(parent,{x,z})=>{const prev=new Set(parent.children);car(x,z,90,'#f08a24','taxi',parent);createTaxiDriver(x,z,parent);if(parent===W)return;for(const el of parent.children)if(!prev.has(el))NightStreet.dayFixtures(el);};
   NightProps.taxi(W,window.TAXI);
- }car(arcadeSedan.x,24.1,90,'#8a1e1e');
+ }
  for(const el of W.children)if(!preStreet.has(el))NightStreet.dayFixtures(el);
 })();
 // ---------- 포차 이모 (조리대 뒤에서 볶는 중) ----------

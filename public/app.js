@@ -606,7 +606,7 @@ function setRoute(x,z){
  const p=rig.object3D.position,onSt=(X,Z)=>X>=STAGE.x0-.3&&X<=STAGE.x1+.3&&Z<=STAGE.sz1&&heightAt(X,Z)>.35,up=onSt(x,z),me_up=onSt(p.x,p.z);route=[];
  const bottom=new THREE.Vector3(0,0,STAGE.sz1+.35),top=new THREE.Vector3(0,0,STAGE.sz0-.35);
  if(up&&!me_up)route=[bottom,top];else if(!up&&me_up)route=[top,bottom];
- const alley=NightStreet.alley,fromAlley=alley.contains(p.x,p.z),toAlley=alley.contains(x,z),alleyRoute=alley.waypoints(p.x,p.z,x,z).map(([ax,az])=>new THREE.Vector3(ax,0,az));
+ const alley=NightStreet.alley,fromAlley=alley.contains(p.x,p.z),toAlley=alley.contains(x,z),alleyRoute=alley.waypoints(p.x,p.z,x,z,(ax,az)=>blocked(ax,az)).map(([ax,az])=>new THREE.Vector3(ax,0,az));
  const motel=NightStreet.motel,atMotel=motel.contains(p.x,p.z),toMotel=motel.contains(x,z);
  if(atMotel&&!toMotel&&z<23.45)route.push(new THREE.Vector3(-11.65,0,25.6));
  if(fromAlley&&!toAlley)route.push(...alleyRoute);

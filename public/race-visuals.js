@@ -191,7 +191,7 @@
   // Rear spare wheel cover, hinge/stamp details and low rectangular lamps.
   box(body,m.paint,w*1.85,.28,.14,0,.54,bz-.04);
   box(body,m.dark,w*1.89,.12,.15,0,.43,bz-.05);
-  const tireZ=bz-.16,spareX=w*.39;
+  const tireZ=bz-.16,spareX=w*.13;
   const spare=mesh(body,new T.CylinderGeometry(.435,.435,.24,32),m.rubber,spareX,1.25,tireZ);spare.rotation.x=Math.PI/2;
   const cover=mesh(body,new T.CylinderGeometry(.39,.39,.035,32),m.paint,spareX,1.25,tireZ-.133);cover.rotation.x=Math.PI/2;
   mesh(body,new T.TorusGeometry(.389,.035,8,32),m.metal,spareX,1.25,tireZ-.148);
@@ -454,23 +454,46 @@
   H.userData={...H.userData,body,wheels,tailMat:m.tail,lampMat:m.lamp,paintMat:m.paint,glassMat:m.glass,rimMat:m.rim,popups,popOpen:0,model:c.model,color:c.color,wheelColor:c.wheelColor||C.defaultWheel(c.model),roll:0,pitch:0,speed:0};
   return H
  }
- // Static scenery only: 4 marked stalls behind the smoking alley's
- // existing movement boundary, with 3 cars selected once per KST day.
- function nightParking(day=Math.floor((Date.now()+9*3600000)/86400000)){
+ // Shared static car meshes for the nightclub. Collision bounds omit the
+ // decorative drop-shadow plane and include mirrors and G63's rear spare.
+ function nightStatic(root,index,x,z,yaw){
+  const d=C.models[index],car=createCar({model:index,color:d.color,wheelColor:C.defaultWheel(index)});
+  // Parked cars have no moving wheels: merge their visible body and wheel
+  // meshes by shared material, retaining silhouettes at much lower draw cost.
+  car.updateMatrixWorld(true);const staticParts=[];car.traverseVisible(o=>{if(o.isMesh&&o.parent!==car)staticParts.push(o);});
+  for(const o of staticParts)car.attach(o);batch(car);
+  car.position.set(x,.02,z);car.rotation.y=yaw;car.traverse(o=>{if(o.isMesh)o.castShadow=false});root.add(car);
+  const halfW=d.w*.5+.08,halfL=d.l*.5+(index===16?.23:.07),c=Math.abs(Math.cos(yaw)),sn=Math.abs(Math.sin(yaw)),hx=c*halfW+sn*halfL,hz=sn*halfW+c*halfL;
+  return {index,x,z,yaw,obstacle:{x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz}};
+ }
+ function nightParking(plan,day=Math.floor((Date.now()+9*3600000)/86400000)){
   const root=new T.Group();root.name='Night alley parking';let seed=(day^0x7341af)|0;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
   const asphalt=new T.MeshStandardMaterial({color:'#383c40',roughness:1}),line=new T.MeshStandardMaterial({color:'#ddd9cb',roughness:.86}),curb=new T.MeshStandardMaterial({color:'#68676a',roughness:1});
-  box(root,asphalt,12.35,.035,6.15,19.0,-.010,3.42);
-  for(let i=0;i<5;i++)box(root,line,.08,.015,5.78,13+i*2.98,.022,3.45);
-  box(root,line,11.98,.015,.08,18.96,.022,.60);
-  box(root,curb,12.35,.10,.16,19.0,.048,.34);
-  const empty=Math.floor(random()*4),available=C.models.map((m,i)=>i),layout=[];
-  for(let i=0;i<4;i++){
-   const x=14.49+i*2.98;box(root,curb,1.52,.105,.18,x,.058,.97);
-   if(i===empty)continue;
-   const index=available.splice(Math.floor(random()*available.length),1)[0],d=C.models[index],c=createCar({model:index,color:d.color,wheelColor:C.defaultWheel(index)});
-   c.position.set(x,.02,3.76);c.rotation.y=random()<.23?Math.PI:0;c.traverse(o=>{if(o.isMesh)o.castShadow=false});root.add(c);layout.push({index,x,z:3.76});
+  const {x0,x1,z0,z1,columns,rows}=plan,w=(x1-x0)/columns,cx=(x0+x1)/2;
+  // Cover the whole corner including the accessible side walkway and drive aisle.
+  box(root,asphalt,12.2,.035,17.75,18.45,-.010,-2.325);
+  const available=C.models.map((m,i)=>i).filter(i=>C.models[i].kind!=='bus'),layout=[];
+  for(const row of rows){
+   const depth=row.z1-row.z0,cz=(row.z0+row.z1)/2,empty=Math.floor(random()*columns);
+   for(let i=0;i<=columns;i++)box(root,line,.075,.015,depth,x0+i*w,.023,cz);
+   const back=row.yaw===0?row.z1:row.z0;
+   box(root,line,x1-x0,.015,.075,cx,.023,back);
+   for(let i=0;i<columns;i++){
+    const x=x0+(i+.5)*w,z=cz;
+    box(root,curb,1.52,.092,.17,x,.049,back+(row.yaw===0?-.32:.32));
+    if(i===empty)continue;
+    const index=available.splice(Math.floor(random()*available.length),1)[0];
+    layout.push(nightStatic(root,index,x,z,row.yaw));
+   }
   }
+  // One low painted curb edge, not an invisible wall: all aisles remain walkable.
+  box(root,line,.08,.015,z1-z0,12.55,.023,(z0+z1)/2);
   root.userData.layout=layout;return root;
+ }
+ function nightTaxiCars(day=Math.floor((Date.now()+9*3600000)/86400000)){
+  const root=new T.Group();root.name='Night street parked cars';const pool=C.models.map((m,i)=>i).filter(i=>!['truck','bus','electricTruck'].includes(C.models[i].kind)&&C.models[i].l<=4.65);
+  const index=pool[((Math.imul(day^0x6af43,1664525)+1013904223)>>>0)%pool.length];
+  root.userData.layout=[nightStatic(root,12,1.6,24.1,Math.PI/2),nightStatic(root,index,-4.6,24.1,Math.PI/2)];return root;
  }
  function disposeCar(o){const geos=new Set(),mats=new Set();o.traverse(x=>{if(x.geometry)geos.add(x.geometry);if(x.material)mats.add(x.material);if(x.isSprite||x.userData?.ownedMap)x.material.map?.dispose()});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());o.removeFromParent()}
  function animateCar(o,c,dt,steer=0,braking=false,night=false){
@@ -478,7 +501,7 @@
   const k=1-Math.exp(-dt*8),targetRoll=clamp(steer*speed*.006+side*.012,-.115,.115),targetPitch=clamp(-acc*.004,-.075,.075);
   d.roll=mix(d.roll,targetRoll,k);d.pitch=mix(d.pitch,targetPitch,k);d.body.rotation.z=d.roll;d.body.rotation.x=d.pitch;
   d.body.position.y=-Math.abs(d.roll)*.10+Math.sin((c.x+c.z)*2.2)*Math.min(.014,speed*.00055);
-  for(const w of d.wheels){w.roll.rotation.x-=forward*dt/w.radius;w.pivot.rotation.y=mix(w.pivot.rotation.y,w.front?-steer*.37:0,k);w.pivot.position.y=mix(w.pivot.position.y,w.rest+clamp(w.side*d.roll*.14+w.z*d.pitch*.065,-.037,.037),k)}
+  for(const w of d.wheels){w.roll.rotation.x-=forward*dt*C.travelScale(speed)/w.radius;w.pivot.rotation.y=mix(w.pivot.rotation.y,w.front?-steer*.37:0,k);w.pivot.position.y=mix(w.pivot.position.y,w.rest+clamp(w.side*d.roll*.14+w.z*d.pitch*.065,-.037,.037),k)}
   const open=c.driving||night?1:0;d.popOpen=mix(d.popOpen,open,1-Math.exp(-dt*11));
   for(const p of d.popups){p.o.visible=d.popOpen>.04;p.o.position.y=p.base-.09+.13*d.popOpen;p.o.rotation.x=-.22*(1-d.popOpen)}
   if(d.beams)d.beams.visible=night&&!!c.driving;
@@ -515,5 +538,5 @@
   function clear(){trail.clear();cursor=0;alpha.fill(0);geo.attributes.opacity.needsUpdate=true;free.length=0;for(const p of particles){p.o.visible=false;p.life=0;free.push(p)}}
   return {update,clear,group}
  }
- return {specs,createCar,nightParking,animateCar,disposeCar,createEffects};
+ return {specs,createCar,nightParking,nightTaxiCars,animateCar,disposeCar,createEffects};
 });

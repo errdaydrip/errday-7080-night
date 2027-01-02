@@ -4,6 +4,9 @@
  'use strict';
  const OFFSET=1600,WIDTH=11.6,HALF=WIDTH/2,MAX_SPEED=160/3.6;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ // Same indicated km/h and acceleration; the simulated scenery scroll is
+ // progressively reduced above 20 km/h to 80% at 55 km/h.
+ const travelScale=speed=>{const t=clamp((Math.abs(speed)-20/3.6)/(35/3.6),0,1);return 1-.20*t*t*(3-2*t)};
  const models=[
   {name:'T3 투어링',kind:'round',color:'#f8c72c',l:4.45,w:1.94,h:1.27,wing:1,lights:'round',power:1.13,grip:1.12},
   {name:'S9 쿠페',kind:'super',color:'#333843',l:4.64,w:1.98,h:1.14,wing:0,lights:'slant',power:1.18,grip:1.1},
@@ -299,14 +302,14 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   forward=clamp(forward,-reverseCap,cap);
   // Original pre-pass12 steering and lateral traction, including drift.
   const turn=-steer*Math.sign(forward||1)*Math.min(1,Math.abs(forward)/2)*(brake?2.78:2.04)*(1-.43*Math.min(1,Math.abs(forward)/36))*dt;
-  v.yaw+=turn;v.yaw=Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw));
+  v.yaw+=turn*travelScale(forward);v.yaw=Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw));
   side-=turn*forward;side*=Math.exp(-dt*(brake?2.1:10.5*m.grip));side=clamp(side,-15,15);
   // Cap total speed as well as straight-line speed, so a drift cannot bypass the bus limit.
   const actual=Math.hypot(forward,side),limit=forward<0?reverseCap:cap;
   if(actual>limit){forward*=limit/actual;side*=limit/actual;}
   fx=Math.sin(v.yaw);fz=Math.cos(v.yaw);rx=fz;rz=-fx;
   v.vx=fx*forward+rx*side;v.vz=fz*forward+rz*side;
-  const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
+  const travel=dt*travelScale(Math.hypot(v.vx,v.vz)),nx=v.x+v.vx*travel,nz=v.z+v.vz*travel,next=surface(nx,nz,1.07);
   v.impact=0;v.scrape=0;
   if(next.valid){v.x=nx;v.z=nz;v.y=next.y;}
   else if(next.join&&!next.lot){
@@ -346,5 +349,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,travelScale,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

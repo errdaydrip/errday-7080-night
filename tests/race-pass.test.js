@@ -97,7 +97,7 @@ assert.equal(C.models[17].color,'#287dd2');assert.equal(C.busColors[0],'#287dd2'
 const driveStart={x:0,y:4,z:200,yaw:0},testTurn=C.vehicle(3,'#fffaaa',driveStart);
 testTurn.vz=12;
 for(let i=0;i<15;i++)C.step(testTurn,{steer:1,gas:0,brake:false},.02);
-assert(Math.abs(Math.abs(testTurn.yaw)*180/Math.PI-30.67)<.08,'Original mid-speed steering');
+assert(Math.abs(Math.abs(testTurn.yaw)*180/Math.PI-27.53)<.10,'Steering follows reduced world travel at mid speed');
 for(const gas of [1,-1]){
  const launch=C.vehicle(3,'#fffaaa',driveStart);
  for(let i=0;i<25;i++)C.step(launch,{steer:0,gas,brake:false},.02);
@@ -119,6 +119,14 @@ for(const m of C.models){
 }
 console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, five engine voices');
 
+// Moving-world scale softens perceived speed above crawl without reducing the
+// speedometer, model maximum or forward/reverse launch.
+assert.equal(C.travelScale(0),1);assert.equal(C.travelScale(20/3.6),1);
+assert.equal(C.travelScale(160/3.6),.8);
+const fast=C.vehicle(0,C.models[0].color,driveStart);fast.vz=30;
+const oldZ=fast.z;C.step(fast,{gas:1,steer:0,brake:false},.02);
+assert(Math.abs((fast.z-oldZ)-fast.speed*.02*.8)<1e-8);
+assert(fast.speed>30);
 // Every chassis, including the slower bus, responds quickly off the line. No cap changes.
 for(let i=0;i<C.models.length;i++){
  const v=C.vehicle(i,C.models[i].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let t=0,t10=0,t20=0;

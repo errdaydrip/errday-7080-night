@@ -31,7 +31,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
     v.phase='exit';v.driving=true;v.s=0;
    }
    if(v.phase==='road'){
-    v.speed=14+2*i;v.s=Math.min(v.road.len,v.s+v.speed*dt);
+    v.speed=14+2*i;v.s=Math.min(v.road.len,v.s+v.speed*dt*C.travelScale(v.speed));
     const a=C.directed(v.road,v.s,v.reverse);
     Object.assign(v,{x:a.x-1.4*Math.cos(a.yaw),z:a.z+1.4*Math.sin(a.yaw),y:a.y,yaw:a.yaw});
     if(v.s>=v.road.len)v.phase='arrive';
@@ -43,7 +43,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
      Object.assign(v,p,{speed:0,vx:0,vz:0,phase:'park',driving:false,wait:9+i*2,reverse:!v.reverse});
      if(!l.top)v.laps++;continue;
     }
-    v.yaw=Math.atan2(x,z);v.x+=x/d*Math.min(d,4*dt);v.z+=z/d*Math.min(d,4*dt);
+    v.yaw=Math.atan2(x,z);v.x+=x/d*Math.min(d,4*dt*C.travelScale(4));v.z+=z/d*Math.min(d,4*dt*C.travelScale(4));
    }
    v.vx=v.speed*Math.sin(v.yaw);v.vz=v.speed*Math.cos(v.yaw);
   }
@@ -195,7 +195,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    if(c.ai){if(!r||r.phase!=='run'||e.finished||e.forfeit)continue;
     const course=C.courseBy(r.course),before=C.directed(course,e.progress,r.reverse),ahead=C.directed(course,Math.min(course.len,e.progress+11),r.reverse),curve=Math.abs(C.angle(ahead.yaw,before.yaw));
     const target=C.clamp(21+((c.model+3)%4)*1.7-curve*8,7.5,26),speed=(c.speed||0)+(target-(c.speed||0))*Math.min(1,dt*1.4);
-    const progress=Math.min(course.len,e.progress+dt*speed),p=C.directed(course,progress,r.reverse),lane=1.65*Math.sin(c.model*1.6);
+    const progress=Math.min(course.len,e.progress+dt*speed*C.travelScale(speed)),p=C.directed(course,progress,r.reverse),lane=1.65*Math.sin(c.model*1.6);
     Object.assign(c,{x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw,vx:Math.sin(p.yaw)*speed,vz:Math.cos(p.yaw)*speed,speed,slip:curve*2.3});
     e.progress=progress;if(progress>=course.len-3){e.finished=now;c.speed=c.vx=c.vz=0;const lot=course.lots[r.reverse?0:1],pos=rentSpot(lot,id)||C.parking(lot,0);Object.assign(c,pos);}
     continue;
