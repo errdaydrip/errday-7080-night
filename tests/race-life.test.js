@@ -26,6 +26,7 @@ function approach(l,kind){
  assert(!(await s.call('race:lift',1)).ok);assert(!(await s.call('race:skipLift')).ok);assert(!(await s.call('race:cafe','coffee')).ok);
  const rent=await s.call('race:rent',{model:2,color:'#dddddd'});
  assert(rent.ok);assert.equal(rent.car.nick,s.id);
+ const base=C.lots[0];assert.equal(base.taxi.slot,3);assert.equal(base.taxi.x-C.OFFSET,C.parking(base,3).x);assert.equal(base.taxi.z,C.parking(base,3).z);assert(C.taxiSeats.filter(v=>v.table===base.taxi.table).every(v=>C.surface(v.stand[0]-C.OFFSET,v.stand[1],.22).valid));
  for(const l of C.lots.filter(l=>l.top)){
   approach(l,'deck');p.pos=approach(l,'cafe');
   const spot=C.parking(l,l.taxi.slot);

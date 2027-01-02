@@ -28,26 +28,53 @@
   const top=id>0,k=id===2?-1:1;
   return {id,name,x,y,z,top,w:64,h:48,course:id===2?1:0,shop:{x:x-20*k,y,z:z+(top?-12:12)},spawn:{x:x-20*k,y,z:z+(top?-6:6)},lift:{x:x+(top?-12*k:0),z:z+(top?17:-17),y}};
  });
+ // Three compact switchback groups per ascent. Each pair of right-angle
+ // control corners is joined by tangent circular fillets, forming a clean U.
  const defs=[0,1].map(id=>{
-  const k=id?1:-1,x=id?211:219,points=[[14,182],[14,140],[65,97],[170,79],[220,24],[310,5],[315,-37],[350,-56]];
-  for(let i=0;i<11;i++){
-   const a=i%2?-1:1,r=15+i%3,z=-60-i*42,u=334+a*(45+12*Math.cos(i+id));
-   points.push([u-a*17,z+1],[u,z],[u+a*r*.78,z-4],[u+a*r,z-r],[u+a*r*.78,z-2*r+4],[u,z-2*r],[u-a*17,z-2*r-1])
+  const k=id?1:-1,x=id?211:219,points=[[14,182],[14,140],[65,97],[170,79],[220,24],[310,5],[315,-37],[315,-60]];
+  function switchbacks(left,right,z,dir,count,spacing){
+   for(let i=0;i<count;i++){const tip=dir>0?right:left;points.push([tip,z],[tip,z-spacing]);z-=spacing;dir=-dir;}
+   return z;
   }
-  points.push([290,-528],[251,-554],[x,-598],[x,-623]);
-  return {id,name:lots[id+1].name,landmark:lots[id+1].name,lots:[lots[0],lots[id+1]],points:points.map(([x,z])=>[x*k,z])};
+  const a=switchbacks(286,356,-60,1,6,15);
+  points.push([391,a],[391,-205],[335,-232]);
+  const b=switchbacks(284,356,-232,-1,6,15);
+  points.push([250,b],[250,-380],[286,-414]);
+  const c=switchbacks(292,360,-414,1,6,15);
+  points.push([386,c],[386,-532],[290,-562],[251,-578],[x,-607],[x,-623]);
+  return {id,name:lots[id+1].name,landmark:lots[id+1].name,lots:[lots[0],lots[id+1]],rounded:true,points:points.map(([x,z])=>[x*k,z])};
  });
- defs.push({id:2,name:'팔각정',lots:[lots[1],lots[2]],points:[[-188,-643],[-139,-643],[-103,-599],[-156,-549],[-188,-491],[-152,-443],[-85,-450],[-62,-405],[-118,-356],[-124,-298],[-61,-254],[13,-245],[98,-287],[127,-337],[86,-380],[44,-429],[93,-481],[179,-500],[184,-544],[115,-602],[139,-643],[180,-643]]},
- {id:3,name:'시청',urban:true,lots:[lots[0],lots[0]],points:[[-31,202],[-110,202],[-186,245],[-256,238],[-328,268],[-358,325],[-314,372],[-223,351],[-193,389],[-233,465],[-162,504],[-106,456],[-81,377],[-43,323],[12,310],[67,343],[71,404],[13,460],[43,503],[149,491],[193,448],[161,373],[212,332],[301,362],[365,317],[331,257],[235,245],[172,194],[95,202],[31,202]]});
+ defs.push({id:2,name:'팔각정',lots:[lots[1],lots[2]],rounded:true,points:[[-188,-643],[-139,-643],[-103,-599],[-156,-549],[-188,-491],[-152,-443],[-85,-450],[-62,-405],[-118,-356],[-124,-298],[-61,-254],[13,-245],[98,-287],[127,-337],[86,-380],[44,-429],[93,-481],[179,-500],[184,-544],[115,-602],[139,-643],[180,-643]]},
+ {id:3,name:'시청',urban:true,rounded:true,lots:[lots[0],lots[0]],points:[[-31,202],[-110,202],[-186,245],[-256,238],[-328,268],[-358,325],[-314,372],[-223,351],[-193,389],[-233,465],[-162,504],[-106,456],[-95,421],[63,421],[63,443],[-43,443],[-43,465],[61,465],[92,483],[149,491],[193,448],[161,373],[212,332],[301,362],[365,317],[331,257],[235,245],[172,194],[95,202],[31,202]]});
+ // Sample true tangent circular fillets, including the two half-radius
+ // corner arcs of each hairpin, and straight connectors between them.
+ function rounded(points,radius){
+  const out=[];const emit=(x,z)=>{if(!out.length||Math.hypot(x-out.at(-1).x,z-out.at(-1).z)>.0001)out.push({x,z,y:4});};
+  function line(x,z){if(!out.length){emit(x,z);return;}const a=out.at(-1),n=Math.max(1,Math.ceil(Math.hypot(x-a.x,z-a.z)/1.05));for(let j=1;j<=n;j++)emit(lerp(a.x,x,j/n),lerp(a.z,z,j/n));}
+  line(...points[0]);
+  for(let i=1;i<points.length-1;i++){
+   const a=points[i-1],b=points[i],c=points[i+1],la=Math.hypot(b[0]-a[0],b[1]-a[1]),lb=Math.hypot(c[0]-b[0],c[1]-b[1]);
+   const ux=(b[0]-a[0])/la,uz=(b[1]-a[1])/la,vx=(c[0]-b[0])/lb,vz=(c[1]-b[1])/lb;
+   const turn=Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz),ang=Math.abs(turn);
+   if(ang<.015||ang>Math.PI-.01){line(...b);continue;}
+   const cut=Math.min(radius*Math.tan(ang/2),la*.499,lb*.499),r=cut/Math.tan(ang/2),sg=Math.sign(turn);
+   const sx=b[0]-ux*cut,sz=b[1]-uz*cut,ex=b[0]+vx*cut,ez=b[1]+vz*cut,cx=sx-uz*sg*r,cz=sz+ux*sg*r;
+   line(sx,sz);const start=Math.atan2(sz-cz,sx-cx),n=Math.max(2,Math.ceil(r*ang/.8));
+   for(let j=1;j<n;j++){const t=start+turn*j/n;emit(cx+Math.cos(t)*r,cz+Math.sin(t)*r);}emit(ex,ez);
+  }
+  line(...points.at(-1));return out;
+ }
  function cat(a,b,c,d,t){return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)}
  function build(def){
-  const points=def.points.map(([x,z])=>[x,z,4]),rough=[];
+  const points=def.points.map(([x,z])=>[x,z,4]),rough=def.rounded?rounded(def.points,def.urban?16:18):[];
+  if(!def.rounded){
   for(let i=0;i<points.length-1;i++){
    const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
    const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/(1.25));
    for(let j=0;j<count;j++)rough.push({x:cat(a[0],b[0],c[0],d[0],j/count),z:cat(a[1],b[1],c[1],d[1],j/count),y:cat(a[2],b[2],c[2],d[2],j/count)});
   }
   const end=points.at(-1);rough.push({x:end[0],z:end[1],y:end[2]});
+  }
   let len=0;rough.forEach((p,i)=>{if(i)len+=Math.hypot(p.x-rough[i-1].x,p.z-rough[i-1].z);p.s=len;const a=rough[Math.max(0,i-1)],b=rough[Math.min(rough.length-1,i+1)];p.yaw=Math.atan2(b.x-a.x,b.z-a.z);});
   for(const p of rough){
    const t=clamp((p.s-42)/(len-84),0,1),a=def.lots[0].y,b=def.lots[1].y;
@@ -70,14 +97,14 @@
  function meetup(l){return {x:l.x+(l.course===0?12:-12),z:l.z+(l.top?13:-13),y:l.y};}
  function meetNear(x,z){return lots.find(l=>{const m=meetup(l);return lotAt(x,z)===l&&Math.hypot(m.x-x,m.z-z)<42})}
  const taxiSeats=lots.flatMap((l,i)=>{
-  const slot=l.top?(l.course?4:3):null,p=slot===null?{x:l.x+24,z:l.z+17,yaw:Math.PI/2}:parking(l,slot);
+  const slot=l.course?4:3,p=parking(l,slot);
   const t=l.taxi={x:OFFSET+p.x,z:p.z,y:l.y+.09,table:'PASSCAB'+i,slot,yaw:p.yaw,doorRotation:p.yaw-Math.PI/2};
   const a=t.doorRotation,project=(dx,dz)=>[t.x+dx*Math.cos(a)+dz*Math.sin(a),t.z-dx*Math.sin(a)+dz*Math.cos(a)];
   return [[.35,.38],[-.6,-.38],[-.6,.38]].map(([dx,dz],j)=>{
    const [x,z]=project(dx,dz);return {id:t.table+'-'+(j+1),x,z,dx,dz,y:t.y+.22,yaw:t.yaw,stand:project(dx,(l.top?1:-1)*1.8),table:t.table};
   });
  });
- const tables=lots.filter(l=>l.top).flatMap(l=>[-9,-4,1].map((x,i)=>({x:OFFSET+l.x+(l.course?-1:1)*x,z:l.z-15,y:l.y+.1,table:'RIDGE'+l.course+i})));
+ const tables=lots.filter(l=>l.top).flatMap(l=>[-9,-4,1].map((x,i)=>({x:OFFSET+l.x+(l.course?-1:1)*x,z:l.z-17,y:l.y+.1,table:'RIDGE'+l.course+i})));
  const cafeSeats=tables.flatMap(t=>[-1,1].map((k,i)=>({...t,id:t.table+'-'+i,x:t.x+k*1.02,yaw:-k*Math.PI/2,stand:[t.x+k*1.6,t.z+1]})));
  const inside=(worldX)=>worldX>1070&&worldX<2130,courseBy=id=>byId.get(+id)||courses[0];
  const lotAt=(x,z,pad=0)=>lots.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
@@ -88,11 +115,11 @@
   const seg={p,q,dx,dz,inv:1/(dx*dx+dz*dz),course:c.id,i,yaw:Math.atan2(dx,dz)};
   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const k=key(p.x,p.z)+a*10000+b;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(seg)}
  }
- function nearby(x,z){
-  let best=null,d=Infinity,t=0;
-  for(const e of grid.get(key(x,z))||[]){const a=x-e.q.x,b=z-e.q.z,u=clamp((a*e.dx+b*e.dz)*e.inv,0,1),dd=(a-u*e.dx)**2+(b-u*e.dz)**2;if(dd<d){best=e;d=dd;t=u}}
+ function nearby(x,z,clearance=0){
+  let best=null,d=Infinity,t=0,floor=Infinity;
+  for(const e of grid.get(key(x,z))||[]){const a=x-e.q.x,b=z-e.q.z,u=clamp((a*e.dx+b*e.dz)*e.inv,0,1),dd=(a-u*e.dx)**2+(b-u*e.dz)**2;if(clearance&&dd<clearance*clearance)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}}
   if(!best)return null;const {p,q,dx,dz,course,i,yaw}=best;
-  return {x:q.x+t*dx,z:q.z+t*dz,y:lerp(q.y,p.y,t),s:lerp(q.s,p.s,t),yaw,course,i,d:Math.sqrt(d)};
+  return {x:q.x+t*dx,z:q.z+t*dz,y:lerp(q.y,p.y,t),s:lerp(q.s,p.s,t),yaw,course,i,d:Math.sqrt(d),floor};
  }
  function nearCourse(x,z,c){
   let best=null,dist=Infinity;const a=c.samples;
@@ -109,17 +136,17 @@
  function surface(x,z,pad=0){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
   if(lot){const t=lot.taxi;
-   if(lot.top){if(pad>.8&&z<lot.z-9&&(x-lot.x)*(lot.course?-1:1)>-12)return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
+   if(lot.top){if(pad>.8&&tables.some(t=>Math.abs(x+OFFSET-t.x)<2+pad&&Math.abs(z-t.z)<1.25+pad))return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
    if(pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
 const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a),tz=dx*Math.sin(a)+dz*Math.cos(a);
    return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
   if(stop)return {y:stop.y,stop,valid:true};
-  const p=nearby(x,z);return p?{...p,valid:p.d<=roadHalf(p.course)-pad}:{valid:false,y:0};
+  const p=nearby(x,z);return p?{...p,valid:p.d<=roadHalf(p.course)+(p.course===3&&pad<=.8?2.45:0)-pad}:{valid:false,y:0};
  }
  // RIDGE FIELD: long-wavelength ridges, shoulders and eroded gullies with
  // predictable road/lot clearance. Physics still uses the original route samples.
  function terrainHeight(x,z){
-  const n=nearby(x,z),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
+  const n=nearby(x,z,9.5),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
   const ridgeA=Math.exp(-Math.pow((x+224+32*Math.sin(z*.006))/205,2));
   const ridgeB=Math.exp(-Math.pow((x-218-26*Math.cos(z*.0058))/190,2));
   const swell=34*ridgeA+42*ridgeB-12*Math.exp(-Math.pow(x/118,2));
@@ -128,7 +155,7 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const mass=Math.pow(Math.max(ridgeA,ridgeB),.87);
   let h=2+f*151*mass+Math.sin(Math.PI*u)*swell+Math.min(1,u*4)*(fold+detail);
   if(z>150)h=2+1.2*Math.sin(x*.015)*Math.cos(z*.023);
-  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t))}
+  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t));if(n.course<2&&Number.isFinite(n.floor))h=Math.min(h,n.floor-.76)}
   for(const l of [...lots,...stops]){
    const dx=Math.max(0,Math.abs(x-l.x)-l.w/2),dz=Math.max(0,Math.abs(z-l.z)-l.h/2),d=Math.hypot(dx,dz);
    if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
