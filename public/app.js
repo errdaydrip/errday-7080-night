@@ -1295,7 +1295,7 @@ window.onYouTubeIframeAPIReady=()=>{
 function setMusic(m){music=m;offset=m.serverNow-Date.now();window.SERVER_OFFSET=offset;window.MUSIC_PLAYING=!!(m.playing&&m.playlist[m.index]);renderMusic();applyMusic(true);}
 socket.on('music',setMusic);
 function curDur(){const c=music.playlist[music.index];return c&&(c.dur||(music.durations||{})[c.type==='yt'?c.videoId:c.id]);}
-function reportDur(sec){const c=music.playlist[music.index];if(c&&sec>1&&!curDur())socket.emit('duration',{index:music.index,sec});}
+function reportDur(sec){if(music.liveVideoId)return;const c=music.playlist[music.index];if(c&&sec>1&&!curDur())socket.emit('duration',{index:music.index,sec});}
 function curPos(){return music.playing?(Date.now()+offset-music.startedAt)/1000:(music.pausedAt||0)/1000;}
 const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMusic(){const cur=music.playlist[music.index];const yw=$('ytWrap');if(yw)yw.classList.toggle('on',!!(cur&&cur.type==='yt'));window.theaterScreen&&window.theaterScreen(cur,!!music.playing);typeof applySubs==='function'&&applySubs();$('shufBtn').textContent=music.shuffle?'🔀 랜덤 켬':'🔀 랜덤 끔';$('shufBtn').classList.toggle('sel',!!music.shuffle);$('now').textContent=music.liveVideoId?'🔴 유튜브 라이브 방송 중':cur?(music.shuffle?'🔀 ':'')+(music.playing?'▶ ':'⏸ ')+(ICON[cur.type]||'')+(cur.live?'📻 ':'')+cur.title:'재생목록이 비었어요 · 관리자가 곡을 추가하면 재생돼요';
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
@@ -1942,8 +1942,7 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   const tabN=$('tabNight'),tabA=$('tabAll'),tabY=$('tabYt'),chat=$('chat');
   if(!pane||!tabN||!tabY)return;
   let live={active:false,videoId:null,manual:false,channelUrl:'https://www.youtube.com/@ERRDAYDRIP'};
-  let ytTab=false,loaded='';window.chatMode='night';
-  const chan=(live.channelUrl||'https://www.youtube.com/@ERRDAYDRIP');
+  let ytTab=false,loaded='',sourceKey=null;window.chatMode='night';
   function frameSrc(id){return 'https://www.youtube.com/live_chat?v='+encodeURIComponent(id)+'&embed_domain='+encodeURIComponent(location.hostname)+'&dark_theme=1';}
   function paint(){
     const on=!!(live.active&&live.videoId);
@@ -1969,7 +1968,19 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
       const pop2=$('ytChatPop');if(pop2)pop2.classList.add('hidden');
     }
     const st=$('ytLiveStat');
-    if(st)st.textContent=on?('유튜브 라이브: 연결됨 · '+'관리자 지정'+' · '+live.videoId):('유튜브 라이브: 꺼짐');
+    const channels=live.channels||{},main=channels.main||{},sub=channels.sub||{};
+    const mainInput=$('ytLiveUrl'),subInput=$('ytLiveSubUrl');
+    const key=JSON.stringify([main.channelUrl||'',sub.channelUrl||'',live.manual?live.videoId:'']);
+    if(sourceKey!==key&&live.channels){
+      sourceKey=key;
+      if(mainInput)mainInput.value=live.manual?live.videoId:main.channelUrl||'';
+      if(subInput)subInput.value=sub.channelUrl||'';
+    }
+    if(st){
+      const labelFor=c=>c.active?'방송 중':({checking:'확인 중',offline:'방송 대기',error:'확인 실패 · 자동 재시도',disabled:'자동 감시 비활성'}[c.status]||'미등록');
+      if(live.mode==='channel')st.textContent='유튜브 라이브: '+(on?(live.selected==='sub'?'서브채널 연결됨':'본채널 연결됨')+' · '+live.videoId:'자동 감시 중')+' | 본채널 '+labelFor(main)+' · 서브채널 '+labelFor(sub);
+      else st.textContent=on?'유튜브 라이브: 연결됨 · 관리자 지정 · '+live.videoId:'유튜브 라이브: 꺼짐';
+    }
   }
   function setTab(mode){ytTab=mode==='yt';window.chatMode=ytTab?'night':mode;
    if(ytTab){const inp=$('chatIn');if(document.activeElement===inp)inp.blur();}
@@ -1981,17 +1992,17 @@ socket.on('arcadeRankings',rankings=>{window.ARCADE_RANKINGS=rankings;window.set
   ['pointerdown','touchstart','mousedown'].forEach(ev=>{[tabN,tabA,tabY].forEach(t=>t.addEventListener(ev,e=>e.stopPropagation(),{passive:true}));});
   let wasLive=false;
   socket.on('ytLive',st=>{if(st&&typeof st==='object'){const nowLive=!!(st.active&&st.videoId);live=st;if(nowLive&&!wasLive)ytTab=true;if(!nowLive&&ytTab)ytTab=false;wasLive=nowLive;paint();}});
-  function adminLive(url){
-    socket.emit('ytLiveOverride',{token:adminToken,url},r=>{
+  function adminLive(url,subUrl){
+    socket.emit('ytLiveOverride',{token:adminToken,url,subUrl},r=>{
       const msg=$('upMsg');
       if(!r||!r.ok){if(msg)msg.textContent=(r&&r.err)||'유튜브 라이브 설정 실패';return;}
       live=r;paint();
-      if(msg)msg.textContent=r.manual?'유튜브 라이브를 연결했어요':'유튜브 라이브 연결을 해제했어요';
+      if(msg)msg.textContent=r.mode==='channel'?'채널 고정 주소를 저장했어요. 방송 시작/종료를 자동으로 확인해요.':r.manual?'유튜브 라이브를 연결했어요':'유튜브 라이브 연결을 해제했어요';
     });
   }
   const setB=$('ytLiveSet'),offB=$('ytLiveOff');
-  if(setB)setB.onclick=()=>adminLive(($('ytLiveUrl').value||'').trim());
-  if(offB)offB.onclick=()=>{$('ytLiveUrl').value='';adminLive('');};
+  if(setB)setB.onclick=()=>adminLive(($('ytLiveUrl').value||'').trim(),($('ytLiveSubUrl').value||'').trim());
+  if(offB)offB.onclick=()=>{adminLive('','');};
   paint();
 })();
 
