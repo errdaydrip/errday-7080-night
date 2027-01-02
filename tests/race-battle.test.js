@@ -1,0 +1,28 @@
+/* Race protocol regression with isolated sockets and deterministic server clock. */
+const assert=require('node:assert/strict'),C=require('../public/race-core'),attach=require('../race-server');
+let now=100000,tick;const originalNow=Date.now,originalInterval=global.setInterval;
+Date.now=()=>now;global.setInterval=fn=>{tick=fn;return {unref(){}}};
+const sent=[],players={},dirty=new Set(),io={to(id){return {emit(event,data){sent.push({id,event,data})}}}};
+const server=attach({io,players,dirty,emitVenue(){},notifyTransfer(){}});
+global.setInterval=originalInterval;
+function socket(id,lot){players[id]={nick:id,pos:[C.OFFSET+lot.shop.x,lot.y,lot.shop.z],seat:null};const h={};const s={id,data:{},on(n,f){h[n]=f},emit(n,d){sent.push({id,event:n,data:d})},async call(n,p){let result;if(p===undefined)h[n](r=>{result=r});else h[n](p,r=>{result=r});return result}};server.connect(s);return s}
+async function join(s,model){const r=await s.call('race:rent',{model,color:'#aabbcc',wheelColor:'#234567'});assert(r.ok,r.msg);assert.equal(r.car.wheelColor,'#234567');const c=r.car;players[s.id].pos=[C.OFFSET+c.x,c.y,c.z];const b=await s.call('race:board');assert(b.ok,b.msg);assert.equal(C.meetNear(b.car.x,b.car.z),C.lots[0]);return b.car}
+(async()=>{try {
+ const lot=C.lots[0],a=socket('alice',lot),b=socket('bob',lot),e=socket('eve',lot);await join(a,3);await join(b,7);
+ const list=await a.call('race:opponents');assert(list.ok);assert.deepEqual(list.players.map(x=>x.id),['bob']);
+ const invite=await a.call('race:challenge',{target:'bob'});assert(invite.ok&&invite.waiting);const v=sent.find(x=>x.id==='bob'&&x.event==='race:invite').data;
+ assert(!(await e.call('race:respond',{token:v.token,accept:true})).ok);
+ assert((await b.call('race:respond',{token:v.token,accept:true})).ok);
+ const choose=sent.findLast(x=>x.id==='alice'&&x.event==='race:choose').data;assert(choose.modes.some(m=>m.id===4));
+ assert(!(await b.call('race:chooseCourse',{token:choose.token,course:4,reverse:true})).ok);
+ assert(!(await a.call('race:chooseCourse',{token:choose.token,course:8,reverse:false})).ok);
+ assert((await a.call('race:chooseCourse',{token:choose.token,course:4,reverse:true})).ok);
+ let r=server.publicState().races[0];assert.equal(r.phase,'countdown');assert.equal(r.results.length,2);
+ now+=5100;tick();r=server.publicState().races[0];assert.equal(r.phase,'run');assert.equal(r.results.length,2);assert(!server.publicState().cars.some(c=>c.ai));
+ assert((await a.call('race:forfeit')).ok);assert((await b.call('race:forfeit')).ok);now+=50;tick();
+ assert.equal(server.publicState().races[0].phase,'done');
+ const c=socket('charlie',lot);await join(c,12);
+ const npc=await c.call('race:challenge',{npc:true});assert(npc.ok);assert((await c.call('race:chooseCourse',{token:npc.token,course:6,reverse:false})).ok);
+ now+=5100;tick();const running=server.publicState().races.find(x=>x.phase==='run');assert.equal(running.results.length,4);assert.equal(server.publicState().cars.filter(c=>c.ai).length,3);
+ console.log('PASS: wheel color, co-located invitations, acceptance ownership, course restrictions, two-player duel, NPC battle and countdown');
+ }finally{Date.now=originalNow}})().catch(e=>{console.error(e);process.exitCode=1});

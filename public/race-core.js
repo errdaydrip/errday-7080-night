@@ -19,6 +19,9 @@
   {name:'F7 클래식',kind:'rotary',color:'#f4c331',l:4.29,w:1.77,h:1.22,wing:.7,lights:'pop',power:1.05,grip:1.06},
   {name:'B1 미니트럭',kind:'truck',color:'#276bbf',l:3.65,w:1.52,h:1.83,wing:0,lights:'round',power:.65,grip:.94}
  ];
+ const names=['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT'];
+ models.forEach((m,i)=>{m.name=names[i];m.power=1+(i%3-1)*.012;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
+ const defaultWheel=i=>models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
  // Four drivable roads, with separate mountain climbs joined only at the city base.
  const defs=[
@@ -26,8 +29,17 @@
  [-225,188],[-225,113],[-271,55],[-339,39],[-365,6],[-348,-23],[-268,-28],[-175,-3],[-127,-14],[-110,-45],[-132,-73],[-237,-94],[-322,-96],[-352,-126],[-334,-158],[-239,-165],[-141,-143],[-97,-162],[-91,-199],[-120,-222],[-205,-229],[-291,-230],[-351,-258],[-367,-301],[-340,-330],[-260,-320],[-192,-285],[-133,-283],[-105,-311],[-118,-350],[-203,-379],[-280,-380],[-313,-413],[-300,-446],[-236,-465],[-184,-450],[-131,-458],[-109,-498],[-134,-536],[-198,-546],[-219,-588],[-219,-632]]},
  {id:1,name:'북악스카이웨이',subtitle:'BUGAK RIDGE',landmark:'북악팔각정',points:[
  [220,188],[220,123],[180,73],[123,64],[94,35],[110,-1],[164,-10],[255,30],[337,33],[372,-6],[353,-44],[290,-57],[209,-47],[173,-70],[185,-107],[256,-128],[335,-108],[371,-133],[366,-173],[337,-192],[244,-190],[165,-160],[105,-176],[82,-218],[100,-254],[162,-272],[230,-248],[307,-243],[352,-274],[332,-311],[265,-322],[183,-316],[145,-344],[164,-384],[234,-397],[307,-371],[365,-390],[378,-434],[348,-468],[272,-468],[204,-443],[132,-444],[105,-479],[126,-516],[184,-537],[219,-579],[211,-632]]},
- {id:3,name:'서울 주택가 연결로',subtitle:'SEOUL TOWN LINK',points:[[-201,205],[-156,205],[-126,214],[-91,250],[-47,259],[-12,249],[23,219],[62,207],[104,207],[137,188],[165,194],[196,205]]},
- {id:4,name:'서울 도심 순환로',subtitle:'CITY LOOP',points:[[220,222],[220,300],[274,338],[305,389],[277,451],[208,470],[140,443],[95,403],[37,409],[-28,475],[-114,505],[-202,486],[-279,423],[-296,360],[-257,310],[-225,266],[-225,222]]}
+ {id:3,name:'서울 주택가',subtitle:'SEOUL TOWN',urban:true,points:[[-201,205],[-169,205],[-148,219],[-117,252],[-88,258],[-65,233],[-51,205],[-26,191],[6,196],[25,228],[51,252],[80,250],[100,230],[115,203],[145,193],[174,202],[196,205]]},
+ {id:4,name:'서울 도심 테크니컬',subtitle:'SEOUL STREET',urban:true,points:[[220,222],[223,289],[271,329],[306,354],[317,392],[289,420],[252,419],[218,390],[185,367],[158,373],[143,411],[157,465],[139,495],[101,506],[67,485],[49,438],[19,406],[-16,410],[-39,452],[-64,502],[-103,523],[-143,512],[-162,478],[-146,442],[-114,416],[-105,377],[-135,347],[-175,353],[-202,390],[-228,422],[-267,427],[-299,405],[-309,370],[-293,329],[-251,294],[-225,264],[-225,222]]},
+ ...[0,1].map(i=>{
+   const k=i?1:-1,base=i?220:225,top=i?211:219;
+   const a=[[base+26,205],[base+63,205],[358,193],[400,167],[433,135],[475,112]];
+   // Separate outer mountainside switchbacks: narrow straights, frequent 150° bends.
+   for(let j=0;j<10;j++){const z=72-j*73,outer=j%2===0;const x=outer?490:410,other=outer?410:490;a.push([x,z+12],[x,z-6],[(x+other)/2,z-26],[other,z-43]);}
+   a.push([453,-679],[416,-705],[355,-712],[285,-710],[top+15,-700],[top,-679],[top,-655]);
+   return {id:6+i,name:i?'북악 헤어핀':'남산 헤어핀',subtitle:i?'BUGAK SWITCHBACK':'NAMSAN SWITCHBACK',mountain:i,alternate:true,points:a.map(([x,z])=>[k*x,z])};
+ })
+
  ];
  const pads=[[-205,-229],[244,-190]];
  function cat(a,b,c,d,t){return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)}
@@ -41,7 +53,7 @@
   const end=points.at(-1);rough.push({x:end[0],z:end[1],y:end[2]});
   let len=0;rough.forEach((p,i)=>{if(i)len+=Math.hypot(p.x-rough[i-1].x,p.z-rough[i-1].z);p.s=len;const a=rough[Math.max(0,i-1)],b=rough[Math.min(rough.length-1,i+1)];p.yaw=Math.atan2(b.x-a.x,b.z-a.z);});
   const base=rough[0],top=rough.at(-1);
-  const grade=(s)=>{const t=clamp((s-32)/(len-64),0,1);return def.id<2?4+(def.id?172:165)*t+2.6*Math.sin(t*Math.PI*8):4;};
+  const hill=def.id<2?def.id:def.mountain;const grade=(s)=>{const margin=def.alternate?45:32,t=clamp((s-margin)/(len-margin*2),0,1);return hill!==undefined?4+(hill?172:165)*t+2.6*Math.sin(t*Math.PI*8):4;};
   for(const p of rough)p.y=grade(p.s);
   const rest=def.id<2&&rough.find(p=>p.x===pads[def.id][0]&&p.z===pads[def.id][1]);
   if(rest)for(const p of rough){const f=clamp((Math.abs(p.s-rest.s)-24)/35,0,1);p.y=lerp(grade(rest.s),p.y,f*f*(3-2*f))}
@@ -53,7 +65,7 @@
 
  const courses=defs.map(build),byId=new Map(courses.map(c=>[c.id,c])),lots=courses.slice(0,2).flatMap(c=>c.lots);
  const town=byId.get(3),city=byId.get(4);
- town.lots=[lots[0],lots[2]];city.lots=[lots[2],lots[0]];
+ town.lots=[lots[0],lots[2]];city.lots=[lots[2],lots[0]];byId.get(6).lots=[lots[0],lots[1]];byId.get(7).lots=[lots[2],lots[3]];
  const stops=pads.map(([x,z],i)=>({x,z:z-9,w:36,h:19,y:courses[i].samples.find(p=>p.x===x&&p.z===z).y,course:i,stop:true}));
  // Compose races from physically drivable road samples. Connectors are only
  // through the two lower parking plazas, never across the mountaintops.
@@ -72,13 +84,25 @@
  const cross=composite(2,'남산 · 북악 종단','TWO MOUNTAINS',[
   [...courses[0].samples].reverse(),[center(lots[0])],town.samples,[center(lots[2])],courses[1].samples
  ],[lots[1],lots[3]]);
- const loop=composite(5,'서울 순환','SEOUL CIRCUIT',[town.samples,[center(lots[2])],city.samples,[center(lots[0])],[town.samples[0]]],[lots[0],lots[0]]);
- byId.set(2,cross);byId.set(5,loop);
+ const crossB=composite(8,'남산 · 북악 헤어핀','SWITCHBACK TOUR',[
+  [...byId.get(6).samples].reverse(),[center(lots[0])],[...city.samples].reverse(),[center(lots[2])],byId.get(7).samples
+ ],[lots[1],lots[3]]);
+ byId.set(2,cross);byId.set(8,crossB);
+ // A point-to-point urban route; never force a lap back to the same car park.
+ const cityA=composite(5,'서울 주택가 배틀','TOWN BATTLE',[town.samples],[lots[0],lots[2]]);
+ byId.set(5,cityA);
+ function battleModes(lot){
+  if(!lot)return [];
+  if(lot.top)return [{id:lot.course,reverse:true},{id:6+lot.course,reverse:true},{id:2,reverse:lot.course===1},{id:8,reverse:lot.course===1}];
+  return [{id:lot.course,reverse:false},{id:6+lot.course,reverse:false},{id:5,reverse:lot.course===1},{id:4,reverse:lot.course===0}];
+ }
+ function meetup(l){return {x:l.x+(l.course===0?12:-12),z:l.z+(l.top?13:-13),y:l.y};}
+ function meetNear(x,z){return lots.find(l=>{const m=meetup(l);return lotAt(x,z)===l&&Math.hypot(m.x-x,m.z-z)<42})}
  const taxiSeats=lots.flatMap((l,i)=>{
   const t=l.taxi={x:OFFSET+l.x+(l.course?-19:19),z:l.z+(l.top?-14:14),y:l.y+.09,table:'PASSCAB'+i};
   return [[.35,.38],[-.6,-.38],[-.6,.38]].map(([dx,dz],j)=>({id:t.table+'-'+(j+1),x:t.x+dx,z:t.z+dz,y:t.y+.22,yaw:Math.PI/2,stand:[t.x+dx,t.z+(l.top?1:-1)*1.8],table:t.table}));
  });
- const inside=(worldX)=>worldX>1150&&worldX<2050,courseBy=id=>byId.get(+id)||courses[0];
+ const inside=(worldX)=>worldX>1070&&worldX<2130,courseBy=id=>byId.get(+id)||courses[0];
  const lotAt=(x,z,pad=0)=>lots.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
  const stopAt=(x,z,pad=0)=>stops.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
  const grid=new Map(),key=(x,z)=>Math.floor(x/32)*10000+Math.floor(z/32);
@@ -134,7 +158,7 @@
  function parking(l,slot){const col=slot%8,row=Math.floor(slot/8)%2;return {x:l.x+[-25,-19,-13,-7,7,13,19,25][col],z:l.z+(l.top?-1:1)*(row?-9:3),y:l.y,yaw:l.top?0:Math.PI};}
  function shopNear(x,z){return lots.find(l=>Math.hypot(x-l.shop.x,z-l.shop.z)<10)}
  function validColor(v){return typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)}
- function vehicle(model,color,p){return {model:clamp(model|0,0,models.length-1),color:validColor(color)?color:models[model]?.color||colors[0],x:p.x,z:p.z,y:p.y,yaw:p.yaw||0,vx:0,vz:0,speed:0,slip:0}}
+ function vehicle(model,color,p,wheelColor){return {wheelColor:validColor(wheelColor)?wheelColor:defaultWheel(model),model:clamp(model|0,0,models.length-1),color:validColor(color)?color:models[model]?.color||colors[0],x:p.x,z:p.z,y:p.y,yaw:p.yaw||0,vx:0,vz:0,speed:0,slip:0}}
  function step(v,input,dt){
   dt=clamp(dt,0,.05);const m=models[v.model]||models[0];const gas=clamp(+input.gas||0,-1,1),steer=clamp(+input.steer||0,-1,1),brake=!!input.brake;
   let fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=fz,rz=-fx;
@@ -170,7 +194,6 @@
  }
  function directed(c,s,reverse){const p=point(c,reverse?c.len-s:s);if(reverse)p.yaw+=Math.PI;return p;}
  function raceProgress(v,c,reverse,previous){const p=nearCourse(v.x,v.z,c),d=reverse?c.len-p.s:p.s;
-  if(c===loop&&previous>c.len-20&&p.s<6&&p.d<6)return c.len;
   if(p.d>HALF+1||d>previous+20)return previous;return Math.max(previous,d);}
- return {OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

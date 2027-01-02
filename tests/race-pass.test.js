@@ -24,19 +24,25 @@ for(let i=0;i<C.models.length;i++){
  assert(v.speed>2&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&C.surface(v.x,v.z).valid,'Vehicle physics '+d.name);
 }
 console.log('PASS: 13 unique vehicle profiles, road and plaza clearance, shared vehicle physics');
-assert.deepEqual(C.courses.map(c=>c.id),[0,1,3,4],'Only four physical roads; no summit connector');
+assert.deepEqual(C.courses.map(c=>c.id),[0,1,3,4,6,7],'Two independent approaches per mountain and two city roads');
 assert.equal(C.surface(0,-680).valid,false,'There must not be a summit shortcut');
 const cross=C.courseBy(2),town=C.courseBy(3);
 assert.equal(cross.lots[0],C.lots[1]);assert.equal(cross.lots[1],C.lots[3]);
 assert(cross.len>C.courses[0].len+C.courses[1].len+town.len);
 const low=cross.samples.filter(p=>p.y<5&&p.z>175);
 assert(low.some(p=>p.x< -195)&&low.some(p=>p.x>195),'Both foothill plazas must be visited');
-for(const id of [2,5]){
+for(const id of [2,8,4,5,6,7]){
  const c=C.courseBy(id);
  for(let i=0;i<c.samples.length;i++){const p=c.samples[i];assert(C.surface(p.x,p.z).valid,'Composite race leaves drivable road at '+p.s);if(i){const q=c.samples[i-1];assert(Math.hypot(p.x-q.x,p.z-q.z)<4,'Disconnected path')}}
  for(const reverse of [false,true]){
   let prev=0;for(let dist=0;dist<c.len;dist+=4){const p=C.directed(c,dist,reverse);prev=C.raceProgress(p,c,reverse,prev)}
-  if(id===2||!reverse)assert(prev>c.len-22,'Race progression failed: '+id+' '+reverse+' '+prev)
+  assert(prev>c.len-22,'Race progression failed: '+id+' '+reverse+' '+prev)
  }
 }
-console.log('PASS: both summit approaches, continuous two-mountain route via town, no shortcuts');
+assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT']);
+assert(Math.max(...C.models.map(m=>m.power))-Math.min(...C.models.map(m=>m.power))<.04);
+const alt=C.courseBy(8);assert(alt.samples.some(p=>p.x<-470)&&alt.samples.some(p=>p.x>470));assert(alt.samples.some(p=>p.y<5&&p.z>400));
+assert.equal(C.surface(0,-680).valid,false);
+for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
+assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
+console.log('PASS: both summit courses in both directions, technical city route, no shortcut, equal vehicle stats and battle origins');

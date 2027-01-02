@@ -1,104 +1,80 @@
-/* ERRDAY PASS: original HUD. Scoped to the racing zone / shared order menu. */
-#raceHUD[hidden],#racePedals[hidden],#raceReturn[hidden]{display:none!important}
-#raceHUD{--pass-ink:#172923;--pass-paper:#f2e8cc;--pass-amber:#e5a457;--pass-rule:#d5dfc936;position:fixed;inset:0;z-index:17;pointer-events:none;color:var(--pass-paper);font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
-.race-info,.race-map,.race-rank,.race-speed-card{background:#1c2c26e8;border:1px solid var(--pass-rule);box-shadow:0 5px 16px #111d1a35;border-radius:7px}
-.race-info{position:absolute;left:calc(15px + env(safe-area-inset-left));top:69px;width:240px;padding:11px 14px 10px}
-.race-brand{font-size:9px;letter-spacing:.19em;font-weight:800;color:#c4cdb6;display:flex;align-items:center;gap:6px}
-.race-dot{width:7px;height:7px;background:#e5a457;border-radius:2px;transform:rotate(-12deg)}
-.race-track{margin-top:6px;font-weight:850;letter-spacing:-.025em;line-height:1.25;font-size:17px;color:#f3ebd2}
-.race-sub{font-size:11px;color:#bdc7b6;margin:4px 0 10px;line-height:1.35}
-.race-progress{height:3px;background:#ffffff25;overflow:hidden}
-.race-progress i{height:100%;display:block;background:#e5a457;transition:width .12s linear}
-.race-session{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:650;color:#d2d8c6;margin-top:7px;gap:5px}
-#raceTime{font-size:12px;font-weight:800;color:#f3ebd2}
-.race-speed-card{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:180px;padding:8px 13px 7px}
-.race-speedline{display:flex;align-items:flex-end;gap:10px;line-height:1}
-.race-speedline strong{font-size:46px;line-height:.95;letter-spacing:-.08em;font-weight:850;color:#fff3da}
-.race-speedline>span{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:9px;letter-spacing:.10em;font-weight:700;color:#b9c6b9}
-#raceGear{font-size:15px;letter-spacing:0;color:#fff3da;background:#e4e0c01e;border:1px solid #e4e0c03a;padding:3px 5px;border-radius:3px}
-.race-tacho{height:4px;margin-top:8px;background:#fff2d128;overflow:hidden}
-.race-tacho i{display:block;height:100%;width:0;background:#ddd6b2;transition:width .1s linear}
-.race-drive-state{color:#b9c6b9;font-size:9px;letter-spacing:.18em;font-weight:800;margin-top:6px}
-.isDrifting .race-drive-state,.isDrifting .race-speedline strong{color:#efae5b}
-.isDrifting .race-tacho i{background:#efae5b}
-.race-map{position:absolute;right:calc(15px + env(safe-area-inset-right));top:69px;width:168px;padding:9px 9px 6px}
-.race-map-top{display:flex;justify-content:space-between;align-items:center;color:#c5d0ba;font-size:9px;letter-spacing:.13em;font-weight:750;margin-bottom:3px}
-.race-map canvas{width:100%;height:auto;display:block;background:#13221e40;border-radius:4px}
-#raceMapLabel{display:block;font-size:10px;font-weight:800;color:#f0c080;padding-top:5px;text-align:right}
-.race-rank{position:absolute;right:calc(15px + env(safe-area-inset-right));top:259px;padding:4px 8px;width:168px}
-.race-rank:empty{display:none}
-.race-rank-row{display:grid;grid-template-columns:22px 42px minmax(0,1fr);align-items:center;gap:5px;min-height:31px;border-bottom:1px solid var(--pass-rule);font-size:11px}
-.race-rank-row:last-child{border:0}
-.race-rank-row b{font-size:17px;line-height:1;color:#b6c2b2}
-.race-rank-row img{width:42px;height:24px;object-fit:contain;border-radius:3px}
-.race-rank-row span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.race-rank-row.own,.race-rank-row.own b{color:#efae5b}
-.race-keys{position:absolute;bottom:calc(11px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,0);display:none;gap:10px;font-size:10px;color:#e2e8d6;text-shadow:0 1px 3px #172923;white-space:nowrap}
-.race-notice{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;background:#1c2c26f2;border:1px solid #dfb16c;padding:10px 14px;border-radius:6px;transition:opacity .2s;font-size:14px;font-weight:700;max-width:85%;white-space:normal}
+/* ERRDAY racing UI: the common game joystick and action controls stay in place. */
+#raceHUD[hidden],#raceReverse[hidden],#raceReturn[hidden],.race-preview-fallback[hidden],#racePreview[hidden]{display:none!important}
+#raceHUD{position:fixed;inset:0;z-index:17;pointer-events:none;color:#f7f6ee;font:600 13px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 5px #07161c,0 1px 2px #07161c}
+.race-speed-card{position:absolute;left:calc(18px + env(safe-area-inset-left));top:77px;display:flex;align-items:baseline;gap:6px}
+.race-speed-card strong{font-size:39px;line-height:1;font-weight:850;letter-spacing:-.06em}
+.race-speed-card span{font-size:12px;letter-spacing:.02em}
+.race-map{position:absolute;top:69px;right:calc(15px + env(safe-area-inset-right));width:156px;text-align:right}
+.race-map canvas{display:block;width:100%;height:auto;aspect-ratio:1;background:rgba(14,28,34,.57);border:1px solid #e3e9de54;border-radius:14px;box-sizing:border-box}
+.race-map-caption{display:flex;flex-direction:column;gap:2px;align-items:flex-end;padding:6px 2px 0}
+.race-map-caption strong{font-size:14px;font-weight:850;color:#fff}
+.race-map-caption span:empty,#raceRank:empty{display:none}
+#raceSub{color:#f8d999}#raceDistance,#raceTime{font-size:12px}
+#raceRank{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-top:3px;font-size:11px}
+#raceRank .own{color:#ffe3a2}
+.race-notice{position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);text-align:center;opacity:0;background:#192b31ed;border:1px solid #dec58c;padding:10px 14px;border-radius:8px;transition:opacity .2s;font-size:14px;font-weight:700;max-width:85%;white-space:normal}
 .race-notice.show{opacity:1}
-#racePedals{display:flex;position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));z-index:34;gap:7px;align-items:flex-end;touch-action:none;user-select:none}
-#racePedals button{width:65px;height:71px;border-radius:13px;border:1px solid #e7e5cc80;background:#1d2e27e8;color:#f1e8cb;box-shadow:0 3px 6px #13201e40;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;touch-action:none;font-weight:850;font-size:24px;padding:3px}
-#racePedals button[data-pedal=gas]{background:#e2ad68ec;color:#25332b;border-color:#f3ca89;height:94px;width:72px}
-#racePedals button[data-pedal=brake]{width:66px;height:60px;color:#eac185}
-#racePedals button small{font-size:9px;line-height:1.1;letter-spacing:.02em;white-space:normal}
-#racePedals button.held{background:#f6e6b7;color:#182c24;border-color:white;transform:translateY(2px);box-shadow:none}
-body.raceView #hud #actBar:not(.hidden){position:fixed!important;top:auto!important;bottom:calc(20px + env(safe-area-inset-bottom))!important;right:calc(12px + env(safe-area-inset-right))!important;left:auto!important;display:flex!important;flex-direction:column!important;align-items:flex-end!important;gap:5px!important;max-width:min(246px,61vw)!important;max-height:33vh!important;overflow-y:auto!important;z-index:27!important}
-body.raceView #hud #actBar .dockLowGroup{position:static!important;display:contents!important}
-body.raceDriving #hud :is(#jumpBtn,#flipBtn,#keyHint,#runBtn,#subsMob,#videoPanel,#subsBtn){display:none!important}
-body.raceView #hud #mob{z-index:31!important;bottom:calc(16px + env(safe-area-inset-bottom))!important;top:auto!important}
-body.raceView:not(.raceDriving) :is(.race-speed-card,.race-progress,.race-session,.race-keys){display:none}
-body.raceView #hud #actBar.taxiDest{max-height:56dvh!important}
-body.raceView #hud.showChat ~ #raceHUD .race-map,body.raceView.chatStage #raceHUD,body.raceView:has(#orderMenu.raceRental:not(.hidden)) :is(#raceHUD,#actBar,#mob,#jumpBtn,#runBtn,#racePedals){display:none!important}
-body.raceView #orderMenu.raceRental:not(.hidden){position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(730px,94vw)!important;height:auto!important;max-height:86dvh!important;background:#1e2e28!important;border:1px solid #bac6a6!important;border-radius:10px!important;z-index:60!important;display:flex!important;flex-direction:column!important;box-shadow:0 12px 60px #0008;color:#f4ecd3;overflow:hidden!important}
-#orderMenu.raceRental .ohead{font-weight:850;font-size:17px;padding:12px!important;background:#2e4337;color:#efc38d;flex:0 0 auto}
-#orderMenu.raceRental .olist{display:block!important;overflow:auto!important;max-height:74dvh!important;padding:13px!important;touch-action:pan-y}
-.race-garage{display:flex;flex-direction:column;gap:11px}
-.race-garage-preview{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:center;background:#deceb0;color:#26332a;border-radius:6px;padding:11px}
-.race-preview-img{width:100%;height:106px;object-fit:contain;display:block;background:#f0e9d9;border-radius:4px}
-.race-preview-text{min-width:0;display:flex;flex-direction:column;gap:6px}
-.race-preview-count{font-size:10px;letter-spacing:.12em;color:#516257;font-weight:800}
-.race-selected{font-size:19px;font-weight:850;letter-spacing:-.03em;color:#24352c}
-.race-vehicle-spec{display:grid;gap:5px;width:100%;max-width:230px}
-.race-vehicle-spec span{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:6px;font-size:9px;font-weight:800;background:linear-gradient(#8e9b7f70,#8e9b7f70) no-repeat 50px center/ calc(100% - 50px) 3px}
-.race-vehicle-spec i{height:3px;background:#6d8a69;display:block}
-.race-catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-body.raceView #hud #orderMenu.raceRental .olist .race-catalog button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;height:auto;white-space:normal;background:#2a3c31;color:#f6efda;border:1px solid #71836875;border-radius:5px;min-height:70px;overflow:hidden;gap:4px;padding:4px;font-size:11px;cursor:pointer}
-.race-catalog img{width:100%;height:48px;background:#ece6d7;object-fit:contain;border-radius:3px}
-body.raceView #hud #orderMenu.raceRental .olist .race-catalog button[aria-pressed=true]{border-color:#efbc74;box-shadow:0 0 0 1px #efbc74;color:#ffdc99;background:#43503a}
-.race-color{padding:10px;border-radius:5px;background:#293c31;display:flex;flex-direction:column;gap:9px}
-.race-paint-label{font-size:12px;font-weight:750;color:#e8dbc0}
-.race-swatches{display:flex;flex-wrap:wrap;gap:8px}
-body.raceView #hud #orderMenu.raceRental .olist .race-swatches button{padding:0;min-width:0;width:30px;height:30px;border-radius:50%;border:2px solid #f0ead044}
-.race-swatches button[aria-pressed=true]{outline:2px solid #f1c781;outline-offset:2px}
-.race-color label{display:flex;align-items:center;gap:8px;font-size:12px}
-.race-color input{width:42px;height:30px;border:1px solid #a3af9b;border-radius:4px;background:transparent}
-.race-rent-actions{display:flex;gap:8px}
-.race-rent-actions button{border:1px solid #d5b77e;color:#f3e8cf;background:#2e4437;border-radius:5px;font-weight:800;padding:11px 12px;flex:1}
+body.raceView:not(.raceDriving) :is(.race-map,.race-speed-card){display:none}
+body.raceView.chatStage #raceHUD,body.raceView #hud.showChat ~ #raceHUD,.raceView:has(#orderMenu.raceRental:not(.hidden)) :is(#raceHUD,#actBar,#mob,#jumpBtn,#runBtn,#raceReverse){display:none!important}
+body.raceDriving #hud :is(#flipBtn,#keyHint,#subsMob,#videoPanel,#subsBtn){display:none!important}
+body.raceDriving #hud #runBtn.raceHeld,body.raceDriving #hud #jumpBtn.raceHeld,#raceReverse.raceHeld{background:#e8c685d9!important;color:#18272a}
+#raceReverse{position:fixed;display:none;touch-action:none;pointer-events:auto;width:var(--stick-size,64px);height:var(--stick-size,64px);box-sizing:border-box;border-radius:50%;border:2px solid #ffe4adad;background:rgba(241,167,90,.44);color:white;line-height:1.05;font-size:calc(var(--stick-size,64px)*.3);text-align:center;padding:0;z-index:20;user-select:none}
+#raceReverse small{display:block;font-size:calc(var(--stick-size,64px)*.15);line-height:1.1;white-space:normal}
+body.raceView #hud #actBar:not(.hidden)>.dockLowGroup{display:contents!important}
+body.raceView #hud #actBar button[data-act="race-rent"]{position:fixed;right:var(--move-right,12px);bottom:var(--dock-y,12px);z-index:28}
+@media(min-width:701px) and (pointer:fine){
+ body.raceView #hud #actBar:not(.hidden){bottom:68px!important;right:12px!important}
+}
+@media(max-width:700px),(pointer:coarse){
+ .race-speed-card{left:calc(13px + env(safe-area-inset-left));top:61px;gap:4px}.race-speed-card strong{font-size:32px}.race-speed-card span{font-size:10px}
+ .race-map{width:112px;top:57px;right:calc(10px + env(safe-area-inset-right));font-size:10px}.race-map-caption{gap:1px;padding-top:3px}.race-map-caption strong{font-size:12px}#raceDistance,#raceTime,#raceRank{font-size:10px}
+ body.raceDriving:not(.chatStage){--race-run-bottom:max(calc(84px + env(safe-area-inset-bottom,0px)),calc(var(--stick-size) + 8px + env(safe-area-inset-bottom,0px)))}
+ body.raceDriving.chatStage{--race-run-bottom:calc(var(--dock-y) + var(--stick-size) + 7px)}
+ body.raceDriving #hud #runBtn{bottom:var(--race-run-bottom)!important;top:auto!important}
+ body.raceDriving #hud #jumpBtn{bottom:calc(var(--race-run-bottom) + var(--stick-size) + 7px)!important;top:auto!important}
+ body.raceDriving #hud #raceReverse:not([hidden]){display:block;right:var(--move-right);bottom:calc(var(--race-run-bottom) - var(--stick-size) - 7px)}
+ body.raceView #hud #actBar:not(.hidden){top:auto!important;bottom:var(--action-bottom,calc(var(--dock-y) + var(--dock-h) + 2 * var(--stick-size) + 16px + var(--run-lift,0px)))!important;right:var(--move-right)!important;left:auto!important;flex-direction:column!important;flex-wrap:nowrap!important;align-items:flex-end!important;justify-content:flex-end!important;max-height:var(--action-height,35dvh)!important;max-width:min(62vw,270px)!important;overflow-y:auto!important}
+ body.raceDriving #hud #actBar:not(.hidden){bottom:calc(var(--race-run-bottom) + 2 * var(--stick-size) + 15px)!important}
+ body.raceView #hud #actBar:has(button[data-act="race-rent"]):not(:has(button:not([data-act="race-rent"]))){overflow:visible!important;min-height:0!important}
+ body.raceView #hud #actBar.taxiDest:not(.hidden){bottom:var(--dock-y)!important;max-height:60dvh!important}
+ body.raceDriving.typing #hud #raceReverse,body.raceDriving:has(#entry:not(.hidden)) #raceReverse{display:none!important}
+}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
+ body.raceDriving:not(.chatStage){--race-run-bottom:max(calc(64px + env(safe-area-inset-bottom,0px)),calc(var(--stick-size) + 8px + env(safe-area-inset-bottom,0px)))}
+ .race-map{width:88px;top:45px}.race-map-caption strong{font-size:10px}.race-map-caption{gap:0}#raceRank{font-size:9px}.race-speed-card{top:47px}.race-speed-card strong{font-size:26px}
+}
+body.raceView #orderMenu.raceRental:not(.hidden){position:fixed!important;top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(590px,94vw)!important;height:auto!important;max-height:86dvh!important;background:#14242b!important;border:1px solid #8ea8a0!important;border-radius:12px!important;z-index:60!important;display:flex!important;flex-direction:column!important;box-shadow:0 12px 60px #0008;color:#f5f3e9;overflow:hidden!important}
+#orderMenu.raceRental .ohead{font-weight:800;font-size:16px;padding:12px!important;background:#21383d;color:#e8e5ce;flex:0 0 auto}
+#orderMenu.raceRental .olist{display:block!important;overflow:auto!important;max-height:74dvh!important;padding:10px!important;touch-action:pan-y}
+.race-garage{display:flex;flex-direction:column;gap:8px}
+.race-garage-preview{position:relative;background:#d8ddd1;color:#243137;border-radius:7px;overflow:hidden}
+.race-preview-img{width:100%;height:138px;object-fit:contain;display:block}
+.race-selected{position:absolute;left:12px;top:10px;font-size:22px;line-height:1;font-weight:850;color:#243137}
+.race-catalog{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+body.raceView #hud #orderMenu.raceRental .olist .race-catalog button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;height:auto;white-space:nowrap;background:#20363b;color:#e6e8e0;border:1px solid #7c97975e;border-radius:5px;min-height:53px;overflow:hidden;gap:2px;padding:3px;font-size:11px;cursor:pointer}
+.race-catalog img{width:100%;height:35px;background:#e6e9dc;object-fit:contain;border-radius:3px}
+body.raceView #hud #orderMenu.raceRental .olist .race-catalog button[aria-pressed=true]{border-color:#edc181;color:#ffdc99;background:#40534d}
+.race-color{padding:8px;border-radius:6px;background:#20353a;display:flex;flex-direction:column;gap:7px}
+.race-paint-row{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.race-paint-row label{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;flex:1;justify-content:center}
+.race-color input{width:42px;height:29px;border:1px solid #a3af9b;border-radius:4px;background:transparent}
+.race-swatches{display:flex;flex-wrap:wrap;gap:6px}
+body.raceView #hud #orderMenu.raceRental .olist .race-swatches button{padding:0;min-width:0;width:24px;height:24px;border-radius:50%;border:2px solid #f0ead044}
+.race-swatches button[aria-pressed=true]{outline:2px solid #f1c781;outline-offset:1px}
+.race-rent-actions{display:flex;gap:7px}
+.race-rent-actions button{border:1px solid #d5b77e;color:#f3e8cf;background:#2e4437;border-radius:5px;font-weight:800;padding:8px 12px;flex:1}
 .race-rent-actions #raceRent{background:#e7b16b;color:#263229}
-@media(pointer:fine) and (min-width:821px){
- body.raceDriving .race-keys{display:flex}
- .race-speed-card{bottom:37px}
+.race-preview-fallback{height:138px;display:grid;place-items:center}
+.fallback-car{width:160px;height:47px;background:var(--body-color,#bbb);border-radius:44% 55% 15% 15%;position:relative;display:flex;justify-content:space-around;align-items:flex-end}
+.fallback-car:before{content:'';position:absolute;left:44px;top:-20px;width:72px;height:30px;border:5px solid var(--body-color,#bbb);background:#35434b;border-radius:25px 29px 0 0}
+.fallback-car i{width:28px;height:28px;border:6px solid #222;border-radius:50%;position:relative;top:9px;background:var(--wheel-color,#aaa)}
+body.raceView #hud #orderMenu .race-battle-option{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px!important;width:100%;background:#233e42;border:1px solid #617d7e;border-radius:7px;color:#fff;text-align:left;white-space:normal;margin-bottom:7px}
+.race-battle-option strong{font-size:15px}.race-battle-option small,.race-empty{font-size:12px;color:#c9d7d3}
+@media(max-width:460px){.race-catalog{grid-template-columns:repeat(5,minmax(0,1fr))}.race-preview-img,.race-preview-fallback{height:112px}.race-selected{font-size:18px}}
+@media(max-height:510px) and (orientation:landscape){.race-catalog{grid-template-columns:repeat(7,minmax(0,1fr))}.race-preview-img,.race-preview-fallback{height:86px}.race-catalog img{height:28px}.race-color{gap:5px}.race-swatches{gap:4px}}
+#raceReverse{margin:0!important}
+body.raceView #hud #orderMenu.raceRental .race-rent-actions #raceRent{background:#e7b16b;color:#263229;border-color:#e6bc89}
+body.raceView #hud #orderMenu.raceRental .race-rent-actions #raceReturn{background:#2e443f;color:#efece1;border-color:#8ca897}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
+ body.raceDriving .race-map{right:calc(var(--move-right) + var(--stick-size) + 10px)}
 }
-@media(max-width:820px),(pointer:coarse){
- .race-info{width:178px;top:53px;padding:8px 10px}.race-brand{font-size:8px}.race-track{font-size:14px}.race-sub{font-size:10px;margin-bottom:7px}
- .race-map{width:113px;top:53px;padding:5px 6px}.race-map-top,#raceMapLabel{font-size:8px}
- .race-rank{width:113px;top:184px;padding:3px 5px}.race-rank-row{grid-template-columns:15px 25px minmax(0,1fr);min-height:25px;gap:3px;font-size:9px}.race-rank-row b{font-size:13px}.race-rank-row img{width:25px;height:17px}
- .race-speed-card{width:120px;bottom:calc(22px + env(safe-area-inset-bottom));padding:7px 9px}.race-speedline strong{font-size:34px}.race-speedline>span{font-size:8px;gap:3px}#raceGear{font-size:12px}
- body.raceDriving #hud #actBar:not(.hidden){bottom:calc(117px + env(safe-area-inset-bottom))!important}
- .race-catalog{grid-template-columns:repeat(4,minmax(0,1fr))}.race-catalog img{height:43px}
-}
-@media(max-width:460px) and (orientation:portrait){
- .race-info{left:calc(9px + env(safe-area-inset-left));width:173px}.race-map,.race-rank{right:calc(9px + env(safe-area-inset-right));width:106px}
- .race-speed-card{bottom:auto;top:166px;left:calc(9px + env(safe-area-inset-left));transform:none;width:111px}
- #racePedals{gap:5px}#racePedals button{width:52px;height:61px;font-size:21px}#racePedals button[data-pedal=gas]{width:62px;height:84px}#racePedals button[data-pedal=brake]{width:54px;height:55px}
- .race-catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.race-garage-preview{gap:9px;padding:8px}.race-preview-img{height:85px}.race-selected{font-size:16px}
-}
-@media(max-height:510px) and (orientation:landscape){
- .race-info{top:43px;left:8px;width:160px;padding:6px 8px}.race-brand{font-size:7px}.race-track{font-size:13px;margin-top:3px}.race-sub{margin:3px 0 5px;font-size:10px}.race-session{margin-top:4px}
- .race-map,.race-rank{right:8px;width:97px}.race-map{top:43px;padding:4px 5px}.race-rank{top:149px}.race-map canvas{max-height:65px}.race-rank-row{min-height:22px}
- .race-speed-card{width:105px;bottom:12px;padding:6px 9px}.race-speedline strong{font-size:30px}.race-drive-state{font-size:8px;margin-top:4px}.race-tacho{margin-top:5px}
- #racePedals button{height:54px;width:49px;border-radius:9px;font-size:18px}#racePedals button[data-pedal=gas]{height:71px;width:57px}#racePedals button[data-pedal=brake]{height:47px;width:50px}
- body.raceDriving #hud #actBar:not(.hidden){bottom:calc(94px + env(safe-area-inset-bottom))!important;max-height:39vh!important}
- .race-catalog{grid-template-columns:repeat(6,minmax(0,1fr))}.race-catalog img{height:34px}.race-garage-preview{padding:6px}.race-preview-img{height:72px}.race-notice{font-size:12px}
-}
-@media(max-height:560px){body.raceView #hud:has(#chat:not(.hidden)) ~ #raceHUD .race-map{display:none}}

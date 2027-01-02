@@ -24,6 +24,7 @@
   {body:[[-.5,.82,.42],[-.43,.96,.50],[-.30,1,.56],[-.08,.91,.54],[.13,.92,.50],[.31,1,.47],[.46,.90,.33],[.5,.74,.28]],cab:[-.34,-.18,.085,.24,.66],ax:[-.30,.31],wheel:.33,spokes:5,face:'pop',tail:'wide',wing:'touring',curve:.75},
   {body:[[-.5,.94,.33],[-.44,.97,.35],[-.28,.98,.37],[.02,.98,.37],[.14,.94,.38],[.32,.98,.40],[.46,.96,.39],[.5,.92,.36]],cab:[.09,.15,.39,.49,.87],ax:[-.31,.30],wheel:.30,spokes:6,face:'truck',tail:'truck',curve:.18}
  ];
+ for(const i of [4,9])specs[i].face='pop';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  function smooth(t){return t*t*(3-2*t)}
  function station(s,z){
@@ -57,7 +58,7 @@
  }
  function materials(c){
   const std=(color,roughness=.55,metalness=.02,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide,...extra});
-  return {paint:std(c.color,.37,.24),dark:std('#1d252a',.7),rubber:std('#151b1c',.97),rim:std(C.models[c.model].gold?'#b69a5d':'#c3c4bf',.32,.55),metal:std('#6b777b',.36,.52),glass:std('#253840',.2,.24),lamp:std('#f8e9cc',.27,.1,{emissive:'#fff0c3',emissiveIntensity:.30}),tail:std('#ad3339',.32,.0,{emissive:'#ba1a20',emissiveIntensity:.40}),signal:std('#db902b',.42,.03),plate:std('#f2e9cf',.8),seat:std('#354238',.95)};
+  return {paint:std(c.color,.37,.24),dark:std('#1d252a',.7),rubber:std('#151b1c',.97),rim:std(C.validColor(c.wheelColor)?c.wheelColor:C.defaultWheel(c.model),.32,.55),metal:std('#6b777b',.36,.52),glass:std('#253840',.2,.24),lamp:std('#f8e9cc',.27,.1,{emissive:'#fff0c3',emissiveIntensity:.30}),tail:std('#ad3339',.32,.0,{emissive:'#ba1a20',emissiveIntensity:.40}),signal:std('#db902b',.42,.03),plate:std('#f2e9cf',.8),seat:std('#354238',.95)};
  }
  let shadeTex,environmentTex;
  function environment(){if(environmentTex||typeof document==='undefined')return environmentTex;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d'),a=g.createLinearGradient(0,0,0,128);for(const [t,v] of [[0,'#a6c1d7'],[.33,'#dce7dc'],[.48,'#fff8d8'],[.52,'#69866e'],[.68,'#6e8269'],[1,'#404d4b']])a.addColorStop(t,v);g.fillStyle=a;g.fillRect(0,0,256,128);environmentTex=new T.CanvasTexture(c);environmentTex.mapping=T.EquirectangularReflectionMapping;environmentTex.colorSpace=T.SRGBColorSpace;return environmentTex}
@@ -72,7 +73,7 @@
  }
  function createCar(c,{tag=false}={}){
   const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck';
-  const H=new T.Group(),body=new T.Group(),wheels=[];H.name=d.name;H.add(body);const env=environment();if(env){m.paint.envMap=env;m.paint.envMapIntensity=.31;m.glass.envMap=env;m.glass.envMapIntensity=.44;m.glass.roughness=.29;}
+  const H=new T.Group(),body=new T.Group(),wheels=[],popups=[];H.name=d.name;H.add(body);const env=environment();if(env){m.paint.envMap=env;m.paint.envMapIntensity=.31;m.glass.envMap=env;m.glass.envMapIntensity=.44;m.glass.roughness=.29;}
   const wheelWidth=truck?.18:(s.curve>.6?.25:.22),wheelX=w-wheelWidth*.29;
   const base=truck?.36:.23,arcR=r+.055,arch=z=>Math.max(...s.ax.map(a=>{const dz=Math.abs(z-a*l);return dz<arcR?r+Math.sqrt(arcR*arcR-dz*dz):base}),base);
   const slices=new Set(Array.from({length:61},(_,i)=>-.5+i/60));
@@ -147,7 +148,14 @@
    if(s.face==='oval'){const o=elliptical(body,m.lamp,xx,topAt(.405)-.044,l*.45,w*.145,.087,.13);o.rotation.x=-.5;}
    else if(s.face==='swept'){panel(body,m.lamp,[[side*w*.33,fy+.020,l*.484],[side*w*.75,fy+.034,l*.492],[side*w*.87,topAt(.38)-.027,l*.39],[side*w*.68,topAt(.38)-.035,l*.389]])}
    else if(s.face==='twin'||s.face==='pair'){for(let j=0;j<2;j++)elliptical(body,m.lamp,xx+(j-.5)*w*.22,fy-.02,fz-.014,w*.102,.066,.040)}
-   else if(s.face==='pop'){box(body,m.dark,w*.35,.025,l*.071,xx,topAt(.40)+.009,l*.40);box(body,m.lamp,w*.27,.055,.025,xx,fy-.008,fz+.013)}
+   else if(s.face==='pop'){
+    const py=topAt(.37),pz=l*.365,popup=new T.Group();body.add(popup);popup.position.set(xx,py,pz);
+    box(body,m.paint,w*.36,.021,l*.079,xx,topAt(.405)+.013,l*.405);
+    box(popup,m.dark,w*.36,.13,l*.077,0,.065,l*.037);
+    box(popup,m.lamp,w*.30,.101,.018,0,.065,l*.079);
+    const lid=box(popup,m.paint,w*.37,.026,l*.082,0,.143,l*.036);lid.rotation.x=.075;
+    popup.visible=false;popups.push({o:popup,base:py});
+   }
    else if(s.face==='truck')box(body,m.lamp,w*.42,.14,.039,xx,h*.42,fz+.023);
    else{box(body,m.lamp,w*.40,.095,.032,xx,fy-.022,fz+.012);box(body,m.signal,w*.10,.075,.038,side*w*.83,fy-.034,fz-.002)}
    if(!truck)box(body,m.dark,w*.24,.095,.039,side*w*.66,base+.063,fz+.015);
@@ -186,17 +194,21 @@
    const shade=mesh(H,new T.PlaneGeometry(d.w*1.66,l*1.16),new T.MeshBasicMaterial({map:texture('shadow'),transparent:true,opacity:.67,depthWrite:false,color:'#292d2e'}),0,.031,0);shade.rotation.x=-Math.PI/2;
    if(tag){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='#202b2cd9';ctx.fillRect(0,1,512,76);ctx.fillStyle='#f6e9cd';ctx.textAlign='center';ctx.font='600 43px sans-serif';ctx.fillText(d.name,256,54,486);const o=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));o.position.y=h+.52;o.scale.set(2.38,.37,1);H.add(o);H.userData.tag=o}
   }
-  H.userData={...H.userData,body,wheels,tailMat:m.tail,paintMat:m.paint,model:c.model,color:c.color,roll:0,pitch:0,speed:0};
+  H.userData={...H.userData,body,wheels,tailMat:m.tail,lampMat:m.lamp,paintMat:m.paint,rimMat:m.rim,popups,popOpen:0,model:c.model,color:c.color,wheelColor:c.wheelColor||C.defaultWheel(c.model),roll:0,pitch:0,speed:0};
   return H
  }
  function disposeCar(o){const geos=new Set(),mats=new Set();o.traverse(x=>{if(x.geometry)geos.add(x.geometry);if(x.material)mats.add(x.material);if(x.isSprite)x.material.map?.dispose()});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());o.removeFromParent()}
- function animateCar(o,c,dt,steer=0,braking=false){
+ function animateCar(o,c,dt,steer=0,braking=false,night=false){
   const d=o.userData,speed=Number(c.speed)||0,forward=(c.vx||0)*Math.sin(c.yaw)+(c.vz||0)*Math.cos(c.yaw),side=(c.vx||0)*Math.cos(c.yaw)-(c.vz||0)*Math.sin(c.yaw),acc=clamp((speed-d.speed)/Math.max(.016,dt),-15,15);d.speed=speed;
   const k=1-Math.exp(-dt*8),targetRoll=clamp(steer*speed*.006+side*.012,-.115,.115),targetPitch=clamp(-acc*.004,-.075,.075);
   d.roll=mix(d.roll,targetRoll,k);d.pitch=mix(d.pitch,targetPitch,k);d.body.rotation.z=d.roll;d.body.rotation.x=d.pitch;
   d.body.position.y=-Math.abs(d.roll)*.10+Math.sin((c.x+c.z)*2.2)*Math.min(.014,speed*.00055);
   for(const w of d.wheels){w.roll.rotation.x-=forward*dt/w.radius;w.pivot.rotation.y=mix(w.pivot.rotation.y,w.front?-steer*.37:0,k);w.pivot.position.y=mix(w.pivot.position.y,w.rest+clamp(w.side*d.roll*.14+w.z*d.pitch*.065,-.037,.037),k)}
-  d.tailMat.emissiveIntensity=braking?1.7:.40;
+  const open=c.driving||night?1:0;d.popOpen=mix(d.popOpen,open,1-Math.exp(-dt*11));
+  for(const p of d.popups){p.o.visible=d.popOpen>.04;p.o.position.y=p.base-.09+.13*d.popOpen;p.o.rotation.x=-.22*(1-d.popOpen)}
+  d.lampMat.emissiveIntensity=night?3.0:0.10;
+  d.tailMat.emissiveIntensity=braking?2.7:night?1.35:.12;
+
  }
  // Fixed-size billboard + dynamic ribbon pools: no new meshes/textures during driving.
  function createEffects(parent,{mobile=false}={}){
