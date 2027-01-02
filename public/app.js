@@ -530,8 +530,8 @@ const NightSeats={
  },
  door(p,origin,table,enter=s=>sit(s)){
   if(!origin)return false;
-  const dx=p.x-origin.x,dz=p.z-origin.z,a=origin.doorRotation||0;
-  const x=Math.abs(dx*Math.cos(a)-dz*Math.sin(a)),z=Math.abs(dx*Math.sin(a)+dz*Math.cos(a));
+  const dx=p.x-origin.x,dz=p.z-origin.z,doorAngle=origin.doorRotation||0;
+  const x=Math.abs(dx*Math.cos(doorAngle)-dz*Math.sin(doorAngle)),z=Math.abs(dx*Math.sin(doorAngle)+dz*Math.cos(doorAngle));
   if(x>2.4||z>2.4)this.locked=null;
   if(this.locked===table||x>=1.22||z<=.9||z>=1.78)return false;
   this.locked=table;
