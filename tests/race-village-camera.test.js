@@ -51,7 +51,7 @@ const server=attach({players,io,dirty:new Set(),emitVenue(){},notifyTransfer(){}
 const socket={id:'p',data:{},on(k,f){h[k]=f},emit(k,v){sent.push({k,v})}};server.connect(socket);
 const call=(k,p)=>{let r;if(p===undefined)h[k](v=>r=v);else h[k](p,v=>r=v);return r};
 try{
- for(const id of [18,19,17]){const rr=call('race:rent',{model:id,color:C.models[id].color});assert(rr.ok&&rr.car.model===id);assert(call('race:return').ok);}
+ for(const id of [18,19,17,20,21]){const rr=call('race:rent',{model:id,color:C.models[id].color});assert(rr.ok&&rr.car.model===id);assert(call('race:return').ok);}
  const rented=call('race:rent',{model:3,color:'#ffffff'});assert(rented.ok);const v=rented.car;
  const a={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.9),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.9)},b={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.1),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.1)};
  players.p.pos=[C.OFFSET+a.x,C.walkSurface(a.x,a.z).y,a.z];h['race:walk']({x:b.x,z:b.z,yaw:v.yaw});

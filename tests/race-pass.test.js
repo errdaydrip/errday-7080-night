@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict');
 const C=require('../public/race-core');
 const visual=require('../public/race-visuals')({},C);
-assert.equal(C.models.length,20);
+assert.equal(C.models.length,22);
 assert.equal(visual.specs.length,C.models.length);
-assert.equal(new Set(visual.specs.map(s=>JSON.stringify(s.body))).size,18);
+assert.equal(new Set(visual.specs.map(s=>JSON.stringify(s.body))).size,20);
 for(const spec of visual.specs){
  assert.equal(spec.body[0][0],-.5);assert.equal(spec.body.at(-1)[0],.5);
  assert(spec.ax[0]<0&&spec.ax[1]>0);assert(spec.cab[0]<spec.cab[1]&&spec.cab[1]<spec.cab[2]&&spec.cab[2]<spec.cab[3]);
@@ -23,7 +23,7 @@ for(let i=0;i<C.models.length;i++){
  for(let j=0;j<40;j++)C.step(v,{gas:1,steer:0,brake:false},.025);
  assert(v.speed>2&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&C.surface(v.x,v.z).valid,'Vehicle physics '+d.name);
 }
-console.log('PASS: 18 unique chassis profiles, 20 vehicle options, road and plaza clearance, shared vehicle physics');
+console.log('PASS: 20 unique chassis profiles, 22 vehicle options, road and plaza clearance, shared vehicle physics');
 assert.deepEqual(C.courses.map(c=>c.lots.map(l=>l.id)),[[0,1],[0,2],[1,2],[0,0]]);
 assert.equal(C.lots.length,3);
 assert(C.courseBy(2).samples.every(p=>!C.lotAt(p.x,p.z)||C.lotAt(p.x,p.z).top));
@@ -35,18 +35,18 @@ for(const id of [0,1,2,3]){
   assert(prev>c.len-22,'Race progression failed: '+id+' '+reverse+' '+prev)
  }
 }
-assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS','PT 배추','PT 군용']);
-const sports=C.models.filter(m=>m.kind!=='truck'&&!['BUS','G63'].includes(m.name));
+assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS','PT 배추','PT 군용','TSLC','TSLR']);
+const sports=C.models.filter(m=>m.kind!=='truck'&&!['BUS','G63','TSLC'].includes(m.name));
 assert(Math.max(...sports.map(m=>m.power))-Math.min(...sports.map(m=>m.power))<.11);
-assert(sports.every(m=>m.maxKmh>=175&&m.maxKmh<=198));
+assert(C.models.every(m=>m.maxKmh===(m.kind==='truck'||m.kind==='bus'?120:160)));
 assert.equal(C.models[17].maxKmh,120);assert(C.models[17].power<.7);
 assert.deepEqual(C.rentalGroups.find(g=>g[0]===12),[12,18,19]);
 for(const i of [12,18,19]){const m=C.models[i];assert.equal(m.kind,'truck');assert.equal(m.maxKmh,120);for(const k of ['power','grip','engine','l','w','h'])assert.equal(m[k],C.models[12][k]);assert.equal(visual.specs[i].body,visual.specs[12].body)}
 assert.deepEqual(C.npcModels,Array.from({length:17},(_,i)=>i));
-assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['diesel','large','medium','small']);
+assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['diesel','electric','large','medium','small']);
 assert(C.engineVoices.small.pitch>C.engineVoices.medium.pitch&&C.engineVoices.medium.pitch>C.engineVoices.large.pitch);
 for(const i of [12,17,18,19])assert.equal(C.models[i].engine,'diesel');
-assert.equal(visual.specs[16].face,'suv');
+assert.equal(visual.specs[16].face,'suv');assert.equal(C.defaultWheel(16),'#181b20');assert.deepEqual(C.rentalGroups.at(-1),[20,21]);assert.equal(visual.specs[20].face,'cyber');assert.equal(visual.specs[21].face,'electricSport');
 for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
 assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
 console.log('PASS: both summit courses in both directions, technical city route, unchanged battle modes, balanced vehicle stats and battle origins');
@@ -76,7 +76,7 @@ for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%5==
 const launch=C.vehicle(0,C.models[0].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let time=0;
 while(launch.speed<100/3.6&&time<8){C.step(launch,{gas:1,steer:0,brake:false},.02);time+=.02}
 assert(time>3.5&&time<6.5,'Incorrect 0-100 time '+time);
-assert.equal(C.MAX_SPEED,55);
+assert.equal(C.MAX_SPEED,160/3.6);
 console.log('PASS: distinct original ridge routes, fewer hairpins, no overlapping lanes; 0-100 '+time.toFixed(2)+'s');
 // The double-U S at the city hall is continuous and remains outside the plaza.
 const city=C.courseBy(3);
@@ -117,7 +117,7 @@ for(const m of C.models){
  const rev=C.vehicle(C.models.indexOf(m),m.color,driveStart);rev.vz=-18;
  C.step(rev,{steer:0,gas:-1,brake:false},.02);assert(rev.speed<=(m.kind==='bus'?5.5:9)+1e-8);
 }
-console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, four engine voices');
+console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, five engine voices');
 
 // Every chassis, including the slower bus, responds quickly off the line. No cap changes.
 for(let i=0;i<C.models.length;i++){
@@ -125,4 +125,4 @@ for(let i=0;i<C.models.length;i++){
  while(t<1){C.step(v,{gas:1,steer:0,brake:false},.02);t+=.02;if(!t10&&v.speed>=10/3.6)t10=t;if(!t20&&v.speed>=20/3.6)t20=t;}
  assert(t10>0&&t10<=.34&&t20>0&&t20<=.85,'Slow launch: '+C.models[i].name+' '+t10+' '+t20);
 }
-console.log('PASS: 20 vehicle options reach 10 km/h in 0.34s and 20 km/h in 0.85s or less');
+console.log('PASS: 22 vehicle options reach 10 km/h in 0.34s and 20 km/h in 0.85s or less');

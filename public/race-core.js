@@ -2,7 +2,7 @@
    Vehicle and future bicycle physics use the same sampled course surfaces. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.RaceCore=api})(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const OFFSET=1600,WIDTH=11.6,HALF=WIDTH/2,MAX_SPEED=55;
+ const OFFSET=1600,WIDTH=11.6,HALF=WIDTH/2,MAX_SPEED=160/3.6;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
  const models=[
   {name:'T3 투어링',kind:'round',color:'#f8c72c',l:4.45,w:1.94,h:1.27,wing:1,lights:'round',power:1.13,grip:1.12},
@@ -33,19 +33,21 @@
   [120,.84,'diesel'],[193,1.01,'medium'],[198,1.05,'medium'],
   [198,1.04,'medium'],[169,.93,'large'],[120,.62,'diesel']
  ];
- models.forEach((m,i)=>{const [maxKmh,power,engine]=performance[i];m.name=names[i];m.power=power;m.maxKmh=maxKmh;m.engine=engine;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
+ models.forEach((m,i)=>{const [maxKmh,power,engine]=performance[i];m.name=names[i];m.power=power;m.audioKmh=maxKmh;m.maxKmh=Math.min(maxKmh,160);m.engine=engine;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
  // Cargo variants share the original PT chassis, handling and speed limit.
  models.push({...models[12],name:'PT 배추',variant:'cabbage'},{...models[12],name:'PT 군용',variant:'military',color:'#536349'});
- const rentalGroups=[[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12,18,19],[13],[14],[15],[16],[17]];
- const npcModels=models.map((m,i)=>i).filter(i=>!models[i].variant&&models[i].kind!=='bus');
+ models.push({name:'TSLC',kind:'electricTruck',color:'#bac2c9',l:5.05,w:2.04,h:1.88,power:.94,grip:1.015,maxKmh:160,engine:'electric'},{name:'TSLR',kind:'electricSport',color:'#d6d9dc',l:4.45,w:1.94,h:1.24,power:1.04,grip:1.02,maxKmh:160,engine:'electric'});
+ const rentalGroups=[[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12,18,19],[13],[14],[15],[16],[17],[20,21]];
+ const npcModels=models.map((m,i)=>i).filter(i=>i<17);
  // All sound classes share the same lightweight Web Audio graph.
  const engineVoices={
   small:{idle:960,range:6200,pitch:1.14,bass:.088,motor:.115,upper:.038,exhaust:.018,filter:1.17},
   medium:{idle:880,range:6400,pitch:1,bass:.135,motor:.11,upper:.029,exhaust:.012,filter:1},
   large:{idle:680,range:3900,pitch:.87,bass:.19,motor:.125,upper:.014,exhaust:.008,filter:.68},
-  diesel:{idle:740,range:2900,pitch:1.04,bass:.19,motor:.165,upper:.044,exhaust:.022,filter:.82}
+  diesel:{idle:740,range:2900,pitch:1.04,bass:.19,motor:.165,upper:.044,exhaust:.022,filter:.82},
+  electric:{idle:140,range:3800,pitch:1.06,bass:.008,motor:.035,upper:.025,exhaust:.001,filter:.70}
  };
- const defaultWheel=i=>models[i]?.variant==='military'?'#424940':i===16?'#737a7e':models[i]?.gold?'#b69a5d':'#c3c4bf';
+ const defaultWheel=i=>models[i]?.variant==='military'?'#424940':[16,20,21].includes(i)?'#181b20':models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
  const lots=[[0,205,4,'주차장'],[-219,-646,169,'N타워'],[211,-646,176,'팔각정']].map(([x,z,y,name],id)=>{
   const top=id>0,k=id===2?-1:1;

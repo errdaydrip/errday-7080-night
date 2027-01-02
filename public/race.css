@@ -79,24 +79,23 @@ body.raceView #hud #orderMenu.raceRental .race-rent-actions #raceReturn{backgrou
  body.raceDriving .race-map{right:calc(var(--move-right) + var(--stick-size) + 10px)}
 }
 
-/* The view switch is paired with the existing photo toggle in the lower-right
-   during driving only. Other venues keep their original toolbar positions. */
+/* Desktop view and photo toggles use the shared upper-left toolbar. */
 #raceCamera[hidden]{display:none!important}
-body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{
- position:fixed;top:auto;left:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:44px;height:42px;
+body.raceDriving #hud #raceCamera{
  display:inline-flex;align-items:center;justify-content:center;z-index:22;pointer-events:auto;
+ width:54px;height:40px;font:800 10px/1 system-ui,sans-serif;border-radius:8px;border:1px solid #d4a017;background:#5a0030;color:#fff;cursor:pointer;touch-action:manipulation;flex-shrink:0;
 }
-body.raceDriving #hud #photoModeBtn{right:calc(12px + env(safe-area-inset-right,0px))}
-body.raceDriving #hud #raceCamera{right:calc(62px + env(safe-area-inset-right,0px));font:800 10px/1 system-ui,sans-serif;border-radius:8px;border:1px solid #d4a017;background:#5a0030;color:#fff;cursor:pointer;touch-action:manipulation;}
 body.raceDriving #hud #runBtn.raceAutoDrift{border-color:#ffe1a0!important;background:#e8c685d9!important;color:#18272a}
 body.photoMode #raceCamera,body.typing #hud #raceCamera,#hud.showChat #raceCamera,.raceView:has(#orderMenu.raceRental:not(.hidden)) #raceCamera{display:none!important}
 @media(max-width:700px),(pointer:coarse){
- body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:46px;height:46px;border-radius:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:auto}
+ body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{position:fixed;top:auto;width:46px;height:46px;border-radius:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:auto}
  body.raceDriving #hud #photoModeBtn{left:calc(60px + env(safe-area-inset-left,0px))}
  body.raceDriving #hud #raceCamera{left:calc(112px + env(safe-area-inset-left,0px))}
  body.raceDriving #hud #adminMobBtn:not(.hidden){left:calc(164px + env(safe-area-inset-left,0px))}
  body.raceView #hud :is(#motionRec,#arcadeScoreReset){display:none!important}
  body.raceLift #hud :is(#mob,#runBtn,#jumpBtn){display:none!important}
+ body.raceView.raceLift:not(.typing):not(.iosChatKeyboard) #hud #actBar:not(.hidden):has(button[data-act="race-skipLift"]){bottom:var(--dock-y,12px)!important;right:var(--move-right,12px)!important;max-height:none!important;overflow:visible!important}
+ body.raceView.raceLift #hud #actBar button[data-act="race-skipLift"]{position:fixed!important;top:auto!important;left:auto!important;right:var(--move-right,12px)!important;bottom:var(--dock-y,12px)!important;z-index:28}
 }
 body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #raceCamera{display:none!important}
 

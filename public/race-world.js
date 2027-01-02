@@ -981,11 +981,11 @@
     const now=ctx.currentTime,sp=car.speed||0,dt=C.clamp(now-lastTime,.001,.1);lastTime=now;
     const m=C.models[car.model]||C.models[0],voice=C.engineVoices[m.engine]||C.engineVoices.medium;
     if(lastModel!==car.model){lastModel=car.model;gear=0;rpm=voice.idle;load=0;clutch=0;}
-    const diesel=m.engine==='diesel',speedScale=m.maxKmh/198,gearSpeed=Math.max(.58,speedScale);
+    const diesel=m.engine==='diesel',electric=m.engine==='electric',speedScale=(m.audioKmh||m.maxKmh)/198,gearSpeed=Math.max(.58,speedScale);
     const forward=(car.vx||0)*Math.sin(car.yaw)+(car.vz||0)*Math.cos(car.yaw);
     const throttleInput=i.gas&&forward*i.gas>=-.3?Math.abs(i.gas):0;
     load+=(throttleInput-load)*(1-Math.exp(-dt*8));
-    if(i.gas<0&&forward<.3)gear=0;
+    if(electric){gear=0;clutch=0;}else if(i.gas<0&&forward<.3)gear=0;
     else if(sp>(12+gear*8)*gearSpeed&&gear<5){gear++;clutch=.17}else if(gear&&sp<(1+gear*8)*gearSpeed){gear--;clutch=.10}
     clutch=Math.max(0,clutch-dt);
     const target=voice.idle+Math.min(voice.range,sp*(voice.range/6400)*440/Math.max(.55,speedScale)/(1+gear*.69))+load*(diesel?180:330);
@@ -993,8 +993,8 @@
     const hz=rpm*voice.pitch/30,throttle=load*(1-(clutch>0?.4:0));
     const volumeLevel=.83;
     master.gain.setTargetAtTime(document.hidden||typeof muted!=='undefined'&&muted?0:volumeLevel*.66,now,.04);
-    bass(voice.bass+throttle*.045,hz*(diesel?1:.5),310*voice.filter);
-    motor(voice.motor+throttle*.075,hz,Math.min(1550*voice.filter,(490+hz*3.5+throttle*290)*voice.filter));
+    bass(voice.bass+throttle*(electric?.008:.045),hz*(diesel?1:.5),310*voice.filter);
+    motor(voice.motor+throttle*(electric?.02:.075),hz,Math.min(1550*voice.filter,(490+hz*3.5+throttle*290)*voice.filter));
     harmonic(voice.upper+throttle*voice.upper*.9,hz*2,1400*voice.filter);
     exhaust(voice.exhaust+throttle*voice.exhaust*1.5,hz*(diesel?4:3),1600*voice.filter);
     wind(Math.min(.026,sp*.00065),0,240+sp*4);
@@ -1139,6 +1139,10 @@
   const ratio=Math.min(base,1); // Set at entry only, never resize mid-race.
   if(Math.abs(R.getPixelRatio()-ratio)>.02){R.setPixelRatio(ratio);R.setSize(cv.clientWidth,cv.clientHeight,false)}
  }
+ function syncCameraDock(){
+  if(!CameraButton)return;const dock=matchMedia('(min-width:701px) and (pointer:fine)').matches?document.getElementById('topbar'):document.getElementById('hud');
+  if(dock&&CameraButton.parentNode!==dock)dock.appendChild(CameraButton);
+ }
  function cameraLabel(){
   if(!CameraButton)return;
   CameraButton.textContent='VIEW '+(camMode+1);
@@ -1168,7 +1172,8 @@
   document.body.appendChild(HUD);map=HUD.querySelector('canvas');mapCtx=map.getContext('2d');
   const hud=document.getElementById('hud')||document.body,run=document.getElementById('runBtn'),jump=document.getElementById('jumpBtn');
   Pedals=document.createElement('button');Pedals.id='raceReverse';Pedals.type='button';Pedals.hidden=true;Pedals.dataset.input='race-reverse';Pedals.setAttribute('aria-label','브레이크 및 후진');Pedals.innerHTML='▼<small>브레이크 / 후진</small>';hud.appendChild(Pedals);
-  CameraButton=document.createElement('button');CameraButton.id='raceCamera';CameraButton.type='button';CameraButton.hidden=true;CameraButton.onclick=e=>{e.stopPropagation();changeCamera()};hud.appendChild(CameraButton);cameraLabel();
+  CameraButton=document.createElement('button');CameraButton.id='raceCamera';CameraButton.type='button';CameraButton.hidden=true;CameraButton.onclick=e=>{e.stopPropagation();changeCamera()};hud.appendChild(CameraButton);syncCameraDock();cameraLabel();
+  const desktop=matchMedia('(min-width:701px) and (pointer:fine)');if(desktop.addEventListener)desktop.addEventListener('change',syncCameraDock);else desktop.addListener(syncCameraDock);
   window.addEventListener('keydown',e=>{if(active&&driving&&!e.repeat&&e.code==='KeyC'&&!typing()){e.preventDefault();changeCamera()}});
   // A short handbrake pulse leaves the throttle held after release.
   if(run){
@@ -1270,7 +1275,7 @@
  function previewCar(){
   const canvas=document.getElementById('racePreview');if(!canvas)return;
   if(!preview){try{const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(460,232,false);renderer.setClearColor('#d8ddd1');const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,460/232,.1,30);cam.position.set(4.8,2.65,5.0);cam.lookAt(0,.63,0);sc.add(new T.HemisphereLight('#fff5dc','#8b9da4',2.25));const l=new T.DirectionalLight('#fff3d5',2.4);l.position.set(4,6,-3);sc.add(l);preview={renderer,sc,cam,car:null,model:-1}}catch(e){canvas.hidden=true;document.querySelector('.race-preview-fallback').hidden=false;return}}
-  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen;const d=C.models[chosen],bus=d.kind==='bus',truck=d.kind==='truck',military=d.variant==='military',suv=chosen===16;preview.cam.position.set(bus?-7.2:military?5.6:suv?6.6:truck?5.6:4.8,bus?3.8:military?3.5:suv?3.6:truck?3.5:2.65,bus?7.5:military?5.7:suv?6.8:truck?-5.7:5.0);preview.cam.lookAt(0,bus?1.18:military?1.0:suv?1.05:truck?1.0:.63,0)}
+  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen;const d=C.models[chosen],bus=d.kind==='bus',truck=d.kind==='truck',military=d.variant==='military',suv=chosen===16,cyber=chosen===20;preview.cam.position.set(bus?-7.2:military?5.6:suv?6.6:cyber?7.0:truck?5.6:4.8,bus?3.8:military?3.5:suv?3.6:cyber?3.8:truck?3.5:2.65,bus?7.5:military?5.7:suv?6.8:cyber?7.2:truck?-5.7:5.0);preview.cam.lookAt(0,bus?1.18:military?1.0:suv?1.05:cyber?1.02:truck?1.0:.63,0)}
   preview.car.userData.paintMat.color.set(paint);preview.car.userData.rimMat.color.set(wheelPaint);
   preview.renderer.render(preview.sc,preview.cam);
  }

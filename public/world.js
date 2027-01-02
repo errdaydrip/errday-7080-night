@@ -2117,6 +2117,11 @@ const arcadeSedan={x:-4.6,length:4.1,bumper:.10};
   });
  }
 
+ // Parked racing cars are scenery behind the smoking alley, not a new
+ // accessible zone. Racing assets load later in the page; attach once ready.
+ const addAlleyParking=()=>{if(window.RaceVisuals&&W.object3D&&!W.object3D.getObjectByName('Night alley parking'))W.object3D.add(window.RaceVisuals.nightParking());};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',addAlleyParking,{once:true});else addAlleyParking();
+
  // Continuous terrain under all buildings and access roads. Keep the decorative
  // neighborhood outside the existing movement boundaries and main entrances.
  {
