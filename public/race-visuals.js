@@ -464,7 +464,7 @@
   for(const o of staticParts)car.attach(o);batch(car);
   car.position.set(x,.02,z);car.rotation.y=yaw;car.traverse(o=>{if(o.isMesh)o.castShadow=false});root.add(car);
   const halfW=d.w*.5+.08,halfL=d.l*.5+(index===16?.23:.07),c=Math.abs(Math.cos(yaw)),sn=Math.abs(Math.sin(yaw)),hx=c*halfW+sn*halfL,hz=sn*halfW+c*halfL;
-  return {index,x,z,yaw,obstacle:{x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz}};
+  return {index,x,z,yaw,obstacle:{x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz,jumpCar:{model:index,x,z,y:0,yaw,raise:.02}}};
  }
  function nightParking(plan,day=Math.floor((Date.now()+9*3600000)/86400000)){
   const root=new T.Group();root.name='Night alley parking';let seed=(day^0x7341af)|0;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;

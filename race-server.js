@@ -124,8 +124,9 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   });
   s.on('race:walk',q=>{const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id)||!q||![q.x,q.z,q.yaw].every(Number.isFinite))return;
    const x=q.x,z=q.z,oldX=p.pos[0]-C.OFFSET,oldZ=p.pos[2],dt=Math.min(1,Math.max(.1,(Date.now()-(s.data.raceWalkAt||Date.now()-100))/1000));s.data.raceWalkAt=Date.now();
-   const f=C.walkSurface(x,z);if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5||C.walkCarBlocked([...C.staticCars,...cars.values(),...traffic.filter(v=>v.phase!=='away')],oldX,oldZ,x,z,f.y)){s.emit('race:position',p.pos,p.rot);return;}
-   place(s.id,{x,z,y:f.y,yaw:q.yaw});
+   const f=C.walkSurface(x,z,.22,true),nearCars=[...C.staticCars,...C.raceTaxis,...cars.values(),...traffic.filter(v=>v.phase!=='away')],feet=Number.isFinite(q.y)?Math.max(f.y,q.y):f.y;
+   if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5||feet>f.y+3.65||Math.abs(feet-p.pos[1])>dt*12+.6||C.walkCarBlocked(nearCars,oldX,oldZ,x,z,feet,.28,p.pos[1])){s.emit('race:position',p.pos,p.rot);return;}
+   place(s.id,{x,z,y:C.walkCarFloor(nearCars,x,z,feet,f.y)>feet?C.walkCarFloor(nearCars,x,z,feet,f.y):feet,yaw:q.yaw});
   });
   s.on('race:input',q=>{if(!driver.has(s.id)||!q||![q.gas,q.steer].every(Number.isFinite))return;inputs.set(s.id,{gas:C.clamp(q.gas,-1,1),steer:C.clamp(q.steer,-1,1),brake:!!q.brake,t:Date.now()});});
   // Challenges are accepted at the same meet-up; the server owns both participants,

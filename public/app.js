@@ -276,7 +276,7 @@ $('entry').addEventListener('click',e=>{const b=e.target;const resetCol=()=>{con
 // Keep the club entry below mobile chat, admin and darts overlays.
 let nightMarked=false;
 function markNight(){
- if(nightMarked||!matchMedia('(max-width:700px), (pointer:coarse)').matches)return;
+ if(nightMarked||(!matchMedia('(max-width:700px), (pointer:coarse)').matches&&!window.Racing?.inside(rig.object3D.position.x)))return;
  try{
   if(!history.state?.errdayNight)history.pushState({errdayNight:1},'',location.href);
   nightMarked=true;
@@ -291,6 +291,14 @@ addEventListener('popstate',event=>{
  if(!$('entry').classList.contains('hidden')){
   $('entry').classList.add('hidden');markNight();return;
  }
+ if(window.Racing?.inside(rig.object3D.position.x)){
+  if(Racing.closeTopMenu?.()){markNight();return}
+  if(!$('orderMenu').classList.contains('hidden')){$('orderClose').click();markNight();return}
+  if(document.body.classList.contains('photoMode')){window.setPhotoMode?.(false);markNight();return}
+  if($('hud').classList.contains('showChat')){$('hud').classList.remove('showChat');document.body.classList.remove('typing');markNight();return}
+  if($('hud').classList.contains('showMusic')){$('hud').classList.remove('showMusic');markNight();return}
+ }
+ if(!matchMedia('(max-width:700px), (pointer:coarse)').matches&&!window.Racing?.inside(rig.object3D.position.x)){history.back();return;}
  if(confirm('종료하시겠습니까?'))exitNight();
  else markNight();
 });
@@ -541,10 +549,11 @@ const NightSeats={
   return true;
  }
 };
+function walkVehicleCars(p){if(Coast.inside(p.x))return [{kind:'taxi',...Coast.taxi,y:0,yaw:Math.PI/2,raise:0}];return OBSTACLES.filter(o=>o.jumpCar&&Math.abs(o.jumpCar.x-p.x)<6&&Math.abs(o.jumpCar.z-p.z)<6).map(o=>o.jumpCar)}
 let jumpV=null,spinT=-1,spinBase=0,spinType=0,trickUsed=false;const pangTricks=new Map();function jump(){if(Racing.inside(rig.object3D.position.x)){Racing.jump();return;}if(joined&&rig.object3D.position.x < -400)return SkiResort.jump();
  // 디스코팡팡 위 2단 점프: 공중에서 다시 누르면 스노보드처럼 360° 돌기
  if(jumpV!==null&&spinT<0&&!trickUsed&&Coast.onDisc(rig.object3D.position.x,rig.object3D.position.z)){spinT=0;trickUsed=true;spinBase=myYaw;spinType=Math.floor(Math.random()*5);jumpV=Math.max(jumpV,3.5);socket.emit('pangTrick',spinType);return;}
- if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:5;}window.jump=jump;
+ if(window.ARCADE_PLAYING||!joined||rollerSelectOpen||!$('entry').classList.contains('hidden')||jumpV!==null||window.rollerSocial?.isFollowing())return;if(mySeat?.startsWith('FUN0-')||(!mySeat&&boatAction))return jumpOnBoat();if(mySeat?.startsWith('FUN1-')){const p=rig.object3D.position.clone();stand();rig.object3D.position.copy(p);}if(mySeat)return;const jp=rig.object3D.position;jumpV=Math.hypot(jp.x-Coast.rides[0].x,jp.z-23)<6.6?7.2:Math.hypot(jp.x-176,jp.z-23)<6.8?7.3:window.IN_ROLLER&&Math.hypot(rig.object3D.position.x-10,rig.object3D.position.z-49.8)<5?6.8:RaceCore.carJumpSpeed(walkVehicleCars(jp),jp.x,jp.z,jp.y,5,14);}window.jump=jump;
 const typing=()=>document.activeElement?.isContentEditable||document.activeElement?.tagName==='INPUT';
 window.addEventListener('keydown',e=>{if(window.ARCADE_PLAYING||rollerSelectOpen||typing()||!$('entry').classList.contains('hidden'))return;if(e.repeat&&mySeat?.startsWith('CAB-'))return;keys[e.code]=true;if(/Key[WASD]|Arrow/.test(e.code)){route=[];goal=null;goalSeat=null;marker.setAttribute('visible',false);}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump();}
@@ -636,19 +645,19 @@ function camHit(ox,oy,oz,dr,max,bt){let t=max;const lim=[[dr.y,oy,.25,ROOM.y1-.1
   if(ok&&t0>0)t=Math.min(t,t0);}return t;}
 const clampX=x=>Coast.inside(rig.object3D.position.x)?Coast.clamp(x,127.1,225.6):window.IN_ARCADE?Math.max(ARCADE.T.x0+.5,Math.min(ARCADE.T.x1-.5,x)):window.IN_ROLLER?Math.max(ROLLER.T.x0+.5,Math.min(ROLLER.T.x1-.5,x)):Math.max(window.OUTSIDE?NightStreet.motel.left:BOUND.x0,Math.min(window.OUTSIDE?THEATER.T.x1-.45:BOUND.x1,x)),clampZ=z=>Coast.inside(rig.object3D.position.x)?Coast.clamp(z,ARCADE.beach.T.z0+.4,49):window.IN_ARCADE?Math.max(ARCADE.T.z0-1,Math.min(ARCADE.T.z1-.5,z)):window.IN_ROLLER?Math.max(ROLLER.T.z0-1,Math.min(ROLLER.T.z1-.5,z)):Math.max(BOUND.z0,Math.min(BOUND.z1,z));
 function blocked(x,z,ignoreSeatTable){
- if(Coast.inside(x))return Gwangalli.deckBlocked(rig.object3D.position,x,z)||Coast.blocked(x,z,jumpV!==null||rig.object3D.position.y>.3?rig.object3D.position.y:0)||Coast.arcadeBlocked(ARCADE.beach,x,z);
+ if(Coast.inside(x)){const p=rig.object3D.position;return Gwangalli.deckBlocked(p,x,z)||Coast.blocked(x,z,jumpV!==null||p.y>.3?p.y:0,true)||RaceCore.walkCarBlocked(walkVehicleCars(p),p.x,p.z,x,z,p.y)||Coast.arcadeBlocked(ARCADE.beach,x,z);}
  // Invisible perimeter of the open lot.
  if(NightStreet.motel.beyond(x,z)||NightStreet.alley.beyond(x,z))return true;
  if(z>ROLLER.T.z0&&!ROLLER.inside(x,z)&&!ARCADE.inside(x,z))return true;
  if(!window.IN_ROLLER&&ROLLER.inside(x,z)&&!window.ROLLER_OPEN&&!adminAccess)return true;
-const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
+const p0=rig.object3D.position;if(heightAt(x,z)-Math.max(p0.y,heightAt(p0.x,p0.z))>.2)return true;for(const o of OBSTACLES){if(o.jumpCar){if(RaceCore.walkCarBlocked([o.jumpCar],p0.x,p0.z,x,z,p0.y))return true;continue}if(o.r!==undefined){if(ignoreSeatTable&&Math.hypot(o.x-ignoreSeatTable.x,o.z-ignoreSeatTable.z)<.01)continue;if(Math.hypot(x-o.x,z-o.z)<o.r+.25)return true;}
  else if(x>o.x0-.25&&x<o.x1+.25&&z>o.z0-.25&&z<o.z1+.25&&!(o.jumpTop!==undefined&&p0.y>=o.jumpTop-.03))return true;}return false;}
 function seatTaken(s){return Object.values(others).some(o=>o.seat===s.id);}
 let hornCtx=null,lastHorn=0;
 let vikingAudio=null;
 function vikingSound(on){
  try{
-  if(on&&!muted){if(!vikingAudio){vikingAudio=new Audio('/viking.mp3');vikingAudio.loop=true;vikingAudio.preload='auto';}vikingAudio.volume=1;if(vikingAudio.paused)vikingAudio.play().catch(()=>{});}
+  if(on&&!muted){if(!vikingAudio){vikingAudio=new Audio('/viking.mp3');vikingAudio.loop=true;vikingAudio.preload='auto';}vikingAudio.volume=volume/100;vikingAudio.muted=volume===0;if(vikingAudio.paused)vikingAudio.play().catch(()=>{});}
   else if(vikingAudio&&!vikingAudio.paused)vikingAudio.pause();
  }catch(e){}
 }
@@ -750,7 +759,7 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
  if(!snow&&!onBoat&&!ride&&joined&&!window.ARCADE_PLAYING&&!rollerSelectOpen&&$('entry').classList.contains('hidden')){let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   const sea=Coast.inside(p.x);
   NightSeats.release(p);
-  if(!mySeat&&jumpV===null&&NightSeats.door(p,sea?Coast.taxi:window.TAXI,sea?'CAB':'TAXI'))f=r=0;
+  if(!mySeat&&jumpV===null&&p.y-heightAt(p.x,p.z)<.5&&NightSeats.door(p,sea?Coast.taxi:window.TAXI,sea?'CAB':'TAXI'))f=r=0;
   let mx=0,mz=0,ignore=null,spd=1;if(joyX||joyY){f=-joyY;r=joyX;spd=Math.min(1,Math.hypot(f,r));}
   following=!!window.rollerSocial?.tick(dt,!!(f||r));
   if(following){mx=mz=0;}
@@ -764,8 +773,8 @@ AFRAME.registerComponent('my-sync',{tick(t,dt){dt=Math.min(dt||16,50)/1000;const
    else if(goal){goal=null;goalSeat=null;marker.setAttribute('visible',false);sys('앞이 막혀서 멈췄어요');}
    if(spinT<0){const target=Math.atan2(mx,mz);let d=target-myYaw;d=Math.atan2(Math.sin(d),Math.cos(d));myYaw+=d*Math.min(1,dt*12);}}
   // 멈춘 채 의자 0.8m 이내면 자동으로 앉기
-  if(!following&&!mySeat&&!moving&&!goal&&jumpV===null){stillT+=dt;if(stillT>NightSeats.wait){const s=NightSeats.idle(p,SEATS);if(s)sit(s);stillT=0;}}else stillT=0;
-  if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const hy=mySeat?(ss.y||0):Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;trickUsed=false;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
+  if(!following&&!mySeat&&!moving&&!goal&&jumpV===null&&p.y-heightAt(p.x,p.z)<.5){stillT+=dt;if(stillT>NightSeats.wait){const s=NightSeats.idle(p,SEATS);if(s)sit(s);stillT=0;}}else stillT=0;
+  if(!following){const ss=mySeat&&SEATS.find(q=>q.id===mySeat);const ground=Gwangalli.deckHeight(p.x,p.z)??heightAt(p.x,p.z),hy=mySeat?(ss.y||0):RaceCore.walkCarFloor(walkVehicleCars(p),p.x,p.z,p.y,ground);if(mySeat)jumpV=null;else if(jumpV===null&&p.y-hy>.25)jumpV=0;if(jumpV!==null){jumpV-=14*dt;p.y+=jumpV*dt;if(p.y<=hy&&jumpV<0){p.y=hy;jumpV=null;trickUsed=false;}}else p.y+=(hy-p.y)*Math.min(1,dt*14);}if(!mySeat)$('prompt').classList.add('hidden');}
  if((mySeat||jumpV!==null)&&myAv._h?.smoking){myAv._h.stopSmoke?.();socket.emit("beachSmokeStop");}
  if(!snow&&!myAv._h?.smoking&&!onBoat&&!mySeat&&!moving&&!goal&&joined&&!rollerSelectOpen&&!window.ARCADE_PLAYING){idleT+=dt;if(idleT>3&&!myDance&&!me.rollerSkates)myDance=1+Math.floor(Math.random()*3);}else{idleT=0;myDance=0;}
  let rollerMotion='idle';
@@ -1277,11 +1286,11 @@ let actKey='';function refreshAct(force){const A=actions().sort((a,b)=>(a[2]==='
 setInterval(()=>{if(!document.hidden)refreshAct();},200);
 // ---------- 공유 음악 (MP3 업로드 + 유튜브) ----------
 let music={playlist:[],index:-1,playing:false},offset=0,userGesture=false;const audio=$('audio');
-let muted=localStorage.getItem('muted')==='1',volume=+(localStorage.getItem('vol')||80);$('vol').value=volume;
+let muted=localStorage.getItem('muted')==='1',volume=Math.max(0,Math.min(100,Number(localStorage.getItem('vol')??80)||0));$('vol').value=volume;
 let yt=null,ytReady=false,ytVid=null;
 window.onYouTubeIframeAPIReady=()=>{
  yt=new YT.Player('yt',{width:200,height:200,playerVars:{autoplay:0,cc_load_policy:0,cc_lang_pref:'ko',hl:'ko',controls:0,disablekb:1,playsinline:1,rel:0,origin:location.origin,widget_referrer:location.origin},
- events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED){if(music.liveVideoId){socket.emit('ytLiveEnded',{videoId:music.liveVideoId});retryLive();}else socket.emit('music',{type:'ended',index:music.index});}},
+ events:{onReady:()=>{ytReady=true;applyMusic(true);},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){applyVolume();applySubs();socket.emit('music',{type:'playing',index:music.index});}if(e.data===YT.PlayerState.PLAYING||e.data===YT.PlayerState.CUED){const d=yt.getDuration();if(d>1)reportDur(d);}if(e.data===YT.PlayerState.ENDED){if(music.liveVideoId){socket.emit('ytLiveEnded',{videoId:music.liveVideoId});retryLive();}else socket.emit('music',{type:'ended',index:music.index});}},
   onError:e=>{if(music.liveVideoId){retryLive();return;}const code=e&&e.data;socket.emit('music',{type:'error',index:music.index,code,src:'yt'});}}});};
 function setMusic(m){music=m;offset=m.serverNow-Date.now();window.SERVER_OFFSET=offset;window.MUSIC_PLAYING=!!(m.playing&&m.playlist[m.index]);renderMusic();applyMusic(true);}
 socket.on('music',setMusic);
@@ -1292,7 +1301,8 @@ const ICON={yt:'📺 ',sc:'☁️ ',vimeo:'🎬 ',url:'🔗 '};function renderMu
  $('pl').classList.toggle('hidden',!adminToken);$('pl').innerHTML=!adminToken?'':music.playlist.map((t,i)=>`<li class="${i===music.index?'cur':''}">${ICON[t.type]||''}${esc(t.title)} <small>(${esc(t.by)})</small>${adminToken?` <button data-sel="${i}">▶</button><button data-del="${i}">🗑</button>`:''}</li>`).join('');
  $('adminCtl').classList.toggle('hidden',!adminToken);const fold=localStorage.getItem('admFold')==='1';$('admFold').classList.toggle('hidden',!adminToken);$('music').classList.toggle('fold',!!adminToken&&fold);document.body.classList.toggle('adminOpen',!!adminToken&&!fold);$('adminMobBtn').classList.toggle('hidden',!adminToken);const mobileAdmin=matchMedia('(max-width:700px), (pointer:coarse)').matches;if(mobileAdmin&&(!adminToken||fold))$('hud').classList.remove('showMusic');$('admFold').textContent=mobileAdmin?'관리자 창 닫기':fold?'⚙ 관리자 ▼':'⚙ 관리자 ▲';$('adminBtn').textContent=adminToken?'🔑ON':'🔑';$('muteBtn').textContent=muted?'🔇':'🔊';placeYtWindow();}
 function inBeachLand(){const p=rig.object3D.position;return p.x>124&&p.x<181&&p.z>13&&p.z<33;}
-function applyVolume(){const v=(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE&&!inBeachLand()?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);const silence=muted||window.ARCADE_DUCK===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}}
+function musicVolume(){return muted?0:Math.max(0,Math.min(100,(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE&&!inBeachLand()?volume*.5:volume)*(window.POOL_DUCK??1)*(window.ARCADE_DUCK??1)))}
+function applyVolume(){const v=musicVolume(),silence=v===0;audio.volume=v/100;audio.muted=silence;extVol();if(ytReady){yt.setVolume(v);silence?yt.mute():yt.unMute();}if(vikingAudio){vikingAudio.volume=muted?0:volume/100;vikingAudio.muted=muted||volume===0;}}
 const isAud=c=>c&&(c.type==='mp3'||c.type==='url');let hls=null,hlsUrl=null;
 function loadScript(src){return new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
 function setAudioSrc(cur){if(cur.type==='url'&&cur.hls&&!audio.canPlayType('application/vnd.apple.mpegurl')){if(hlsUrl===cur.url)return;hlsUrl=cur.url;
@@ -1302,7 +1312,7 @@ function setAudioSrc(cur){if(cur.type==='url'&&cur.hls&&!audio.canPlayType('appl
 // 외부 플레이어 (사운드클라우드 / 비메오): 숨은 iframe
 let ext=null; // {type,key,api,ready,el}
 function extStop(){if(!ext)return;try{ext.type==='sc'?ext.api.pause():ext.api.destroy();}catch(e){}if(ext.el)ext.el.remove();ext=null;}
-function extVol(){if(!ext||!ext.ready)return;const v=muted?0:(window.OUTSIDE&&!window.IN_THEATER&&!window.IN_ROLLER&&!window.IN_ARCADE&&!inBeachLand()?volume*.5:volume)*(window.POOL_DUCK||1)*(window.ARCADE_DUCK??1);try{ext.type==='sc'?ext.api.setVolume(v):ext.api.setVolume(v/100);}catch(e){}}
+function extVol(){if(!ext||!ext.ready)return;const v=musicVolume();try{if(ext.type==='sc'){ext.api.setVolume(v);if(v===0)ext.api.pause();}else{ext.api.setVolume(v/100)?.catch?.(()=>{});ext.api.setMuted?.(v===0)?.catch?.(()=>{});}}catch(e){}}
 async function extEnsure(cur){const key=cur.type+'|'+cur.url+'|'+cur.id;if(ext&&ext.key===key)return ext;extStop();
  const me_={type:cur.type,key,ready:false};ext=me_;const wrap=$('ytWrap');
  try{if(cur.type==='sc'){if(!window.SC)await loadScript('https://w.soundcloud.com/player/api.js');
@@ -1316,9 +1326,9 @@ async function extEnsure(cur){const key=cur.type+'|'+cur.url+'|'+cur.id;if(ext&&
    pl.ready().then(()=>{me_.ready=true;applySubs();pl.getDuration().then(reportDur).catch(()=>{});extVol();applyMusic(true);}).catch(()=>{socket.emit('music',{type:'error',index:music.index,src:'vimeo'});});
    pl.on('ended',()=>socket.emit('music',{type:'ended',index:music.index}));}}
  catch(e){socket.emit('music',{type:'error',index:music.index,src:'ext'});}return me_;}
-function extApply(cur,force,pos,wantPlay){if(!ext||!ext.ready)return;const a=ext.api,d=curDur();extVol();
+function extApply(cur,force,pos,wantPlay){if(!ext||!ext.ready)return;const a=ext.api,d=curDur();extVol();wantPlay=wantPlay&&musicVolume()>0;
  if(d>1&&pos>=d-0.5){a.pause();return;}
- const set=t=>{if(force||Math.abs(t-pos)>2.5){cur.type==='sc'?a.seekTo(pos*1000):a.setCurrentTime(pos).catch(()=>{});}
+ const set=t=>{wantPlay=wantPlay&&musicVolume()>0;if(force||Math.abs(t-pos)>2.5){cur.type==='sc'?a.seekTo(pos*1000):a.setCurrentTime(pos).catch(()=>{});}
   if(wantPlay){const p=a.play();if(p&&p.catch)p.catch(()=>$('unmute').classList.remove('hidden'));}else a.pause();};
  if(cur.type==='sc'){if(cur.set&&!force){wantPlay?a.play():a.pause();return;}a.getPosition(ms=>set(ms/1000));}else a.getCurrentTime().then(set).catch(()=>set(-99));}
 let liveRetryT=null;function retryLive(){clearTimeout(liveRetryT);liveRetryT=setTimeout(()=>{const id=music.liveVideoId;if(!id||!ytReady)return;try{const st=yt.getPlayerState&&yt.getPlayerState();if(st===1||st===3)return;if(!muted&&userGesture)yt.loadVideoById(id);}catch(e){}},4000);}
@@ -1348,7 +1358,7 @@ function applyMusic(force){applyVolume();if(music.liveVideoId)return applyLiveBr
   if(wantPlay)setTimeout(()=>{const st=yt.getPlayerState&&yt.getPlayerState();if(music.playing&&!muted&&st!==1&&st!==3)$('unmute').classList.remove('hidden');else $('unmute').classList.add('hidden');},2500);}}
 $('unmute').onclick=()=>{userGesture=true;muted=false;localStorage.setItem('muted','0');renderMusic();applyMusic(true);$('unmute').classList.add('hidden');};
 $('muteBtn').onclick=()=>{muted=!muted;localStorage.setItem('muted',muted?'1':'0');userGesture=true;renderMusic();applyMusic(true);};
-$('vol').oninput=()=>{volume=+$('vol').value;localStorage.setItem('vol',volume);applyVolume();};
+$('vol').oninput=()=>{const previous=volume;volume=+$('vol').value;localStorage.setItem('vol',volume);applyVolume();if((previous===0)!==(volume===0))applyMusic(true);};
 audio.addEventListener('ended',()=>socket.emit('music',{type:'ended',index:music.index}));
 audio.addEventListener('error',()=>{if(music.playlist[music.index]&&isAud(music.playlist[music.index])&&audio.src){socket.emit('music',{type:'error',index:music.index,src:'audio'});}});
 setInterval(()=>{if(music.playing&&!muted&&userGesture)applyMusic(false);},5000);

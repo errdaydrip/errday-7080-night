@@ -255,13 +255,13 @@
   const edge=w+.55-(p.join||side===railSide(c)?0:bodyExtent(m,yaw,nx,nz));
   return {...p,valid:p.d<=edge+1e-7,edge};
  }
- function surface(x,z,pad=0){
+ function surface(x,z,pad=0,allowTaxi=false){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
   if(lot){const t=lot.taxi;
    if(lot.top){if(pad>.8&&tables.some(t=>Math.abs(x+OFFSET-t.x)<2+pad&&Math.abs(z-t.z)<1.25+pad))return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
-   if(pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
+   if(!allowTaxi&&pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
 const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a),tz=dx*Math.sin(a)+dz*Math.cos(a);
-   return {y:pad<=.8?liftFloor(lot,x,z):lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
+   return {y:pad<=.8?liftFloor(lot,x,z):lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&(allowTaxi||!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad))}}
   if(stop)return {y:stop.y,stop,valid:true};
   const p=nearby(x,z,0,12,-1,pad);if(p)return {...p,valid:true};
   const nearestRoad=nearby(x,z,0,12);return nearestRoad?{...nearestRoad,valid:false}:{valid:false,y:0};
@@ -287,8 +287,8 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  }
  // Simulation heights denote the road center plane. Feet need the actual
  // painted asphalt/sidewalk surface, not that lower reference plane.
- function walkSurface(x,z,pad=.22){
-  const p=surface(x,z,pad);if(!p.valid)return p;
+ function walkSurface(x,z,pad=.22,allowTaxi=false){
+  const p=surface(x,z,pad,allowTaxi);if(!p.valid)return p;
   if(p.lot){const lift=liftFloor(p.lot,x,z);return {...p,y:lift===p.lot.y?p.y+.115:lift+.012};}
   if(p.stop)return {...p,y:p.y+.10};
   const road=byId.get(p.course);const edge=roadHalf(p.course)+(p.flare||0);
@@ -297,16 +297,53 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  }
  function parkedCars(l){return [3,7,11].map((model,j)=>({...parking(l,l.course?3-j:4+j),model}));}
  const staticCars=lots.flatMap(parkedCars);
- function carGap(v,x,z){
-  const m=models[v.model]||models[0],dx=x-v.x,dz=z-v.z,cs=Math.cos(v.yaw||0),sn=Math.sin(v.yaw||0);
-  return Math.max(Math.abs(dx*cs-dz*sn)-m.w/2,Math.abs(dx*sn+dz*cs)-m.l/2);
+ const roofProfiles=[[[[-0.5,0.82,0.43],[-0.46,0.94,0.54],[-0.32,1,0.59],[-0.12,0.94,0.58],[0.1,0.96,0.57],[0.31,1,0.55],[0.46,0.92,0.42],[0.5,0.74,0.33]],[-0.35,-0.18,0.1,0.27,0.65]],[[[-0.5,0.79,0.41],[-0.44,0.97,0.5],[-0.29,1,0.6],[-0.1,0.92,0.56],[0.13,0.88,0.47],[0.34,1,0.44],[0.46,0.92,0.32],[0.5,0.75,0.26]],[-0.29,-0.14,0.1,0.29,0.64]],[[[-0.5,0.9,0.46],[-0.43,0.97,0.54],[-0.3,1,0.55],[-0.05,0.99,0.55],[0.18,0.99,0.55],[0.31,1,0.54],[0.46,0.98,0.48],[0.5,0.9,0.45]],[-0.29,-0.17,0.14,0.31,0.78]],[[[-0.5,0.91,0.49],[-0.43,0.98,0.53],[-0.29,1,0.55],[-0.06,0.97,0.54],[0.14,0.98,0.52],[0.32,1,0.5],[0.46,0.94,0.4],[0.5,0.88,0.36]],[-0.46,-0.21,0.075,0.24,0.81]],[[[-0.5,0.78,0.4],[-0.44,0.94,0.48],[-0.29,1,0.56],[-0.06,0.91,0.54],[0.12,0.93,0.51],[0.32,1,0.48],[0.46,0.9,0.37],[0.5,0.7,0.28]],[-0.31,-0.17,0.1,0.25,0.64]],[[[-0.5,0.88,0.45],[-0.43,0.99,0.52],[-0.29,1,0.54],[-0.08,0.96,0.54],[0.11,0.94,0.49],[0.31,0.97,0.45],[0.46,0.86,0.32],[0.5,0.76,0.29]],[-0.37,-0.18,0.09,0.275,0.73]],[[[-0.5,0.9,0.46],[-0.43,0.98,0.53],[-0.29,1,0.56],[-0.06,0.96,0.54],[0.16,0.96,0.52],[0.3,0.98,0.51],[0.45,0.95,0.43],[0.5,0.88,0.38]],[-0.31,-0.19,0.1,0.28,0.74]],[[[-0.5,0.89,0.46],[-0.43,0.96,0.55],[-0.3,1,0.56],[-0.07,0.96,0.55],[0.14,0.96,0.53],[0.3,1,0.52],[0.46,0.95,0.46],[0.5,0.85,0.4]],[-0.31,-0.19,0.14,0.31,0.75]],[[[-0.5,0.89,0.48],[-0.43,0.98,0.56],[-0.3,1,0.58],[-0.05,0.97,0.55],[0.15,0.96,0.53],[0.31,1,0.53],[0.46,0.95,0.46],[0.5,0.87,0.4]],[-0.32,-0.19,0.1,0.29,0.73]],[[[-0.5,0.82,0.37],[-0.44,0.97,0.45],[-0.28,1,0.5],[-0.06,0.94,0.53],[0.17,0.9,0.48],[0.34,0.98,0.42],[0.47,0.93,0.29],[0.5,0.78,0.25]],[-0.28,-0.12,0.13,0.31,0.66]],[[[-0.5,0.77,0.42],[-0.43,0.94,0.49],[-0.28,1,0.58],[-0.05,0.92,0.57],[0.13,0.9,0.55],[0.31,0.99,0.54],[0.46,0.89,0.38],[0.5,0.72,0.32]],[-0.39,-0.19,0.08,0.25,0.69]],[[[-0.5,0.82,0.42],[-0.43,0.96,0.5],[-0.3,1,0.56],[-0.08,0.91,0.54],[0.13,0.92,0.5],[0.31,1,0.47],[0.46,0.9,0.33],[0.5,0.74,0.28]],[-0.34,-0.18,0.085,0.24,0.66]],[[[-0.5,0.94,0.33],[-0.44,0.97,0.35],[-0.28,0.98,0.37],[0.02,0.98,0.37],[0.14,0.94,0.38],[0.32,0.98,0.4],[0.46,0.96,0.39],[0.5,0.92,0.36]],[0.09,0.15,0.39,0.49,0.87]],[[[-0.5,0.91,0.46],[-0.42,0.99,0.55],[-0.29,1,0.56],[0.2,1,0.55],[0.43,0.99,0.51],[0.5,0.91,0.44]],[-0.31,-0.16,0.14,0.28,0.78]],[[[-0.5,0.87,0.42],[-0.43,1,0.58],[-0.29,1,0.61],[0,0.93,0.51],[0.31,1,0.52],[0.44,0.94,0.38],[0.5,0.77,0.29]],[-0.33,-0.13,0.11,0.34,0.68]],[[[-0.5,0.98,0.54],[-0.3,1,0.67],[-0.14,0.97,0.53],[0.12,0.91,0.45],[0.32,1,0.56],[0.46,0.91,0.33],[0.5,0.82,0.23]],[-0.3,-0.15,0.1,0.29,0.6]],[[[-0.5,0.93,0.56],[-0.47,0.97,0.58],[-0.31,1,0.59],[0.13,0.98,0.59],[0.31,0.99,0.59],[0.45,1,0.58],[0.5,0.94,0.56]],[-0.475,-0.45,0.15,0.2,0.94]],[[[-0.5,0.88,0.46],[-0.47,0.98,0.48],[-0.35,1,0.49],[0.35,1,0.49],[0.47,0.98,0.48],[0.5,0.88,0.46]],[-0.48,-0.42,0.42,0.48,0.93]],[[[-0.5,0.94,0.33],[-0.44,0.97,0.35],[-0.28,0.98,0.37],[0.02,0.98,0.37],[0.14,0.94,0.38],[0.32,0.98,0.4],[0.46,0.96,0.39],[0.5,0.92,0.36]],[0.09,0.15,0.39,0.49,0.87]],[[[-0.5,0.94,0.33],[-0.44,0.97,0.35],[-0.28,0.98,0.37],[0.02,0.98,0.37],[0.14,0.94,0.38],[0.32,0.98,0.4],[0.46,0.96,0.39],[0.5,0.92,0.36]],[0.09,0.15,0.39,0.49,0.87]],[[[-0.5,0.94,0.58],[-0.44,0.98,0.59],[-0.31,1,0.61],[-0.035,1,0.63],[0.27,0.98,0.6],[0.46,0.96,0.57],[0.5,0.92,0.56]],[-0.49,-0.035,0.02,0.44,0.7]],[[[-0.5,0.9,0.58],[-0.43,0.98,0.63],[-0.31,1,0.68],[-0.02,0.94,0.54],[0.29,1,0.67],[0.36,0.97,0.58],[0.43,0.9,0.42],[0.5,0.82,0.36]],[-0.38,-0.18,0.035,0.34,0.69]]];
+ const raceTaxis=lots.map(l=>({kind:'taxi',x:l.taxi.x-OFFSET,z:l.taxi.z,y:l.taxi.y,yaw:l.taxi.yaw,raise:0}));
+ function carDims(v){return v.kind==='taxi'?{w:1.6,l:4.2,h:1.815}:models[v.model]||models[0]}
+ function carLocal(v,x,z){const dx=x-v.x,dz=z-v.z,cs=Math.cos(v.yaw||0),sn=Math.sin(v.yaw||0);return [dx*cs-dz*sn,dx*sn+dz*cs]}
+ function carGap(v,x,z){const m=carDims(v),[u,q]=carLocal(v,x,z);return Math.max(Math.abs(u)-m.w/2,Math.abs(q)-m.l/2);}
+ function carTop(v,x,z,pad=0){
+  const m=carDims(v),[xx,zz]=carLocal(v,x,z),w=m.w*.5,base=(v.y||0)+(v.raise??.09);
+  if(Math.abs(xx)>w+pad||Math.abs(zz)>m.l*.5+pad)return -Infinity;
+  const u=clamp(zz/m.l,-.5,.5),xw=Math.max(0,Math.abs(xx)-pad);
+  if(v.kind==='taxi'){let h=.825;if(u>=-1.2/m.l-pad/m.l&&u<=.9/m.l+pad/m.l&&xw<=.752)h=1.815;if(Math.abs(zz+.15)<=.17+pad&&xw<=.35)h=2.09;return base+h;}
+  if(m.kind==='bus'){return base+(Math.abs(zz+m.l*.105)<=m.l*.18+pad&&xw<=m.w*.35?m.h+.01:m.h-.135);}
+  if(m.kind==='truck'){
+   if(u>=.09-pad/m.l)return base+m.h*(u<.145||u>.425?.96:1);
+   const hx=clamp(xw/.68,0,1),hz=clamp(Math.abs(zz+m.l*.21)/.96,0,1);
+   if(m.variant==='cabbage'&&hx<1&&hz<1)return base+.99+.94*Math.pow(Math.max(0,1-hx*hx),.51)*Math.pow(Math.max(0,1-hz*hz),.30);
+   return base+m.h*(xw>w*.83||u<-.47||u>.04?.545:.366);
+  }
+  const [body,cab]=roofProfiles[v.model]||roofProfiles[0];
+  let i=0;while(i<body.length-2&&u>body[i+1][0])i++;
+  const [za,wa,ha]=body[i],[zb,wb,hb]=body[i+1],f=clamp((u-za)/(zb-za),0,1),t=lerp(f,f*f*(3-2*f),.43);
+  if(xw>w*lerp(wa,wb,t)+pad)return -Infinity;
+  let h=lerp(ha,hb,t)*m.h;
+  const [rear,a,b,front,cw]=cab;
+  if(u>=rear-pad/m.l&&u<=front+pad/m.l){
+   const ht=u<a?lerp(h,m.h*.974,clamp((u-rear)/(a-rear),0,1)):u>b?lerp(m.h*.974,h,clamp((u-b)/(front-b),0,1)):m.h*.974;
+   const rw=u<a?lerp(.83,cw,clamp((u-rear)/(a-rear),0,1)):u>b?lerp(cw,.83,clamp((u-b)/(front-b),0,1)):cw;
+   if(xw<=w*rw)h=Math.max(h,ht+.018);
+  }
+  return base+h;
  }
- function walkCarBlocked(cars,x0,z0,x,z,y,r=.30){
-  const n=Math.max(1,Math.ceil(Math.hypot(x-x0,z-z0)/.23));
-  for(const v of cars){if(Math.abs((v.y||0)-y)>2.25||Math.hypot(v.x-x0,v.z-z0)>Math.hypot(x-x0,z-z0)+4)continue;
-   const a=carGap(v,x0,z0);if(a<r&&carGap(v,x,z)<=a+.0001)return true;
-   if(a<r)continue; // a car may have arrived over a player; let them leave.
-   for(let i=1;i<=n;i++)if(carGap(v,lerp(x0,x,i/n),lerp(z0,z,i/n))<r)return true;
+ function walkCarFloor(cars,x,z,feet,ground){let floor=ground;for(const v of cars){
+   if(Math.abs(v.x-x)>4||Math.abs(v.z-z)>4)continue;
+   const top=carTop(v,x,z,.16);if(top<=feet+.12&&top>floor)floor=top;
+  }return floor;}
+ function carJumpSpeed(cars,x,z,feet,speed,g=14){let h=0;for(const v of cars){if(carGap(v,x,z)>1.45||Math.abs((v.y||0)-feet)>3.4)continue;
+   const top=(v.y||0)+(v.raise??.09)+carDims(v).h+(v.kind==='taxi'?.28:0);
+   h=Math.max(h,top-feet+.32);
+  }return Math.max(speed,Math.sqrt(2*g*h)+.17);}
+ function walkCarBlocked(cars,x0,z0,x,z,y,r=.28,oldY=y){
+  const n=Math.max(1,Math.ceil(Math.hypot(x-x0,z-z0)/.20));
+  for(const v of cars){if(Math.abs((v.y||0)-Math.min(y,oldY))>3.3||Math.hypot(v.x-x0,v.z-z0)>Math.hypot(x-x0,z-z0)+4.5)continue;
+   const a=carGap(v,x0,z0),b=carGap(v,x,z);
+   const startTop=carTop(v,x0,z0,r),endTop=carTop(v,x,z,r);
+   if(a<r&&startTop>oldY+.12&&b>a+.0001)continue;
+   for(let i=1;i<=n;i++){const t=i/n,qx=lerp(x0,x,t),qz=lerp(z0,z,t),feet=lerp(oldY,y,t);
+    if(carGap(v,qx,qz)<r&&carTop(v,qx,qz,r)>feet+.10)return true;
+   }
   }return false;
  }
  function dismount(car,others){
@@ -436,5 +473,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {npcPace,npcPaceAt,npcRaceStep,driveSurface,guardrails,guardContact,branchJunction,walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,travelScale,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {npcPace,npcPaceAt,npcRaceStep,driveSurface,guardrails,guardContact,branchJunction,walkSurface,staticCars,parkedCars,raceTaxis,carGap,carTop,walkCarFloor,carJumpSpeed,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,travelScale,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

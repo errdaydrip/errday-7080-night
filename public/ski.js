@@ -220,7 +220,8 @@ window.SkiResort=(()=>{
    sledOut=false;if(phase==='base'){sendKit();syncPos(rig.object3D.position);}
   }
  }
- function baseBlocked(a,b){
+ const skiCar={kind:'taxi',x:CAB_X,z:CAB_Z,y:0,yaw:Math.PI/2,raise:0};
+ function baseBlocked(a,b,feet=0,oldA=a,oldB=b){
   if(b<=SLED.zBot+.6&&Math.abs(a-SLED.x)<SLED.half+1.2)return true;
   if(Math.abs(b-SLED.gz)<.4&&Math.abs(Math.abs(a-SLED.gate)-SLED.gw)<.35)return true;
   if(rinkFence(a,b))return true;
@@ -228,7 +229,7 @@ window.SkiResort=(()=>{
   if(b>RINK.z1+1.6&&!(a>RINK.x0-1.6&&a<SHOP_X+4.45))return true;
   if(b>269.2&&a<=SHOP_X+4.45&&a>=RINK.x1+1.2&&!(a<SHOP_X-4.45))return true;
   // 뒤쪽(z>269.2)은 대여샵 동쪽(택시 쪽)에서만 걸을 수 있음
-  return (Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
+  return (typeof RaceCore!=='undefined'?RaceCore.walkCarBlocked([skiCar],oldA,oldB,a,b,feet):Math.abs(a-CAB_X)<2.49&&Math.abs(b-CAB_Z)<1.2)||
    (a>14.6&&a<21.08&&b>247.81&&b<252.68)||
    (Math.abs(a-17)<.91&&[255,259,263].some(v=>Math.abs(b-v)<.91))||
    (Math.abs(a-SHOP_X)<4.45&&b>267.8);
@@ -1528,7 +1529,7 @@ window.SkiResort=(()=>{
   }
   liftN=0;turnUsed=false;
   trick=0;
-  vy=phase==='run'?6.3:5;
+  vy=phase==='run'?6.3:5;if(phase==='base'){const p=rig.object3D.position;vy=RaceCore.carJumpSpeed([skiCar],p.x-X,p.z,p.y,vy,14);air=Math.max(.001,p.y-height(p.x-X,p.z)-.038);}
 
  }
  // 2차 정상 리프트 승강장: 뒤로 갈수록 좁은 쐐기 모양으로 막아, 가장자리로 다가가면 양옆 코스 입구로 미끄러져 나가게 함
@@ -1594,7 +1595,7 @@ window.SkiResort=(()=>{
   const x=clamp(p.x-X+dx,xMin,xMax);
   const z=clamp(p.z+dz,zMin,zMax);
   const blocked=(a,b)=>peak2?([22,36].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-top2+16)<.68)):
-   peak?([-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68)):baseBlocked(a,b);
+   peak?([-24,-7,7].some(v=>Math.abs(a-v)<1.84&&Math.abs(b-32.2)<.68)):baseBlocked(a,b,p.y,p.x-X,p.z);
   const ox=p.x,oz=p.z;
   if(!blocked(x,p.z))p.x=X+x;
   if(!blocked(p.x-X,z))p.z=z;
@@ -1814,7 +1815,7 @@ window.SkiResort=(()=>{
   restLock=false;
   if(phase!=='base'||!joined)return;
   NightSeats.release(p);
-  if(mySeat||air||vy>0||panel){stillT=0;return}
+  if(mySeat||air||vy>0||panel||p.y-height(p.x-X,p.z)>.8){stillT=0;return}
   if(NightSeats.door(p,skiTaxi,'SNOWCAB',take)){stillT=0;return}
   if(moving||path){stillT=0;return}
   stillT+=dt;
@@ -1840,7 +1841,7 @@ window.SkiResort=(()=>{
  function tick(p,dt){
   if(!inside(p.x)){if(active)clear();return false}
   if(!active)focus(p,dt);
-  const prevClock=clock;
+  const prevClock=clock,prevFeet=p.y;
   clock+=dt;serve();autoSeat(p,dt);showTables();
   const can=!panel&&joined&&$('entry').classList.contains('hidden')&&!typing();
   const f=can?clamp(-joyY+Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),-1,1):0;
@@ -1932,6 +1933,10 @@ window.SkiResort=(()=>{
    }
    baseVel=fv;
    p.y=height(p.x-X,p.z)+air+.038+.047*smooth((feature(p.x-X,p.z)+kicker(p.x-X,p.z))/.12);
+   if(phase==='base'&&!mySeat){const ground=height(p.x-X,p.z)+.038,roof=RaceCore.walkCarFloor([skiCar],p.x-X,p.z,prevFeet,ground);
+    if(vy<=0&&roof>ground+.15&&p.y<=roof&&prevFeet>=roof-.12){air=vy=0;p.y=roof;}
+    else if(vy===0&&air===0&&prevFeet>ground+.25&&roof<=ground+.15){air=prevFeet-ground;vy=-14*dt;p.y=ground+air;}
+   }
   }
   if(sledGliding())p.y=sledY(p.z)+.06;
   syncSledGlide();
