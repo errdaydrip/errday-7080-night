@@ -59,17 +59,25 @@
  const roadHalf=id=>id===3?5.8:4.65;
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
  function destination(c,rev){return c.urban?'시청':c.lots[rev?0:1].name}
- function cable(a,b,t){
-  const u=t*t*(3-2*t);
-  return {x:lerp(a.lift.x,b.lift.x,u),z:lerp(a.lift.z,b.lift.z,u),y:lerp(a.y,b.y,u)+.3+Math.sin(Math.PI*u)*(a.top&&b.top?39:91),yaw:Math.atan2(b.lift.x-a.lift.x,b.lift.z-a.lift.z)}
+ // A taut cable runs in three straight spans, supported at the two knots.
+ const cableKnots=[0,.12,.88,1];
+ function cableAt(a,b,u){
+  u=clamp(u,0,1);
+  const rise=(a.top&&b.top?12:28)*Math.min(1,u/.12,(1-u)/.12);
+  return {x:lerp(a.lift.x,b.lift.x,u),z:lerp(a.lift.z,b.lift.z,u),y:lerp(a.y,b.y,u)+.3+rise,yaw:Math.atan2(b.lift.x-a.lift.x,b.lift.z-a.lift.z)}
  }
+ function cable(a,b,t){return cableAt(a,b,t*t*(3-2*t))}
  function meetup(l){return {x:l.x+(l.course===0?12:-12),z:l.z+(l.top?13:-13),y:l.y};}
  function meetNear(x,z){return lots.find(l=>{const m=meetup(l);return lotAt(x,z)===l&&Math.hypot(m.x-x,m.z-z)<42})}
  const taxiSeats=lots.flatMap((l,i)=>{
-  const t=l.taxi={x:OFFSET+l.x+(l.course?-24:24),z:l.z+(l.top?-17:17),y:l.y+.09,table:'PASSCAB'+i};
-  return [[.35,.38],[-.6,-.38],[-.6,.38]].map(([dx,dz],j)=>({id:t.table+'-'+(j+1),x:t.x+dx,z:t.z+dz,y:t.y+.22,yaw:Math.PI/2,stand:[t.x+dx,t.z+(l.top?1:-1)*1.8],table:t.table}));
+  const slot=l.top?(l.course?4:3):null,p=slot===null?{x:l.x+24,z:l.z+17,yaw:Math.PI/2}:parking(l,slot);
+  const t=l.taxi={x:OFFSET+p.x,z:p.z,y:l.y+.09,table:'PASSCAB'+i,slot,yaw:p.yaw,doorRotation:p.yaw-Math.PI/2};
+  const a=t.doorRotation,project=(dx,dz)=>[t.x+dx*Math.cos(a)+dz*Math.sin(a),t.z-dx*Math.sin(a)+dz*Math.cos(a)];
+  return [[.35,.38],[-.6,-.38],[-.6,.38]].map(([dx,dz],j)=>{
+   const [x,z]=project(dx,dz);return {id:t.table+'-'+(j+1),x,z,dx,dz,y:t.y+.22,yaw:t.yaw,stand:project(dx,(l.top?1:-1)*1.8),table:t.table};
+  });
  });
- const tables=lots.filter(l=>l.top).flatMap(l=>[0,1].map(i=>({x:OFFSET+l.x+(l.course?-1:1)*(i?24:19),z:l.z-12,y:l.y+.1,table:'RIDGE'+l.course+i})));
+ const tables=lots.filter(l=>l.top).flatMap(l=>[-9,-4,1].map((x,i)=>({x:OFFSET+l.x+(l.course?-1:1)*x,z:l.z-15,y:l.y+.1,table:'RIDGE'+l.course+i})));
  const cafeSeats=tables.flatMap(t=>[-1,1].map((k,i)=>({...t,id:t.table+'-'+i,x:t.x+k*1.02,yaw:-k*Math.PI/2,stand:[t.x+k*1.6,t.z+1]})));
  const inside=(worldX)=>worldX>1070&&worldX<2130,courseBy=id=>byId.get(+id)||courses[0];
  const lotAt=(x,z,pad=0)=>lots.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
@@ -101,9 +109,10 @@
  function surface(x,z,pad=0){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
   if(lot){const t=lot.taxi;
-   if(lot.top){if(pad>.8&&z<lot.z-7&&(x-lot.x)*(lot.course?-1:1)>5)return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
+   if(lot.top){if(pad>.8&&z<lot.z-9&&(x-lot.x)*(lot.course?-1:1)>-12)return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
    if(pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
-return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(x+OFFSET-t.x)<2.1+pad&&Math.abs(z-t.z)<.83+pad)}}
+const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a),tz=dx*Math.sin(a)+dz*Math.cos(a);
+   return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
   if(stop)return {y:stop.y,stop,valid:true};
   const p=nearby(x,z);return p?{...p,valid:p.d<=roadHalf(p.course)-pad}:{valid:false,y:0};
  }
@@ -168,8 +177,8 @@ return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop
  function raceProgress(v,c,reverse,previous){const p=nearCourse(v.x,v.z,c),d=reverse?c.len-p.s:p.s;
   if(p.d>HALF+1||d>previous+20)return previous;return Math.max(previous,d);}
  // Summit facilities and signed downhill trails share the server's coordinates.
- function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},deck:{x:l.x+28*k,z:l.z+12}}}
+ function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},deck:{x:l.x+28*k,z:l.z+12}}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {destination,cable,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {destination,cable,cableAt,cableKnots,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

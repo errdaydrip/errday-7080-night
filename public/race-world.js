@@ -6,7 +6,7 @@
  if(!C||!T||!V)return;
  let root=null,active=false,sock=null,old=null,own=null,serverCars=new Map(),visuals=new Map(),races=[],serverClock=0,driving=false,menu=false,chosen=0,paint=C.models[0].color,wheelPaint=C.defaultWheel(0),touch={gas:false,reverse:false,brake:false},cameraReady=false,sendAt=0,hudAt=0,lastSnap=0,driveCameraYaw=0,selecting=false,viewCourse=0;
  let HUD=null,Pedals=null,CameraButton=null,map=null,mapCtx=null,orderOld=null,mapBase=null,sun=null,fx=null,hemi=null,night=false,timeMode='',beams=[],courseGuide=null,guideKey='',driveControl=null,preview=null,invite=null,battleWaiting=false,menuKind='',meetCars=[],litMats=[],landmarkLights=[];
- let sharedSky=null,skyFog=null,camMode=0,autoDrift=false,driftUntil=0,lastGasTap=-Infinity,gasPointer=null,lastImpact=-Infinity,shadowAt=0,perfAt=0,perfFrames=0,perfLow=0,perfGood=0,perfLevel=0,rankKey='',correction=null;
+ let sharedSky=null,skyFog=null,camMode=1,autoDrift=false,driftUntil=0,lastGasTap=-Infinity,gasPointer=null,lastImpact=-Infinity,shadowAt=0,perfAt=0,perfFrames=0,perfLow=0,perfGood=0,perfLevel=0,rankKey='',correction=null;
  const camPresets=[
   {name:'기본 하이뷰',x:12.5,xs:.19,y:12.7,ys:.22,look:3,ls:.13,clear:5,fov:null},
   {name:'일반 후방',x:11,xs:.10,y:5.3,ys:.085,look:2.8,ls:.07,clear:2,fov:55},
@@ -304,8 +304,9 @@
   for(const l of C.lots){
    box(l.w,.22,l.h,l.x,l.y-.035,l.z,roadMat);plazaPaint(l);
    const tx=l.taxi.x-C.OFFSET,tz=l.taxi.z;
-   for(const sign of [-1,1]){box(5.7,.02,.12,tx,l.y+.11,tz+sign*1.48,white);box(.12,.02,3,tx+sign*2.8,l.y+.11,tz,white)}
-   if(l.top)for(let i=0;i<10;i++){const X=l.x+(l.course?-1:1)*(6+i*2.45);cyl(.12,.16,.74,X,l.y+.43,l.z-7,dark);cyl(.13,.13,.13,X,l.y+.68,l.z-7,warm)}
+   if(!l.top)for(const sign of [-1,1]){box(5.7,.02,.12,tx,l.y+.11,tz+sign*1.48,white);box(.12,.02,3,tx+sign*2.8,l.y+.11,tz,white)}
+   else for(const sign of [-1,1])box(.13,.02,5.45,tx+sign*1.5,l.y+.11,tz,warm);
+   if(l.top)for(let i=0;i<17;i++){const X=l.x+(l.course?-1:1)*(-11+i*2.45);cyl(.12,.16,.74,X,l.y+.43,l.z-9,dark);cyl(.13,.13,.13,X,l.y+.68,l.z-9,warm)}
    // Compact Korean motorsport garage: dark steel, glass, timber strip, service window.
    const sp=l.shop,sz=sp.z+(l.top?-5:5),f=l.top?1:-1,front=sz+f*3.43;
    const shell=material('#27383c'),trim=material('#c49d67'),glass=new T.MeshStandardMaterial({color:'#74999d',metalness:.12,roughness:.24}),lit=lampMat('#e6d2a1','#ffd287',1.5);
@@ -401,7 +402,7 @@
 
 
  function buildSummit(l){
-  const k=l.course?-1:1,y=l.y,{cafe,deck}=C.summit(l),timber=material('#a36d4a'),oak=material('#d3aa79'),dark=material('#213b3b'),milk=material('#f7ecd0'),lit=lampMat('#ffe6a7','#ffc073',1.25);
+  const k=l.course?-1:1,y=l.y,{cafe,deck,ticker}=C.summit(l),timber=material('#a36d4a'),oak=material('#d3aa79'),dark=material('#213b3b'),milk=material('#f7ecd0'),lit=lampMat('#ffe6a7','#ffc073',1.25);
   for(const [q,f,name] of [[cafe,1,'별다방   ·   COFFEE']]){
    const x=q.x,z=q.z;
    box(7.4,.22,4.5,x,y+.055,z,timber);box(7,2.75,.23,x,y+1.46,z-f*1.53,dark);
@@ -438,6 +439,9 @@
   box(3.6,.18,.84,sx,y+.18,sz,timber);
   if(window.makeRankBoard&&cabs){const board=window.makeRankBoard({position:[C.OFFSET+sx,y+2.4,sz].join(' '),scale:'.9 .9 .9'},cabs);rankBoards.push(board);if(window.BOARDS?.rank===false)board.setAttribute('visible',false)}
 
+  // Shared LED ticker, on its own freestanding frame facing the three tables.
+  for(const side of [-1,1]){box(.22,2.8,.24,ticker.x+side*4.2,y+1.4,ticker.z-.16,dark);box(.64,.15,.8,ticker.x+side*4.2,y+.14,ticker.z-.16,dark)}
+  if(window.makeTickerBoard&&cabs){const board=window.makeTickerBoard({id:'raceTicker'+l.id,position:[C.OFFSET+ticker.x,y+2.65,ticker.z].join(' '),scale:'.82 1.15 1'},cabs);if(window.BOARDS?.ticker===false)board.setAttribute('visible',false)}
   for(let i=0;i<15;i++)box(7.6,.10,.47,deck.x-1.8*k,y+.085,deck.z-3.5+i*.49,i%2?oak:timber);
   for(let i=0;i<6;i++)box(.1,1.04,.1,deck.x+1.9*k,y+.63,deck.z-3.5+i*1.4,dark);
   box(.16,.12,7.4,deck.x+1.9*k,y+1.19,deck.z,oak);
@@ -668,28 +672,41 @@
    for(let i=0;i<data.length;i++)data[i]=2*r()-1;
    function voice(type,f,q){
     const src=type?ctx.createOscillator():ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
-    if(type)src.type=type;else{src.buffer=buf;src.loop=true}
+    if(type==='engine'){
+     // Rounded, uneven combustion pulses: all harmonics follow the same crank pitch.
+     src.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0,0,.20,-.10,.04,-.05,.02,0]),new Float32Array([0,1,.42,.23,.16,.085,.052,.025])));
+    }else if(type)src.type=type;else{src.buffer=buf;src.loop=true}
     filter.type=type?'lowpass':'bandpass';filter.frequency.value=f;filter.Q.value=q;gain.gain.value=0;
     src.connect(filter).connect(gain).connect(master);src.start();
     return (vol,pitch,tone=f)=>{gain.gain.setTargetAtTime(vol,ctx.currentTime,.045);if(type)src.frequency.setTargetAtTime(pitch,ctx.currentTime,.035);filter.frequency.setTargetAtTime(tone,ctx.currentTime,.04)}
    }
-   const bass=voice('triangle',260,.5),presence=voice('triangle',1250,.6),motor=voice('triangle',820,.5),harmonic=voice('sine',720,.45),wind=voice(null,260,.65),skid=voice(null,820,2.2),rail=voice(null,1150,1.4);
-   let gear=0,last=-1;
+   // Build on the earlier bass/motor/harmonic mix. No unrelated pitched whine:
+   // the upper partials remain integer multiples of the engine firing frequency.
+   const bass=voice('triangle',310,.55),motor=voice('engine',1100,.56),harmonic=voice('sine',1400,.5),exhaust=voice('sine',1600,.55);
+   const wind=voice(null,290,.7),skid=voice(null,1000,1.5),rubber=voice(null,520,1.1),rail=voice(null,940,1.4);
+   let gear=0,last=-1,lastTime=0,rpm=900,load=0,clutch=0;
    audioBus={ctx,master,update(car,i){
-    const now=ctx.currentTime,sp=car.speed||0,load=i.gas?1:0;
-    if(sp>12+gear*8&&gear<5)gear++;else if(gear&&sp<1+gear*8)gear--;
+    const now=ctx.currentTime,sp=car.speed||0,dt=C.clamp(now-lastTime,.001,.1);lastTime=now;
+    load+=(Number(!!i.gas)-load)*(1-Math.exp(-dt*8));
+    if(sp>12+gear*8&&gear<5){gear++;clutch=.17}else if(gear&&sp<1+gear*8){gear--;clutch=.10}
+    clutch=Math.max(0,clutch-dt);
     const pitch=[1.12,1.08,1,1,1.25,1.20,1.08,.94,1.08,1.18,1.05,1.20,.82][car.model]||1;
-    const rpm=880+Math.min(6400,sp*440/(1+gear*.69))+load*220,hz=rpm*pitch/30;
+    const target=880+Math.min(6400,sp*440/(1+gear*.69))+load*330;
+    rpm+=(target-rpm)*(1-Math.exp(-dt*(clutch?15:7)));
+    const hz=rpm*pitch/30,throttle=load*(1-(clutch>0?.4:0));
     const volumeLevel=.83;
-    master.gain.setTargetAtTime(document.hidden||typeof muted!=='undefined'&&muted?0:volumeLevel*.64,now,.04);
-    bass(.098+load*.04,hz*.5);motor(.075+load*.065,hz,Math.min(590,220+hz*1.25));harmonic(.066+load*.035,hz*2);presence(.037+load*.048,165+hz*2.1);
-    wind(Math.min(.055,sp*.0015),0,185+sp*3.5);
+    master.gain.setTargetAtTime(document.hidden||typeof muted!=='undefined'&&muted?0:volumeLevel*.66,now,.04);
+    bass(.135+throttle*.045,hz*.5);
+    motor(.11+throttle*.075,hz,Math.min(1550,490+hz*3.5+throttle*290));
+    harmonic(.029+throttle*.026,hz*2);exhaust(.012+throttle*.018,hz*3);
+    wind(Math.min(.026,sp*.00065),0,240+sp*4);
     const slip=C.clamp(((car.slip||0)-2)/7+(i.brake?sp*.06:0),0,1);
-    skid(slip*.16,0,Math.max(530,890-sp*5));rail(Math.min(.12,(car.scrape||0)*.005),0,1020);
+    skid(slip*.085,0,Math.max(780,1200-sp*5));rubber(slip*.055,0,500+sp*4);
+    rail(Math.min(.083,(car.scrape||0)*.0035),0,950);
     if(car.impact>2&&now-last>.26){
      last=now;const src=ctx.createBufferSource(),g=ctx.createGain(),f=ctx.createBiquadFilter();src.buffer=buf;
-     f.frequency.setValueAtTime(1050,now);f.frequency.exponentialRampToValueAtTime(110,now+.18);
-     g.gain.setValueAtTime(Math.min(.48,car.impact*.045),now);g.gain.exponentialRampToValueAtTime(.001,now+.28);
+     f.frequency.setValueAtTime(1350,now);f.frequency.exponentialRampToValueAtTime(190,now+.16);
+     g.gain.setValueAtTime(Math.min(.36,car.impact*.036),now);g.gain.exponentialRampToValueAtTime(.001,now+.28);
      src.connect(f).connect(g).connect(master);src.start();src.stop(now+.3)
     }
    }};
@@ -878,10 +895,13 @@
   for(const t of C.tables)NightProps.table(cabs,t.x,t.z,t.y);
   for(const v of C.cafeSeats)SEATS.push({...v,groundY:v.y-.1,el:NightProps.stool(cabs,v.x,v.z,v.id,v.y)});
   for(const l of C.lots){
-   const t=l.taxi,el=document.createElement('a-entity');el.setAttribute('position','0 '+t.y+' 0');cabs.appendChild(el);
-   NightProps.taxi(el,t);
+   const t=l.taxi,el=document.createElement('a-entity');el.setAttribute('position',[t.x,t.y,t.z].join(' '));el.setAttribute('rotation','0 '+(t.doorRotation*180/Math.PI)+' 0');cabs.appendChild(el);
+   // Keep the shared taxi builder's world-coordinate obstacle registration intact.
+   // The inner translated group makes the whole taxi pivot around the bay center.
+   const body=document.createElement('a-entity');body.setAttribute('position',[-t.x,0,-t.z].join(' '));el.appendChild(body);
+   NightProps.taxi(body,t);
    for(const v of C.taxiSeats.filter(v=>v.table===t.table)){
-    const seat={...v,groundY:l.y,el:NightProps.taxiHit(el,v)};SEATS.push(seat);
+    const seat={...v,groundY:l.y,el:NightProps.taxiHit(body,{...v,x:t.x+v.dx,z:t.z+v.dz})};SEATS.push(seat);
    }
   }
  }
@@ -897,10 +917,10 @@
  function clear(){
   if(!active)return;window.removeEventListener('pointerdown',unlockMotor,true);window.removeEventListener('keydown',unlockMotor,true);window.removeEventListener('blur',silenceMotor);releaseMotor();if(cabs)cabs.object3D.visible=false;air=jumpSpeed=0;walkTarget=null;closeRent();resetInput();active=false;rides=[];for(const a of guests.values())if(a.h)a.h.culled=true;driving=false;own=null;serverCars.clear();races=[];invite=null;battleWaiting=false;root.visible=false;for(const {h} of locals)if(h)h.culled=true;for(const m of visuals.values())disposeCar(m);visuals.clear();fx?.clear();clearGuide();cameraReady=false;driveControl=null;correction=null;buttonState();
   if(scene.renderer?.shadowMap){scene.renderer.shadowMap.enabled=old.shadow;scene.renderer.shadowMap.type=old.shadowType;scene.renderer.shadowMap.autoUpdate=old.shadowAuto;scene.renderer.shadowMap.needsUpdate=true;}scene.object3D.background=old.bg;scene.object3D.fog=old.fog;scene.camera.near=old.near;scene.camera.far=old.far;scene.camera.fov=old.fov;scene.camera.updateProjectionMatrix();document.getElementById('world').object3D.visible=old.world;camDist=old.dist;camPitch=old.pitch;
-  myAv.object3D.visible=true;HUD.hidden=Pedals.hidden=true;document.body.classList.remove('raceView','raceDriving');window.RACE_ACTIVE=false;document.getElementById('tabNight').textContent=old.chat;applyVolume();updateWhere();cullOthers();
+  myAv.object3D.visible=true;HUD.hidden=Pedals.hidden=true;document.body.classList.remove('raceView','raceDriving','raceLift');window.RACE_ACTIVE=false;document.getElementById('tabNight').textContent=old.chat;applyVolume();updateWhere();cullOthers();
  }
  function connect(s){sock=s;
-  s.on('race:arrived',pos=>{rides=rides.filter(r=>r.id!==s.id);rig.object3D.position.set(...pos);cameraReady=false;refreshAct(true)});
+  s.on('race:arrived',pos=>{rides=rides.filter(r=>r.id!==s.id);document.body.classList.remove('raceLift');rig.object3D.position.set(...pos);cameraReady=false;refreshAct(true)});
   s.on('race:crew',list=>{
    crew=list.map(p=>humanOpts(p));for(const item of locals)if(crew[item.slot])dress(item,crew[item.slot]);
   });
@@ -947,18 +967,16 @@
    textSign('케이블카',x,y+3.42,z+(a.top?-2.5:2.5),4,.87,a.top?Math.PI:0);
    glowPool(x,y,z);
    for(const b of C.lots.slice(a.id+1)){
-    let prev;
-    for(let i=0;i<=40;i++){
-     const p=C.cable(a,b,i/40);p.y+=3.65;
-     if(prev)lineBox(prev,p,.075,.075,steel);
-     if(i%8===4){
-      const h=p.y-heightAt(p.x,p.z);
-      if((C.nearby(p.x,p.z)?.d??99)>9){
-       box(.65,h,.65,p.x+2.1,p.y-h/2,p.z,steel);
-       box(5,.38,.45,p.x+2.1,p.y+.12,p.z,steel);
-      }
-     }
-     prev=p;
+    const line=new T.CurvePath(),points=C.cableKnots.map(t=>{const p=C.cableAt(a,b,t);return new T.Vector3(p.x,p.y+3.65,p.z)});
+    for(let i=1;i<points.length;i++)line.add(new T.LineCurve3(points[i-1],points[i]));
+    // One continuous mesh, rather than disconnected short blocks.
+    mesh(new T.TubeGeometry(line,160,.14,8,false),steel,0,0,0);
+    for(const p of points.slice(1,-1)){
+     const q=C.cableAt(a,b,.5),sideX=Math.cos(q.yaw),sideZ=-Math.sin(q.yaw);
+     const candidates=[3,-3,7,-7,11,-11].map(o=>({x:p.x+sideX*o,z:p.z+sideZ*o,o}));
+     const base=candidates.find(v=>{const n=C.nearby(v.x,v.z);return !n||n.d>C.roadHalf(n.course)+2})||candidates[0];
+     const h=p.y-heightAt(base.x,base.z);
+     if(h>1){box(.65,h,.65,base.x,p.y-h/2,base.z,steel);lineBox({x:base.x,y:p.y+.13,z:base.z},{x:p.x,y:p.y+.13,z:p.z},.42,.34,steel);}
     }
    }
   }
@@ -1050,7 +1068,7 @@
  function off(){ask('race:off',undefined,r=>{resetInput();correction=null;driving=false;if(own)own.driving=false;rig.object3D.position.set(...r.pos);myYaw=r.rot;myAv.object3D.visible=true;cameraReady=false;refreshAct(true);saveState(true)})}
  function currentRace(){return races.filter(r=>r.results.some(e=>e.id===sock?.id&&!e.forfeit)).sort((a,b)=>Number(a.phase==='done')-Number(b.phase==='done')||b.start-a.start)[0]||null;}
  function cafeMenu(){
-  const list=sharedMenu('능선다방','cafe');
+  const list=sharedMenu('별다방','cafe');
   for(const [key,title] of [['coffee','☕ 커피'],['ramen','🍜 컵라면']])battleButton(list,title,'주문하고 바로 먹기',()=>ask('race:cafe',key,()=>{closeRent();msg(title+' 나왔어요')}));
  }
  function actions(p){
@@ -1064,8 +1082,8 @@
    if(own?.speed<1.8&&(!r||r.phase==='done'))A.push(['차량에서 내리기',off,'race-off']);
    return A;
   }
-  if(rides.some(r=>r.id===sock?.id))return [];
-  if(lot&&!mySeat&&Math.hypot(x-lot.lift.x,z-lot.lift.z)<6)for(const b of C.lots)if(b!==lot)A.push(['🚡 '+b.name+'행',()=>ask('race:lift',b.id,r=>{rides.push(r.ride);walkTarget=null;refreshAct(true)}),'lift'+b.id]);
+  if(rides.some(r=>r.id===sock?.id))return [['⏩ 스킵',()=>ask('race:skipLift',undefined),'race-skipLift']];
+  if(lot&&!mySeat&&Math.hypot(x-lot.lift.x,z-lot.lift.z)<6)for(const b of C.lots)if(b!==lot)A.push(['🚡 '+b.name+'행',()=>ask('race:lift',b.id,r=>{if(!rides.some(v=>v.id===r.ride.id))rides.push(r.ride);walkTarget=null;refreshAct(true)}),'lift'+b.id]);
   if(mySeat?.startsWith('PASSCAB'))return [['🌃 나이트클럽으로',()=>leave('night'),'night'],['🌊 바닷가로',()=>leave('sea'),'sea'],['⛷ 스키장으로',()=>leave('ski'),'ski'],['내리기',stand,'getoff'],['🏠 집으로',goHome,'home']];
   if(lot){const cab=NightSeats.taxi(p,lot.taxi,lot.taxi.table,'taxi');if(cab)A.push(cab)}
   if(mySeat?.startsWith('RIDGE'))return [['주문하기',cafeMenu,'race-cafe'],['일어나기',stand,'getoff']];
@@ -1084,7 +1102,7 @@
  let lastInput={gas:0,steer:0,brake:false};
  function camera(p,dt){
   if(driving&&own){const yaw=own.yaw;
-   if(!driveControl){driveControl={dist:camDist,pitch:camPitch,fov:scene.camera.fov};setCameraPreset(0);driveCameraYaw=yaw;cameraReady=false;}
+   if(!driveControl){driveControl={dist:camDist,pitch:camPitch,fov:scene.camera.fov};setCameraPreset(1);driveCameraYaw=yaw;cameraReady=false;}
    if(!cameraReady)driveCameraYaw=yaw;else driveCameraYaw+=C.angle(yaw,driveCameraYaw)*(1-Math.exp(-dt*(6.8)));
    const q=camPresets[camMode],portrait=innerWidth/innerHeight<.8,desiredFov=q.fov===null?(window.BASE_FOV||driveControl.fov):(portrait?Math.max(68,q.fov+8):q.fov);
    if(Math.abs(scene.camera.fov-desiredFov)>.1){scene.camera.fov=desiredFov;scene.camera.updateProjectionMatrix()}
@@ -1103,7 +1121,7 @@
   if(sharedSky)sharedSky.position.set(cam.object3D.position.x-C.OFFSET,cam.object3D.position.y,cam.object3D.position.z);
   cameraReady=true;
  }
- function setCameraPresetLabelOnly(){camMode=0;cameraLabel()}
+ function setCameraPresetLabelOnly(){camMode=1;cameraLabel()}
  function ui(p,now){
   if(!HUD||now-hudAt<100)return;hudAt=now;
   for(const {g,h} of locals){g.visible=Math.hypot(g.position.x+C.OFFSET-p.x,g.position.z-p.z)<64;if(h)h.culled=!g.visible}
@@ -1147,7 +1165,7 @@
   performanceStep(now);
   if(menu&&document.getElementById('orderMenu').classList.contains('hidden')){if(menuKind==='course')sock?.emit('race:cancelBattle',()=>{});closeRent()}
   document.body.classList.toggle('raceDriving',driving);Pedals.hidden=!driving||!compact();buttonState();updateTime();myAv.object3D.visible=!driving;
-  const riding=animateLifts(p);
+  const riding=animateLifts(p);document.body.classList.toggle('raceLift',riding);
   if(riding){silenceMotor();walkTarget=null;myAv._h?.play('Idle_Loop');moving=false}
   else if(driving&&own){
    const steer=ready?(Math.abs(joyX)>.09?joyX:Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))):0;
@@ -1185,7 +1203,7 @@
  }
  function isDriver(id){return !!serverCars.get(id)?.driving}
  function tap(x,y){
-  if(!active||driving||menu||typing()||!joined)return;
+  if(!active||driving||menu||typing()||!joined||rides.some(r=>r.id===sock?.id))return;
   if(mySeat)stand();
   const r=scene.canvas.getBoundingClientRect(),ray=new T.Raycaster();
   ray.setFromCamera({x:2*(x-r.left)/r.width-1,y:1-2*(y-r.top)/r.height},scene.camera);

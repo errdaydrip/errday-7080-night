@@ -55,6 +55,10 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  const publish=()=>emitVenue('race',false,'race:state',[publicState()]);
  const fail=(ack,msg)=>ack({ok:false,msg});
  function place(id,v){const p=players[id];if(!p)return;p.pos=[C.OFFSET+v.x,v.y,v.z];p.rot=v.yaw||0;p.dance=0;dirty.add(id);}
+ function arrive(id,r){
+  const b=C.lots[r.to];rides.delete(id);driver.delete(id);inputs.delete(id);
+  place(id,{...b.lift,z:b.lift.z+(b.top?-3:3)});io.to(id).emit('race:arrived',players[id].pos);publish();
+ }
  function sessionOf(id){return [...sessions.values()].find(r=>r.racers.has(id)&&!r.racers.get(id).forfeit&&r.phase!=='done');}
  function forfeit(id){const r=sessionOf(id);if(r){const e=r.racers.get(id);if(!e.finished)e.forfeit=true;}}
  function release(id){rides.delete(id);cancelBattle(id);forfeit(id);cars.delete(id);inputs.delete(id);driver.delete(id);}
@@ -65,7 +69,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  }
  function ackFn(ack){return typeof ack==='function'?ack:()=>{}}
  function rentSpot(lot,ignore){
-  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){if(C.reserved(lot,i)||[8,10,13,15].includes(i))continue;const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
+  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){if(C.reserved(lot,i)||lot.taxi.slot===i||[8,10,13,15].includes(i))continue;const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
   return null;
  }
  function eligible(id){const c=cars.get(id),p=byId(id);return inRace(p)&&!p.seat&&c?.driving&&c.speed<2&&!sessionOf(id)?C.meetNear(c.x,c.z):null}
@@ -98,6 +102,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    const ride={id:s.id,from:from.id,to,start:Date.now(),duration:from.top&&to?14500:21000};
    rides.set(s.id,ride);driver.add(s.id);ack({ok:true,ride});publish();
   });
+  s.on('race:skipLift',ack=>{ack=ackFn(ack);const r=rides.get(s.id);if(!r||!inRace(byId(s.id)))return fail(ack,'케이블카 탑승 중에만 스킵할 수 있어요.');arrive(s.id,r);ack({ok:true});});
   s.on('race:rent',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id))return fail(ack,'매장에 걸어서 방문해 주세요.');
    const lot=C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]);if(!lot)return fail(ack,'렌터카 샵 가까이에서 주문해 주세요.');
    if(!Number.isInteger(q?.model)||!C.models[q.model]||!C.validColor(q.color)||(q.wheelColor!==undefined&&!C.validColor(q.wheelColor)))return fail(ack,'차종과 색상을 선택해 주세요.');
@@ -164,7 +169,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    if(!inRace(byId(id))){release(id);continue}
    const t=C.clamp((now-r.start)/r.duration,0,1),b=C.lots[r.to];
    place(id,C.cable(C.lots[r.from],b,t));
-   if(t>=1){rides.delete(id);driver.delete(id);place(id,{...b.lift,z:b.lift.z+(b.top?-3:3)});io.to(id).emit('race:arrived',players[id].pos);publish()}
+   if(t>=1)arrive(id,r)
   }
   for(const [token,v] of invites)if(now>v.expires||eligible(v.from)!==v.lot||eligible(v.to)!==v.lot){invites.delete(token);io.to(v.from).emit('race:battleNotice','배틀 신청이 만료되거나 차량이 이동했습니다.');io.to(v.to).emit('race:battleNotice','배틀 신청이 취소되었습니다.');}
   for(const [token,v] of matches)if(now>v.expires||eligible(v.host)!==v.lot||(v.guest&&eligible(v.guest)!==v.lot)){matches.delete(token);io.to(v.host).emit('race:battleNotice','배틀 준비가 취소되었습니다.');if(v.guest)io.to(v.guest).emit('race:battleNotice','배틀 준비가 취소되었습니다.');}

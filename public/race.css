@@ -91,9 +91,11 @@ body.raceDriving #hud #raceCamera{right:calc(62px + env(safe-area-inset-right,0p
 body.raceDriving #hud #runBtn.raceAutoDrift{border-color:#ffe1a0!important;background:#e8c685d9!important;color:#18272a}
 body.photoMode #raceCamera,body.typing #hud #raceCamera,#hud.showChat #raceCamera,.raceView:has(#orderMenu.raceRental:not(.hidden)) #raceCamera{display:none!important}
 @media(max-width:700px),(pointer:coarse){
- body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:46px;height:46px;border-radius:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
- body.raceDriving #hud #photoModeBtn{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 10px)}
- body.raceDriving #hud #raceCamera{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 62px)}
+ body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:46px;height:46px;border-radius:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:auto}
+ body.raceDriving #hud #photoModeBtn{left:calc(60px + env(safe-area-inset-left,0px))}
+ body.raceDriving #hud #raceCamera{left:calc(112px + env(safe-area-inset-left,0px))}
+ body.raceDriving #hud #adminMobBtn:not(.hidden){left:calc(164px + env(safe-area-inset-left,0px))}
+ body.raceView #hud :is(#motionRec,#arcadeScoreReset){display:none!important}
+ body.raceLift #hud :is(#mob,#runBtn,#jumpBtn){display:none!important}
 }
-
-@media(max-width:360px) and (orientation:portrait){body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:40px;height:40px;}body.raceDriving #hud #raceCamera{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 54px)}}
+body.adminOpen:has(#hud.showMusic #music:not(.fold) #adminCtl:not(.hidden)) #raceCamera{display:none!important}

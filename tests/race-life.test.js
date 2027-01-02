@@ -23,11 +23,19 @@ function approach(l,kind){
  players.special={isNpc:true,style:'special'};
  await s.call('race:sync');
  assert.deepEqual(sent.find(v=>v.event==='race:crew').data,[{style:'suit',gender:'m',hair:'m1'}]);
- assert(!(await s.call('race:lift',1)).ok);assert(!(await s.call('race:cafe','coffee')).ok);
+ assert(!(await s.call('race:lift',1)).ok);assert(!(await s.call('race:skipLift')).ok);assert(!(await s.call('race:cafe','coffee')).ok);
  const rent=await s.call('race:rent',{model:2,color:'#dddddd'});
  assert(rent.ok);assert.equal(rent.car.nick,s.id);
  for(const l of C.lots.filter(l=>l.top)){
   approach(l,'deck');p.pos=approach(l,'cafe');
+  const spot=C.parking(l,l.taxi.slot);
+  assert.equal(l.taxi.x-C.OFFSET,spot.x);assert.equal(l.taxi.z,spot.z);
+  assert(!C.reserved(l,l.taxi.slot));assert(!C.surface(spot.x,spot.z,.3).valid);
+  assert(C.taxiSeats.filter(v=>v.table===l.taxi.table).every(v=>C.surface(v.stand[0]-C.OFFSET,v.stand[1],.22).valid));
+  const tables=C.tables.filter(t=>t.table.startsWith('RIDGE'+l.course));
+  assert.equal(tables.length,3);
+  for(const t of tables){assert(C.surface(t.x-C.OFFSET,t.z,.22).valid);assert(!C.surface(t.x-C.OFFSET,t.z,1.07).valid);assert(t.z>C.summit(l).ticker.z);}
+
   now+=3000;assert((await s.call('race:cafe','coffee')).ok);
   assert(!(await s.call('race:cafe','ramen')).ok);
   now+=3000;assert((await s.call('race:cafe','ramen')).ok);
@@ -36,7 +44,21 @@ function approach(l,kind){
   now+=3000;p.seat=chair.id;p.pos=[chair.x,chair.y,chair.z];assert((await s.call('race:cafe','coffee')).ok);
   p.seat=null;
  }
- let from=C.lots[0];
+ // Arrival and skip share one authoritative destination; a user cannot skip someone else's ride.
+ let from=C.lots[0];p.pos=[C.OFFSET+from.lift.x,from.y,from.lift.z];
+ assert((await s.call('race:lift',1)).ok);assert(server.driver.has(s.id));
+ const outsider=socket('walker',from);assert(!(await outsider.call('race:skipLift')).ok);
+ const before=sent.filter(v=>v.id===s.id&&v.event==='race:arrived').length;
+ assert((await s.call('race:skipLift')).ok);assert(!server.driver.has(s.id));
+ assert.equal(server.publicState().rides.length,0);assert.equal(C.lotAt(p.pos[0]-C.OFFSET,p.pos[2]),C.lots[1]);
+ assert(!(await s.call('race:skipLift')).ok);now+=24000;tick();
+ assert.equal(sent.filter(v=>v.id===s.id&&v.event==='race:arrived').length,before+1);
+ for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)for(let k=0;k<=1000;k++){
+  const a=C.lots[i],b=C.lots[j],u=k/1000,v=C.cableAt(a,b,u),r=C.cableAt(b,a,1-u);
+  assert(Math.hypot(v.x-r.x,v.y-r.y,v.z-r.z)<1e-6);
+  assert(v.y>=C.terrainHeight(v.x,v.z));
+ }
+
  for(const to of [1,2,0,2,1,0]){
   p.pos=[C.OFFSET+from.lift.x,from.y,from.lift.z];
   const ride=await s.call('race:lift',to);assert(ride.ok);assert(!(await s.call('race:lift',to)).ok);
@@ -56,5 +78,5 @@ function approach(l,kind){
   }
  }
  assert(parked&&returned);
- console.log('PASS: six lift directions, seating, NPC parking and return');
+ console.log('PASS: six lift directions, continuous cable clearance, server-side skip, summit taxi/table seating, NPC parking and return');
 }finally{Date.now=originalNow}})().catch(e=>{console.error(e);process.exitCode=1});
