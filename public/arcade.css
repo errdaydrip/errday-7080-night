@@ -372,3 +372,13 @@
   width:clamp(94px,min(var(--rail),29dvh),162px);height:clamp(58px,18dvh,100px);font-size:clamp(18px,5dvh,25px);
  }
 }
+
+/* Muhan start and retry difficulty controls only, using the existing cover. */
+.muhan-difficulty[hidden]{display:none!important}
+.muhan-difficulty{display:flex;justify-content:center;gap:2cqw;width:80%}
+.muhan-difficulty button{display:flex;flex:1;align-items:center;justify-content:center;gap:.7cqw;min-width:0;min-height:34px;box-sizing:border-box;border:1px solid #b287a2;border-radius:11px;background:#23172fdd;color:#fff4e7;padding:1.8cqw 1cqw;font-size:4.2cqw;font-weight:850;white-space:nowrap;cursor:pointer}
+.muhan-difficulty button small{font-size:3.25cqw;color:#ff8599}
+.muhan-difficulty button[aria-pressed="true"]{color:#3a1b29;background:#ffe3a8;border-color:#fff1cf;box-shadow:0 0 0 1px #ffdf81}
+.muhan-difficulty button[aria-pressed="true"] small{color:#a8324b}
+.muhan-difficulty button:disabled{opacity:.72;cursor:default}
+.muhan-game .arcade-cover.street-intro{background:linear-gradient(transparent 59%,#160e27 71%),url(muhan-sea.webp) center top/100% auto no-repeat,#160e27}

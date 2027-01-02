@@ -1104,7 +1104,8 @@
    items:[],bottles:[],knives:[],boss:false,msg:'STAGE 0'+(stage+1)+'   /   '+area,msgT:1.4});
  }
  function initMuhan(s){
-  Object.assign(s,{introT:0,hp:100,lives:2,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
+  const difficulty=s.difficulty==='easy'?'easy':'normal';
+  Object.assign(s,{difficulty,introT:0,hp:100,lives:difficulty==='easy'?10:3,kills:0,gauge:0,atkKind:'punch',saved:false,ending:0});
   enterStreet(s,0);
  }
  function spawnStreetEnemy(s,type,offset=0){
