@@ -36,10 +36,15 @@ for(const id of [0,1,2,3]){
  }
 }
 assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS']);
-assert(Math.max(...C.models.map(m=>m.power))-Math.min(...C.models.map(m=>m.power))<.04);
+const sports=C.models.filter(m=>!['BUS','PT','G63'].includes(m.name));
+assert(Math.max(...sports.map(m=>m.power))-Math.min(...sports.map(m=>m.power))<.11);
+assert(sports.every(m=>m.maxKmh>=175&&m.maxKmh<=198));
+assert.equal(C.models.at(-1).maxKmh,95);assert(C.models.at(-1).power<.7);
+assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['large','medium','small']);
+assert(C.engineVoices.small.pitch>C.engineVoices.medium.pitch&&C.engineVoices.medium.pitch>C.engineVoices.large.pitch);
 for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
 assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
-console.log('PASS: both summit courses in both directions, technical city route, no shortcut, equal vehicle stats and battle origins');
+console.log('PASS: both summit courses in both directions, technical city route, no shortcut, balanced vehicle stats and battle origins');
 
 assert.equal(C.courseBy(0).landmark,'N타워');assert.equal(C.courseBy(1).landmark,'팔각정');
 const road=C.courseBy(0),rp=C.point(road,150),edge=C.roadHalf(0)-1.16;const hit=C.vehicle(0,C.models[0].color,{x:rp.x+Math.cos(rp.yaw)*edge,y:rp.y,z:rp.z-Math.sin(rp.yaw)*edge,yaw:rp.yaw+Math.PI/2});hit.vx=Math.sin(hit.yaw)*16;hit.vz=Math.cos(hit.yaw)*16;C.step(hit,{gas:1,steer:0,brake:false},.033);assert(hit.impact>2,'Road impact strength not reported');console.log('PASS: landmark labels and road impact strength');
@@ -62,7 +67,7 @@ for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%5==
   assert(Math.hypot(p.x-q.x,p.z-q.z)>13,'Road intersection or overlapping lanes');
  }
 }
-// Full throttle should take a more gradual launch. Verify actual straight-road physics.
+// Full throttle now improves the first few metres, but keeps the original gradual rolling acceleration.
 const launch=C.vehicle(0,C.models[0].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let time=0;
 while(launch.speed<100/3.6&&time<8){C.step(launch,{gas:1,steer:0,brake:false},.02);time+=.02}
 assert(time>4&&time<6.5,'Incorrect 0-100 time '+time);
@@ -80,18 +85,31 @@ function meshHeight(x,z){const a=Math.floor((x+536)/4)*4-536,b=Math.floor((z+840
 for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%3===0))for(const o of [-5.2,-4.4,0,4.4,5.2])assert(meshHeight(p.x+Math.cos(p.yaw)*o,p.z-Math.sin(p.yaw)*o)<p.y+.025,'Terrain intersects tight road shoulder');
 console.log('PASS: city S and rendered shoulder clearance');
 
-// Arcade steering: responsive without changing the gradual launch. Four real bus paints, one model.
+// Original steering response and drift, a targeted boost at launch, one BUS color group.
 assert.equal(C.models.filter(m=>m.kind==='bus').length,1);
 assert.equal(C.busColors.length,4);assert.equal(new Set(C.busColors).size,4);assert(C.busColors.every(C.validColor));
+assert.equal(C.models.at(-1).color,'#287dd2');assert.equal(C.busColors[0],'#287dd2');
 const driveStart={x:0,y:4,z:200,yaw:0},testTurn=C.vehicle(3,'#fffaaa',driveStart);
 testTurn.vz=12;
 for(let i=0;i<15;i++)C.step(testTurn,{steer:1,gas:0,brake:false},.02);
-assert(Math.abs(testTurn.yaw)>.70&&Math.abs(testTurn.yaw)<.85,'Responsive steering at mid speed');
+assert(Math.abs(Math.abs(testTurn.yaw)*180/Math.PI-30.67)<.08,'Original mid-speed steering');
+for(const gas of [1,-1]){
+ const launch=C.vehicle(3,'#fffaaa',driveStart);
+ for(let i=0;i<25;i++)C.step(launch,{steer:0,gas,brake:false},.02);
+ assert(Math.abs(launch.z-driveStart.z)>(gas>0?1.10:1.05),'Responsive low speed '+gas);
+}
 const driftCar=C.vehicle(3,'#fffaaa',driveStart);driftCar.vz=16;
 for(let i=0;i<20;i++)C.step(driftCar,{steer:1,gas:1,brake:true},.02);
-assert(driftCar.slip>5&&driftCar.slip<10);
+assert(driftCar.slip>8&&driftCar.slip<10,'original unreduced lateral drift');
 for(let i=0;i<15;i++)C.step(driftCar,{steer:0,gas:1,brake:false},.02);
-assert(driftCar.slip<.15,'Drift should recover quickly');assert(driftCar.speed>10,'Continue accelerating after drift');
+assert(driftCar.slip<.5&&driftCar.speed>10);
 const busIndex=C.models.findIndex(m=>m.kind==='bus');
 for(const color of C.busColors)assert.equal(C.vehicle(busIndex,color,driveStart).color,color);
-console.log('PASS: one BUS model with four paints, mid-speed steering and drift recovery');
+for(const m of C.models){
+ const v=C.vehicle(C.models.indexOf(m),m.color,driveStart);
+ v.vz=100;
+ C.step(v,{steer:0,gas:1,brake:false},.02);assert(v.speed<=m.maxKmh/3.6+1e-8,'Top speed '+m.name);
+ const rev=C.vehicle(C.models.indexOf(m),m.color,driveStart);rev.vz=-18;
+ C.step(rev,{steer:0,gas:-1,brake:false},.02);assert(rev.speed<=(m.kind==='bus'?5.5:9)+1e-8);
+}
+console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, three engine voices');

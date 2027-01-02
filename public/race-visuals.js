@@ -115,6 +115,8 @@
    const roofY=h-.18,frontZ=l*.50,sideX=w*.976,bandY=1.66;
    box(body,m.paint,w*1.95,1.08,l*.95,0,1.49,0);
    box(body,m.dark,w*1.97,.82,l*.956,0,bandY,0);
+   // Local +Z is forward and -X is vehicle right (driver's view).
+   const doorCenters=[l*.38,-l*.10];H.userData.busDoors=doorCenters.map(z=>({x:-(sideX+.028),z}));
    // Wide window belt, separate panes and pillars; door windows extend below the belt.
    for(const sign of [-1,1]){
     const windows=[[-.37,.16],[-.19,.16],[0,.15],[.19,.15],[.37,.14]];
@@ -122,7 +124,7 @@
      box(body,m.glass,.026,.65,l*len,sign*(sideX+.03),bandY,l*u);
      box(body,m.metal,.026,.03,l*len,sign*(sideX+.046),bandY+.32,l*u);
     }
-    if(sign===1)for(const z of [l*.38,-l*.10]){
+    if(sign===-1)for(const z of doorCenters){
      box(body,m.dark,.042,1.56,.78,sign*(sideX+.028),1.13,z);
      for(const k of [-1,1])box(body,m.glass,.025,1.35,.31,sign*(sideX+.052),1.18,z+k*.18);
      box(body,m.paint,.043,.035,.80,sign*(sideX+.066),.42,z);

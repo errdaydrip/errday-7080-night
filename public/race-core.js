@@ -20,10 +20,26 @@
   {name:'B1 미니트럭',kind:'truck',color:'#276bbf',l:3.65,w:1.52,h:1.83,wing:0,lights:'round',power:.65,grip:.94}
  ];
  models.push(...[['M3','#edd050',4.36,1.72,1.36],['R8','#acb6be',4.43,1.94,1.24],['GT40','#54bada',4.07,1.94,1.08],['G63','#394343',4.79,1.96,1.97]].map(([name,color,l,w,h])=>({name,color,l,w,h,kind:'sport',lights:'fixed',wing:0})));
- const busColors=['#d93a37','#28b65d','#287dd2','#efb72d'];
+ const busColors=['#287dd2','#d93a37','#28b65d','#efb72d'];
  models.push({name:'BUS',kind:'bus',color:busColors[0],l:5.38,w:2.10,h:2.44,lights:'fixed',wing:0});
  const names=['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS'];
- models.forEach((m,i)=>{m.name=names[i];m.power=1+(i%3-1)*.012;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
+ // Keep the original sports-car handling balance; only acceleration, speed limit
+ // and engine voice differ modestly, with realistic caps for utility vehicles.
+ const performance=[
+  [195,.99,'medium'],[198,1.04,'medium'],[188,.99,'medium'],
+  [179,.96,'small'],[196,1.03,'medium'],[187,.98,'small'],
+  [192,1.00,'medium'],[189,1.01,'medium'],[196,1.02,'medium'],
+  [198,1.04,'medium'],[191,.99,'small'],[188,.98,'small'],
+  [145,.84,'small'],[193,1.01,'medium'],[198,1.05,'medium'],
+  [198,1.04,'medium'],[169,.93,'large'],[95,.62,'large']
+ ];
+ models.forEach((m,i)=>{const [maxKmh,power,engine]=performance[i];m.name=names[i];m.power=power;m.maxKmh=maxKmh;m.engine=engine;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
+ // All sound classes share the same lightweight Web Audio graph.
+ const engineVoices={
+  small:{idle:960,range:6200,pitch:1.14,bass:.088,motor:.115,upper:.038,exhaust:.018,filter:1.17},
+  medium:{idle:880,range:6400,pitch:1,bass:.135,motor:.11,upper:.029,exhaust:.012,filter:1},
+  large:{idle:680,range:3900,pitch:.87,bass:.19,motor:.125,upper:.014,exhaust:.008,filter:.68}
+ };
  const defaultWheel=i=>models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
  const lots=[[0,205,4,'주차장'],[-219,-646,169,'N타워'],[211,-646,176,'팔각정']].map(([x,z,y,name],id)=>{
@@ -232,15 +248,27 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   dt=clamp(dt,0,.05);const m=models[v.model]||models[0];const gas=clamp(+input.gas||0,-1,1),steer=clamp(+input.steer||0,-1,1),brake=!!input.brake;
   let fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=fz,rz=-fx;
   let forward=v.vx*fx+v.vz*fz,side=v.vx*rx+v.vz*rz;
-  const accel=gas>0?(7.3+2.5*Math.min(1,Math.max(0,forward)/25))*m.power:gas<0&&forward>1?-22:gas<0?-7:0;
-  forward+=(gas?accel:0)*dt;forward*=Math.exp(-dt*(gas?.135:.85));if(brake)forward*=Math.exp(-dt*.95);
-  forward=clamp(forward,-9,MAX_SPEED*m.power);
-  // Responsive original arcade steering: substantial low/mid-speed authority,
-  // progressive reduction on fast straights, and a short controlled slip in drift.
-  const speedRatio=Math.min(1,Math.abs(forward)/43),moving=Math.min(1,Math.abs(forward)/1.6);
-  const turn=-steer*Math.sign(forward||1)*moving*(brake?3.05:2.88)*(1-.55*speedRatio)*dt;
+  // A short, smoothly fading launch assist, independent of cornering/drift.
+  // Brake to zero before changing direction; reverse has its own low-speed assist.
+  const prev=forward,magnitude=Math.abs(prev),launch=1-clamp(magnitude/5.0,0,1),reverseLaunch=1-clamp(magnitude/3.8,0,1);
+  if(gas&&prev*gas<0){
+   const stopRate=gas<0?22:15;
+   forward=Math.sign(prev)*Math.max(0,magnitude-stopRate*Math.abs(gas)*dt);
+  }else{
+   const boost=brake?0:launch*launch*.70,reverseBoost=brake?0:reverseLaunch*reverseLaunch*.75;
+   const accel=gas>0?(7.3+2.5*Math.min(1,Math.max(0,prev)/25))*m.power*(1+boost):gas<0?-7*(m.kind==='bus'?.68:.78+.22*m.power)*(1+reverseBoost):0;
+   forward+=accel*Math.abs(gas)*dt;
+  }
+  forward*=Math.exp(-dt*(gas?.135:.85));if(brake)forward*=Math.exp(-dt*.95);
+  const cap=m.maxKmh/3.6,reverseCap=m.kind==='bus'?5.5:9;
+  forward=clamp(forward,-reverseCap,cap);
+  // Original pre-pass12 steering and lateral traction, including drift.
+  const turn=-steer*Math.sign(forward||1)*Math.min(1,Math.abs(forward)/2)*(brake?2.78:2.04)*(1-.43*Math.min(1,Math.abs(forward)/36))*dt;
   v.yaw+=turn;v.yaw=Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw));
-  side-=turn*forward*(brake?.92:.70);side*=Math.exp(-dt*(brake?3.0:14.8*m.grip));side=clamp(side,-12,12);
+  side-=turn*forward;side*=Math.exp(-dt*(brake?2.1:10.5*m.grip));side=clamp(side,-15,15);
+  // Cap total speed as well as straight-line speed, so a drift cannot bypass the bus limit.
+  const actual=Math.hypot(forward,side),limit=forward<0?reverseCap:cap;
+  if(actual>limit){forward*=limit/actual;side*=limit/actual;}
   fx=Math.sin(v.yaw);fz=Math.cos(v.yaw);rx=fz;rz=-fx;
   v.vx=fx*forward+rx*side;v.vz=fz*forward+rz*side;
   const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
@@ -271,5 +299,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,busColors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });
