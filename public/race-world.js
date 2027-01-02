@@ -6,7 +6,7 @@
  if(!C||!T||!V)return;
  let root=null,active=false,sock=null,old=null,own=null,serverCars=new Map(),visuals=new Map(),races=[],serverClock=0,driving=false,menu=false,chosen=0,paint=C.models[0].color,wheelPaint=C.defaultWheel(0),touch={gas:false,reverse:false,brake:false},cameraReady=false,sendAt=0,hudAt=0,lastSnap=0,driveCameraYaw=0,selecting=false,viewCourse=0;
  let HUD=null,Pedals=null,CameraButton=null,map=null,mapCtx=null,orderOld=null,mapBase=null,sun=null,fx=null,hemi=null,night=false,timeMode='',beams=[],courseGuide=null,guideKey='',driveControl=null,preview=null,invite=null,battleWaiting=false,menuKind='',meetCars=[],litMats=[],landmarkLights=[];
- let sharedSky=null,skyFog=null,camMode=1,autoDrift=false,driftUntil=0,lastGasTap=-Infinity,gasPointer=null,lastImpact=-Infinity,shadowAt=0,perfAt=0,perfFrames=0,perfLow=0,perfGood=0,perfLevel=0,rankKey='',correction=null;
+ let sharedSky=null,skyFog=null,camMode=1,autoDrift=false,driftUntil=0,lastGasTap=-Infinity,gasPointer=null,lastImpact=-Infinity,rankKey='',correction=null;
  const camPresets=[
   {name:'기본 하이뷰',x:12.5,xs:.19,y:12.7,ys:.22,look:3,ls:.13,clear:5,fov:null},
   {name:'일반 후방',x:11,xs:.10,y:5.3,ys:.085,look:2.8,ls:.07,clear:2,fov:55},
@@ -14,7 +14,7 @@
  ];
  camPresets.forEach(q=>q.pitch=Math.atan2(q.y,q.x));
  const camTarget=new T.Vector3(),cameraRay=new T.Ray(),occlusionPoint=new T.Vector3(),occlusionAim=new T.Vector3(),occlusionGroups=[],trafficLights=[];
- const foliageRegions=[],rideClocks=new Map();let worldBudgetAt=-Infinity,shadowRadius=49,drivingRide=false;
+ const foliageRegions=[],foliageBatches=new Map(),shadeSeeds=[],rideClocks=new Map();let worldBudgetAt=-Infinity,drivingRide=false;
  let orbitAt=0,lastOrbitYaw=0,lastOrbitPitch=0,orbitMoving=false,winnerKey='',winnerAt=0;
  const compact=()=>matchMedia("(max-width:700px),(pointer:coarse)").matches;
  const asset=(i)=>'/race-catalog/'+(i+1)+'.webp';
@@ -67,15 +67,25 @@
    color.copy(meadow).lerp(forest,C.clamp(moisture,0,1)).lerp(deep,C.clamp((h-120)/110,0,.35));
    col.push(color.r,color.g,color.b);
   }
+  // Cheap baked contact shading beneath the actual forest, without a shadow
+  // framebuffer or dynamic distance-dependent shadow casters.
+  const shade=new Float32Array((nx+1)*(nz+1));
+  for(const v of shadeSeeds){
+   const r=v.r,i0=Math.max(0,Math.floor((v.x-r-x0)/sz)),i1=Math.min(nx,Math.ceil((v.x+r-x0)/sz)),j0=Math.max(0,Math.floor((v.z-r-z0)/sz)),j1=Math.min(nz,Math.ceil((v.z+r-z0)/sz));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    const d2=((x0+i*sz-v.x)**2+(z0+j*sz-v.z)**2)/(r*r);if(d2>=1)continue;
+    const at=j*(nx+1)+i,soft=(1-d2)**2*v.strength;shade[at]=Math.max(shade[at],soft);
+   }
+  }
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;ind.push(a,c,b,b,c,d)}
   // Exposed granite appears along steep cut banks rather than random green noise.
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ind);g.computeVertexNormals();
   const normal=g.attributes.normal,colors=g.attributes.color;
-  for(let i=0;i<normal.count;i++){const slope=C.clamp((.94-normal.getY(i))*1.85,0,.88);color.fromBufferAttribute(colors,i).lerp(rock,slope);colors.setXYZ(i,color.r,color.g,color.b)}
+  for(let i=0;i<normal.count;i++){const slope=C.clamp((.94-normal.getY(i))*1.85,0,.88);color.fromBufferAttribute(colors,i).lerp(rock,slope).multiplyScalar(1-shade[i]);colors.setXYZ(i,color.r,color.g,color.b)}
   // Preserve the global normals at tile boundaries but cull off-screen terrain
   // in 128m squares instead of drawing almost 200k triangles on every frame.
   const mat=new T.MeshStandardMaterial({map:grass(),vertexColors:true,roughness:.98,side:T.FrontSide});
-  const tile=32,attrs=g.attributes;
+  const tile=40,attrs=g.attributes;
   for(let j0=0;j0<nz;j0+=tile)for(let i0=0;i0<nx;i0+=tile){
    const w=Math.min(tile,nx-i0),h=Math.min(tile,nz-j0),data={position:[],color:[],normal:[],uv:[]},ix=[];
    for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
@@ -93,11 +103,25 @@
 
   if(!chunk&&(foliage||objects.length>180)){
    const buckets=new Map();
-   for(const v of objects){const key=Math.floor(v.x/120)*100+Math.floor(v.z/120);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(v)}
-   for(const group of buckets.values()){const m=instanced(geom,mat,group,parent,true,foliage);m.computeBoundingSphere?.();m.userData.region=m.boundingSphere?.center.clone();if(foliage){m.userData.foliage=true;foliageRegions.push(m)}}
+   const cell=foliage?200:160;
+   for(const v of objects){const key=Math.floor(v.x/cell)*100+Math.floor(v.z/cell);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(v)}
+   for(const group of buckets.values()){const m=instanced(geom,mat,group,parent,true,foliage);m.computeBoundingSphere?.();if(foliage){m.userData.foliage=true;foliageRegions.push(m)}}
    return;
   }
   const m=new T.InstancedMesh(geom,mat,objects.length),o=new T.Object3D();objects.forEach((v,i)=>{o.position.set(v.x,v.y,v.z);o.rotation.set(v.rx||0,v.yaw||0,v.rz||0,"YXZ");o.scale.set(v.sx??1,v.sy??1,v.sz??1);o.updateMatrix();m.setMatrixAt(i,o.matrix);if(v.color)m.setColorAt(i,new T.Color(v.color));});m.instanceMatrix.needsUpdate=true;parent.add(m);return m}
+ const foliageGeo={},foliageMats={};
+ function vegetationMat(key,color){return foliageMats[key]||(foliageMats[key]=new T.MeshLambertMaterial({color,flatShading:true}));}
+ function flora(kind,mat,objects,scale=1){
+  if(!objects.length)return;
+  const key=kind+mat.uuid;let batch=foliageBatches.get(key);
+  if(!batch){
+   const g=foliageGeo[kind]||(foliageGeo[kind]=kind==='ico'?new T.IcosahedronGeometry(1,0):kind==='dodeca'?new T.DodecahedronGeometry(1,0):kind==='pine'?new T.ConeGeometry(1,1,8):kind==='trunk'?new T.CylinderGeometry(.41,.68,1,6):kind==='birch'?new T.CylinderGeometry(.6,1,1,6):boxGeo(1,1,1));
+   foliageBatches.set(key,batch={g,mat,objects:[]});
+  }
+  for(const v of objects)batch.objects.push(scale===1?v:{...v,sx:v.sx*scale,sy:v.sy*scale,sz:v.sz*scale});
+ }
+ function flushFoliage(){for(const b of foliageBatches.values())instanced(b.g,b.mat,b.objects,root,false,true);foliageBatches.clear();}
+ function addForestShade(v,r,strength=.23){shadeSeeds.push({x:v.x,z:v.z,r,strength});}
  function roadSkirt(samples,offset,mat){
   const pos=[],ix=[];
   for(let i=0;i<samples.length;i++){
@@ -596,15 +620,16 @@
     else for(let j=0;j<3;j++)canopy.push({x,y:y+h*(.40+j*.20),z,sx:sz*(1.17-j*.22),sy:h*.50,sz:sz*(1.17-j*.22),color:greens[(j+3)%greens.length],yaw:a+j*.6})
    }
   }
-  const leaf=new T.MeshStandardMaterial({color:'#ffffff',roughness:.96,flatShading:true}),bark=material('#785f43');
-  instanced(new T.CylinderGeometry(.41,.68,1,6),bark,trunks,root,false,true);
-  instanced(new T.IcosahedronGeometry(.93,0),leaf,broad,root,false,true);
-  instanced(new T.DodecahedronGeometry(1,0),leaf,pine,root,false,true);
-  instanced(new T.ConeGeometry(1,1,8),leaf,canopy,root,false,true);
-  instanced(new T.CylinderGeometry(.6,1,1,6),material('#d4c9ad'),birch,root,false,true);
+  const leaf=vegetationMat('leaf','#ffffff'),bark=vegetationMat('bark','#785f43');
+  flora('trunk',bark,trunks);
+  flora('ico',leaf,broad,.93);
+  flora('dodeca',leaf,pine);
+  flora('pine',leaf,canopy);
+  flora('birch',vegetationMat('birch','#d4c9ad'),birch);
+  for(const v of trunks)addForestShade(v,Math.max(3,v.sy*.70),.22);
   for(let i=0;i<410;i++){const c=C.courses[i%2],p=C.point(c,25+r()*(c.len-50)),side=i%4<2?1:-1,d=9.5+r()*15,x=p.x+Math.cos(p.yaw)*side*d,z=p.z-Math.sin(p.yaw)*side*d;
    if(!free(x,z))continue;rocks.push({x,y:heightAt(x,z)+.36,z,sx:1+r()*1.7,sy:.45+r()*1.3,sz:1+r()*1.4,yaw:r()*6,color:r()>.5?'#9c9a88':'#b5a68a'});}
-  instanced(new T.DodecahedronGeometry(1,0),leaf,rocks,root,false,true);
+  flora('dodeca',leaf,rocks);
   // Distant ridgelines soften the horizon behind the Seoul-inspired skyline.
   for(let i=0;i<3;i++){
    const pts=[],ind=[],cols=[],z0=-850-i*115,base=115-i*22,shadeColor=new T.Color(['#9aae9d','#b2c2b3','#c3cfc0'][i]);
@@ -711,22 +736,35 @@
   lastOrbitYaw=camYaw;lastOrbitPitch=camPitch;
  }
  function batchScenery(){
-  const groups=new Map();
-  for(const o of root.children.slice()){
-   if(o.isInstancedMesh||!o.isMesh||!['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)||o.material.map)continue;
-   const key=o.geometry.uuid+o.material.uuid+':'+Math.floor(o.position.x/128)+':'+Math.floor(o.position.z/128);
-   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
+  // Batch static props by shared material in each spatial/occlusion group.
+  // Box dimensions are affine scales of one unit cube, so different sized
+  // windows, bollards, signs and facades no longer need separate draw calls.
+  for(const parent of [root,...occlusionGroups.map(o=>o.group)]){
+   const groups=new Map();
+   for(const o of parent.children.slice()){
+    if(o.isInstancedMesh||!o.isMesh||!['BoxGeometry','CylinderGeometry'].includes(o.geometry.type)||Array.isArray(o.material)||o.material.map||o.material.transparent)continue;
+    const p=o.geometry.parameters,box=o.geometry.type==='BoxGeometry';
+    if(box&&(p.widthSegments!==1||p.heightSegments!==1||p.depthSegments!==1))continue;
+    const shape=box?'box':'cylinder:'+JSON.stringify(p),cell=parent===root?Math.floor(o.position.x/160)+':'+Math.floor(o.position.z/160):'local';
+    const key=shape+':'+o.material.uuid+':'+cell;
+    if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
+   }
+   const scale=new T.Matrix4();
+   for(const a of groups.values()){
+    if(a.length<3)continue;
+    const isBox=a[0].geometry.type==='BoxGeometry',m=new T.InstancedMesh(isBox?boxGeo(1,1,1):a[0].geometry,a[0].material,a.length);
+    a.forEach((o,i)=>{o.updateMatrix();if(isBox){const p=o.geometry.parameters;scale.makeScale(p.width,p.height,p.depth);m.setMatrixAt(i,o.matrix.clone().multiply(scale))}else m.setMatrixAt(i,o.matrix);parent.remove(o)});
+    m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere?.();parent.add(m);
+   }
   }
-  for(const a of groups.values()){if(a.length<3)continue;const m=new T.InstancedMesh(a[0].geometry,a[0].material,a.length);a.forEach((o,i)=>{o.updateMatrix();m.setMatrixAt(i,o.matrix);root.remove(o)});m.computeBoundingSphere?.();root.add(m)}
  }
  function makeWorld(){
   root=new T.Group();root.name='errdayMountainRace';root.position.x=C.OFFSET;scene.object3D.add(root);
   hemi=new T.HemisphereLight('#f8f4e6','#a1b49a',1.78);root.add(hemi);
   sun=new T.DirectionalLight('#fff1d5',1.85);sun.position.set(-80,110,65);root.add(sun,sun.target);
-  sun.castShadow=true;sun.shadow.mapSize.set(compact()?1024:2048,compact()?1024:2048);
-  const sc=sun.shadow.camera;sc.left=sc.bottom=-49;sc.right=sc.top=49;sc.near=8;sc.far=205;sc.updateProjectionMatrix();sun.shadow.bias=-.00035;sun.shadow.normalBias=.16;sun.shadow.radius=3;
-  terrain();roads();parkingAndShop();mountains();grove();landmarks();details();cityHall();buildLifts();batchScenery();
-  root.traverse(o=>{if(o.isMesh){o.receiveShadow=true;if(o.isInstancedMesh&&o.userData.foliage)o.castShadow=false}});
+  sun.castShadow=false;
+  roads();parkingAndShop();mountains();grove();flushFoliage();terrain();shadeSeeds.length=0;landmarks();details();cityHall();buildLifts();batchScenery();
+  root.traverse(o=>{if(o.isMesh){o.receiveShadow=false;o.castShadow=false}});
   buildSharedSky();fx=V.createEffects(root,{mobile:compact()});for(const side of [-1,1]){
    const lamp=new T.SpotLight('#fff2d2',0,24,.285,1,2),target=new T.Object3D();
    root.add(lamp,target);lamp.target=target;beams.push({lamp,target,side});
@@ -760,7 +798,7 @@
   scene.object3D.fog=skyFog;
   if(window.NightStreet?.fogTime){window.NightStreet.setIndoor(false);window.NightStreet.fogTime(skyFog)}
   else skyFog.color.set(d.fog);
-  hemi.color.set(d.sky);hemi.groundColor.set(d.ground);hemi.intensity=d.ambient;sun.color.set(d.sun);sun.intensity=d.intensity;
+  hemi.color.set(d.sky);hemi.groundColor.set(d.ground);hemi.intensity=d.ambient;sun.color.set(d.sun);sun.intensity=d.intensity;sun.position.set(-75,mode==='sunset'?44:108,58);
   for(const lamp of pools)lamp.visible=night;
   for(const e of litMats)e.m.emissiveIntensity=night?e.power:.025;
   for(const [light,intensity] of landmarkLights)light.intensity=night?intensity:0;
@@ -875,12 +913,10 @@
    const a=r()*Math.PI*2,x=l.x+Math.cos(a)*(37+r()*12),z=l.z+Math.sin(a)*(31+r()*13);
    if(Math.hypot(x-l.x-(l.course?47:-47),z-l.z+7)>18)plant(x,z,.85+r()*.5);
   }
-  const mat=new T.MeshStandardMaterial({color:'#fff',flatShading:true,roughness:.98});
-  instanced(new T.IcosahedronGeometry(1,0),mat,crowns,root,false,true);
-  instanced(boxGeo(1,1,1),material('#684e38'),trunks,root,false,true);
-  const lowStart=foliageRegions.length;instanced(new T.DodecahedronGeometry(1,0),mat,shrub,root,false,true);for(const mesh of foliageRegions.slice(lowStart))mesh.userData.noShadow=true;
-  // Low shrubs and canopy masses do not need expensive independent shadow draws.
-  const count=foliageRegions.length;instanced(new T.IcosahedronGeometry(1,0),mat,thickets,root,false,true);for(const mesh of foliageRegions.slice(count))mesh.userData.noShadow=true;
+  const mat=vegetationMat('leaf','#fff');
+  flora('ico',mat,crowns);flora('ico',mat,thickets);flora('dodeca',mat,shrub);flora('box',vegetationMat('groveBark','#684e38'),trunks);
+  for(const v of [...crowns,...thickets,...shrub])addForestShade(v,Math.max(2.8,v.sx*1.35),.19);
+
  }
  function grass(){
   const t=texCanvas(512,512,(g,w,h)=>{
@@ -921,7 +957,7 @@
   const fxCars=new Map();
   for(const [id,state] of serverCars){
    let m=visuals.get(id);const local=id===sock?.id&&own&&driving,c=local?own:state;
-   const distance=Math.hypot(c.x-rig.object3D.position.x+C.OFFSET,c.z-rig.object3D.position.z),visible=local||distance<(perfLevel?150:220);
+   const distance=Math.hypot(c.x-rig.object3D.position.x+C.OFFSET,c.z-rig.object3D.position.z),visible=local||distance<(m?.visible?265:225);
    if(!visible){if(m)m.visible=false;continue}
    if(!m||m.userData.model!==state.model||m.userData.color!==state.color||m.userData.wheelColor!==(state.wheelColor||C.defaultWheel(state.model))){if(m)disposeCar(m);m=carModel(state);visuals.set(id,m);m.position.set(state.x,state.y+.078,state.z);m.rotation.y=state.yaw;}
    const k=local?1:1-Math.exp(-dt*10);if(!m.visible){m.visible=true;m.position.set(c.x,c.y+.078,c.z);m.rotation.y=c.yaw;}
@@ -940,8 +976,6 @@
    fxCars.set(id,c);
   }
   const p=rig.object3D.position;fx?.update(dt,fxCars,{x:p.x-C.OFFSET,z:p.z});
-  const now=performance.now(),shadowInterval=perfLevel>=2?150:perfLevel===1||compact()||drivingRide?92:65;
-  if(sun&&now-shadowAt>=shadowInterval){shadowAt=now;sun.target.position.set(p.x-C.OFFSET,p.y,p.z);sun.position.set(p.x-C.OFFSET-75,p.y+(timeMode==='sunset'?44:108),p.z+58);if(scene.renderer?.shadowMap)scene.renderer.shadowMap.needsUpdate=true;}
   for(const {lamp,target,side} of beams){
    lamp.intensity=night&&driving&&own?3.5:0;
    if(lamp.intensity){
@@ -951,45 +985,20 @@
    }
   }
  }
+ // Stationary scenery stays visible and is culled only by the camera frustum.
+ // A single hysteresis budget is used for animated/expensive entities only.
  function worldBudget(p,now){
-  if(now-worldBudgetAt<200)return;worldBudgetAt=now;
-  const x=p.x-C.OFFSET,z=p.z,limit=perfLevel>=2?300:perfLevel===1?440:650,shadowLimit=perfLevel?72:100;
-  for(const m of foliageRegions){
-   const b=m.boundingSphere,c=b?.center;if(!c)continue;
-   const d=Math.hypot(c.x-x,c.z-z)-b.radius;
-   m.visible=d<limit;m.castShadow=!m.userData.noShadow&&d<shadowLimit&&(m.geometry.type!=='BoxGeometry'||perfLevel===0);
-  }
-  const npcLimit=perfLevel>=2?85:perfLevel===1?115:155;
-  for(const item of locals){const d=Math.hypot(item.x-x,item.z-z),vis=d<npcLimit;item.g.visible=vis;
+  if(now-worldBudgetAt<250)return;worldBudgetAt=now;
+  const x=p.x-C.OFFSET,z=p.z;
+  for(const item of locals){const d=Math.hypot(item.x-x,item.z-z),vis=d<(item.g.visible?125:100);item.g.visible=vis;
    if(item.h){item.h.culled=!vis;item.h.animInterval=d>35?140:40}}
-  for(const {car} of meetCars){car.visible=Math.hypot(car.position.x-x,car.position.z-z)<npcLimit+40}
-  for(const lamp of pools)lamp.visible=night&&Math.hypot(lamp.position.x-x,lamp.position.z-z)<(perfLevel?200:320);
+  for(const {car} of meetCars){const d=Math.hypot(car.position.x-x,car.position.z-z);car.visible=d<(car.visible?210:175)}
  }
- function performanceStep(now){
-  if(document.hidden||!scene.renderer?.shadowMap){perfAt=now;perfFrames=0;return}
-  if(!perfAt)perfAt=now;
-  perfFrames++;
-  if(now-perfAt<1250)return;
-  const fps=perfFrames*1000/(now-perfAt);perfAt=now;perfFrames=0;
-  const before=perfLevel;
-  if(fps<40){perfGood=0;if(++perfLow>=1&&perfLevel<2){perfLevel++;perfLow=0;}}
-  else if(fps>55){perfLow=0;if(++perfGood>=6&&perfLevel>(compact()?1:0)){perfLevel--;perfGood=0}}
-  else{perfLow=perfGood=0;}
-  if(before!==perfLevel){shadowQuality();worldBudgetAt=-Infinity;}
- }
- function shadowQuality(){
-  if(!sun)return;const size=compact()?(perfLevel>=2?512:1024):(perfLevel>=2?512:perfLevel===1?1024:1536);
-  const sh=sun.shadow,r=perfLevel>=2?37:perfLevel===1?44:49;
-  if(r!==shadowRadius){shadowRadius=r;sh.camera.left=sh.camera.bottom=-r;sh.camera.right=sh.camera.top=r;sh.camera.updateProjectionMatrix()}
-  if(sh.mapSize.x!==size){sh.map?.dispose();sh.map=null;sh.mapSize.set(size,size);}
-  if(scene.renderer?.shadowMap)scene.renderer.shadowMap.needsUpdate=true;
-  // Only the race controls its render scale while active. Restore the venue's
-  // original pixel ratio on exit, and leave full UI/text resolution untouched.
+ function fixedRaceScale(){
   const R=scene.renderer,cv=scene.canvas,base=old?.pixelRatio;
-  if(R&&cv&&base&&R.getPixelRatio&&R.setPixelRatio&&cv.clientWidth>0&&cv.clientHeight>0){
-   const ratio=compact()?Math.min(base,[1.6,1.25,.9][perfLevel]):base*[1,.92,.76][perfLevel];
-   if(Math.abs(R.getPixelRatio()-ratio)>.02){R.setPixelRatio(ratio);R.setSize(cv.clientWidth,cv.clientHeight,false)}
-  }
+  if(!R||!cv||!base||!R.getPixelRatio||!R.setPixelRatio||cv.clientWidth<=0||cv.clientHeight<=0)return;
+  const ratio=Math.min(base,1); // Set at entry only, never resize mid-race.
+  if(Math.abs(R.getPixelRatio()-ratio)>.02){R.setPixelRatio(ratio);R.setSize(cv.clientWidth,cv.clientHeight,false)}
  }
  function cameraLabel(){
   if(!CameraButton)return;
@@ -1084,8 +1093,8 @@
   window.addEventListener('pointerdown',unlockMotor,true);window.addEventListener('keydown',unlockMotor,true);window.addEventListener('blur',silenceMotor);
   active=true;buildHUD();buildCabs();if(cabs)cabs.object3D.visible=true;if(!root)makeWorld();root.visible=true;
   old={pixelRatio:scene.renderer?.getPixelRatio?.(),shadow:scene.renderer?.shadowMap.enabled,shadowAuto:scene.renderer?.shadowMap.autoUpdate,shadowType:scene.renderer?.shadowMap.type,fog:scene.object3D.fog,bg:scene.object3D.background,world:document.getElementById('world').object3D.visible,chat:document.getElementById('tabNight').textContent,dist:camDist,pitch:camPitch,fov:scene.camera.fov,far:scene.camera.far,near:scene.camera.near};
-  document.getElementById('world').object3D.visible=false;scene.object3D.background=new T.Color('#c7d9d2');scene.object3D.fog=new T.FogExp2('#c7d9d2',.0016);if(scene.renderer?.shadowMap){scene.renderer.shadowMap.enabled=true;scene.renderer.shadowMap.type=T.PCFSoftShadowMap;scene.renderer.shadowMap.autoUpdate=false;scene.renderer.shadowMap.needsUpdate=true;}scene.camera.far=1550;scene.camera.near=.1;scene.camera.updateProjectionMatrix();document.body.classList.add('raceView');HUD.hidden=false;updateTime(true);
-  cameraReady=false;driveCameraYaw=camYaw;perfAt=perfFrames=perfLow=perfGood=shadowAt=0;perfLevel=compact()?1:0;worldBudgetAt=-Infinity;shadowQuality();lastImpact=-Infinity;correction=null;window.IN_ARCADE=window.IN_ROLLER=window.IN_THEATER=false;window.OUTSIDE=true;window.RACE_ACTIVE=true;document.getElementById('tabNight').textContent='🏁 N타워 채팅';applyVolume();updateWhere();cullOthers();sock.emit('race:sync');
+  document.getElementById('world').object3D.visible=false;scene.object3D.background=new T.Color('#c7d9d2');scene.object3D.fog=new T.FogExp2('#c7d9d2',.0016);if(scene.renderer?.shadowMap){scene.renderer.shadowMap.enabled=false;scene.renderer.shadowMap.autoUpdate=false;scene.renderer.shadowMap.needsUpdate=false;}scene.camera.far=1550;scene.camera.near=.5;scene.camera.updateProjectionMatrix();document.body.classList.add('raceView');HUD.hidden=false;updateTime(true);
+  cameraReady=false;driveCameraYaw=camYaw;worldBudgetAt=-Infinity;fixedRaceScale();lastImpact=-Infinity;correction=null;window.IN_ARCADE=window.IN_ROLLER=window.IN_THEATER=false;window.OUTSIDE=true;window.RACE_ACTIVE=true;document.getElementById('tabNight').textContent='🏁 N타워 채팅';applyVolume();updateWhere();cullOthers();sock.emit('race:sync');
  }
  function clear(){
   if(!active)return;window.removeEventListener('pointerdown',unlockMotor,true);window.removeEventListener('keydown',unlockMotor,true);window.removeEventListener('blur',silenceMotor);releaseMotor();if(cabs)cabs.object3D.visible=false;air=jumpSpeed=0;walkTarget=null;closeRent();resetInput();active=false;rides=[];rideClocks.clear();drivingRide=false;for(const a of guests.values())if(a.h)a.h.culled=true;driving=false;own=null;serverCars.clear();races=[];invite=null;battleWaiting=false;root.visible=false;for(const {h} of locals)if(h)h.culled=true;for(const m of visuals.values())disposeCar(m);visuals.clear();fx?.clear();clearGuide();cameraReady=false;driveControl=null;correction=null;buttonState();
@@ -1328,9 +1337,6 @@
  function ui(p,now){
   if(!HUD||now-hudAt<100)return;hudAt=now;
   updateSignals();
-  for(const {g,h} of locals){g.visible=Math.hypot(g.position.x+C.OFFSET-p.x,g.position.z-p.z)<64;if(h)h.culled=!g.visible}
-  for(const pool of pools)pool.visible=night&&Math.hypot(pool.position.x+C.OFFSET-p.x,pool.position.z-p.z)<160;
-  for(const obj of root.children)if(obj.userData.region){const v=obj.userData.region;obj.visible=Math.hypot(v.x-p.x+C.OFFSET,v.z-p.z)<(obj.geometry.type==='BoxGeometry'?590-perfLevel*60:330-perfLevel*35)}
   const r=currentRace();battleOverlay(r,now);showGuide(r);if(invite&&Date.now()+serverClock>invite.expires){invite=null;refreshAct(true)}if(!driving||!own)return;
   const entry=r?.results.find(e=>e.id===sock.id),n=C.nearest(p.x-C.OFFSET,p.z),c=C.courseBy(r?.course??n.course);viewCourse=c.id;
   const put=(id,v)=>{const e=document.getElementById(id);if(e&&e.textContent!==String(v))e.textContent=v};
@@ -1366,7 +1372,6 @@
  function tick(p,dt){
   if(!C.inside(p.x)){if(active)clear();return false;}
   if(!active)focus();if(!cabs)buildCabs();const now=performance.now(),ready=joined&&document.getElementById('entry').classList.contains('hidden')&&!typing()&&!menu;
-  performanceStep(now);
   if(menu&&document.getElementById('orderMenu').classList.contains('hidden')){if(menuKind==='course')sock?.emit('race:cancelBattle',()=>{});closeRent()}
   document.body.classList.toggle('raceDriving',driving);Pedals.hidden=!driving||!compact();buttonState();updateTime();myAv.object3D.visible=!driving;
   const riding=animateLifts(p);drivingRide=riding;worldBudget(p,now);document.body.classList.toggle('raceLift',riding);
