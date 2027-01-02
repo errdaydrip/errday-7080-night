@@ -63,8 +63,8 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   s.on('race:start',(mode,ack)=>{if(typeof mode==='function'){ack=mode;mode='pass'}ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id),lot=c&&lotNearCar(c);
    if(!inRace(p)||p.seat||!c?.driving||!lot||c.speed>2)return fail(ack,'출발 주차장에서 차량을 정차해 주세요.');
    if(sessionOf(s.id))return fail(ack,'이미 레이스에 참여했어요.');
-   const ridge=mode==='ridge'&&lot.top,city=mode==='city'&&!lot.top&&lot.course===0;
-   const course=city?5:ridge?2:lot.course,reverse=ridge?lot.course===1:!!lot.top;
+   const cross=(mode==='cross'||mode==='ridge')&&lot.top,city=mode==='city'&&!lot.top&&lot.course===0;
+   const course=city?5:cross?2:lot.course,reverse=cross?lot.course===1:!!lot.top;
    const key=course+'/'+Number(reverse);let r=sessions.get(key);if(r&&r.phase!=='done'&&r.phase!=='countdown')return fail(ack,'이 코스의 레이스가 진행 중입니다.');
    if(!r||r.phase==='done'){if(r)clearRace(r);r={key,course,reverse,start:Date.now()+8500,phase:'countdown',racers:new Map(),created:Date.now()};sessions.set(key,r);}
    if(r.racers.size>=4)return fail(ack,'출발 정원이 모두 찼습니다.');
@@ -91,7 +91,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   for(const r of [...sessions.values()]){
    if(r.phase==='countdown'&&now>=r.start)launch(r,now);
    if(r.phase==='done'&&now-r.doneAt>18000)clearRace(r);
-   if(r.phase==='run'&&now-r.start>240000){for(const e of r.racers.values())if(!e.finished)e.forfeit=true;}
+   if(r.phase==='run'&&now-r.start>Math.max(240000,(C.courseBy(r.course).len/12+90)*1000)){for(const e of r.racers.values())if(!e.finished)e.forfeit=true;}
   }
   for(const [id,c] of cars){
    if(!c.driving)continue;

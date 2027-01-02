@@ -20,14 +20,13 @@
   {name:'B1 미니트럭',kind:'truck',color:'#276bbf',l:3.65,w:1.52,h:1.83,wing:0,lights:'round',power:.65,grip:.94}
  ];
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
- // Original switchbacks. The five roads share endpoints at four parking plazas.
+ // Four drivable roads, with separate mountain climbs joined only at the city base.
  const defs=[
  {id:0,name:'남산',subtitle:'NAMSAN PASS',landmark:'남산타워',points:[
  [-225,188],[-225,113],[-271,55],[-339,39],[-365,6],[-348,-23],[-268,-28],[-175,-3],[-127,-14],[-110,-45],[-132,-73],[-237,-94],[-322,-96],[-352,-126],[-334,-158],[-239,-165],[-141,-143],[-97,-162],[-91,-199],[-120,-222],[-205,-229],[-291,-230],[-351,-258],[-367,-301],[-340,-330],[-260,-320],[-192,-285],[-133,-283],[-105,-311],[-118,-350],[-203,-379],[-280,-380],[-313,-413],[-300,-446],[-236,-465],[-184,-450],[-131,-458],[-109,-498],[-134,-536],[-198,-546],[-219,-588],[-219,-632]]},
  {id:1,name:'북악스카이웨이',subtitle:'BUGAK RIDGE',landmark:'북악팔각정',points:[
  [220,188],[220,123],[180,73],[123,64],[94,35],[110,-1],[164,-10],[255,30],[337,33],[372,-6],[353,-44],[290,-57],[209,-47],[173,-70],[185,-107],[256,-128],[335,-108],[371,-133],[366,-173],[337,-192],[244,-190],[165,-160],[105,-176],[82,-218],[100,-254],[162,-272],[230,-248],[307,-243],[352,-274],[332,-311],[265,-322],[183,-316],[145,-344],[164,-384],[234,-397],[307,-371],[365,-390],[378,-434],[348,-468],[272,-468],[204,-443],[132,-444],[105,-479],[126,-516],[184,-537],[219,-579],[211,-632]]},
- {id:2,name:'전망 능선길',subtitle:'RIDGE LINK',points:[[-195,-646],[-140,-646],[-92,-706],[-39,-733],[2,-710],[21,-670],[62,-656],[98,-677],[144,-660],[187,-646]]},
- {id:3,name:'서울 수변로',subtitle:'SEOUL LAKE',points:[[-201,205],[-128,205],[-81,243],[-33,268],[21,254],[77,194],[128,178],[196,205]]},
+ {id:3,name:'서울 주택가 연결로',subtitle:'SEOUL TOWN LINK',points:[[-201,205],[-156,205],[-126,214],[-91,250],[-47,259],[-12,249],[23,219],[62,207],[104,207],[137,188],[165,194],[196,205]]},
  {id:4,name:'서울 도심 순환로',subtitle:'CITY LOOP',points:[[220,222],[220,300],[274,338],[305,389],[277,451],[208,470],[140,443],[95,403],[37,409],[-28,475],[-114,505],[-202,486],[-279,423],[-296,360],[-257,310],[-225,266],[-225,222]]}
  ];
  const pads=[[-205,-229],[244,-190]];
@@ -42,7 +41,7 @@
   const end=points.at(-1);rough.push({x:end[0],z:end[1],y:end[2]});
   let len=0;rough.forEach((p,i)=>{if(i)len+=Math.hypot(p.x-rough[i-1].x,p.z-rough[i-1].z);p.s=len;const a=rough[Math.max(0,i-1)],b=rough[Math.min(rough.length-1,i+1)];p.yaw=Math.atan2(b.x-a.x,b.z-a.z);});
   const base=rough[0],top=rough.at(-1);
-  const grade=(s)=>{const t=clamp((s-32)/(len-64),0,1);return def.id<2?4+(def.id?172:165)*t+2.6*Math.sin(t*Math.PI*8):def.id===2?169+7*t+8*Math.sin(Math.PI*t)**2:4;};
+  const grade=(s)=>{const t=clamp((s-32)/(len-64),0,1);return def.id<2?4+(def.id?172:165)*t+2.6*Math.sin(t*Math.PI*8):4;};
   for(const p of rough)p.y=grade(p.s);
   const rest=def.id<2&&rough.find(p=>p.x===pads[def.id][0]&&p.z===pads[def.id][1]);
   if(rest)for(const p of rough){const f=clamp((Math.abs(p.s-rest.s)-24)/35,0,1);p.y=lerp(grade(rest.s),p.y,f*f*(3-2*f))}
@@ -52,21 +51,34 @@
   return {...def,samples:rough,len,lots};
  }
 
- const courses=defs.map(build),lots=courses.slice(0,2).flatMap(c=>c.lots);
- courses[2].lots=[lots[1],lots[3]];courses[3].lots=[lots[0],lots[2]];courses[4].lots=[lots[2],lots[0]];
+ const courses=defs.map(build),byId=new Map(courses.map(c=>[c.id,c])),lots=courses.slice(0,2).flatMap(c=>c.lots);
+ const town=byId.get(3),city=byId.get(4);
+ town.lots=[lots[0],lots[2]];city.lots=[lots[2],lots[0]];
  const stops=pads.map(([x,z],i)=>({x,z:z-9,w:36,h:19,y:courses[i].samples.find(p=>p.x===x&&p.z===z).y,course:i,stop:true}));
- // One timed loop combines both city arcs and crosses the two open plazas.
- const loop={id:5,name:'서울 순환',subtitle:'SEOUL CIRCUIT',samples:[],lots:[lots[0],lots[0]],len:0};
- for(const p of [...courses[3].samples,...courses[4].samples,courses[3].samples[0]]){
-  const prev=loop.samples.at(-1);
-  if(prev)loop.len+=Math.hypot(p.x-prev.x,p.z-prev.z);
-  loop.samples.push({...p,s:loop.len});
+ // Compose races from physically drivable road samples. Connectors are only
+ // through the two lower parking plazas, never across the mountaintops.
+ function composite(id,name,subtitle,segments,ends){
+  const samples=[];let len=0;
+  function add(p){const prev=samples.at(-1);if(prev){const d=Math.hypot(p.x-prev.x,p.z-prev.z);if(d<.0001)return;len+=d}samples.push({...p,s:len})}
+  for(const segment of segments){if(!segment.length)continue;
+   const a=samples.at(-1),b=segment[0];
+   if(a){const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/1.8);for(let j=1;j<count;j++)add({x:lerp(a.x,b.x,j/count),z:lerp(a.z,b.z,j/count),y:lerp(a.y,b.y,j/count)})}
+   segment.forEach(add);
+  }
+  for(let i=0;i<samples.length;i++){const a=samples[Math.max(0,i-1)],b=samples[Math.min(samples.length-1,i+1)];samples[i].yaw=Math.atan2(b.x-a.x,b.z-a.z)}
+  return {id,name,subtitle,samples,lots:ends,len}
  }
+ const center=lot=>({x:lot.x,z:lot.z,y:lot.y});
+ const cross=composite(2,'남산 · 북악 종단','TWO MOUNTAINS',[
+  [...courses[0].samples].reverse(),[center(lots[0])],town.samples,[center(lots[2])],courses[1].samples
+ ],[lots[1],lots[3]]);
+ const loop=composite(5,'서울 순환','SEOUL CIRCUIT',[town.samples,[center(lots[2])],city.samples,[center(lots[0])],[town.samples[0]]],[lots[0],lots[0]]);
+ byId.set(2,cross);byId.set(5,loop);
  const taxiSeats=lots.flatMap((l,i)=>{
   const t=l.taxi={x:OFFSET+l.x+(l.course?-19:19),z:l.z+(l.top?-14:14),y:l.y+.09,table:'PASSCAB'+i};
   return [[.35,.38],[-.6,-.38],[-.6,.38]].map(([dx,dz],j)=>({id:t.table+'-'+(j+1),x:t.x+dx,z:t.z+dz,y:t.y+.22,yaw:Math.PI/2,stand:[t.x+dx,t.z+(l.top?1:-1)*1.8],table:t.table}));
  });
- const inside=(worldX)=>worldX>1150&&worldX<2050,courseBy=id=>+id===5?loop:courses[+id]||courses[0];
+ const inside=(worldX)=>worldX>1150&&worldX<2050,courseBy=id=>byId.get(+id)||courses[0];
  const lotAt=(x,z,pad=0)=>lots.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
  const stopAt=(x,z,pad=0)=>stops.find(k=>Math.abs(x-k.x)<=k.w/2-pad&&Math.abs(z-k.z)<=k.h/2-pad);
  const grid=new Map(),key=(x,z)=>Math.floor(x/32)*10000+Math.floor(z/32);
@@ -99,13 +111,22 @@
   if(stop)return {y:stop.y,stop,valid:true};
   const p=nearby(x,z);return p?{...p,valid:p.d<=HALF-pad}:{valid:false,y:0};
  }
+ // RIDGE FIELD: long-wavelength ridges, shoulders and eroded gullies with
+ // predictable road/lot clearance. Physics still uses the original route samples.
  function terrainHeight(x,z){
-  const n=nearby(x,z);
-  let h=z>150?2:4+clamp((188-z)/840,0,1)*170+Math.sin(x*.032+z*.026)*8+Math.cos(z*.061)*5+Math.sin(x*.16+z*.13)*1.8;
-  if(n&&n.d<53){const f=clamp((n.d-10)/43,0,1);h=lerp(n.y-.64,h,f*f*(3-2*f))}
+  const n=nearby(x,z),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
+  const ridgeA=Math.exp(-Math.pow((x+224+32*Math.sin(z*.006))/205,2));
+  const ridgeB=Math.exp(-Math.pow((x-218-26*Math.cos(z*.0058))/190,2));
+  const swell=34*ridgeA+42*ridgeB-12*Math.exp(-Math.pow(x/118,2));
+  const fold=7*Math.sin(x*.018+z*.010)+5.5*Math.cos(x*.027-z*.019)+3.3*Math.sin(z*.071+x*.025);
+  const detail=1.9*Math.cos(x*.12+z*.091)+1.15*Math.sin(z*.17-x*.08);
+  const mass=Math.pow(Math.max(ridgeA,ridgeB),.87);
+  let h=2+f*151*mass+Math.sin(Math.PI*u)*swell+Math.min(1,u*4)*(fold+detail);
+  if(z>150)h=2+1.2*Math.sin(x*.015)*Math.cos(z*.023);
+  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t))}
   for(const l of [...lots,...stops]){
    const dx=Math.max(0,Math.abs(x-l.x)-l.w/2),dz=Math.max(0,Math.abs(z-l.z)-l.h/2),d=Math.hypot(dx,dz);
-   if(d<9)h=lerp(l.y-.58,h,clamp((d-3)/6,0,1));
+   if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
   }
   return h;
  }
@@ -129,7 +150,7 @@
   const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
   v.impact=0;v.scrape=0;
   if(next.valid){v.x=nx;v.z=nz;v.y=next.y;}
-  else if(next.d>HALF-1.07 && next.s>.05 && next.s<courses[next.course].len-.05){
+  else if(next.d>HALF-1.07 && next.s>.05 && next.s<courseBy(next.course).len-.05){
    // Split momentum into the road tangent and outward normal at contact.
    const ax=(nx-next.x)/next.d,az=(nz-next.z)/next.d;
    const hit=Math.max(0,v.vx*ax+v.vz*az),speed=Math.hypot(v.vx,v.vz);
