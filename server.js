@@ -1514,10 +1514,10 @@ io.on('connection',s=>{
  });
  s.on('seat',seat=>{
   const pl=players[s.id];if(!pl)return;
-  if(seat&&(venueOf(pl)==='race'||String(seat).startsWith('PASSCAB'))){
-   const v=RaceCore.taxiSeats.find(a=>a.id===seat);
+  if(seat&&(venueOf(pl)==='race'||/^(PASSCAB|RIDGE)/.test(String(seat)))){
+   const v=RaceCore.taxiSeats.find(a=>a.id===seat)||RaceCore.cafeSeats.find(a=>a.id===seat);
    if(!v||venueOf(pl)!=='race'||racing.driver.has(s.id)||Math.hypot(pl.pos[0]-v.x,pl.pos[2]-v.z)>4.6||Object.entries(players).some(([id,p])=>id!==s.id&&!p.gone&&p.seat===seat)){
-    s.emit('seatRejected',{seat,error:'택시 빈자리에 가까이 가 주세요'});return;
+    s.emit('seatRejected',{seat,error:'빈자리에 가까이 가 주세요'});return;
    }
    pl.pos=[v.x,v.y,v.z];pl.rot=v.yaw;dirty.add(s.id);
   }

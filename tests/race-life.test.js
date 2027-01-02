@@ -32,12 +32,20 @@ function approach(l,kind){
   assert(!(await s.call('race:cafe','ramen')).ok);
   now+=3000;assert((await s.call('race:cafe','ramen')).ok);
   assert.equal(sent.at(-1).event,'race:snack');
+  const chair=C.cafeSeats.find(v=>v.table==='RIDGE'+l.course+'0');
+  now+=3000;p.seat=chair.id;p.pos=[chair.x,chair.y,chair.z];assert((await s.call('race:cafe','coffee')).ok);
+  p.seat=null;
   p.pos=approach(l,'bike');assert((await s.call('race:bike')).ok);
   assert((await s.call('race:stopBike')).ok);assert(!server.driver.has(s.id));
   p.pos=approach(l,'bike');const b=await s.call('race:bike');assert(b.ok&&b.car.bike);
   assert.equal(b.car.trail,l.course);let jumps=0,air=false;
   for(let i=0;i<3200&&server.driver.has(s.id);i++){
-   now+=33;await s.call('race:input',{gas:1,steer:0});tick();
+   // Simulate a rider steering towards a target and pressing jump on each ramp.
+   const bike=server.publicState().cars.find(v=>v.id===s.id),t=C.trails[l.course];
+   const at=C.nearCourse(bike.x,bike.z,t),q=C.point(t,at.s+6);
+   const steer=C.clamp(5*C.angle(bike.yaw,Math.atan2(q.x-bike.x,q.z-bike.z)),-1,1);
+   const jump=!bike.air&&t.jumps.some(j=>at.s>=j-6&&at.s<j-3);
+   now+=33;await s.call('race:input',{gas:1,steer,jump});tick();
    const v=server.publicState().cars.find(v=>v.id===s.id);
    if(v){if(v.air&&!air)jumps++;air=v.air;assert(Number.isFinite(v.y))}
   }
@@ -46,5 +54,27 @@ function approach(l,kind){
   assert.equal(C.lotAt(p.pos[0]-C.OFFSET,p.pos[2]),C.lots[l.course*2]);
   assert.equal(server.publicState().traffic.length,4);
  }
+ for(const t of C.trails){
+  const v={...C.bikePoint(t,0),speed:0},x=v.x,z=v.z;
+  for(let i=0;i<50;i++)C.bikeStep(v,{gas:0,steer:0},.03);
+  assert(Math.hypot(v.x-x,v.z-z)<.01);
+  for(let i=0;i<60;i++)C.bikeStep(v,{gas:1,steer:.68},.03);
+  assert(C.nearCourse(v.x,v.z,t).d>3,'free steering must leave the trail');
+  for(const j of t.jumps){
+   const u={...C.bikePoint(t,j-7),speed:21};
+   for(let i=0;i<9;i++){C.bikeStep(u,{gas:1},.03);assert(!u.air)}
+   const w={...C.bikePoint(t,j-7),speed:21};C.bikeStep(w,{jump:true},.03);assert(w.air&&w.vy>7);
+  }
+ }
+ assert.equal(C.cuts.length,6);
+ for(const t of C.cuts){
+  const main=C.trails[t.trail],a=C.nearCourse(t.samples[0].x,t.samples[0].z,main),b=C.nearCourse(t.samples.at(-1).x,t.samples.at(-1).z,main);
+  assert(a.d<.01&&b.d<.01&&b.s-a.s>t.len);
+ }
+ const back=C.courseBy(9),front=C.courseBy(3);
+ for(const v of [back.samples[0],back.samples.at(-1)])assert(C.nearCourse(v.x,v.z,front).d<.01);
+ for(const p of back.samples)assert(C.surface(p.x,p.z,1.07).valid);
+ assert(!C.surface(0,255).valid);
+ console.log('PASS: manual steering, manual launch, six shortcuts, café seats, city hall circuit');
  console.log('PASS: NPC profiles, nickname, traffic, summit access, café cooldown, both downhill runs and jumps');
 }finally{Date.now=originalNow}})().catch(e=>{console.error(e);process.exitCode=1});

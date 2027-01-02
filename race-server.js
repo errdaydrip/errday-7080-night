@@ -18,7 +18,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    Object.assign(v,{x:a.x-2*Math.cos(a.yaw),z:a.z+2*Math.sin(a.yaw),y:a.y,yaw:a.yaw,vx:v.speed*Math.sin(a.yaw),vz:v.speed*Math.cos(a.yaw)});
   }
  }
- const pubCar=c=>({bike:c.bike,trail:c.trail,s:c.bike?c.s:undefined,lane:c.lane,look:c.look,pitch:c.pitch,roll:c.roll,air:c.air,id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
+ const pubCar=c=>({bike:c.bike,trail:c.trail,vy:c.vy,look:c.look,pitch:c.pitch,roll:c.roll,air:c.air,id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
  function publicState(){
   return {traffic:traffic.map(pubCar),cars:[...cars.values()].map(pubCar),races:[...sessions.values()].map(r=>({key:r.key,course:r.course,reverse:r.reverse,start:r.start,phase:r.phase,results:[...r.racers].map(([id,e])=>({id,nick:e.nick,model:e.model,progress:e.progress,finished:e.finished||0,forfeit:!!e.forfeit})).sort((a,b)=>(a.forfeit-b.forfeit)||(!!b.finished-!!a.finished)||(a.finished&&b.finished?a.finished-b.finished:b.progress-a.progress))})),now:Date.now()};
  }
@@ -58,7 +58,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   });
   s.on('race:cafe',(kind,ack)=>{
    ack=ackFn(ack);const p=byId(s.id);
-   if(!inRace(p)||p.seat||driver.has(s.id)||!['coffee','ramen'].includes(kind)||!C.station(p.pos[0]-C.OFFSET,p.pos[2],'cafe',6))return fail(ack,'정상 카페에 가까이 와 주세요.');
+   if(!inRace(p)||driver.has(s.id)||!['coffee','ramen'].includes(kind)||(p.seat?!C.cafeSeats.some(v=>v.id===p.seat&&Math.hypot(v.x-p.pos[0],v.z-p.pos[2])<1):!C.station(p.pos[0]-C.OFFSET,p.pos[2],'cafe',6)))return fail(ack,'정상 카페에 가까이 와 주세요.');
    if(Date.now()-(s.data.cafeAt||0)<2300)return fail(ack,'잠시 후 다시 주문해 주세요.');
    s.data.cafeAt=Date.now();emitVenue('race',false,'race:snack',[{id:s.id,kind}]);ack({ok:true});
   });
@@ -67,11 +67,11 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    const l=inRace(p)&&C.station(p.pos[0]-C.OFFSET,p.pos[2],'bike',6);
    if(!l||p.seat||driver.has(s.id)||busy(s.id))return fail(ack,'정상 BIKE 샵에서 출발해 주세요.');
    const start=C.bikePoint(C.trails[l.course],0);
-   const v={...C.vehicle(0,'#e1a142',start),id:s.id,nick:p.nick,owner:s.id,bike:true,driving:true,look:appearance(p),trail:l.course,s:0,lane:0,finish:finishBike};
+   const v={...C.vehicle(0,'#e1a142',start),id:s.id,nick:p.nick,owner:s.id,bike:true,driving:true,look:appearance(p),trail:l.course,vy:0,air:false,finish:finishBike};
    release(s.id);cars.set(s.id,v);driver.add(s.id);place(s.id,v);ack({ok:true,car:pubCar(v)});publish();
   });
   function finishBike(c,complete){
-   const lot=C.lots[c.trail*2+(complete?0:1)],v=complete?C.spawn(c.trail):C.spawn(c.trail,true);
+   const v=complete?C.spawn(C.lotAt(c.x,c.z).course):C.spawn(c.trail,true);
    release(s.id);place(s.id,v);s.emit('race:landed',{pos:players[s.id].pos,complete});publish();
   }
   s.on('race:stopBike',ack=>{ack=ackFn(ack);const c=cars.get(s.id);if(!c?.bike)return fail(ack,'자전거를 타고 있지 않아요.');finishBike(c,false);ack({ok:true})});
@@ -97,7 +97,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    const f=C.surface(x,z,.22);if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5){s.emit('race:position',p.pos,p.rot);return;}
    place(s.id,{x,z,y:f.y,yaw:q.yaw});
   });
-  s.on('race:input',q=>{if(!driver.has(s.id)||!q||![q.gas,q.steer].every(Number.isFinite))return;inputs.set(s.id,{gas:C.clamp(q.gas,-1,1),steer:C.clamp(q.steer,-1,1),brake:!!q.brake,t:Date.now()});});
+  s.on('race:input',q=>{if(!driver.has(s.id)||!q||![q.gas,q.steer].every(Number.isFinite))return;inputs.set(s.id,{gas:C.clamp(q.gas,-1,1),steer:C.clamp(q.steer,-1,1),brake:!!q.brake,jump:!!q.jump,t:Date.now()});});
   // Challenges are accepted at the same meet-up; the server owns both participants,
   // the invitation lifetime, and the choices offered for that exact parking lot.
   s.on('race:opponents',ack=>{ack=ackFn(ack);const lot=eligible(s.id);if(!lot)return fail(ack,'주차장 모임에서 정차해 주세요.');

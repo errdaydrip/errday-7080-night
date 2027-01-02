@@ -1232,7 +1232,7 @@ if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(t
 function eKeyAction(){
  if(!joined)return null;
  const p=rig.object3D.position;
- if(Racing.inside(p.x)){if(mySeat)return {id:"stand",run:stand,stand:true};const a=Racing.actions(p).find(a=>/^(race-board|race-off|taxi|race-rent)$/.test(a[2]));return a?{id:a[2],run:a[1]}:null;}
+ if(Racing.inside(p.x)){if(mySeat)return {id:"stand",run:stand,stand:true};const a=Racing.actions(p).find(a=>/^(race-sit|race-board|race-off|taxi|race-rent)$/.test(a[2]));return a?{id:a[2],run:a[1]}:null;}
  if(Coast.inside(p.x)){const fire=actions().find(a=>a[2]==='fire-use'&&a[1]);if(fire)return {id:'fire-use',run:fire[1]};}
  if(p.x < -400){
   if(mySeat)return {id:'stand',run:SkiResort.up,stand:true};
