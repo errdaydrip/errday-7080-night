@@ -24,6 +24,7 @@ app.use((req,res,next)=>{
 });
 app.get('/race',(req,res)=>res.sendFile(path.join(publicRoot,'index.html')));
 app.get('/hamsu',(req,res)=>res.sendFile(require('path').join(publicRoot,'hamsu.html')));
+app.get('/muhan',(req,res)=>res.sendFile(require('path').join(publicRoot,'muhan.html')));
 app.use(express.static(publicRoot));
 app.use(express.json());
 app.get('/health',(req,res)=>res.json({ok:true,remote:REMOTE.status(),uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
