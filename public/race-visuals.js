@@ -24,6 +24,11 @@
   {body:[[-.5,.82,.42],[-.43,.96,.50],[-.30,1,.56],[-.08,.91,.54],[.13,.92,.50],[.31,1,.47],[.46,.90,.33],[.5,.74,.28]],cab:[-.34,-.18,.085,.24,.66],ax:[-.30,.31],wheel:.33,spokes:5,face:'pop',tail:'wide',wing:'touring',curve:.75},
   {body:[[-.5,.94,.33],[-.44,.97,.35],[-.28,.98,.37],[.02,.98,.37],[.14,.94,.38],[.32,.98,.40],[.46,.96,.39],[.5,.92,.36]],cab:[.09,.15,.39,.49,.87],ax:[-.31,.30],wheel:.30,spokes:6,face:'truck',tail:'truck',curve:.18}
  ];
+ specs.push(
+  {body:[[-.5,.91,.46],[-.42,.99,.55],[-.29,1,.56],[.2,1,.55],[.43,.99,.51],[.5,.91,.44]],cab:[-.31,-.16,.14,.28,.78],ax:[-.31,.31],wheel:.32,spokes:12,face:'twin',tail:'rect',wing:'touring',curve:.21},
+  {body:[[-.5,.87,.42],[-.43,1,.58],[-.29,1,.61],[0,.93,.51],[.31,1,.52],[.44,.94,.38],[.5,.77,.29]],cab:[-.33,-.13,.11,.34,.68],ax:[-.3,.3],wheel:.36,spokes:5,face:'swept',tail:'blade',vents:'side',curve:.8},
+  {body:[[-.5,.98,.54],[-.3,1,.67],[-.14,.97,.53],[.12,.91,.45],[.32,1,.56],[.46,.91,.33],[.5,.82,.23]],cab:[-.3,-.15,.1,.29,.6],ax:[-.31,.31],wheel:.335,spokes:6,face:'oval',tail:'ring',vents:'hood',curve:.73},
+  {body:[[-.5,.97,.54],[-.45,1,.58],[-.28,1,.59],[.14,.99,.58],[.4,1,.56],[.5,.94,.52]],cab:[-.476,-.45,.135,.19,.94],ax:[-.32,.32],wheel:.42,spokes:8,face:'pair',tail:'rect',doors:4,curve:.08});
  for(const i of [4,9])specs[i].face='pop';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  function smooth(t){return t*t*(3-2*t)}
@@ -77,7 +82,7 @@
   const c=document.createElement('canvas');c.width=192;c.height=320;
   const g=c.getContext('2d');
   for(let y=0;y<320;y++){
-   const t=y/320,w=13+71*t,alpha=Math.min(1,t*12)*Math.pow(1-t,1.18);
+   const t=y/320,w=20+66*t,alpha=Math.sin(Math.PI*Math.pow(t,.68))**1.4;
    for(const sign of [-1,1]){
     const x=96+sign*25*(1-t),grad=g.createLinearGradient(x-w,0,x+w,0);
     for(const i of [0,.25,.5,.75,1])grad.addColorStop(i,'rgba(255,240,202,'+alpha*Math.pow(Math.sin(i*Math.PI),2)+')');
@@ -205,10 +210,13 @@
   batch(body);
   body.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false}});
   for(const wheel of wheels)wheel.roll.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  if(c.model===15)for(const side of [-1,1])for(const [z,hh] of [[.35,.48],[-.4,.63]])box(body,m.rim,.11,.025,.6,side*.095,h*hh,z*l);
+  if(c.model===16){elliptical(body,m.rim,0,h*.54,-l*.51,.4,.4,.15);for(let i=-5;i<=5;i++)box(body,m.rim,.035,.38,.04,i*.085,h*.42,l*.505)}
+  if(c.model===14)for(const k of [-1,1])box(body,m.rim,.04,.49,.36,k*w*.955,h*.43,-l*.16);
   if(typeof document!=='undefined'){
    const shade=mesh(H,new T.PlaneGeometry(d.w*1.66,l*1.16),new T.MeshBasicMaterial({map:texture('shadow'),transparent:true,opacity:.67,depthWrite:false,color:'#292d2e'}),0,.031,0);shade.rotation.x=-Math.PI/2;
    if(tag){
-    const beams=mesh(H,new T.PlaneGeometry(5.2,9),new T.MeshBasicMaterial({map:roadBeams(),transparent:true,blending:T.AdditiveBlending,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),0,.06,l*.49+4.5);
+    const beams=mesh(H,new T.PlaneGeometry(5.2,12),new T.MeshBasicMaterial({map:roadBeams(),transparent:true,blending:T.AdditiveBlending,opacity:.22,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}),0,.06,l*.49+6);
     beams.rotation.x=-Math.PI/2;beams.visible=false;H.userData.beams=beams;
    }
    if(tag){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='#f6e9cd';ctx.textAlign='center';ctx.font='600 43px sans-serif';ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#14212bda';ctx.strokeText(c.nick||d.name,256,54,486);ctx.fillText(c.nick||d.name,256,54,486);const o=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));o.position.y=h+.52;o.scale.set(3.4,.53,1);H.add(o);H.userData.tag=o}

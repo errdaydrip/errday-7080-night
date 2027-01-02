@@ -23,7 +23,7 @@ function approach(l,kind){
  players.special={isNpc:true,style:'special'};
  await s.call('race:sync');
  assert.deepEqual(sent.find(v=>v.event==='race:crew').data,[{style:'suit',gender:'m',hair:'m1'}]);
- assert(!(await s.call('race:bike')).ok);assert(!(await s.call('race:cafe','coffee')).ok);
+ assert(!(await s.call('race:lift',1)).ok);assert(!(await s.call('race:cafe','coffee')).ok);
  const rent=await s.call('race:rent',{model:2,color:'#dddddd'});
  assert(rent.ok);assert.equal(rent.car.nick,s.id);
  for(const l of C.lots.filter(l=>l.top)){
@@ -35,46 +35,26 @@ function approach(l,kind){
   const chair=C.cafeSeats.find(v=>v.table==='RIDGE'+l.course+'0');
   now+=3000;p.seat=chair.id;p.pos=[chair.x,chair.y,chair.z];assert((await s.call('race:cafe','coffee')).ok);
   p.seat=null;
-  p.pos=approach(l,'bike');assert((await s.call('race:bike')).ok);
-  assert((await s.call('race:stopBike')).ok);assert(!server.driver.has(s.id));
-  p.pos=approach(l,'bike');const b=await s.call('race:bike');assert(b.ok&&b.car.bike);
-  assert.equal(b.car.trail,l.course);let jumps=0,air=false;
-  for(let i=0;i<3200&&server.driver.has(s.id);i++){
-   // Simulate a rider steering towards a target and pressing jump on each ramp.
-   const bike=server.publicState().cars.find(v=>v.id===s.id),t=C.trails[l.course];
-   const at=C.nearCourse(bike.x,bike.z,t),q=C.point(t,at.s+6);
-   const steer=C.clamp(5*C.angle(bike.yaw,Math.atan2(q.x-bike.x,q.z-bike.z)),-1,1);
-   const jump=!bike.air&&t.jumps.some(j=>at.s>=j-6&&at.s<j-3);
-   now+=33;await s.call('race:input',{gas:1,steer,jump});tick();
-   const v=server.publicState().cars.find(v=>v.id===s.id);
-   if(v){if(v.air&&!air)jumps++;air=v.air;assert(Number.isFinite(v.y))}
-  }
-  assert.equal(jumps,2);assert(!server.driver.has(s.id));
-  assert.equal(sent.filter(v=>v.event==='race:landed').at(-1).data.complete,true);
-  assert.equal(C.lotAt(p.pos[0]-C.OFFSET,p.pos[2]),C.lots[l.course*2]);
-  assert.equal(server.publicState().traffic.length,4);
  }
- for(const t of C.trails){
-  const v={...C.bikePoint(t,0),speed:0},x=v.x,z=v.z;
-  for(let i=0;i<50;i++)C.bikeStep(v,{gas:0,steer:0},.03);
-  assert(Math.hypot(v.x-x,v.z-z)<.01);
-  for(let i=0;i<60;i++)C.bikeStep(v,{gas:1,steer:.68},.03);
-  assert(C.nearCourse(v.x,v.z,t).d>3,'free steering must leave the trail');
-  for(const j of t.jumps){
-   const u={...C.bikePoint(t,j-7),speed:21};
-   for(let i=0;i<9;i++){C.bikeStep(u,{gas:1},.03);assert(!u.air)}
-   const w={...C.bikePoint(t,j-7),speed:21};C.bikeStep(w,{jump:true},.03);assert(w.air&&w.vy>7);
+ let from=C.lots[0];
+ for(const to of [1,2,0,2,1,0]){
+  p.pos=[C.OFFSET+from.lift.x,from.y,from.lift.z];
+  const ride=await s.call('race:lift',to);assert(ride.ok);assert(!(await s.call('race:lift',to)).ok);
+  for(let i=0;i<101;i++){
+   now+=ride.ride.duration/100;tick();
+   assert(p.pos[1]>=C.terrainHeight(p.pos[0]-C.OFFSET,p.pos[2]));
+  }
+  assert(!server.driver.has(s.id));from=C.lots[to];assert.equal(C.lotAt(p.pos[0]-C.OFFSET,p.pos[2]),from);
+ }
+ let parked=false,returned=false;
+ for(let i=0;i<11500;i++){
+  now+=50;tick();if(i%10)continue;
+  for(const car of server.publicState().traffic){
+   if(car.driving)continue;
+   const lot=C.lotAt(car.x,car.z);assert(lot);
+   if(lot.top)parked=true;else if(parked)returned=true;
   }
  }
- assert.equal(C.cuts.length,6);
- for(const t of C.cuts){
-  const main=C.trails[t.trail],a=C.nearCourse(t.samples[0].x,t.samples[0].z,main),b=C.nearCourse(t.samples.at(-1).x,t.samples.at(-1).z,main);
-  assert(a.d<.01&&b.d<.01&&b.s-a.s>t.len);
- }
- const back=C.courseBy(9),front=C.courseBy(3);
- for(const v of [back.samples[0],back.samples.at(-1)])assert(C.nearCourse(v.x,v.z,front).d<.01);
- for(const p of back.samples)assert(C.surface(p.x,p.z,1.07).valid);
- assert(!C.surface(0,255).valid);
- console.log('PASS: manual steering, manual launch, six shortcuts, café seats, city hall circuit');
- console.log('PASS: NPC profiles, nickname, traffic, summit access, café cooldown, both downhill runs and jumps');
+ assert(parked&&returned);
+ console.log('PASS: six lift directions, seating, NPC parking and return');
 }finally{Date.now=originalNow}})().catch(e=>{console.error(e);process.exitCode=1});

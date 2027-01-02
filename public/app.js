@@ -678,7 +678,7 @@ function sit(s){if(!s||seatTaken(s))return;if(/^(TAXI|CAB|SNOWCAB|PASSCAB[0-3])$
  socket.emit('seat',s.id);socket.emit('move',{pos:[s.x,s.y||0,s.z],rot:myYaw});updateWhere();}
 function stand(){if(!mySeat)return;boatAction=null;Gwangalli.leave(mySeat);camGoal=null;const s=SEATS.find(x=>x.id===mySeat);mySeat=null;NightSeats.lastChair=s;if(!s){socket.emit('seat',null);updateWhere();return;}if(s.stand)rig.object3D.position.set(s.stand[0],s.groundY||0,s.stand[1]);else{const c=tableCenter(s.table);
  rig.object3D.position.set(clampX(s.x+(s.x-c.x)*.45),0,clampZ(s.z+(s.z-c.z)*.45));}route=[];socket.emit('seat',null);updateWhere();}
-function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!/^FUN[01]-/.test(mySeat));document.body.classList.toggle('barseat',!!mySeat&&mySeat.startsWith('BAR-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=Racing.inside(rig.object3D.position.x)?'🏁 고갯길 레이싱':rig.object3D.position.x < -400?'❄ 스키장':window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
+function updateWhere(){document.body.classList.toggle('seated',!!mySeat&&!/^FUN[01]-/.test(mySeat));document.body.classList.toggle('barseat',!!mySeat&&mySeat.startsWith('BAR-'));document.body.classList.toggle('thseat',!!(mySeat&&mySeat.startsWith('TH-')));const t=mySeat&&mySeat.split('-')[0];$('where').textContent=Racing.inside(rig.object3D.position.x)?'🏁 N타워':rig.object3D.position.x < -400?'❄ 스키장':window.IN_ARCADE?'🎮 ERRDAY ARCADE':window.IN_ROLLER?'🛼 추억의 롤라장':t==='BAR'?'🍸 바 스툴':t==='TH'?'🎬 극장':window.IN_THEATER?'🎬 극장':t&&t[0]==='Y'?'🏮 야장':t?'🛋 테이블':'🌐 로비';}
 /* Inside the rink, hide every other venue so only the rink renders. */
 function applyRollerCulling(inside){
  const W=$('world');if(!W)return;
@@ -1180,9 +1180,9 @@ function nearestDart(){return (window.DARTS||[]).reduce((best,d,i)=>near(d,1.2)&
 function nearestArcadeMachine(){const p=rig.object3D.position;return ARCADE.at(p.x).machines.filter(m=>Math.hypot(m.spot.x-p.x,m.spot.z-p.z)<2.1).sort((a,b)=>Math.hypot(a.spot.x-p.x,a.spot.z-p.z)-Math.hypot(b.spot.x-p.x,b.spot.z-p.z))[0];}
 function actions(){const A=[];
  if(Racing.inside(rig.object3D.position.x))return Racing.actions(rig.object3D.position);
- if(rig.object3D.position.x < -400){const a=SkiResort.actions(rig.object3D.position);if(mySeat?.startsWith('SNOWCAB-'))a.push(['🏁 레이싱 구역으로',()=>Racing.enter(0),'race-taxi']);return a;}
+ if(rig.object3D.position.x < -400){const a=SkiResort.actions(rig.object3D.position);if(mySeat?.startsWith('SNOWCAB-'))a.push(['🏁 N타워로',()=>Racing.enter(0),'race-taxi']);return a;}
  if(boatAction)return [['내리기',()=>{if(boatAction){boatAction.exit=1;boatAction.v=3;}},'getoff']];
- if(mySeat?.startsWith('CAB-'))return [['🌃 나이트클럽으로',()=>taxiTrip(false),'night'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🏁 레이싱 구역으로',()=>Racing.enter(0),'race-taxi'],['🏠 집으로',goHome,'home']];
+ if(mySeat?.startsWith('CAB-'))return [['🌃 나이트클럽으로',()=>taxiTrip(false),'night'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🏁 N타워로',()=>Racing.enter(0),'race-taxi'],['🏠 집으로',goHome,'home']];
  if(mySeat?.startsWith('BED-'))return [['일어나기',stand,'stand']];
  if(mySeat?.startsWith('FUN2-'))return [['📢 경적',horn,'horn'],['내리기',stand,'getoff']];
  if(mySeat?.startsWith('FUN'))return [['내리기',stand,'getoff']];
@@ -1210,7 +1210,7 @@ function actions(){const A=[];
   if(near(ROLLER.CHANGE,2.2))A.push(['🛼 롤러 교체',()=>openRollerSelection(),'roller-style']);
   return A;
  }
-if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(true),'sea'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🏁 레이싱 구역으로',()=>Racing.enter(0),'race-taxi'],['🏠 집으로',()=>goHome(),'home']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
+if(mySeat&&mySeat.startsWith('TAXI')){A.push(['🌊 바닷가로',()=>taxiTrip(true),'sea'],['⛷ 스키장으로',()=>SkiResort.enter(),'ski'],['🏁 N타워로',()=>Racing.enter(0),'race-taxi'],['🏠 집으로',()=>goHome(),'home']);return A;}if(mySeat){if(mySeat.match(/^B\d-/)&&!Coast.inside(rig.object3D.position.x))A.push(['일어나기',stand,'stand']);if(isBarSeat()){if(GLASSES[mySeat])A.push([GLASSES[mySeat]==='cocktail'?'칵테일':'위스키',()=>drink(GLASSES[mySeat]),'d-'+GLASSES[mySeat],0,GLASSES[mySeat]]);}
   else{for(const k of ['soju','beer','cola','cider'])if(canDrink(k))A.push([ITEM_SHORT[k],()=>drink(k),'d-'+k,usesTxt(k),k]);const t=myTable();if(t&&myCarry)A.push(['🍽 놓기',()=>socket.emit('place'),'place']);if(t)for(const k of ['dakbal','kkom','fish','squid','chicken','hoe','fruit','ramen','tteokbokki'])if((TABLE_ITEMS[t]||[]).includes(k))A.push([ITEM_SHORT[k],()=>eat(k),'e-'+k,usesTxt(k),k]);if(t&&['Y','R','B'].includes(t[0])){if(ORDER_NOTE)A.push([ORDER_NOTE,null,'lbl']);A.push(['🛎 주문',()=>openOrder(),'order']);}}
   return A;}
  {const p=rig.object3D.position,smoking=!!myAv._h?.smoking;

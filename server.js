@@ -148,7 +148,7 @@ function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets
 // Keep the counter and its popup on the same authoritative chat roster.
 // 전체 채팅과 접속자 목록에 표시하는 위치만 통일한다.
 function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
- if(RaceCore.inside(p[0]))return '레이싱';
+ if(RaceCore.inside(p[0]))return 'N타워';
  if(p[0]<-400)return '스키장';
  if(Coast.inside(p[0]))return '바닷가';
  return '나이트';}
