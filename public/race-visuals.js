@@ -192,7 +192,7 @@
   for(const wheel of wheels)wheel.roll.traverse(o=>{if(o.isMesh)o.castShadow=true});
   if(typeof document!=='undefined'){
    const shade=mesh(H,new T.PlaneGeometry(d.w*1.66,l*1.16),new T.MeshBasicMaterial({map:texture('shadow'),transparent:true,opacity:.67,depthWrite:false,color:'#292d2e'}),0,.031,0);shade.rotation.x=-Math.PI/2;
-   if(tag){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='#202b2cd9';ctx.fillRect(0,1,512,76);ctx.fillStyle='#f6e9cd';ctx.textAlign='center';ctx.font='600 43px sans-serif';ctx.fillText(d.name,256,54,486);const o=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));o.position.y=h+.52;o.scale.set(2.38,.37,1);H.add(o);H.userData.tag=o}
+   if(tag){const canvas=document.createElement('canvas');canvas.width=512;canvas.height=80;const ctx=canvas.getContext('2d');ctx.fillStyle='#202b2cd9';ctx.fillRect(0,1,512,76);ctx.fillStyle='#f6e9cd';ctx.textAlign='center';ctx.font='600 43px sans-serif';ctx.fillText(c.nick||d.name,256,54,486);const o=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false}));o.position.y=h+.52;o.scale.set(3.4,.53,1);H.add(o);H.userData.tag=o}
   }
   H.userData={...H.userData,body,wheels,tailMat:m.tail,lampMat:m.lamp,paintMat:m.paint,rimMat:m.rim,popups,popOpen:0,model:c.model,color:c.color,wheelColor:c.wheelColor||C.defaultWheel(c.model),roll:0,pitch:0,speed:0};
   return H

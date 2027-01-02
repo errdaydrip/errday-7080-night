@@ -35,7 +35,18 @@
    const k=i?1:-1,base=i?220:225,top=i?211:219;
    const a=[[base+26,205],[base+63,205],[358,193],[400,167],[433,135],[475,112]];
    // Separate outer mountainside switchbacks: narrow straights, frequent 150° bends.
+   if(!i){
+    // Unequal traverses joined by round switchbacks with short braking straights.
+    a.push([501,82],[501,62],[482,49],[429,44],[399,31],[394,15],[402,1],[425,-5],
+      [484,-12],[503,-25],[506,-42],[493,-56],[410,-71],[392,-86],[391,-102],[405,-117],
+      [467,-122],[491,-135],[497,-151],[491,-165],[463,-177],[413,-189],[392,-204],[392,-224],
+      [409,-239],[480,-246],[501,-259],[503,-277],[490,-293],[417,-311],[398,-327],[399,-347],
+      [418,-362],[479,-369],[502,-386],[503,-405],[485,-418],[401,-433],[389,-451],[397,-470],
+      [421,-479],[471,-488],[493,-505],[493,-522],[474,-538],[417,-552],[396,-573],[401,-596],
+      [425,-612],[470,-626],[479,-644],[472,-665]);
+   }else{
    for(let j=0;j<10;j++){const z=72-j*73,outer=j%2===0;const x=outer?490:410,other=outer?410:490;a.push([x,z+12],[x,z-6],[(x+other)/2,z-26],[other,z-43]);}
+   }
    a.push([453,-679],[416,-705],[355,-712],[285,-710],[top+15,-700],[top,-679],[top,-655]);
    return {id:6+i,name:i?'북악 헤어핀':'남산 헤어핀',subtitle:i?'BUGAK SWITCHBACK':'NAMSAN SWITCHBACK',mountain:i,alternate:true,points:a.map(([x,z])=>[k*x,z])};
  })
@@ -47,7 +58,7 @@
   const points=def.points.map(([x,z])=>[x,z,4]),rough=[];
   for(let i=0;i<points.length-1;i++){
    const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
-   const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/2);
+   const count=Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1])/(def.id===6?1.45:2));
    for(let j=0;j<count;j++)rough.push({x:cat(a[0],b[0],c[0],d[0],j/count),z:cat(a[1],b[1],c[1],d[1],j/count),y:cat(a[2],b[2],c[2],d[2],j/count)});
   }
   const end=points.at(-1);rough.push({x:end[0],z:end[1],y:end[2]});
@@ -131,12 +142,16 @@
  }
  function surface(x,z,pad=0){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
-  if(lot){const t=lot.taxi;return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(x+OFFSET-t.x)<2.1+pad&&Math.abs(z-t.z)<.83+pad)}}
+  if(lot){const t=lot.taxi;
+   if(lot.top){const {cafe,bike}=summit(lot);if([cafe,bike].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
+   if(pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
+return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(x+OFFSET-t.x)<2.1+pad&&Math.abs(z-t.z)<.83+pad)}}
   if(stop)return {y:stop.y,stop,valid:true};
   const p=nearby(x,z);return p?{...p,valid:p.d<=HALF-pad}:{valid:false,y:0};
  }
  // RIDGE FIELD: long-wavelength ridges, shoulders and eroded gullies with
  // predictable road/lot clearance. Physics still uses the original route samples.
+ const trailGrid=new Map(),cell=(x,z)=>Math.floor(x/24)*4096+Math.floor(z/24);
  function terrainHeight(x,z){
   const n=nearby(x,z),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
   const ridgeA=Math.exp(-Math.pow((x+224+32*Math.sin(z*.006))/205,2));
@@ -148,6 +163,13 @@
   let h=2+f*151*mass+Math.sin(Math.PI*u)*swell+Math.min(1,u*4)*(fold+detail);
   if(z>150)h=2+1.2*Math.sin(x*.015)*Math.cos(z*.023);
   if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t))}
+  const ridge=trailGrid.get(cell(x,z));
+  if(ridge&&(!n||n.d>10)){
+   let d=24,base=h;
+   for(const p of ridge){const r=Math.hypot(x-p.x,z-p.z);if(r<d){d=r;base=p.y-.28}}
+   const t=clamp((24-d)/20,0,1);
+   h=lerp(h,base,t*t*(3-2*t)*(n?clamp((n.d-10)/16,0,1):1));
+  }
   for(const l of [...lots,...stops]){
    const dx=Math.max(0,Math.abs(x-l.x)-l.w/2),dz=Math.max(0,Math.abs(z-l.z)-l.h/2),d=Math.hypot(dx,dz);
    if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
@@ -195,5 +217,50 @@
  function directed(c,s,reverse){const p=point(c,reverse?c.len-s:s);if(reverse)p.yaw+=Math.PI;return p;}
  function raceProgress(v,c,reverse,previous){const p=nearCourse(v.x,v.z,c),d=reverse?c.len-p.s:p.s;
   if(p.d>HALF+1||d>previous+20)return previous;return Math.max(previous,d);}
- return {OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ // Summit facilities and signed downhill trails share the server's coordinates.
+ function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},bike:{x:l.x-10*k,z:l.z+18},deck:{x:l.x+28*k,z:l.z+12}}}
+ function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return Math.hypot(x-q.x,z-q.z)<range})}
+ const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
+ function trail(l){
+  const k=l.course?-1:1,b=summit(l).bike,finish=lots[l.course*2];
+  const way=[[b.x+5*k,b.z],[b.x,-615],[l.x+15*k,-586],[l.x+45*k,-555],[l.x+62*k,-532],...(l.course?[[144,-504],[113,-459],[61,-452]]:[[-103*k,-512]]),[-57*k,l.course?-442:-483],[-38*k,-445],[-73*k,-394],[-43*k,-335],[-64*k,-299],[-28*k,-245],[-53*k,-178],[-27*k,-128],[-71*k,-64],[-37*k,3],[-63*k,64],[-117*k,97],[-146*k,133],[finish.x+12*k,179],[finish.x+12*k,finish.z-15]];
+  const c=build({id:20+l.course,points:way}),a=c.samples;
+  for(const p of a){
+   const n=nearby(p.x,p.z),t=p.s/c.len;
+   p.y=Math.max(terrainHeight(p.x,p.z)+.25,l.y*(1-t)+4*t, n&&n.d<9?n.y+.14:0);
+  }
+  // Limit sudden elevation changes and match the trailhead and finish to the plazas.
+  for(let i=a.length-2;i>=0;i--)a[i].y=Math.max(a[i].y,a[i+1].y-.45*(a[i+1].s-a[i].s));
+  for(let i=1;i<a.length;i++)a[i].y=Math.max(a[i].y,a[i-1].y-.48*(a[i].s-a[i-1].s));
+  const jumps=[];let crossing=false;
+  for(const p of a){const n=nearby(p.x,p.z),on=!!(n&&n.d<7&&!lotAt(p.x,p.z));
+   if(on&&!crossing&&p.s>24&&p.s<c.len-20&&(!jumps.length||p.s-jumps.at(-1)>36))jumps.push(p.s);
+   crossing=on;
+  }
+  c.jumps=jumps;return c;
+ }
+ const trails=[trail(lots[1]),trail(lots[3])];
+ for(const t of trails)for(const p of t.samples)for(const dx of [-24,0,24])for(const dz of [-24,0,24]){
+  const id=cell(p.x+dx,p.z+dz);if(!trailGrid.has(id))trailGrid.set(id,[]);trailGrid.get(id).push(p);
+ }
+ function bikePoint(c,s,lane=0){
+  const p=point(c,s);p.x+=Math.cos(p.yaw)*lane;p.z-=Math.sin(p.yaw)*lane;
+  p.lift=0;p.air=false;
+  for(const j of c.jumps){const d=s-j;if(d>=-10&&d< -3)p.lift=1.45*(d+10)/7;
+   if(d>=-3&&d<22){const t=(d+3)/25;p.lift=1.45*(1-t)+4*3.25*t*(1-t);p.air=true}}
+  p.y+=p.lift;return p;
+ }
+ function bikeStep(v,i,dt){
+  const c=trails[v.trail];dt=clamp(dt,0,.05);
+  const slow=i.gas<0||i.brake;
+  v.speed=clamp(v.speed+dt*(slow?-14:(i.gas>0?7:3.8)-v.speed*.28),0,21);
+  const steer=clamp(+i.steer||0,-1,1);
+  v.lane=clamp(v.lane+dt*(-steer*4.8-v.lane*.38),-1.38,1.38);
+  if(Math.abs(v.lane)>1.32)v.speed*=Math.exp(-dt*1.6);
+  v.s=Math.min(c.len,v.s+dt*v.speed);const p=bikePoint(c,v.s,v.lane);
+  const q=bikePoint(c,v.s+1,v.lane);
+  Object.assign(v,p,{pitch:-Math.atan2(q.y-p.y,1),yaw:p.yaw-steer*.15,roll:steer*.19,vx:Math.sin(p.yaw)*v.speed,vz:Math.cos(p.yaw)*v.speed});
+  return v.s>=c.len;
+ }
+ return {summit,station,reserved,trails,bikePoint,bikeStep,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

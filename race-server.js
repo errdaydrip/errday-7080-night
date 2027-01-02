@@ -4,9 +4,23 @@ const C=require('./public/race-core.js'), Coast=require('./public/coast.js');
 module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  const cars=new Map(),sessions=new Map(),inputs=new Map(),driver=new Set(),invites=new Map(),matches=new Map();let matchSeq=0;
  const inRace=p=>p&&C.inside(p.pos?.[0]),byId=id=>players[id]&&!players[id].gone?players[id]:null;
- const pubCar=c=>({id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
+ const traffic=[];
+ function appearance(p){const out={};for(const k of ['gender','style','top','bottom','hair','hairColor','skin','acc','outfit'])if(typeof p[k]==='string')out[k]=p[k];return out}
+ function cruise(dt){
+  if(!Object.values(players).some(p=>!p.gone&&!p.isNpc&&inRace(p))){traffic.length=0;return}
+  for(let i=0;i<4;i++){
+   let v=traffic[i];
+   if(!v){const model=Math.floor(Math.random()*C.models.length),road=C.courseBy([0,1,4,6][i]);
+    v=traffic[i]={id:'cruise:'+i,nick:['여울','태오','윤슬','호진'][i],ai:true,driving:true,model,color:C.models[model].color,road,s:Math.random()*road.len,reverse:Math.random()<.5,speed:9+Math.random()*5};}
+   v.s+=v.speed*dt;
+   if(v.s>=v.road.len){v.s=0;v.reverse=!v.reverse;v.model=Math.floor(Math.random()*13);v.color=C.models[v.model].color}
+   const a=C.directed(v.road,v.s,v.reverse);
+   Object.assign(v,{x:a.x-2*Math.cos(a.yaw),z:a.z+2*Math.sin(a.yaw),y:a.y,yaw:a.yaw,vx:v.speed*Math.sin(a.yaw),vz:v.speed*Math.cos(a.yaw)});
+  }
+ }
+ const pubCar=c=>({bike:c.bike,trail:c.trail,s:c.bike?c.s:undefined,lane:c.lane,look:c.look,pitch:c.pitch,roll:c.roll,air:c.air,id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
  function publicState(){
-  return {cars:[...cars.values()].map(pubCar),races:[...sessions.values()].map(r=>({key:r.key,course:r.course,reverse:r.reverse,start:r.start,phase:r.phase,results:[...r.racers].map(([id,e])=>({id,nick:e.nick,model:e.model,progress:e.progress,finished:e.finished||0,forfeit:!!e.forfeit})).sort((a,b)=>(a.forfeit-b.forfeit)||(!!b.finished-!!a.finished)||(a.finished&&b.finished?a.finished-b.finished:b.progress-a.progress))})),now:Date.now()};
+  return {traffic:traffic.map(pubCar),cars:[...cars.values()].map(pubCar),races:[...sessions.values()].map(r=>({key:r.key,course:r.course,reverse:r.reverse,start:r.start,phase:r.phase,results:[...r.racers].map(([id,e])=>({id,nick:e.nick,model:e.model,progress:e.progress,finished:e.finished||0,forfeit:!!e.forfeit})).sort((a,b)=>(a.forfeit-b.forfeit)||(!!b.finished-!!a.finished)||(a.finished&&b.finished?a.finished-b.finished:b.progress-a.progress))})),now:Date.now()};
  }
  const publish=()=>emitVenue('race',false,'race:state',[publicState()]);
  const fail=(ack,msg)=>ack({ok:false,msg});
@@ -21,14 +35,16 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  }
  function ackFn(ack){return typeof ack==='function'?ack:()=>{}}
  function rentSpot(lot,ignore){
-  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
+  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){if(C.reserved(lot,i))continue;const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
   return null;
  }
- function eligible(id){const c=cars.get(id),p=byId(id);return inRace(p)&&!p.seat&&c?.driving&&c.speed<2&&!sessionOf(id)?C.meetNear(c.x,c.z):null}
+ function eligible(id){const c=cars.get(id),p=byId(id);return inRace(p)&&!p.seat&&c?.driving&&!c.bike&&c.speed<2&&!sessionOf(id)?C.meetNear(c.x,c.z):null}
  function busy(id){return !!sessionOf(id)||[...invites.values()].some(v=>v.from===id||v.to===id)||[...matches.values()].some(v=>v.host===id||v.guest===id)}
  function cancelBattle(id){for(const [token,v] of invites){if(v.from===id||v.to===id){invites.delete(token);io.to(v.from===id?v.to:v.from).emit('race:battleNotice','배틀 신청이 취소되었습니다.')}}for(const [token,v] of matches){if(v.host===id||v.guest===id){matches.delete(token);const other=v.host===id?v.guest:v.host;if(other)io.to(other).emit('race:battleNotice','배틀 준비가 취소되었습니다.');}}}
  function connect(s){
-  s.on('race:sync',()=>{if(inRace(byId(s.id)))s.emit('race:state',publicState())});
+  s.on('race:sync',()=>{if(!inRace(byId(s.id)))return;
+   const crew=Object.values(players).filter(p=>p.isNpc&&!p.gone&&!p.robot&&['basic','suit','disco','hanbok','aerobic'].includes(p.style)).slice(0,3);
+   s.emit('race:crew',crew.map(appearance));s.emit('race:state',publicState())});
   s.on('race:enter',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!p)return fail(ack,'먼저 입장해 주세요.');
    // Destination is reached by a taxi or the dedicated racing link, not an arbitrary move packet.
    if(!inRace(p)&&!(/^(TAXI-|CAB-|SNOWCAB-)/.test(p.seat||''))&&!q?.direct)return fail(ack,'택시에서 레이싱 구역을 선택해 주세요.');
@@ -40,6 +56,25 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    if(!C.taxiSeats.some(v=>v.id===p.seat))return fail(ack,'택시를 이용해 주세요.');
    const prior=p.pos.slice();release(s.id);p.seat=null;p.pos=dest==='sea'?[Coast.taxiArrive[0],0,Coast.taxiArrive[1]]:dest==='ski'?[-500,0,259]:[6.6,0,22.2];p.rot=dest==='sea'?0:Math.PI;p.dance=0;dirty.add(s.id);notifyTransfer(s,p,prior);ack({ok:true,pos:p.pos,rot:p.rot});publish();
   });
+  s.on('race:cafe',(kind,ack)=>{
+   ack=ackFn(ack);const p=byId(s.id);
+   if(!inRace(p)||p.seat||driver.has(s.id)||!['coffee','ramen'].includes(kind)||!C.station(p.pos[0]-C.OFFSET,p.pos[2],'cafe',6))return fail(ack,'정상 카페에 가까이 와 주세요.');
+   if(Date.now()-(s.data.cafeAt||0)<2300)return fail(ack,'잠시 후 다시 주문해 주세요.');
+   s.data.cafeAt=Date.now();emitVenue('race',false,'race:snack',[{id:s.id,kind}]);ack({ok:true});
+  });
+  s.on('race:bike',ack=>{
+   ack=ackFn(ack);const p=byId(s.id);
+   const l=inRace(p)&&C.station(p.pos[0]-C.OFFSET,p.pos[2],'bike',6);
+   if(!l||p.seat||driver.has(s.id)||busy(s.id))return fail(ack,'정상 BIKE 샵에서 출발해 주세요.');
+   const start=C.bikePoint(C.trails[l.course],0);
+   const v={...C.vehicle(0,'#e1a142',start),id:s.id,nick:p.nick,owner:s.id,bike:true,driving:true,look:appearance(p),trail:l.course,s:0,lane:0,finish:finishBike};
+   release(s.id);cars.set(s.id,v);driver.add(s.id);place(s.id,v);ack({ok:true,car:pubCar(v)});publish();
+  });
+  function finishBike(c,complete){
+   const lot=C.lots[c.trail*2+(complete?0:1)],v=complete?C.spawn(c.trail):C.spawn(c.trail,true);
+   release(s.id);place(s.id,v);s.emit('race:landed',{pos:players[s.id].pos,complete});publish();
+  }
+  s.on('race:stopBike',ack=>{ack=ackFn(ack);const c=cars.get(s.id);if(!c?.bike)return fail(ack,'자전거를 타고 있지 않아요.');finishBike(c,false);ack({ok:true})});
   s.on('race:rent',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id))return fail(ack,'매장에 걸어서 방문해 주세요.');
    const lot=C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]);if(!lot)return fail(ack,'렌터카 샵 가까이에서 주문해 주세요.');
    if(!Number.isInteger(q?.model)||!C.models[q.model]||!C.validColor(q.color)||(q.wheelColor!==undefined&&!C.validColor(q.wheelColor)))return fail(ack,'차종과 색상을 선택해 주세요.');
@@ -51,7 +86,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   s.on('race:board',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||p.seat||!c||driver.has(s.id)||Math.hypot(p.pos[0]-C.OFFSET-c.x,p.pos[2]-c.z)>4.7)return fail(ack,'렌트한 차량 가까이 이동해 주세요.');
    driver.add(s.id);c.driving=true;c.vx=c.vz=c.speed=0;place(s.id,c);ack({ok:true,car:pubCar(c)});publish();
   });
-  s.on('race:off',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||!c||!driver.has(s.id)||c.speed>1.8)return fail(ack,'차를 멈춘 후 내려 주세요.');
+  s.on('race:off',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||!c||c.bike||!driver.has(s.id)||c.speed>1.8)return fail(ack,'차를 멈춘 후 내려 주세요.');
    if(sessionOf(s.id))return fail(ack,'레이스가 끝나거나 기권한 후 하차할 수 있어요.');cancelBattle(s.id);
    c.driving=false;c.vx=c.vz=c.speed=0;driver.delete(s.id);inputs.delete(s.id);
    let q;for(const side of [1,-1]){const x=c.x+Math.cos(c.yaw)*side*1.8,z=c.z-Math.sin(c.yaw)*side*1.8,g=C.surface(x,z,.2);if(g.valid){q={x,z,y:g.y,yaw:c.yaw};break;}}
@@ -101,7 +136,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  }
  let last=Date.now(),tickN=0;
  setInterval(()=>{
-  const now=Date.now(),dt=Math.min(.06,(now-last)/1000);last=now;
+  const now=Date.now(),dt=Math.min(.06,(now-last)/1000);last=now;cruise(dt);
   for(const [token,v] of invites)if(now>v.expires||eligible(v.from)!==v.lot||eligible(v.to)!==v.lot){invites.delete(token);io.to(v.from).emit('race:battleNotice','배틀 신청이 만료되거나 차량이 이동했습니다.');io.to(v.to).emit('race:battleNotice','배틀 신청이 취소되었습니다.');}
   for(const [token,v] of matches)if(now>v.expires||eligible(v.host)!==v.lot||(v.guest&&eligible(v.guest)!==v.lot)){matches.delete(token);io.to(v.host).emit('race:battleNotice','배틀 준비가 취소되었습니다.');if(v.guest)io.to(v.guest).emit('race:battleNotice','배틀 준비가 취소되었습니다.');}
   for(const r of [...sessions.values()]){
@@ -120,8 +155,9 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    }
    const p=byId(id);if(!inRace(p)){release(id);continue;}
    let input=inputs.get(id);if(!input||now-input.t>350||r?.phase==='countdown')input={gas:0,steer:0,brake:true};
+   if(c.bike){if(C.bikeStep(c,input,dt))c.finish(c,true);else place(id,c);continue}
    const oldX=c.x,oldZ=c.z;C.step(c,input,dt);
-   for(const other of cars.values())if(other!==c&&!other.ai&&Math.hypot(c.x-other.x,c.z-other.z)<1.65&&Math.hypot(oldX-other.x,oldZ-other.z)>=1.65){
+   for(const other of cars.values())if(other!==c&&!other.ai&&!other.bike&&Math.hypot(c.x-other.x,c.z-other.z)<1.65&&Math.hypot(oldX-other.x,oldZ-other.z)>=1.65){
     c.x=oldX;c.z=oldZ;c.impact=Math.max(c.impact||0,c.speed*.65);c.vx*=.35;c.vz*=.35;c.speed*=.35;break;
    }
    if(c.impact>=2&&now-(c.lastImpactAt||0)>350){c.lastImpactAt=now;io.to(id).emit('race:impact',{strength:c.impact});}
@@ -129,7 +165,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    place(id,c);
   }
   for(const r of sessions.values())if(r.phase==='run'&&([...r.racers.values()].every(e=>e.finished||e.forfeit)||![...r.racers].some(([id,e])=>!cars.get(id)?.ai&&!e.forfeit&&!e.finished))){r.phase='done';r.doneAt=now;for(const [id] of r.racers)if(cars.get(id)?.ai)cars.delete(id);}
-  if(++tickN%3===0&&(cars.size||sessions.size))publish();
+  if(++tickN%3===0&&(cars.size||sessions.size||traffic.length))publish();
  },33).unref();
  return {connect,release,publicState,driver};
 };
