@@ -1,8 +1,13 @@
 'use strict';
 const assert=require('node:assert/strict'),C=require('../public/race-core'),attach=require('../race-server');
 const lot=C.lots[0], car={...C.parking(lot,0),model:3};
-assert.equal(C.courses.length,4);assert.equal(C.roads.length,4);
-assert.deepEqual(C.roads.map(v=>v.id),[0,1,2,3]);
+assert.equal(C.courses.length,4);assert.equal(C.roads.length,5);
+assert.deepEqual(C.roads.map(v=>v.id),[0,1,2,3,4]);
+const shortcut=C.roads[4];assert(shortcut.shortcut&&shortcut.len>380&&shortcut.len<520);
+assert.equal(C.destination(shortcut,false),'주차장');
+assert(C.battleModes(lot).every(m=>m.id!==4));
+for(const p of shortcut.samples){const q=C.surface(p.x,p.z,1.07);assert(q.valid);assert(Math.abs(q.y-p.y)<.12);assert(C.terrainHeight(p.x,p.z)<p.y);}
+for(const j of C.junctions){const road=C.courseBy(j.road);assert(C.nearCourse(j.x,j.z,road).d<.01);assert(C.nearCourse(j.x,j.z,shortcut).d<.01);assert(C.surface(j.x,j.z,1.07).valid);}
 assert(!C.surface(-132,336,1.07).valid,'Removed local road must not remain drivable');
 assert(!C.surface(68,316,1.07).valid,'Removed cross streets must not remain drivable');
 const foot=C.walkSurface(lot.spawn.x,lot.spawn.z);assert(foot.valid&&foot.y>=lot.y+.10);
@@ -27,10 +32,11 @@ const server=attach({players,io,dirty:new Set(),emitVenue(){},notifyTransfer(){}
 const socket={id:'p',data:{},on(k,f){h[k]=f},emit(k,v){sent.push({k,v})}};server.connect(socket);
 const call=(k,p)=>{let r;if(p===undefined)h[k](v=>r=v);else h[k](p,v=>r=v);return r};
 try{
+ for(const id of [18,19,17]){const rr=call('race:rent',{model:id,color:C.models[id].color});assert(rr.ok&&rr.car.model===id);assert(call('race:return').ok);}
  const rented=call('race:rent',{model:3,color:'#ffffff'});assert(rented.ok);const v=rented.car;
  const a={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.9),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.9)},b={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.1),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.1)};
  players.p.pos=[C.OFFSET+a.x,C.walkSurface(a.x,a.z).y,a.z];h['race:walk']({x:b.x,z:b.z,yaw:v.yaw});
  assert.equal(sent.at(-1).k,'race:position');assert.equal(players.p.pos[2],a.z);
  assert(call('race:board').ok);const off=call('race:off');assert(off.ok);assert(C.carGap(v,off.pos[0]-C.OFFSET,off.pos[2])>=.30);assert(off.pos[1]>v.y);
 }finally{Date.now=oldNow}
-console.log('PASS: restored original four courses; removed village streets, visible walk surfaces, oriented vehicle footprints, safe server dismount and collision camera');
+console.log('PASS: four battle courses, new public downhill shortcut; removed village streets, visible walk surfaces, oriented vehicle footprints, safe server dismount and collision camera');

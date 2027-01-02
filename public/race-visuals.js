@@ -30,6 +30,7 @@
   {body:[[-.5,.98,.54],[-.3,1,.67],[-.14,.97,.53],[.12,.91,.45],[.32,1,.56],[.46,.91,.33],[.5,.82,.23]],cab:[-.3,-.15,.1,.29,.6],ax:[-.31,.31],wheel:.335,spokes:6,face:'oval',tail:'ring',vents:'hood',curve:.73},
   {body:[[-.5,.97,.54],[-.45,1,.58],[-.28,1,.59],[.14,.99,.58],[.4,1,.56],[.5,.94,.52]],cab:[-.476,-.45,.135,.19,.94],ax:[-.32,.32],wheel:.42,spokes:8,face:'pair',tail:'rect',doors:4,curve:.08});
  specs.push({body:[[-.5,.88,.46],[-.47,.98,.48],[-.35,1,.49],[.35,1,.49],[.47,.98,.48],[.5,.88,.46]],cab:[-.48,-.42,.42,.48,.93],ax:[-.29,.26],wheel:.43,spokes:8,face:'bus',curve:.10});
+ specs.push({...specs[12]},{...specs[12]});
  for(const i of [4,9])specs[i].face='pop';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  function smooth(t){return t*t*(3-2*t)}
@@ -91,6 +92,43 @@
    }
   }
   return lightPrint=new T.CanvasTexture(c);
+ }
+ // Low-poly cargo shares batched materials; one lightweight net overlays the pile.
+ function cabbageCargo(body,w,l,h){
+  const make=c=>new T.MeshStandardMaterial({color:c,roughness:.91,side:T.DoubleSide});
+  const greens=['#b8cb81','#d3dc99','#6f9c55','#8eb763','#4d8049'].map(make);
+  let count=0;
+  const leaf=(m,x,y,z,rx,ry,rz,tilt=0)=>{const o=mesh(body,new T.SphereGeometry(1,9,6),m,x,y,z);o.scale.set(rx,ry,rz);o.rotation.z=tilt;return o};
+  for(let layer=0;layer<3;layer++){
+   const nx=layer===2?2:3,nz=layer===2?3:4;
+   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+    const k=count++,x=(i-(nx-1)/2)*.41+Math.sin(k*4.3)*.019,z=-l*.21+(j-(nz-1)/2)*.43+Math.cos(k*3.1)*.025,y=.87+layer*.37+Math.sin(k*8)*.032;
+    leaf(greens[k%2],x,y,z,.205,.225,.255,Math.sin(k)*.12);
+    for(let a=0;a<3;a++){const theta=a*2.094+k*1.7;leaf(greens[2+(a+k)%3],x+Math.cos(theta)*.115,y-.018,z+Math.sin(theta)*.133,.115,.205,.155,Math.cos(theta)*.48)}
+   }
+  }
+  const net=[];
+  // Arched cross-lines and longitudinal lines follow the pile rather than floating above it.
+  const ridge=(u,v)=>{const x=u*.68,z=-l*.21+v*.96;const y=.99+.94*Math.pow(Math.max(0,1-u*u),.51)*Math.pow(Math.max(0,1-v*v),.30);return [x,y,z]};
+  const segment=(a,b)=>net.push(...a,...b);
+  for(let i=-8;i<=8;i++){const u=i/8;for(let j=0;j<20;j++)segment(ridge(u,j/10-1),ridge(u,(j+1)/10-1));}
+  for(let i=-10;i<=10;i++){const v=i/10;for(let j=0;j<16;j++)segment(ridge(j/8-1,v),ridge((j+1)/8-1,v));}
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(net,3));
+  body.add(new T.LineSegments(geometry,new T.LineBasicMaterial({color:'#21834c',transparent:true,opacity:.58,depthWrite:false})));
+  const rope=make('#37764d');for(const v of [-.7,.7])tube(body,rope,Array.from({length:11},(_,i)=>ridge(i/5-1,v)),.014,4);
+  return count;
+ }
+ function militaryCargo(body,w,l,h){
+  const canvas=new T.MeshStandardMaterial({color:'#777953',roughness:1,side:T.DoubleSide}),seam=new T.MeshStandardMaterial({color:'#535a40',roughness:.99,side:T.DoubleSide}),strap=new T.MeshStandardMaterial({color:'#3e4935',roughness:.98});
+  const cross=[[-.675,.97],[-.675,1.58],[-.54,1.78],[-.26,1.88],[0,1.91],[.26,1.88],[.54,1.78],[.675,1.58],[.675,.97]];
+  const ring=z=>cross.map(([x,y])=>[x,y,z]);const rear=-l*.477,front=l*.045;
+  polyMesh(body,canvas,[ring(rear),ring((rear+front)/2),ring(front)]);
+  for(const f of [.06,.34,.64,.94])tube(body,seam,ring(rear+(front-rear)*f),.017,4);
+  box(body,seam,1.10,.045,.065,0,1.75,rear-.028);
+  for(const side of [-1,1]){
+   box(body,seam,.032,.77,.024,side*.54,1.34,rear-.015);
+   for(const f of [.12,.4,.68,.88])box(body,strap,.025,.14,.037,side*.684,1.02,rear+(front-rear)*f);
+  }
  }
  function createCar(c,{tag=false}={}){
   const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck',bus=s.face==='bus';
@@ -211,7 +249,9 @@
    box(body,m.seat,w*1.76,.06,l*.54,0,h*.33,-l*.21);
    for(let j=-5;j<=5;j++)box(body,m.metal,.027,.028,l*.51,j*w*.15,h*.35,-l*.21);
    box(body,m.paint,w*1.88,.35,.10,0,h*.42,-l*.49);box(body,m.dark,w*1.86,.04,.11,0,h*.525,-l*.49);
-   box(body,m.paint,w*1.86,.35,.08,0,h*.42,l*.06)
+   box(body,m.paint,w*1.86,.35,.08,0,h*.42,l*.06);
+   if(d.variant==='cabbage'){H.userData.cargoKind=d.variant;H.userData.cargoCount=cabbageCargo(body,w,l,h);}
+   if(d.variant==='military'){m.paint.roughness=.82;m.paint.metalness=.06;m.paint.envMapIntensity=.09;H.userData.cargoKind=d.variant;militaryCargo(body,w,l,h);}
   }
   // Sculpted front / rear lamps, bumper openings and original unbranded plates.
   const fz=l*.498,rz=-l*.499,fy=topAt(.5),ty=topAt(-.5);

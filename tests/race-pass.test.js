@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const C=require('../public/race-core');
 const visual=require('../public/race-visuals')({},C);
-assert.equal(C.models.length,18);
+assert.equal(C.models.length,20);
 assert.equal(visual.specs.length,C.models.length);
 assert.equal(new Set(visual.specs.map(s=>JSON.stringify(s.body))).size,18);
 for(const spec of visual.specs){
@@ -23,7 +23,7 @@ for(let i=0;i<C.models.length;i++){
  for(let j=0;j<40;j++)C.step(v,{gas:1,steer:0,brake:false},.025);
  assert(v.speed>2&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&C.surface(v.x,v.z).valid,'Vehicle physics '+d.name);
 }
-console.log('PASS: 18 unique vehicle profiles, road and plaza clearance, shared vehicle physics');
+console.log('PASS: 18 unique chassis profiles, 20 vehicle options, road and plaza clearance, shared vehicle physics');
 assert.deepEqual(C.courses.map(c=>c.lots.map(l=>l.id)),[[0,1],[0,2],[1,2],[0,0]]);
 assert.equal(C.lots.length,3);
 assert(C.courseBy(2).samples.every(p=>!C.lotAt(p.x,p.z)||C.lotAt(p.x,p.z).top));
@@ -35,16 +35,19 @@ for(const id of [0,1,2,3]){
   assert(prev>c.len-22,'Race progression failed: '+id+' '+reverse+' '+prev)
  }
 }
-assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS']);
-const sports=C.models.filter(m=>!['BUS','PT','G63'].includes(m.name));
+assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS','PT 배추','PT 군용']);
+const sports=C.models.filter(m=>m.kind!=='truck'&&!['BUS','G63'].includes(m.name));
 assert(Math.max(...sports.map(m=>m.power))-Math.min(...sports.map(m=>m.power))<.11);
 assert(sports.every(m=>m.maxKmh>=175&&m.maxKmh<=198));
-assert.equal(C.models.at(-1).maxKmh,95);assert(C.models.at(-1).power<.7);
+assert.equal(C.models[17].maxKmh,120);assert(C.models[17].power<.7);
+assert.deepEqual(C.rentalGroups.find(g=>g[0]===12),[12,18,19]);
+for(const i of [12,18,19]){const m=C.models[i];assert.equal(m.kind,'truck');assert.equal(m.maxKmh,120);for(const k of ['power','grip','engine','l','w','h'])assert.equal(m[k],C.models[12][k]);assert.equal(visual.specs[i].body,visual.specs[12].body)}
+assert.deepEqual(C.npcModels,Array.from({length:17},(_,i)=>i));
 assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['large','medium','small']);
 assert(C.engineVoices.small.pitch>C.engineVoices.medium.pitch&&C.engineVoices.medium.pitch>C.engineVoices.large.pitch);
 for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
 assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
-console.log('PASS: both summit courses in both directions, technical city route, no shortcut, balanced vehicle stats and battle origins');
+console.log('PASS: both summit courses in both directions, technical city route, unchanged battle modes, balanced vehicle stats and battle origins');
 
 assert.equal(C.courseBy(0).landmark,'N타워');assert.equal(C.courseBy(1).landmark,'팔각정');
 const road=C.courseBy(0),rp=C.point(road,150),edge=C.roadHalf(0)-1.16;const hit=C.vehicle(0,C.models[0].color,{x:rp.x+Math.cos(rp.yaw)*edge,y:rp.y,z:rp.z-Math.sin(rp.yaw)*edge,yaw:rp.yaw+Math.PI/2});hit.vx=Math.sin(hit.yaw)*16;hit.vz=Math.cos(hit.yaw)*16;C.step(hit,{gas:1,steer:0,brake:false},.033);assert(hit.impact>2,'Road impact strength not reported');console.log('PASS: landmark labels and road impact strength');
@@ -88,7 +91,7 @@ console.log('PASS: city S and rendered shoulder clearance');
 // Original steering response and drift, a targeted boost at launch, one BUS color group.
 assert.equal(C.models.filter(m=>m.kind==='bus').length,1);
 assert.equal(C.busColors.length,4);assert.equal(new Set(C.busColors).size,4);assert(C.busColors.every(C.validColor));
-assert.equal(C.models.at(-1).color,'#287dd2');assert.equal(C.busColors[0],'#287dd2');
+assert.equal(C.models[17].color,'#287dd2');assert.equal(C.busColors[0],'#287dd2');
 const driveStart={x:0,y:4,z:200,yaw:0},testTurn=C.vehicle(3,'#fffaaa',driveStart);
 testTurn.vz=12;
 for(let i=0;i<15;i++)C.step(testTurn,{steer:1,gas:0,brake:false},.02);

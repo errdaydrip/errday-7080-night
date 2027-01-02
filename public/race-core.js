@@ -30,17 +30,21 @@
   [179,.96,'small'],[196,1.03,'medium'],[187,.98,'small'],
   [192,1.00,'medium'],[189,1.01,'medium'],[196,1.02,'medium'],
   [198,1.04,'medium'],[191,.99,'small'],[188,.98,'small'],
-  [145,.84,'small'],[193,1.01,'medium'],[198,1.05,'medium'],
-  [198,1.04,'medium'],[169,.93,'large'],[95,.62,'large']
+  [120,.84,'small'],[193,1.01,'medium'],[198,1.05,'medium'],
+  [198,1.04,'medium'],[169,.93,'large'],[120,.62,'large']
  ];
  models.forEach((m,i)=>{const [maxKmh,power,engine]=performance[i];m.name=names[i];m.power=power;m.maxKmh=maxKmh;m.engine=engine;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
+ // Cargo variants share the original PT chassis, handling and speed limit.
+ models.push({...models[12],name:'PT 배추',variant:'cabbage'},{...models[12],name:'PT 군용',variant:'military',color:'#596344'});
+ const rentalGroups=[[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12,18,19],[13],[14],[15],[16],[17]];
+ const npcModels=models.map((m,i)=>i).filter(i=>!models[i].variant&&models[i].kind!=='bus');
  // All sound classes share the same lightweight Web Audio graph.
  const engineVoices={
   small:{idle:960,range:6200,pitch:1.14,bass:.088,motor:.115,upper:.038,exhaust:.018,filter:1.17},
   medium:{idle:880,range:6400,pitch:1,bass:.135,motor:.11,upper:.029,exhaust:.012,filter:1},
   large:{idle:680,range:3900,pitch:.87,bass:.19,motor:.125,upper:.014,exhaust:.008,filter:.68}
  };
- const defaultWheel=i=>models[i]?.gold?'#b69a5d':'#c3c4bf';
+ const defaultWheel=i=>models[i]?.variant==='military'?'#424940':models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
  const lots=[[0,205,4,'주차장'],[-219,-646,169,'N타워'],[211,-646,176,'팔각정']].map(([x,z,y,name],id)=>{
   const top=id>0,k=id===2?-1:1;
@@ -98,11 +102,15 @@
   return {...def,samples:rough,len,subtitle:def.name};
  }
  const courses=defs.map(build);
- // Restore the original four connected race routes. Village design is scenery only.
- const roads=[...courses],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
- const roadHalf=id=>id===3?5.8:id>=4?3.65:4.65;
+ // Keep four battle routes; the new public connector is a free-drive shortcut.
+ const upperExit=nearCourse(-20,-250,courses[2]),lowerExit=nearCourse(14,151,courses[1]);
+ const shortcut=build({id:4,name:'주차장',landmark:'주차장',shortcut:true,rounded:true,radius:22,mountain:0,
+  lots:[{y:upperExit.y},lots[0]],points:[[upperExit.x,upperExit.z],[-24,-212],[-43,-164],[-28,-120],[16,-85],[35,-35],[13,10],[-9,47],[-4,89],[0,120],[0,150],[lowerExit.x,lowerExit.z]]});
+ const roads=[...courses,shortcut],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
+ const junctions=[{road:2,spur:4,s:upperExit.s,x:upperExit.x,z:upperExit.z,y:upperExit.y},{road:1,spur:4,s:lowerExit.s,x:lowerExit.x,z:lowerExit.z,y:lowerExit.y}];
+ const roadHalf=id=>id===3?5.8:4.65;
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
- function destination(c,rev){return c.urban?'시청':c.lots[rev?0:1].name}
+ function destination(c,rev){return c.shortcut?(rev?'N타워 · 팔각정':'주차장'):c.urban?'시청':c.lots[rev?0:1].name}
  // A taut cable runs in three straight spans, supported at the two knots.
  const cableKnots=[0,.12,.88,1],CABIN_FLOOR=.225;
  function cableAt(a,b,u){
@@ -142,7 +150,7 @@
   const x0=Math.floor((x-range)/32),x1=Math.floor((x+range)/32),z0=Math.floor((z-range)/32),z1=Math.floor((z+range)/32),limit=clearance*clearance;
   for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++)for(const e of grid.get(a*10000+b)||[]){
    if(e.course===exclude)continue;const ax=x-e.q.x,bz=z-e.q.z,u=clamp((ax*e.dx+bz*e.dz)*e.inv,0,1),dd=(ax-u*e.dx)**2+(bz-u*e.dz)**2;
-   if(walkPad!==null&&dd>(roadHalf(e.course)+(e.course>=3&&walkPad<=.8?(e.course===3?2.45:1.15):0)-walkPad)**2)continue;
+   if(walkPad!==null&&dd>(roadHalf(e.course)+(e.course===3&&walkPad<=.8?(e.course===3?2.45:1.15):0)-walkPad)**2)continue;
    if(clearance&&dd<limit)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}
   }
   if(!best)return null;const {p,q,dx,dz,course,i,yaw}=best;
@@ -183,7 +191,7 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const mass=Math.pow(Math.max(ridgeA,ridgeB),.87);
   let h=2+f*151*mass+Math.sin(Math.PI*u)*swell+Math.min(1,u*4)*(fold+detail);
   if(z>150)h=2+1.2*Math.sin(x*.015)*Math.cos(z*.023);
-  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t));if(n.course<2&&Number.isFinite(n.floor))h=Math.min(h,n.floor-.76)}
+  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t));if((n.course<2||n.course===4)&&Number.isFinite(n.floor))h=Math.min(h,n.floor-.76)}
   for(const l of [...lots,...stops]){
    const dx=Math.max(0,Math.abs(x-l.x)-l.w/2),dz=Math.max(0,Math.abs(z-l.z)-l.h/2),d=Math.hypot(dx,dz);
    if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
@@ -197,7 +205,7 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   if(p.lot){const lift=liftFloor(p.lot,x,z);return {...p,y:lift===p.lot.y?p.y+.115:lift+.012};}
   if(p.stop)return {...p,y:p.y+.10};
   const road=byId.get(p.course);const edge=roadHalf(p.course);
-  const lift=road?.urban&&p.d>edge-.47?(p.d<edge-.29?.25:p.d>edge+.34?.17:.10):.105;
+  const lift=road?.urban&&p.d>edge-.47?(p.d<edge-.29?.25:p.d>edge+.34?.17:.10):road?.shortcut?.135:.105;
   return {...p,y:p.y+lift};
  }
  function parkedCars(l){return [3,7,11].map((model,j)=>({...parking(l,l.course?3-j:4+j),model}));}
@@ -299,5 +307,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

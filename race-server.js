@@ -12,13 +12,13 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   for(let i=0;i<4;i++){
    let v=traffic[i];
    if(!v){
-    const model=Math.floor(Math.random()*(C.models.length-1)),slot=[8,10,13,15][i];
+    const model=C.npcModels[Math.floor(Math.random()*C.npcModels.length)],slot=[8,10,13,15][i];
     v=traffic[i]={...C.vehicle(model,C.models[model].color,C.parking(C.lots[0],slot)),slot,id:'cruise:'+i,nick:['여울','태오','윤슬','호진'][i],ai:true,road:C.courses[i%2],reverse:false,phase:'pickup',wait:6+i*4,laps:0};
    }
    v.wait-=dt;
    if(v.phase==='away'){
     if(v.wait>0)continue;
-    const model=Math.floor(Math.random()*(C.models.length-1));
+    const model=C.npcModels[Math.floor(Math.random()*C.npcModels.length)];
     Object.assign(v,C.vehicle(model,C.models[model].color,C.parking(C.lots[0],v.slot)),{phase:'pickup',wait:7,laps:0});
    }
    if(v.phase==='pickup'){
@@ -158,7 +158,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  function clearRace(r){for(const id of r.racers.keys())if(cars.get(id)?.ai)cars.delete(id);sessions.delete(r.key);}
  function stage(r){
   const humans=r.racers.size;
-  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=(i*3+r.course*2+4)%(C.models.length-1),def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
+  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=C.npcModels[(i*3+r.course*2+4)%C.npcModels.length],def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
   let i=0;for(const [id,e] of r.racers){const c=cars.get(id);if(!c)continue;const row=i++;Object.assign(c,grid(r,row),{vx:0,vz:0,speed:0,slip:0,impact:0});e.progress=gridDistance(row);inputs.delete(id);if(!c.ai)place(id,c);}
  }
  function launch(r,now){
