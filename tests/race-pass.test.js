@@ -43,8 +43,10 @@ assert.equal(C.models[17].maxKmh,120);assert(C.models[17].power<.7);
 assert.deepEqual(C.rentalGroups.find(g=>g[0]===12),[12,18,19]);
 for(const i of [12,18,19]){const m=C.models[i];assert.equal(m.kind,'truck');assert.equal(m.maxKmh,120);for(const k of ['power','grip','engine','l','w','h'])assert.equal(m[k],C.models[12][k]);assert.equal(visual.specs[i].body,visual.specs[12].body)}
 assert.deepEqual(C.npcModels,Array.from({length:17},(_,i)=>i));
-assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['large','medium','small']);
+assert.deepEqual([...new Set(C.models.map(m=>m.engine))].sort(),['diesel','large','medium','small']);
 assert(C.engineVoices.small.pitch>C.engineVoices.medium.pitch&&C.engineVoices.medium.pitch>C.engineVoices.large.pitch);
+for(const i of [12,17,18,19])assert.equal(C.models[i].engine,'diesel');
+assert.equal(visual.specs[16].face,'suv');
 for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
 assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
 console.log('PASS: both summit courses in both directions, technical city route, unchanged battle modes, balanced vehicle stats and battle origins');
@@ -73,7 +75,7 @@ for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%5==
 // Full throttle now improves the first few metres, but keeps the original gradual rolling acceleration.
 const launch=C.vehicle(0,C.models[0].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let time=0;
 while(launch.speed<100/3.6&&time<8){C.step(launch,{gas:1,steer:0,brake:false},.02);time+=.02}
-assert(time>4&&time<6.5,'Incorrect 0-100 time '+time);
+assert(time>3.5&&time<6.5,'Incorrect 0-100 time '+time);
 assert.equal(C.MAX_SPEED,55);
 console.log('PASS: distinct original ridge routes, fewer hairpins, no overlapping lanes; 0-100 '+time.toFixed(2)+'s');
 // The double-U S at the city hall is continuous and remains outside the plaza.
@@ -115,4 +117,12 @@ for(const m of C.models){
  const rev=C.vehicle(C.models.indexOf(m),m.color,driveStart);rev.vz=-18;
  C.step(rev,{steer:0,gas:-1,brake:false},.02);assert(rev.speed<=(m.kind==='bus'?5.5:9)+1e-8);
 }
-console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, three engine voices');
+console.log('PASS: BUS cap and blue default, original steering/drift, low speed forward/reverse boost, four engine voices');
+
+// Every chassis, including the slower bus, responds quickly off the line. No cap changes.
+for(let i=0;i<C.models.length;i++){
+ const v=C.vehicle(i,C.models[i].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let t=0,t10=0,t20=0;
+ while(t<1){C.step(v,{gas:1,steer:0,brake:false},.02);t+=.02;if(!t10&&v.speed>=10/3.6)t10=t;if(!t20&&v.speed>=20/3.6)t20=t;}
+ assert(t10>0&&t10<=.34&&t20>0&&t20<=.85,'Slow launch: '+C.models[i].name+' '+t10+' '+t20);
+}
+console.log('PASS: 20 vehicle options reach 10 km/h in 0.34s and 20 km/h in 0.85s or less');

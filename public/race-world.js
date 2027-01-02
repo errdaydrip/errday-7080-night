@@ -46,7 +46,7 @@
  function strip(samples,left,right,lift,mat,parent=root){
   const pos=[],uv=[],ix=[],tint=[];
   for(let i=0;i<samples.length;i++){const p=samples[i],cx=Math.cos(p.yaw),cz=-Math.sin(p.yaw);
-   for(const o of [left,right]){pos.push(p.x+cx*o,p.y+lift,p.z+cz*o);uv.push(.5+o/12,p.s/12);
+   for(const o of [typeof left==='function'?left(p):left,typeof right==='function'?right(p):right]){pos.push(p.x+cx*o,p.y+lift,p.z+cz*o);uv.push(.5+o/12,p.s/12);
     const v=.5+.5*Math.sin(p.x*.31+p.z*.29+o*.23)*Math.cos(p.z*.77-p.x*.45);
     const a=.85+.15*v;tint.push(a,a+.006,a+.008)}
    if(i){const k=i*2;ix.push(k-2,k,k-1,k-1,k,k+1)}
@@ -126,9 +126,9 @@
  function roadSkirt(samples,offset,mat,c){
   const pos=[],ix=[];
   for(let i=0;i<samples.length;i++){
-   const p=samples[i],x=p.x+Math.cos(p.yaw)*offset,z=p.z-Math.sin(p.yaw)*offset;
+   const p=samples[i],o=typeof offset==='function'?offset(p):offset,x=p.x+Math.cos(p.yaw)*o,z=p.z-Math.sin(p.yaw)*o;
    pos.push(x,p.y+.024,z,x,Math.min(p.y-.1,heightAt(x,z)-.65),z);
-   if(i){const j=i*2,a=samples[i-1];if(!branchJunction({x,z},c,.7)&&!branchJunction({x:a.x+Math.cos(a.yaw)*offset,z:a.z-Math.sin(a.yaw)*offset},c,.7))ix.push(j-2,j-1,j,j,j-1,j+1);}
+   if(i){const j=i*2,a=samples[i-1],ao=typeof offset==='function'?offset(a):offset,prev={x:a.x+Math.cos(a.yaw)*ao,z:a.z-Math.sin(a.yaw)*ao};if(!(C.lotAt(x,z)&&C.lotAt(prev.x,prev.z))&&!(branchJunction({x,z},c,0)&&branchJunction(prev,c,0)))ix.push(j-2,j-1,j,j,j-1,j+1);}
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();const m=mesh(g,mat);m.receiveShadow=true;
  }
@@ -136,7 +136,7 @@
   for(const j of C.junctions){
    if((c.id!==j.road&&c.id!==j.spur)||Math.hypot(p.x-j.x,p.z-j.z)>28)continue;
    const other=C.courseBy(c.id===j.road?j.spur:j.road),q=C.nearCourse(p.x,p.z,other);
-   if(q.d<C.roadHalf(other.id)+margin)return true;
+   if(q.d<C.roadWidth(other,q)+margin)return true;
   }
   return false;
  }
@@ -148,24 +148,25 @@
  }
  function clearStrip(samples,c,offset,left,right,lift,mat){
   let run=[];const flush=()=>{if(run.length>1)strip(run,left,right,lift,mat);run=[]};
-  for(const p of samples){const q={x:p.x+Math.cos(p.yaw)*offset,z:p.z-Math.sin(p.yaw)*offset};if(cityJunction(q,c,1.2))flush();else run.push(p)}flush();
+  for(const p of samples){const o=typeof offset==='function'?offset(p):offset,q={x:p.x+Math.cos(p.yaw)*o,z:p.z-Math.sin(p.yaw)*o};if(C.lotAt(q.x,q.z)||cityJunction(q,c,1.2))flush();else run.push(p)}flush();
  }
  function roads(){
   roadMat=asphalt();const paving=roadMat.clone(),streetLamp=lampMat('#f4e3b7','#ffc67a',2.4);
   const shoulder=material('#85877a'),white=material('#e3e1d7'),yellow=material('#d7a434'),steel=material('#89908d',.5),dark=material('#5e6867');
   for(const c of C.roads){
    const half=C.roadHalf(c.id),s=c.samples,lift=c.shortcut?.10:c.local?.073+(c.id-4)*.0001:.072;
-   if(!c.urban){strip(s,-half-.55,half+.55,.025,shoulder);const face=material('#9c9a87');face.side=T.DoubleSide;roadSkirt(s,-half-.55,face,c);roadSkirt(s,half+.55,face,c);}
-   strip(s,-half,half,lift,roadMat);
-   clearStrip(s,c,-half,-half+.2,-half+.33,lift+.015,white);clearStrip(s,c,half,half-.33,half-.2,lift+.015,white);
-   if(c.urban){const sidewalk=material('#b7b4a7'),curb=material('#d0cabc'),w=c.local?1.4:2.7;for(const side of [-1,1]){const a=side*(half+.35),b=side*(half+w);clearStrip(s.slice(4,-4),c,side*(half+w*.5),Math.min(a,b),Math.max(a,b),.15,sidewalk);clearStrip(s.slice(4,-4),c,side*half,side*half-.15,side*half+.15,.23,curb)}}
+   const edge=(side,offset=0)=>p=>side*(C.roadWidth(c,p)+offset);
+   if(!c.urban){strip(s,edge(-1,.55),edge(1,.55),.025,shoulder);const face=material('#9c9a87');face.side=T.DoubleSide;roadSkirt(s,edge(-1,.55),face,c);roadSkirt(s,edge(1,.55),face,c);}
+   strip(s,edge(-1),edge(1),lift,roadMat);
+   clearStrip(s,c,edge(-1),edge(-1,-.2),edge(-1,-.33),lift+.015,white);clearStrip(s,c,edge(1),edge(1,-.33),edge(1,-.2),lift+.015,white);
+   if(c.urban){const sidewalk=material('#b7b4a7'),curb=material('#d0cabc'),w=c.local?1.4:2.7;for(const side of [-1,1]){const a=edge(side,.35),b=edge(side,w);clearStrip(s.slice(4,-4),c,edge(side,w*.5),side<0?b:a,side<0?a:b,.15,sidewalk);clearStrip(s.slice(4,-4),c,edge(side),edge(side,-side*.15),edge(side,side*.15),.23,curb)}}
    const rails=[],posts=[],lamps=[];
    for(let d=15;d<c.len-15;d+=3.8){const p=C.point(c,d),q=C.point(c,Math.min(c.len,d+3.8)),side=(c.mountain??c.id)===0?-1:1;
     for(const sign of [-1,1]){
-     const x=p.x+Math.cos(p.yaw)*sign*(half+.45),z=p.z-Math.sin(p.yaw)*sign*(half+.45);
-     if(C.lotAt(x,z)||C.stopAt(x,z)||c.urban||branchJunction({x,z},c,2.8))continue;
+     const x=p.x+Math.cos(p.yaw)*sign*(C.roadWidth(c,p)+.45),z=p.z-Math.sin(p.yaw)*sign*(C.roadWidth(c,p)+.45);
+     if(C.lotAt(x,z)||C.stopAt(x,z)||c.urban||p.join||branchJunction({x,z},c,2.8))continue;
      if(sign===side){
-      const a={x,y:p.y+.5,z},b={x:q.x+Math.cos(q.yaw)*sign*(half+.45),y:q.y+.5,z:q.z-Math.sin(q.yaw)*sign*(half+.45)};
+      const a={x,y:p.y+.5,z},b={x:q.x+Math.cos(q.yaw)*sign*(C.roadWidth(c,q)+.45),y:q.y+.5,z:q.z-Math.sin(q.yaw)*sign*(C.roadWidth(c,q)+.45)};
       rails.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2,yaw:Math.atan2(b.x-a.x,b.z-a.z),rx:-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),sx:.13,sy:.18,sz:Math.hypot(b.x-a.x,b.z-a.z)+.09});posts.push({x,y:p.y+.32,z,sx:.11,sy:.72,sz:.11});
      }
     }
@@ -212,7 +213,7 @@
   for(const c of C.roads){
    for(let d=4;d<c.len-4;d+=6){
     const p=C.point(c,d),q=C.point(c,d+3),curve=C.angle(q.yaw,p.yaw);
-    if(C.lotAt(p.x,p.z)||cityJunction(p,c,3))continue;
+    if(C.lotAt(p.x,p.z)||p.flare>0.05||cityJunction(p,c,3))continue;
     if(c.local)continue;
     dashes.push({x:(p.x+q.x)/2,y:(p.y+q.y)/2+(c.shortcut?.14:.11),z:(p.z+q.z)/2,yaw:Math.atan2(q.x-p.x,q.z-p.z),rx:-Math.atan2(q.y-p.y,3),sx:.16,sy:.025,sz:3});
    }
@@ -980,22 +981,22 @@
     const now=ctx.currentTime,sp=car.speed||0,dt=C.clamp(now-lastTime,.001,.1);lastTime=now;
     const m=C.models[car.model]||C.models[0],voice=C.engineVoices[m.engine]||C.engineVoices.medium;
     if(lastModel!==car.model){lastModel=car.model;gear=0;rpm=voice.idle;load=0;clutch=0;}
-    const speedScale=m.maxKmh/198,gearSpeed=Math.max(.58,speedScale);
+    const diesel=m.engine==='diesel',speedScale=m.maxKmh/198,gearSpeed=Math.max(.58,speedScale);
     const forward=(car.vx||0)*Math.sin(car.yaw)+(car.vz||0)*Math.cos(car.yaw);
     const throttleInput=i.gas&&forward*i.gas>=-.3?Math.abs(i.gas):0;
     load+=(throttleInput-load)*(1-Math.exp(-dt*8));
     if(i.gas<0&&forward<.3)gear=0;
     else if(sp>(12+gear*8)*gearSpeed&&gear<5){gear++;clutch=.17}else if(gear&&sp<(1+gear*8)*gearSpeed){gear--;clutch=.10}
     clutch=Math.max(0,clutch-dt);
-    const target=voice.idle+Math.min(voice.range,sp*(voice.range/6400)*440/Math.max(.55,speedScale)/(1+gear*.69))+load*330;
-    rpm+=(target-rpm)*(1-Math.exp(-dt*(clutch?15:7)));
+    const target=voice.idle+Math.min(voice.range,sp*(voice.range/6400)*440/Math.max(.55,speedScale)/(1+gear*.69))+load*(diesel?180:330);
+    rpm+=(target-rpm)*(1-Math.exp(-dt*(clutch?15:diesel?5.5:7)));
     const hz=rpm*voice.pitch/30,throttle=load*(1-(clutch>0?.4:0));
     const volumeLevel=.83;
     master.gain.setTargetAtTime(document.hidden||typeof muted!=='undefined'&&muted?0:volumeLevel*.66,now,.04);
-    bass(voice.bass+throttle*.045,hz*.5,310*voice.filter);
+    bass(voice.bass+throttle*.045,hz*(diesel?1:.5),310*voice.filter);
     motor(voice.motor+throttle*.075,hz,Math.min(1550*voice.filter,(490+hz*3.5+throttle*290)*voice.filter));
     harmonic(voice.upper+throttle*voice.upper*.9,hz*2,1400*voice.filter);
-    exhaust(voice.exhaust+throttle*voice.exhaust*1.5,hz*3,1600*voice.filter);
+    exhaust(voice.exhaust+throttle*voice.exhaust*1.5,hz*(diesel?4:3),1600*voice.filter);
     wind(Math.min(.026,sp*.00065),0,240+sp*4);
     const slip=C.clamp(((car.slip||0)-2)/7+(i.brake?sp*.06:0),0,1);
     skid(slip*.085,0,Math.max(780,1200-sp*5));rubber(slip*.055,0,500+sp*4);
@@ -1269,7 +1270,7 @@
  function previewCar(){
   const canvas=document.getElementById('racePreview');if(!canvas)return;
   if(!preview){try{const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(460,232,false);renderer.setClearColor('#d8ddd1');const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,460/232,.1,30);cam.position.set(4.8,2.65,5.0);cam.lookAt(0,.63,0);sc.add(new T.HemisphereLight('#fff5dc','#8b9da4',2.25));const l=new T.DirectionalLight('#fff3d5',2.4);l.position.set(4,6,-3);sc.add(l);preview={renderer,sc,cam,car:null,model:-1}}catch(e){canvas.hidden=true;document.querySelector('.race-preview-fallback').hidden=false;return}}
-  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen;const kind=C.models[chosen].kind,bus=kind==='bus',truck=kind==='truck';preview.cam.position.set(bus?-7.2:truck?5.6:4.8,bus?3.8:truck?3.5:2.65,bus?7.5:truck?-5.7:5.0);preview.cam.lookAt(0,bus?1.18:truck?1.0:.63,0)}
+  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen;const d=C.models[chosen],bus=d.kind==='bus',truck=d.kind==='truck',military=d.variant==='military',suv=chosen===16;preview.cam.position.set(bus?-7.2:military?5.6:suv?6.6:truck?5.6:4.8,bus?3.8:military?3.5:suv?3.6:truck?3.5:2.65,bus?7.5:military?5.7:suv?6.8:truck?-5.7:5.0);preview.cam.lookAt(0,bus?1.18:military?1.0:suv?1.05:truck?1.0:.63,0)}
   preview.car.userData.paintMat.color.set(paint);preview.car.userData.rimMat.color.set(wheelPaint);
   preview.renderer.render(preview.sc,preview.cam);
  }

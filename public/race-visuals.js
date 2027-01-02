@@ -28,7 +28,7 @@
   {body:[[-.5,.91,.46],[-.42,.99,.55],[-.29,1,.56],[.2,1,.55],[.43,.99,.51],[.5,.91,.44]],cab:[-.31,-.16,.14,.28,.78],ax:[-.31,.31],wheel:.32,spokes:12,face:'twin',tail:'rect',wing:'touring',curve:.21},
   {body:[[-.5,.87,.42],[-.43,1,.58],[-.29,1,.61],[0,.93,.51],[.31,1,.52],[.44,.94,.38],[.5,.77,.29]],cab:[-.33,-.13,.11,.34,.68],ax:[-.3,.3],wheel:.36,spokes:5,face:'swept',tail:'blade',vents:'side',curve:.8},
   {body:[[-.5,.98,.54],[-.3,1,.67],[-.14,.97,.53],[.12,.91,.45],[.32,1,.56],[.46,.91,.33],[.5,.82,.23]],cab:[-.3,-.15,.1,.29,.6],ax:[-.31,.31],wheel:.335,spokes:6,face:'oval',tail:'ring',vents:'hood',curve:.73},
-  {body:[[-.5,.97,.54],[-.45,1,.58],[-.28,1,.59],[.14,.99,.58],[.4,1,.56],[.5,.94,.52]],cab:[-.476,-.45,.135,.19,.94],ax:[-.32,.32],wheel:.42,spokes:8,face:'pair',tail:'rect',doors:4,curve:.08});
+  {body:[[-.5,.93,.56],[-.47,.97,.58],[-.31,1,.59],[.13,.98,.59],[.31,.99,.59],[.45,1,.58],[.5,.94,.56]],cab:[-.475,-.45,.15,.20,.94],ax:[-.32,.31],wheel:.43,spokes:10,face:'suv',tail:'suv',doors:4,curve:.04});
  specs.push({body:[[-.5,.88,.46],[-.47,.98,.48],[-.35,1,.49],[.35,1,.49],[.47,.98,.48],[.5,.88,.46]],cab:[-.48,-.42,.42,.48,.93],ax:[-.29,.26],wheel:.43,spokes:8,face:'bus',curve:.10});
  specs.push({...specs[12]},{...specs[12]});
  for(const i of [4,9])specs[i].face='pop';
@@ -118,23 +118,97 @@
   const rope=make('#37764d');for(const v of [-.7,.7])tube(body,rope,Array.from({length:11},(_,i)=>ridge(i/5-1,v)),.014,4);
   return count;
  }
- function militaryCargo(body,w,l,h){
-  const canvas=new T.MeshStandardMaterial({color:'#777953',roughness:1,side:T.DoubleSide}),seam=new T.MeshStandardMaterial({color:'#535a40',roughness:.99,side:T.DoubleSide}),strap=new T.MeshStandardMaterial({color:'#3e4935',roughness:.98});
-  const cross=[[-.675,.97],[-.675,1.58],[-.54,1.78],[-.26,1.88],[0,1.91],[.26,1.88],[.54,1.78],[.675,1.58],[.675,.97]];
-  const ring=z=>cross.map(([x,y])=>[x,y,z]);const rear=-l*.477,front=l*.045;
-  polyMesh(body,canvas,[ring(rear),ring((rear+front)/2),ring(front)]);
-  for(const f of [.06,.34,.64,.94])tube(body,seam,ring(rear+(front-rear)*f),.017,4);
-  box(body,seam,1.10,.045,.065,0,1.75,rear-.028);
-  for(const side of [-1,1]){
-   box(body,seam,.032,.77,.024,side*.54,1.34,rear-.015);
-   for(const f of [.12,.4,.68,.88])box(body,strap,.025,.14,.037,side*.684,1.02,rear+(front-rear)*f);
+ // The military PT is a paint variant, not a different chassis or cargo bed.
+ function camouflage(paint){
+  paint.roughness=.80;paint.metalness=.04;paint.envMapIntensity=.08;
+  paint.onBeforeCompile=shader=>{
+   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCamoLocal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvCamoLocal=position;');
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCamoLocal;').replace('#include <color_fragment>',`#include <color_fragment>
+    vec3 p=vCamoLocal;
+    float a=.54*sin(p.x*3.7+p.z*2.45+sin(p.y*4.4)*1.0)+.31*sin(p.z*4.8-p.y*3.5+sin(p.x*3.2))+.15*sin((p.x+p.y-p.z)*6.3);
+    vec3 olive=diffuseColor.rgb;
+    vec3 brown=vec3(.205,.126,.081);
+    vec3 charcoal=vec3(.039,.048,.043);
+    diffuseColor.rgb=mix(olive,brown,smoothstep(.27,.31,a));
+    diffuseColor.rgb=mix(diffuseColor.rgb,charcoal,1.0-smoothstep(-.36,-.32,a));
+   `);
+  };
+  paint.customProgramCacheKey=()=> 'errday-pt-camo-v1';
+ }
+ // Upright, original unbadged off-road SUV. Front and rear are modeled independently.
+ function offroadSUV(body,m,w,l,h){
+  const rear=-l*.475,front=l*.197,roofY=h*.987,base=h*.565;
+  const ring=(z,x,top)=>[[-x,base,z],[-x,top-.09,z],[-x*.93,top,z],[x*.93,top,z],[x,top-.09,z],[x,base,z]];
+  polyMesh(body,m.paint,[ring(rear,w*.85,roofY-.04),ring(rear+.12,w*.9,roofY),ring(front-.26,w*.9,roofY),ring(front,w*.86,roofY-.08)]);
+  // Nearly vertical windshield, wide tailgate glass, separate upright side panes.
+  panel(body,m.glass,[[-w*.78,base+.12,front+.02],[w*.78,base+.12,front+.02],[w*.75,roofY-.15,front-.19],[-w*.75,roofY-.15,front-.19]]);
+  box(body,m.dark,w*1.68,.04,.085,0,base+.105,front+.04);
+  box(body,m.glass,w*1.54,.49,.035,0,1.56,rear-.025);
+  box(body,m.dark,w*1.64,.055,.10,0,roofY-.065,rear-.04);
+  for(const k of [-1,1]){
+   const x=k*w*.912;
+   for(const [z,d] of [[-.335,.215],[-.11,.195],[.083,.164]])box(body,m.glass,.026,.56,l*d,x,1.52,z*l);
+   for(const z of [-.45,-.218,-.01,.175])box(body,m.paint,.055,.72,.053,x,1.49,z*l);
+   for(const z of [-.24,.015])box(body,m.dark,.022,.63,.022,k*w*.988,.84,z*l);
+   for(const z of [-.18,.10])box(body,m.dark,.035,.045,.16,k*w*.998,1.04,z*l);
+   box(body,m.dark,.042,.085,l*.78,k*w*.994,1.10,-l*.04);
+   box(body,m.dark,.25,.085,l*.49,k*w*.94,.38,-l*.02);
+   box(body,m.metal,.18,.025,l*.45,k*w*.995,.43,-l*.02);
+   box(body,m.dark,.21,.065,.10,k*(w+.06),1.43,front-.04);
+   box(body,m.paint,.24,.20,.21,k*(w+.19),1.47,front-.025);
+   box(body,m.glass,.20,.15,.026,k*(w+.19),1.47,front-.14);
+   // Chunky wheel flare lip follows each actual arch.
+   for(const axle of [-.32,.31]){
+    const pts=Array.from({length:17},(_,i)=>{const a=Math.PI*i/16;return [k*w*.99,.43+.49*Math.sin(a),axle*l+.49*Math.cos(a)]});
+    tube(body,m.dark,pts,.073,6);
+   }
+   const wiper=box(body,m.dark,.024,.31,.034,k*.36,1.39,front+.018);wiper.rotation.z=-k*.68;
+   box(body,m.signal,.18,.05,.21,k*w*.78,1.17,l*.43);
   }
+  const z=l*.501,bz=-l*.501;
+  // Round LED rings within square housings; a dark vertical-slat grille.
+  box(body,m.dark,w*1.80,.43,.085,0,.93,z);
+  box(body,m.dark,w*1.00,.43,.10,0,.94,z+.049);
+  for(let i=-5;i<=5;i++)box(body,m.metal,.027,.33,.045,i*.075,.95,z+.108);
+  for(const k of [-1,1]){
+   const x=k*w*.70;
+   box(body,m.paint,.39,.39,.10,x,.96,z+.025);
+   box(body,m.dark,.335,.335,.10,x,.96,z+.079);
+   elliptical(body,m.glass,x,.96,z+.138,.134,.134,.029);
+   mesh(body,new T.TorusGeometry(.144,.015,8,28),m.lamp,x,.96,z+.151);
+   elliptical(body,m.lamp,x,.96,z+.149,.055,.055,.032);
+   box(body,m.dark,.32,.18,.11,k*w*.66,.51,z+.061);
+   box(body,m.signal,.09,.055,.045,k*w*.83,.51,z+.126);
+  }
+  box(body,m.paint,w*1.91,.24,.17,0,.54,z+.022);
+  box(body,m.dark,w*1.05,.145,.09,0,.46,z+.122);
+  box(body,m.metal,w*.82,.045,.09,0,.43,z+.128);
+  box(body,m.plate,w*.42,.105,.025,0,.64,z+.12);
+  // Rear spare wheel cover, hinge/stamp details and low rectangular lamps.
+  box(body,m.paint,w*1.85,.28,.14,0,.54,bz-.04);
+  box(body,m.dark,w*1.89,.12,.15,0,.43,bz-.05);
+  const tireZ=bz-.16;
+  const spare=mesh(body,new T.CylinderGeometry(.435,.435,.24,32),m.rubber,-.12,1.25,tireZ);spare.rotation.x=Math.PI/2;
+  const cover=mesh(body,new T.CylinderGeometry(.39,.39,.035,32),m.paint,-.12,1.25,tireZ-.133);cover.rotation.x=Math.PI/2;
+  mesh(body,new T.TorusGeometry(.389,.035,8,32),m.metal,-.12,1.25,tireZ-.148);
+  const cap=mesh(body,new T.CylinderGeometry(.29,.29,.025,28),m.dark,-.12,1.25,tireZ-.161);cap.rotation.x=Math.PI/2;
+  for(const k of [-1,1]){
+   const x=k*w*.72;
+   box(body,m.dark,.335,.18,.05,x,.76,bz-.025);
+   box(body,m.tail,.30,.12,.037,x,.76,bz-.066);
+   box(body,m.dark,.225,.042,.043,x,.76,bz-.09);
+   box(body,m.plate,.23,.020,.042,x,.742,bz-.095);
+  }
+  for(const y of [.93,1.46])box(body,m.dark,.105,.072,.052,w*.81,y,bz-.047);
+  box(body,m.dark,.17,.043,.035,w*.50,1.03,bz-.056);
+  box(body,m.tail,.31,.041,.035,0,roofY-.12,rear-.077);
+  box(body,m.plate,.42,.105,.032,0,.52,bz-.13);
  }
  function createCar(c,{tag=false}={}){
-  const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck',bus=s.face==='bus';
+  const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck',bus=s.face==='bus',suv=s.face==='suv';
   const H=new T.Group(),body=new T.Group(),wheels=[],popups=[];H.name=d.name;H.add(body);const env=environment();if(env){m.paint.envMap=env;m.paint.envMapIntensity=.31;m.glass.envMap=env;m.glass.envMapIntensity=.44;m.glass.roughness=.29;}
-  const wheelWidth=bus?.29:truck?.18:(s.curve>.6?.25:.22),wheelX=w-wheelWidth*.29;
-  const base=bus?.31:truck?.36:.23,arcR=r+.055,arch=z=>Math.max(...s.ax.map(a=>{const dz=Math.abs(z-a*l);return dz<arcR?r+Math.sqrt(arcR*arcR-dz*dz):base}),base);
+  const wheelWidth=bus?.29:truck?.18:suv?.29:(s.curve>.6?.25:.22),wheelX=w-wheelWidth*.29;
+  const base=bus?.31:truck?.36:suv?.32:.23,arcR=r+.055,arch=z=>Math.max(...s.ax.map(a=>{const dz=Math.abs(z-a*l);return dz<arcR?r+Math.sqrt(arcR*arcR-dz*dz):base}),base);
   const slices=new Set(Array.from({length:61},(_,i)=>-.5+i/60));
   for(const a of s.ax)for(let i=0;i<=16;i++)slices.add(clamp(a+arcR/l*Math.cos(Math.PI*i/16),-.5,.5));
   const zs=[...slices].sort((a,b)=>a-b),rings=[];
@@ -148,7 +222,7 @@
    const lip=[];for(let i=0;i<=14;i++){const t=Math.PI*i/14,z=a*l+arcR*Math.cos(t),x=w*station(s.body,z/l)[0];lip.push([sign*x*.948,Math.min(topAt(z/l)-.02,r+arcR*Math.sin(t)),z])}
    tube(body,m.dark,lip,.018,5)
   }
-  if(bus){
+  if(suv){offroadSUV(body,m,w,l,h);H.userData.suvDetail=true;}else if(bus){
    // Rounded urban minibus silhouette; wheel arches reuse the shared lower hull.
    const roofY=h-.18,frontZ=l*.50,sideX=w*.976,bandY=1.66;
    box(body,m.paint,w*1.95,1.08,l*.95,0,1.49,0);
@@ -251,7 +325,7 @@
    box(body,m.paint,w*1.88,.35,.10,0,h*.42,-l*.49);box(body,m.dark,w*1.86,.04,.11,0,h*.525,-l*.49);
    box(body,m.paint,w*1.86,.35,.08,0,h*.42,l*.06);
    if(d.variant==='cabbage'){H.userData.cargoKind=d.variant;H.userData.cargoCount=cabbageCargo(body,w,l,h);}
-   if(d.variant==='military'){m.paint.roughness=.82;m.paint.metalness=.06;m.paint.envMapIntensity=.09;H.userData.cargoKind=d.variant;militaryCargo(body,w,l,h);}
+   if(d.variant==='military'){H.userData.cargoKind=d.variant;camouflage(m.paint);}
   }
   // Sculpted front / rear lamps, bumper openings and original unbranded plates.
   const fz=l*.498,rz=-l*.499,fy=topAt(.5),ty=topAt(-.5);
@@ -306,7 +380,6 @@
   body.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false}});
   for(const wheel of wheels)wheel.roll.traverse(o=>{if(o.isMesh)o.castShadow=true});
   if(c.model===15)for(const side of [-1,1])for(const [z,hh] of [[.35,.48],[-.4,.63]])box(body,m.rim,.11,.025,.6,side*.095,h*hh,z*l);
-  if(c.model===16){elliptical(body,m.rim,0,h*.54,-l*.51,.4,.4,.15);for(let i=-5;i<=5;i++)box(body,m.rim,.035,.38,.04,i*.085,h*.42,l*.505)}
   if(c.model===14)for(const k of [-1,1])box(body,m.rim,.04,.49,.36,k*w*.955,h*.43,-l*.16);
   if(typeof document!=='undefined'){
    const shade=mesh(H,new T.PlaneGeometry(d.w*1.66,l*1.16),new T.MeshBasicMaterial({map:texture('shadow'),transparent:true,opacity:.67,depthWrite:false,color:'#292d2e'}),0,.031,0);shade.rotation.x=-Math.PI/2;

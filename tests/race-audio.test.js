@@ -12,4 +12,4 @@ class Audio{
 }
 const ctx={C,window:{AudioContext:Audio},active:true,document:{hidden:false},console,seeded:()=>()=>.5,Float32Array};
 vm.runInNewContext(s.slice(a,b)+'\nthis.run = (model)=>{unlockMotor();for(let i=0;i<70;i++){audioBus.ctx.currentTime+=.02;audioBus.update({model,speed:12,yaw:0,vz:12,vx:0},{gas:1,brake:false})};return audioBus.ctx.oscs.map(x=>x.frequency.value)}',ctx);
-const small=ctx.run(3),medium=ctx.run(0),large=ctx.run(17);assert(small[1]>medium[1]&&medium[1]>large[1]);console.log('3 distinct firing pitches at same speed',small[1].toFixed(1),medium[1].toFixed(1),large[1].toFixed(1));
+const small=ctx.run(3),medium=ctx.run(0),large=ctx.run(16);assert(small[1]>medium[1]&&medium[1]>large[1]);const diesel=ctx.run(17);for(const model of [12,18,19])assert.deepEqual(ctx.run(model),diesel);assert.notEqual(diesel[1],large[1]);console.log('Shared bus diesel for PT/BUS; distinct sports voices',small[1].toFixed(1),medium[1].toFixed(1),large[1].toFixed(1),diesel[1].toFixed(1));

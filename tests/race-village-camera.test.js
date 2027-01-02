@@ -8,6 +8,25 @@ assert.equal(C.destination(shortcut,false),'주차장');
 assert(C.battleModes(lot).every(m=>m.id!==4));
 for(const p of shortcut.samples){const q=C.surface(p.x,p.z,1.07);assert(q.valid);assert(Math.abs(q.y-p.y)<.12);assert(C.terrainHeight(p.x,p.z)<p.y);}
 for(const j of C.junctions){const road=C.courseBy(j.road);assert(C.nearCourse(j.x,j.z,road).d<.01);assert(C.nearCourse(j.x,j.z,shortcut).d<.01);assert(C.surface(j.x,j.z,1.07).valid);}
+// The widening is a visible rounded apron and not an invisible collision wall.
+for(const c of C.roads){
+ for(const end of [0,c.len]){const p=C.point(c,end);assert(p.join);if(!c.shortcut)assert(p.flare>=4.5);else assert(c.samples.some(q=>Math.abs(q.s-end)<11&&q.flare>3.2));}
+ const middle=C.point(c,c.len*.5);if(!middle.join)assert.equal(middle.flare,0);
+}
+for(const j of C.junctions){
+ const main=C.courseBy(j.road),branch=C.roads[4],upper=j===C.junctions[0];
+ const b=C.point(branch,upper?13:branch.len-13);
+ for(const dir of [-1,1]){
+  const a=C.point(main,j.s+dir*13);
+  for(let t=0;t<=1;t+=.025){const u=1-t,x=u*u*a.x+2*u*t*j.x+t*t*b.x,z=u*u*a.z+2*u*t*j.z+t*t*b.z;assert(C.surface(x,z,1.07).valid,'Obstruction while turning at branch');}
+ }
+}
+for(const c of C.roads){
+ const p=c.samples.find(p=>p.flare>.8&&p.flare<2.2&&!C.lotAt(p.x,p.z));if(!p)continue;
+ const edge=C.roadWidth(c,p),x=p.x+Math.cos(p.yaw)*(edge-.4),z=p.z-Math.sin(p.yaw)*(edge-.4);
+ const v=C.vehicle(12,'#276bbf',{x,z,y:p.y,yaw:p.yaw+Math.PI/2});v.vx=Math.sin(v.yaw)*5;v.vz=Math.cos(v.yaw)*5;
+ C.step(v,{gas:1,steer:0,brake:false},.025);assert.equal(v.impact,0,'False collision at rounded road mouth');
+}
 assert(!C.surface(-132,336,1.07).valid,'Removed local road must not remain drivable');
 assert(!C.surface(68,316,1.07).valid,'Removed cross streets must not remain drivable');
 const foot=C.walkSurface(lot.spawn.x,lot.spawn.z);assert(foot.valid&&foot.y>=lot.y+.10);

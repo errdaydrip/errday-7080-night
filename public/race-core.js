@@ -19,7 +19,7 @@
   {name:'F7 클래식',kind:'rotary',color:'#f4c331',l:4.29,w:1.77,h:1.22,wing:.7,lights:'pop',power:1.05,grip:1.06},
   {name:'B1 미니트럭',kind:'truck',color:'#276bbf',l:3.65,w:1.52,h:1.83,wing:0,lights:'round',power:.65,grip:.94}
  ];
- models.push(...[['M3','#edd050',4.36,1.72,1.36],['R8','#acb6be',4.43,1.94,1.24],['GT40','#54bada',4.07,1.94,1.08],['G63','#394343',4.79,1.96,1.97]].map(([name,color,l,w,h])=>({name,color,l,w,h,kind:'sport',lights:'fixed',wing:0})));
+ models.push(...[['M3','#edd050',4.36,1.72,1.36],['R8','#acb6be',4.43,1.94,1.24],['GT40','#54bada',4.07,1.94,1.08],['G63','#20252b',4.79,1.96,1.97]].map(([name,color,l,w,h])=>({name,color,l,w,h,kind:'sport',lights:'fixed',wing:0})));
  const busColors=['#287dd2','#d93a37','#28b65d','#efb72d'];
  models.push({name:'BUS',kind:'bus',color:busColors[0],l:5.38,w:2.10,h:2.44,lights:'fixed',wing:0});
  const names=['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS'];
@@ -30,21 +30,22 @@
   [179,.96,'small'],[196,1.03,'medium'],[187,.98,'small'],
   [192,1.00,'medium'],[189,1.01,'medium'],[196,1.02,'medium'],
   [198,1.04,'medium'],[191,.99,'small'],[188,.98,'small'],
-  [120,.84,'small'],[193,1.01,'medium'],[198,1.05,'medium'],
-  [198,1.04,'medium'],[169,.93,'large'],[120,.62,'large']
+  [120,.84,'diesel'],[193,1.01,'medium'],[198,1.05,'medium'],
+  [198,1.04,'medium'],[169,.93,'large'],[120,.62,'diesel']
  ];
  models.forEach((m,i)=>{const [maxKmh,power,engine]=performance[i];m.name=names[i];m.power=power;m.maxKmh=maxKmh;m.engine=engine;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
  // Cargo variants share the original PT chassis, handling and speed limit.
- models.push({...models[12],name:'PT 배추',variant:'cabbage'},{...models[12],name:'PT 군용',variant:'military',color:'#596344'});
+ models.push({...models[12],name:'PT 배추',variant:'cabbage'},{...models[12],name:'PT 군용',variant:'military',color:'#536349'});
  const rentalGroups=[[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12,18,19],[13],[14],[15],[16],[17]];
  const npcModels=models.map((m,i)=>i).filter(i=>!models[i].variant&&models[i].kind!=='bus');
  // All sound classes share the same lightweight Web Audio graph.
  const engineVoices={
   small:{idle:960,range:6200,pitch:1.14,bass:.088,motor:.115,upper:.038,exhaust:.018,filter:1.17},
   medium:{idle:880,range:6400,pitch:1,bass:.135,motor:.11,upper:.029,exhaust:.012,filter:1},
-  large:{idle:680,range:3900,pitch:.87,bass:.19,motor:.125,upper:.014,exhaust:.008,filter:.68}
+  large:{idle:680,range:3900,pitch:.87,bass:.19,motor:.125,upper:.014,exhaust:.008,filter:.68},
+  diesel:{idle:740,range:2900,pitch:1.04,bass:.19,motor:.165,upper:.044,exhaust:.022,filter:.82}
  };
- const defaultWheel=i=>models[i]?.variant==='military'?'#424940':models[i]?.gold?'#b69a5d':'#c3c4bf';
+ const defaultWheel=i=>models[i]?.variant==='military'?'#424940':i===16?'#737a7e':models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
  const lots=[[0,205,4,'주차장'],[-219,-646,169,'N타워'],[211,-646,176,'팔각정']].map(([x,z,y,name],id)=>{
   const top=id>0,k=id===2?-1:1;
@@ -108,7 +109,30 @@
   lots:[{y:upperExit.y},lots[0]],points:[[upperExit.x,upperExit.z],[-24,-212],[-43,-164],[-28,-120],[16,-85],[35,-35],[13,10],[-9,47],[-4,89],[0,120],[0,150],[lowerExit.x,lowerExit.z]]});
  const roads=[...courses,shortcut],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
  const junctions=[{road:2,spur:4,s:upperExit.s,x:upperExit.x,z:upperExit.z,y:upperExit.y},{road:1,spur:4,s:lowerExit.s,x:lowerExit.x,z:lowerExit.z,y:lowerExit.y}];
- const roadHalf=id=>id===3?5.8:4.65;
+ function roadHalf(id){return id===3?5.8:4.65}
+ // Widen the road mouth into a tangent quarter-circle, shared by mesh and collision.
+ const MOUTH_RADIUS=4.6;
+ const fillet=d=>{const a=clamp(d,0,MOUTH_RADIUS);return MOUTH_RADIUS-Math.sqrt(Math.max(0,MOUTH_RADIUS*MOUTH_RADIUS-(MOUTH_RADIUS-a)**2))};
+ for(const c of roads){
+  // Refine only the connection ends, without changing course length or centerline.
+  const samples=[];for(let i=1;i<c.samples.length;i++){const a=c.samples[i-1],b=c.samples[i],n=a.s<12||c.len-b.s<12?Math.max(1,Math.ceil((b.s-a.s)/.30)):1;
+   for(let j=0;j<n;j++){const u=j/n;samples.push({x:lerp(a.x,b.x,u),z:lerp(a.z,b.z,u),y:lerp(a.y,b.y,u),s:lerp(a.s,b.s,u),yaw:a.yaw+angle(b.yaw,a.yaw)*u});}}
+  samples.push({...c.samples.at(-1)});c.samples=samples;
+  const ends=[c.samples[0],c.samples.at(-1)],endLots=ends.map(p=>lots.find(l=>Math.abs(p.x-l.x)<=l.w/2+.1&&Math.abs(p.z-l.z)<=l.h/2+.1));
+  for(const p of samples){
+   let flare=0,join=false;
+   for(let i=0;i<2;i++){
+    const d=i===0?p.s:c.len-p.s;if(d>15)continue;
+    const lot=endLots[i];
+    if(lot){const gap=Math.max(Math.abs(p.x-lot.x)-lot.w/2,Math.abs(p.z-lot.z)-lot.h/2,0);flare=Math.max(flare,fillet(gap));join ||= gap<8;}
+    if(c.shortcut){const j=junctions[i],parent=byId.get(j.road),q=nearCourse(p.x,p.z,parent),gap=Math.max(0,q.d-roadHalf(j.road)),inside=Math.max(0,roadHalf(j.road)-q.d);flare=Math.max(flare,fillet(gap)*Math.max(0,1-inside/roadHalf(j.road)));join ||= gap<8;}
+   }
+   if(junctions.some(j=>j.road===c.id&&Math.abs(j.s-p.s)<13))join=true;
+   p.flare=flare;p.join=join;
+  }
+ }
+ // Dynamic edge measurement is also used for markings, rails and terrain.
+ const roadWidth=(c,p)=>roadHalf(c.id)+(p.flare||0);
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
  function destination(c,rev){return c.shortcut?(rev?'N타워 · 팔각정':'주차장'):c.urban?'시청':c.lots[rev?0:1].name}
  // A taut cable runs in three straight spans, supported at the two knots.
@@ -150,23 +174,24 @@
   const x0=Math.floor((x-range)/32),x1=Math.floor((x+range)/32),z0=Math.floor((z-range)/32),z1=Math.floor((z+range)/32),limit=clearance*clearance;
   for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++)for(const e of grid.get(a*10000+b)||[]){
    if(e.course===exclude)continue;const ax=x-e.q.x,bz=z-e.q.z,u=clamp((ax*e.dx+bz*e.dz)*e.inv,0,1),dd=(ax-u*e.dx)**2+(bz-u*e.dz)**2;
-   if(walkPad!==null&&dd>(roadHalf(e.course)+(e.course===3&&walkPad<=.8?(e.course===3?2.45:1.15):0)-walkPad)**2)continue;
+   const flare=lerp(e.q.flare||0,e.p.flare||0,u);
+   if(walkPad!==null&&dd>(roadHalf(e.course)+flare+(e.course===3&&walkPad<=.8?2.45:0)-walkPad)**2)continue;
    if(clearance&&dd<limit)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}
   }
   if(!best)return null;const {p,q,dx,dz,course,i,yaw}=best;
-  return {x:q.x+t*dx,z:q.z+t*dz,y:lerp(q.y,p.y,t),s:lerp(q.s,p.s,t),yaw,course,i,d:Math.sqrt(d),floor};
+  return {x:q.x+t*dx,z:q.z+t*dz,y:lerp(q.y,p.y,t),s:lerp(q.s,p.s,t),yaw,course,i,d:Math.sqrt(d),floor,flare:lerp(q.flare||0,p.flare||0,t),join:q.join||p.join};
  }
  function nearCourse(x,z,c){
   let best=null,dist=Infinity;const a=c.samples;
   for(let i=1;i<a.length;i++){
    const p=a[i-1],q=a[i],dx=q.x-p.x,dz=q.z-p.z,d2=dx*dx+dz*dz,t=clamp(((x-p.x)*dx+(z-p.z)*dz)/(d2||1),0,1),xx=p.x+t*dx,zz=p.z+t*dz,dd=(x-xx)**2+(z-zz)**2;
-   if(dd<dist){dist=dd;best={x:xx,z:zz,y:lerp(p.y,q.y,t),s:lerp(p.s,q.s,t),yaw:Math.atan2(dx,dz),course:c.id,i};}
+   if(dd<dist){dist=dd;best={x:xx,z:zz,y:lerp(p.y,q.y,t),s:lerp(p.s,q.s,t),yaw:Math.atan2(dx,dz),course:c.id,i,flare:lerp(p.flare||0,q.flare||0,t),join:p.join||q.join};}
   }
   best.d=Math.sqrt(dist);return best;
  }
  function nearest(x,z){const n=nearby(x,z);return n&&n.d<=37?n:roads.map(c=>nearCourse(x,z,c)).sort((a,b)=>a.d-b.d)[0]}
  function point(c,s){s=clamp(s,0,c.len);let l=0,r=c.samples.length-1;while(l+1<r){const m=(l+r)>>1;if(c.samples[m].s<s)l=m;else r=m}
-  const a=c.samples[l],b=c.samples[r],f=(s-a.s)/(b.s-a.s||1);return {x:lerp(a.x,b.x,f),z:lerp(a.z,b.z,f),y:lerp(a.y,b.y,f),yaw:a.yaw+angle(b.yaw,a.yaw)*f,s};
+  const a=c.samples[l],b=c.samples[r],f=(s-a.s)/(b.s-a.s||1);return {x:lerp(a.x,b.x,f),z:lerp(a.z,b.z,f),y:lerp(a.y,b.y,f),yaw:a.yaw+angle(b.yaw,a.yaw)*f,s,flare:lerp(a.flare||0,b.flare||0,f),join:a.join||b.join};
  }
  function surface(x,z,pad=0){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
@@ -191,7 +216,7 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const mass=Math.pow(Math.max(ridgeA,ridgeB),.87);
   let h=2+f*151*mass+Math.sin(Math.PI*u)*swell+Math.min(1,u*4)*(fold+detail);
   if(z>150)h=2+1.2*Math.sin(x*.015)*Math.cos(z*.023);
-  if(n&&n.d<75){const t=clamp((n.d-9)/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t));if((n.course<2||n.course===4)&&Number.isFinite(n.floor))h=Math.min(h,n.floor-.76)}
+  if(n&&n.d<75){const t=clamp((n.d-9-(n.flare||0))/66,0,1);h=lerp(n.y-.72,h,t*t*(3-2*t));if((n.course<2||n.course===4||n.join)&&Number.isFinite(n.floor))h=Math.min(h,n.floor-.76)}
   for(const l of [...lots,...stops]){
    const dx=Math.max(0,Math.abs(x-l.x)-l.w/2),dz=Math.max(0,Math.abs(z-l.z)-l.h/2),d=Math.hypot(dx,dz);
    if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
@@ -204,7 +229,7 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const p=surface(x,z,pad);if(!p.valid)return p;
   if(p.lot){const lift=liftFloor(p.lot,x,z);return {...p,y:lift===p.lot.y?p.y+.115:lift+.012};}
   if(p.stop)return {...p,y:p.y+.10};
-  const road=byId.get(p.course);const edge=roadHalf(p.course);
+  const road=byId.get(p.course);const edge=roadHalf(p.course)+(p.flare||0);
   const lift=road?.urban&&p.d>edge-.47?(p.d<edge-.29?.25:p.d>edge+.34?.17:.10):road?.shortcut?.135:.105;
   return {...p,y:p.y+lift};
  }
@@ -258,12 +283,12 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   let forward=v.vx*fx+v.vz*fz,side=v.vx*rx+v.vz*rz;
   // A short, smoothly fading launch assist, independent of cornering/drift.
   // Brake to zero before changing direction; reverse has its own low-speed assist.
-  const prev=forward,magnitude=Math.abs(prev),launch=1-clamp(magnitude/5.0,0,1),reverseLaunch=1-clamp(magnitude/3.8,0,1);
+  const prev=forward,magnitude=Math.abs(prev),launch=1-clamp(magnitude/7.2,0,1),reverseLaunch=1-clamp(magnitude/4.5,0,1);
   if(gas&&prev*gas<0){
    const stopRate=gas<0?22:15;
    forward=Math.sign(prev)*Math.max(0,magnitude-stopRate*Math.abs(gas)*dt);
   }else{
-   const boost=brake?0:launch*launch*.70,reverseBoost=brake?0:reverseLaunch*reverseLaunch*.75;
+   const boost=brake?0:launch*launch*1.65,reverseBoost=brake?0:reverseLaunch*reverseLaunch*1.12;
    const accel=gas>0?(7.3+2.5*Math.min(1,Math.max(0,prev)/25))*m.power*(1+boost):gas<0?-7*(m.kind==='bus'?.68:.78+.22*m.power)*(1+reverseBoost):0;
    forward+=accel*Math.abs(gas)*dt;
   }
@@ -282,12 +307,24 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
   v.impact=0;v.scrape=0;
   if(next.valid){v.x=nx;v.z=nz;v.y=next.y;}
-  else if(next.d>roadHalf(next.course)-1.07 && next.s>.05 && next.s<courseBy(next.course).len-.05){
+  else if(next.join&&!next.lot){
+   // A rounded junction mouth is not a barrier. Let the car use the visible
+   // apron with a small clearance; at its actual grass edge slide quietly.
+   const f=surface(nx,nz,.12);
+   if(f.valid){v.x=nx;v.z=nz;v.y=f.y}
+   else{
+    const a=surface(nx,v.z,.12),b=surface(v.x,nz,.12);
+    if(a.valid){v.x=nx;v.y=a.y;v.vz*=.65;}
+    else if(b.valid){v.z=nz;v.y=b.y;v.vx*=.65;}
+    else {v.vx*=.75;v.vz*=.75;}
+   }
+  }
+  else if(next.d>roadHalf(next.course)+(next.flare||0)-1.07 && next.s>.05 && next.s<courseBy(next.course).len-.05){
    // Split momentum into the road tangent and outward normal at contact.
    const ax=(nx-next.x)/next.d,az=(nz-next.z)/next.d;
    const hit=Math.max(0,v.vx*ax+v.vz*az),speed=Math.hypot(v.vx,v.vz);
    const along=(v.vz*ax-v.vx*az)*Math.exp(-dt*.58)*(1-.22*hit/Math.max(1,speed));
-   const bounce=Math.min(4.8,hit*.20),edge=roadHalf(next.course)-1.085;
+   const bounce=Math.min(4.8,hit*.20),edge=roadHalf(next.course)+(next.flare||0)-1.085;
    v.vx=-az*along-ax*bounce;v.vz=ax*along-az*bounce;
    const x=next.x+edge*ax,z=next.z+edge*az,f=surface(x,z,1.07);
    if(f.valid){v.x=x;v.z=z;v.y=f.y}
@@ -307,5 +344,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });
