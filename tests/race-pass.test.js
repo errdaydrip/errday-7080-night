@@ -44,16 +44,30 @@ console.log('PASS: both summit courses in both directions, technical city route,
 assert.equal(C.courseBy(0).landmark,'N타워');assert.equal(C.courseBy(1).landmark,'팔각정');
 const road=C.courseBy(0),rp=C.point(road,150),edge=C.roadHalf(0)-1.16;const hit=C.vehicle(0,C.models[0].color,{x:rp.x+Math.cos(rp.yaw)*edge,y:rp.y,z:rp.z-Math.sin(rp.yaw)*edge,yaw:rp.yaw+Math.PI/2});hit.vx=Math.sin(hit.yaw)*16;hit.vz=Math.cos(hit.yaw)*16;C.step(hit,{gas:1,steer:0,brake:false},.033);assert(hit.impact>2,'Road impact strength not reported');console.log('PASS: landmark labels and road impact strength');
 
-// New switchbacks are tangent, close parallel straights with a non-drivable median.
-for(const id of [0,1]){
- const c=C.courseBy(id),k=id?1:-1;
- for(const z of [-60,-232,-414]){
-  for(const offset of [15,30,45,60,75]){
-   const n=C.nearCourse(k*324,z-offset,c);assert(n.d<.15,'Missing straight at '+z+':'+offset);
-  }
-  const between=C.surface(k*324,z-22.5,1.07);assert(!between.valid,'No shortcut through median');
+// Two original climbs have different layouts and hairpin spacing, with
+// fewer turns and continuous connection to the shared parking lot.
+const west=C.courseBy(0),east=C.courseBy(1);
+assert(west.len>1250&&west.len<1700&&east.len>1250&&east.len<1750);
+assert(west.points.length<40&&east.points.length<40);
+for(const z of [-80,-103,-426,-449])assert(C.nearCourse(-350,z,west).d<3,'West separated hairpin missing');
+for(const z of [-250,-267,-284,-301])assert(C.nearCourse(325,z,east).d<1,'East compact turn series missing');
+assert(!C.surface(-347,-91.5,1.07).valid);
+assert(!C.surface(310,-258.5,1.07).valid);
+let delta=0;for(let i=0;i<=40;i++){const a=C.point(west,west.len*i/40),b=C.point(east,east.len*i/40);delta+=Math.hypot(a.x+b.x,a.z-b.z)}assert(delta/41>22,'Climbs must not be near-mirrors');
+// Check all sampled courses for accidental close parallel segments outside lots.
+for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%5===0)){
+ if(C.lotAt(p.x,p.z,-15))continue;
+ for(const r of C.courses)for(const q of r.samples.filter((_,i)=>i%5===0)){
+  if(C.lotAt(q.x,q.z,-15)||(r===c&&Math.abs(p.s-q.s)<34))continue;
+  assert(Math.hypot(p.x-q.x,p.z-q.z)>13,'Road intersection or overlapping lanes');
  }
 }
+// Full throttle should take a more gradual launch. Verify actual straight-road physics.
+const launch=C.vehicle(0,C.models[0].color,{x:-83,z:421,y:4,yaw:Math.PI/2});let time=0;
+while(launch.speed<100/3.6&&time<8){C.step(launch,{gas:1,steer:0,brake:false},.02);time+=.02}
+assert(time>4&&time<6.5,'Incorrect 0-100 time '+time);
+assert.equal(C.MAX_SPEED,55);
+console.log('PASS: distinct original ridge routes, fewer hairpins, no overlapping lanes; 0-100 '+time.toFixed(2)+'s');
 // The double-U S at the city hall is continuous and remains outside the plaza.
 const city=C.courseBy(3);
 for(const z of [421,443,465])assert(C.nearCourse(10,z,city).d<.15,'City S hairpin missing');
@@ -64,4 +78,4 @@ const cached=new Map(),vertex=(x,z)=>{const k=x+','+z;if(!cached.has(k))cached.s
 function meshHeight(x,z){const a=Math.floor((x+536)/4)*4-536,b=Math.floor((z+840)/4)*4-840,u=(x-a)/4,v=(z-b)/4;
  return u+v<1?vertex(a,b)*(1-u-v)+vertex(a+4,b)*u+vertex(a,b+4)*v:vertex(a+4,b+4)*(u+v-1)+vertex(a+4,b)*(1-v)+vertex(a,b+4)*(1-u);}
 for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%3===0))for(const o of [-5.2,-4.4,0,4.4,5.2])assert(meshHeight(p.x+Math.cos(p.yaw)*o,p.z-Math.sin(p.yaw)*o)<p.y+.025,'Terrain intersects tight road shoulder');
-console.log('PASS: tangent switchbacks, 15m center spacing, city S and rendered shoulder clearance');
+console.log('PASS: city S and rendered shoulder clearance');

@@ -99,7 +99,7 @@ scene.addEventListener('loaded',()=>{const R=scene.renderer;if(!R)return;
  const fixAniso=()=>scene.object3D.traverse(o=>{const m=o.material,t=m&&m.map;if(t&&t.isCanvasTexture&&t.anisotropy!==AN){t.anisotropy=AN;t.needsUpdate=true;}});fixAniso();document.addEventListener('models-ready',fixAniso,{once:true});window.fixAniso=fixAniso; /* 1.5초마다 장면 전체를 훑던 반복 제거 → 처음 한 번만 */
  if(!IS_MOBILE)return;const MAXPR=Math.min(2,devicePixelRatio||1),STEPS=[MAXPR,1.75,1.5,1.25,1].filter((v,i,a)=>v<=MAXPR&&a.indexOf(v)===i); /* 글자 흐림 방지: 최소 1.5 까지만 낮춤 */
  let lvl=+(localStorage.getItem('prLvl2')||0);if(!(lvl>=0&&lvl<STEPS.length))lvl=0;const apply=()=>{R.setPixelRatio(STEPS[lvl]);const s=scene.canvas;if(s)R.setSize(s.clientWidth,s.clientHeight,false);window.MOBILE_PR=STEPS[lvl];};apply();
- let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<2000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
+ let fr=0,t0=performance.now(),good=0;(function mon(){requestAnimationFrame(mon);if(document.hidden||window.RACE_ACTIVE){t0=performance.now();fr=0;return;}fr++;const now=performance.now();if(now-t0<2000)return;const fps=fr*1000/(now-t0);fr=0;t0=now;
   if(fps<45&&lvl<STEPS.length-1){lvl++;good=0;apply();localStorage.setItem('prLvl2',lvl);}else if(fps>56){if(++good>=4&&lvl>0){lvl--;good=0;apply();localStorage.setItem('prLvl2',lvl);}}else good=0;})();});
 // ---------- 입장 화면 ----------
 function renderPalette(){
@@ -357,7 +357,7 @@ AFRAME.registerComponent('tag-follow',{init(){this.n=0;this.y=1.78;const d=this.
   else if(this._d!=='none'){this._d='none';this.div.style.display='none';}
   const root=this.el.parentNode,h=root&&root._h;if(!h||!h.root)return;
  if(root.object3D.visible===false||this._d==='none'||h.culled)return; /* 숨겨지거나 화면 밖인 이름표는 모델 높이 계산 생략 */
- if(this.n++%30===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
+ if(this.n++%(window.RACE_ACTIVE?90:30)===0){_bx.setFromObject(h.root,true);if(!_bx.isEmpty()){_v.set(0,_bx.max.y,0);const ry=root.object3D.getWorldPosition(new THREE.Vector3()).y;
   const s=root.object3D.getWorldScale(new THREE.Vector3()).y||1;this.y=(_bx.max.y-ry)/s+.22;}}
  const p=this.el.object3D.position;p.y+=(this.y-p.y)*.3;const b=root.querySelector('.bubble');if(b)b.object3D.position.y=p.y+.36;}});
 // ---------- 아바타 (CC0 3D 모델) ----------
@@ -398,7 +398,7 @@ function cullOthers(){
  for(const id in others){
   const o=others[id],p=o.el.object3D.position,d=Math.hypot(p.x-rp.x,p.z-rp.z);
   if(Racing.active&&Racing.isDriver(id))setAvatarVisible(o,false,Infinity);
-  else if(avatarSection(p)===section)setAvatarVisible(o,true,d);
+  else if(avatarSection(p)===section)setAvatarVisible(o,section!=='race'||d<160,d);
   else if(d<=CULL.dist)adjacent.push([d,o]);
   else setAvatarVisible(o,false,d);
  }
@@ -408,8 +408,9 @@ function cullOthers(){
 window.cullOthers=cullOthers;
 socket.on('pangTrick',(id,type)=>{if(id!==myId)pangTricks.set(id,{t:performance.now(),type});});
 AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();if(t-CULL.at>250||t<CULL.at){CULL.at=t;cullOthers();if(window.IN_ROLLER)applyRollerCulling(true);applyClubCulling();applyArcadeCulling();}for(const id in others){const o=others[id];const p=o.el.object3D.position,d=p.distanceTo(o.target);const ride=Gwangalli.ride(o.seat),standing=o.seat?.startsWith('FUN0-')&&Coast.boatPose(o.boatAction,performance.now());
- const pose=o.skating?.sample(now);
- if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
+ const pose=o.skating?.sample(now),lift=window.Racing?.active&&window.Racing.liftPose?.(id,now);
+ if(lift){p.set(lift.x,lift.y,lift.z);o.rot=lift.yaw;}
+ else if(ride&&Coast.inside(rig.object3D.position.x)){p.set(ride.x,ride.y+(standing?.lift||0),ride.z);o.rot=ride.yaw;}
  else if(d>50)p.copy(o.target);else if(pose)p.lerp(pose,1-Math.exp(-.035*(ms||16)));else p.lerp(o.target,.15);
  let r=(pose?pose.rot:o.rot)+(window.rollerSocial?.backwardsFor(id)?Math.PI:0)-o.el.object3D.rotation.y;r=Math.atan2(Math.sin(r),Math.cos(r));o.el.object3D.rotation.y+=r*(pose?1-Math.exp(-.024*(ms||16)):.2);
  const h=o.el._h;
@@ -426,7 +427,7 @@ AFRAME.registerComponent('others-lerp',{tick(t,ms){const now=performance.now();i
  Gwangalli.rest(h,o.seat);
  if(p.x < -400)h.play(o.seat||SkiResort.sitting(id)?'Sitting_Idle_Loop':(d>.03?(SkiResort.rink(p)?'Skate_Loop':'Walk_Loop'):'Idle_Loop'));
  else if(o.data&&o.data.rollerSkates&&!o.seat)h.play(SKATE_ANIMATION[pose?.motion||o.data.rollerMotion]||'Idle_Loop');
- else h.play(standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance&&!h.smoking?'Dance_'+o.dance:'Idle_Loop')));}}});
+ else h.play(lift||standing||o.seat?.startsWith('BED-')?'Idle_Loop':o.seat?'Sitting_Idle_Loop':(d>.03?'Walk_Loop':(o.dance&&!h.smoking?'Dance_'+o.dance:'Idle_Loop')));}}});
 scene.setAttribute('others-lerp','');
 function bubble(id,text){const el=id===myId?$('myAvatar'):others[id]&&others[id].el;if(!el)return;const b=el.querySelector('.bubble');if(!b)return;
  b.setAttribute('cbubble',{value:text.slice(0,200)});b.setAttribute('visible',true);

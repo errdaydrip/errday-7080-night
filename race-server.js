@@ -48,7 +48,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    v.vx=v.speed*Math.sin(v.yaw);v.vz=v.speed*Math.cos(v.yaw);
   }
  }
- const pubCar=c=>({approach:c.phase==='pickup'?C.clamp(1-c.wait/6,.001,1):undefined,id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
+ const pubCar=c=>({approach:c.phase==='pickup'?C.clamp(1-c.wait/6,.001,1):c.phase==='park'?1:undefined,id:c.id,owner:c.owner,nick:c.nick,model:c.model,color:c.color,wheelColor:c.wheelColor,x:c.x,y:c.y,z:c.z,yaw:c.yaw,vx:c.vx,vz:c.vz,speed:c.speed,slip:c.slip,driving:!!c.driving,ai:!!c.ai});
  function publicState(){
   return {rides:[...rides.values()],traffic:traffic.filter(v=>v.phase!=='away').map(pubCar),cars:[...cars.values()].map(pubCar),races:[...sessions.values()].map(r=>({key:r.key,course:r.course,reverse:r.reverse,start:r.start,phase:r.phase,winner:r.winner||null,results:[...r.racers].map(([id,e])=>({id,nick:e.nick,model:e.model,progress:e.progress,finished:e.finished||0,forfeit:!!e.forfeit})).sort((a,b)=>(a.forfeit-b.forfeit)||(!!b.finished-!!a.finished)||(a.finished&&b.finished?a.finished-b.finished:b.progress-a.progress))})),now:Date.now()};
  }
@@ -101,7 +101,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    ack=ackFn(ack);const p=byId(s.id),from=inRace(p)&&C.lots.find(l=>Math.hypot(l.lift.x+C.OFFSET-p.pos[0],l.lift.z-p.pos[2])<6);
    if(!from||!Number.isInteger(to)||!C.lots[to]||from.id===to||p.seat||driver.has(s.id)||busy(s.id))return fail(ack,'승강장에서 목적지를 골라 주세요.');
    const ride={id:s.id,from:from.id,to,start:Date.now(),duration:from.top&&to?14500:21000};
-   rides.set(s.id,ride);driver.add(s.id);ack({ok:true,ride});publish();
+   rides.set(s.id,ride);driver.add(s.id);place(s.id,C.cableRider(from,C.lots[to],0));ack({ok:true,ride});publish();
   });
   s.on('race:skipLift',ack=>{ack=ackFn(ack);const r=rides.get(s.id);if(!r||!inRace(byId(s.id)))return fail(ack,'케이블카 탑승 중에만 스킵할 수 있어요.');arrive(s.id,r);ack({ok:true});});
   s.on('race:rent',(q,ack)=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id))return fail(ack,'매장에 걸어서 방문해 주세요.');
@@ -177,7 +177,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   for(const [id,r] of rides){
    if(!inRace(byId(id))){release(id);continue}
    const t=C.clamp((now-r.start)/r.duration,0,1),b=C.lots[r.to];
-   place(id,C.cable(C.lots[r.from],b,t));
+   place(id,C.cableRider(C.lots[r.from],b,t));
    if(t>=1)arrive(id,r)
   }
   for(const [token,v] of invites)if(now>v.expires||eligible(v.from)!==v.lot||eligible(v.to)!==v.lot){invites.delete(token);io.to(v.from).emit('race:battleNotice','배틀 신청이 만료되거나 차량이 이동했습니다.');io.to(v.to).emit('race:battleNotice','배틀 신청이 취소되었습니다.');}
@@ -193,7 +193,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    if(r?.phase==='countdown'){c.speed=c.vx=c.vz=c.slip=0;if(!c.ai)place(id,c);continue;}
    if(c.ai){if(!r||r.phase!=='run'||e.finished||e.forfeit)continue;
     const course=C.courseBy(r.course),before=C.directed(course,e.progress,r.reverse),ahead=C.directed(course,Math.min(course.len,e.progress+11),r.reverse),curve=Math.abs(C.angle(ahead.yaw,before.yaw));
-    const target=C.clamp(21+((c.model+3)%4)*1.7-curve*8,7.5,26),speed=(c.speed||0)+(target-(c.speed||0))*Math.min(1,dt*3.2);
+    const target=C.clamp(21+((c.model+3)%4)*1.7-curve*8,7.5,26),speed=(c.speed||0)+(target-(c.speed||0))*Math.min(1,dt*1.4);
     const progress=Math.min(course.len,e.progress+dt*speed),p=C.directed(course,progress,r.reverse),lane=1.65*Math.sin(c.model*1.6);
     Object.assign(c,{x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw,vx:Math.sin(p.yaw)*speed,vz:Math.cos(p.yaw)*speed,speed,slip:curve*2.3});
     e.progress=progress;if(progress>=course.len-3){e.finished=now;c.speed=c.vx=c.vz=0;const lot=course.lots[r.reverse?0:1],pos=rentSpot(lot,id)||C.parking(lot,0);Object.assign(c,pos);}

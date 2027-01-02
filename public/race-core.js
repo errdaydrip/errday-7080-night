@@ -28,22 +28,19 @@
   const top=id>0,k=id===2?-1:1;
   return {id,name,x,y,z,top,w:64,h:48,course:id===2?1:0,shop:{x:x-20*k,y,z:z+(top?-12:12)},spawn:{x:x-20*k,y,z:z+(top?-6:6)},lift:{x:x+(top?-12*k:0),z:z+(top?17:-17),y}};
  });
- // Three compact switchback groups per ascent. Each pair of right-angle
- // control corners is joined by tangent circular fillets, forming a clean U.
- const defs=[0,1].map(id=>{
-  const k=id?1:-1,x=id?211:219,points=[[14,182],[14,140],[65,97],[170,79],[220,24],[310,5],[315,-37],[315,-60]];
-  function switchbacks(left,right,z,dir,count,spacing){
-   for(let i=0;i<count;i++){const tip=dir>0?right:left;points.push([tip,z],[tip,z-spacing]);z-=spacing;dir=-dir;}
-   return z;
-  }
-  const a=switchbacks(286,356,-60,1,6,15);
-  points.push([391,a],[391,-205],[335,-232]);
-  const b=switchbacks(284,356,-232,-1,6,15);
-  points.push([250,b],[250,-380],[286,-414]);
-  const c=switchbacks(292,360,-414,1,6,15);
-  points.push([386,c],[386,-532],[290,-562],[251,-578],[x,-607],[x,-623]);
-  return {id,name:lots[id+1].name,landmark:lots[id+1].name,lots:[lots[0],lots[id+1]],rounded:true,points:points.map(([x,z])=>[x*k,z])};
- });
+ // Original, deliberately distinct pass layouts. The west ridge has wide flowing
+ // sweepers with two isolated tight turns; the east ridge has a mid-course
+ // cluster of short switchbacks and a long, open climb into the summit.
+ const defs=[
+  {id:0,name:lots[1].name,landmark:lots[1].name,lots:[lots[0],lots[1]],rounded:true,radius:27,points:[
+   [14,182],[14,140],[65,97],[170,79],[220,24],[282,5],[267,-47],[285,-80],[371,-80],[371,-103],[285,-103],[242,-139],[242,-184],
+   [300,-215],[359,-244],[373,-278],[342,-310],[286,-345],[309,-383],[329,-426],[383,-426],[383,-449],[308,-449],[263,-478],
+   [246,-518],[258,-553],[285,-570],[245,-592],[219,-607],[219,-623]].map(([x,z])=>[-x,z])},
+  {id:1,name:lots[2].name,landmark:lots[2].name,lots:[lots[0],lots[2]],rounded:true,radius:21,points:[
+   [14,182],[14,140],[58,115],[119,109],[196,75],[237,17],[248,-45],[286,-85],[352,-100],[388,-130],[376,-168],[315,-180],[271,-214],
+   [270,-250],[340,-250],[340,-267],[286,-267],[286,-284],[364,-284],[364,-301],[315,-301],[280,-333],[255,-373],[261,-408],
+   [316,-427],[366,-470],[359,-512],[319,-540],[267,-559],[242,-580],[211,-607],[211,-623]]}
+ ];
  defs.push({id:2,name:'팔각정',lots:[lots[1],lots[2]],rounded:true,points:[[-188,-643],[-139,-643],[-103,-599],[-156,-549],[-188,-491],[-152,-443],[-85,-450],[-62,-405],[-118,-356],[-124,-298],[-61,-254],[13,-245],[98,-287],[127,-337],[86,-380],[44,-429],[93,-481],[179,-500],[184,-544],[115,-602],[139,-643],[180,-643]]},
  {id:3,name:'시청',urban:true,rounded:true,lots:[lots[0],lots[0]],points:[[-31,202],[-110,202],[-186,245],[-256,238],[-328,268],[-358,325],[-314,372],[-223,351],[-193,389],[-233,465],[-162,504],[-106,456],[-95,421],[63,421],[63,443],[-43,443],[-43,465],[61,465],[92,483],[149,491],[193,448],[161,373],[212,332],[301,362],[365,317],[331,257],[235,245],[172,194],[95,202],[31,202]]});
  // Sample true tangent circular fillets, including the two half-radius
@@ -66,7 +63,7 @@
  }
  function cat(a,b,c,d,t){return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)}
  function build(def){
-  const points=def.points.map(([x,z])=>[x,z,4]),rough=def.rounded?rounded(def.points,def.urban?16:18):[];
+  const points=def.points.map(([x,z])=>[x,z,4]),rough=def.rounded?rounded(def.points,def.radius??(def.urban?16:18)):[];
   if(!def.rounded){
   for(let i=0;i<points.length-1;i++){
    const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(points.length-1,i+2)];
@@ -87,13 +84,17 @@
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
  function destination(c,rev){return c.urban?'시청':c.lots[rev?0:1].name}
  // A taut cable runs in three straight spans, supported at the two knots.
- const cableKnots=[0,.12,.88,1];
+ const cableKnots=[0,.12,.88,1],CABIN_FLOOR=.225;
  function cableAt(a,b,u){
   u=clamp(u,0,1);
   const rise=(a.top&&b.top?12:28)*Math.min(1,u/.12,(1-u)/.12);
   return {x:lerp(a.lift.x,b.lift.x,u),z:lerp(a.lift.z,b.lift.z,u),y:lerp(a.y,b.y,u)+.3+rise,yaw:Math.atan2(b.lift.x-a.lift.x,b.lift.z-a.lift.z)}
  }
  function cable(a,b,t){return cableAt(a,b,t*t*(3-2*t))}
+ function cableRider(a,b,t){const q=cable(a,b,t);return {...q,y:q.y+CABIN_FLOOR}}
+ function liftFloor(l,x,z){const dx=Math.abs(x-l.lift.x),dz=Math.abs(z-l.lift.z);return l.y+(dx<1.24&&dz<1.2?.3+CABIN_FLOOR:dx<3.5&&dz<2.5?.23:0)}
+ // NPCs stand and patrol only in the pedestrian strip behind each parking bay.
+ function parkingRear(p,u=0){return {x:p.x-Math.cos(p.yaw)*u,z:p.z-Math.cos(p.yaw)*3.7,y:p.y+.095,yaw:p.yaw}}
  function meetup(l){return {x:l.x+(l.course===0?12:-12),z:l.z+(l.top?13:-13),y:l.y};}
  function meetNear(x,z){return lots.find(l=>{const m=meetup(l);return lotAt(x,z)===l&&Math.hypot(m.x-x,m.z-z)<42})}
  const taxiSeats=lots.flatMap((l,i)=>{
@@ -113,11 +114,16 @@
  for(const c of roads)for(let i=1;i<c.samples.length;i++){
   const p=c.samples[i],q=c.samples[i-1],dx=p.x-q.x,dz=p.z-q.z;
   const seg={p,q,dx,dz,inv:1/(dx*dx+dz*dz),course:c.id,i,yaw:Math.atan2(dx,dz)};
-  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const k=key(p.x,p.z)+a*10000+b;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(seg)}
+  const x0=Math.floor(Math.min(p.x,q.x)/32),x1=Math.floor(Math.max(p.x,q.x)/32),z0=Math.floor(Math.min(p.z,q.z)/32),z1=Math.floor(Math.max(p.z,q.z)/32);
+  for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++){const k=a*10000+b;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(seg)}
  }
- function nearby(x,z,clearance=0){
+ function nearby(x,z,clearance=0,range=37){
   let best=null,d=Infinity,t=0,floor=Infinity;
-  for(const e of grid.get(key(x,z))||[]){const a=x-e.q.x,b=z-e.q.z,u=clamp((a*e.dx+b*e.dz)*e.inv,0,1),dd=(a-u*e.dx)**2+(b-u*e.dz)**2;if(clearance&&dd<clearance*clearance)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}}
+  const x0=Math.floor((x-range)/32),x1=Math.floor((x+range)/32),z0=Math.floor((z-range)/32),z1=Math.floor((z+range)/32),limit=clearance*clearance;
+  for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++)for(const e of grid.get(a*10000+b)||[]){
+   const ax=x-e.q.x,bz=z-e.q.z,u=clamp((ax*e.dx+bz*e.dz)*e.inv,0,1),dd=(ax-u*e.dx)**2+(bz-u*e.dz)**2;
+   if(clearance&&dd<limit)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}
+  }
   if(!best)return null;const {p,q,dx,dz,course,i,yaw}=best;
   return {x:q.x+t*dx,z:q.z+t*dz,y:lerp(q.y,p.y,t),s:lerp(q.s,p.s,t),yaw,course,i,d:Math.sqrt(d),floor};
  }
@@ -129,7 +135,7 @@
   }
   best.d=Math.sqrt(dist);return best;
  }
- function nearest(x,z){return nearby(x,z)||courses.map(c=>nearCourse(x,z,c)).sort((a,b)=>a.d-b.d)[0]}
+ function nearest(x,z){const n=nearby(x,z);return n&&n.d<=37?n:courses.map(c=>nearCourse(x,z,c)).sort((a,b)=>a.d-b.d)[0]}
  function point(c,s){s=clamp(s,0,c.len);let l=0,r=c.samples.length-1;while(l+1<r){const m=(l+r)>>1;if(c.samples[m].s<s)l=m;else r=m}
   const a=c.samples[l],b=c.samples[r],f=(s-a.s)/(b.s-a.s||1);return {x:lerp(a.x,b.x,f),z:lerp(a.z,b.z,f),y:lerp(a.y,b.y,f),yaw:a.yaw+angle(b.yaw,a.yaw)*f,s};
  }
@@ -139,14 +145,14 @@
    if(lot.top){if(pad>.8&&tables.some(t=>Math.abs(x+OFFSET-t.x)<2+pad&&Math.abs(z-t.z)<1.25+pad))return {valid:false,y:lot.y,lot};const {cafe}=summit(lot);if([cafe].some(q=>Math.abs(x-q.x)<3.55+pad&&Math.abs(z-q.z)<1.65+pad))return {valid:false,y:lot.y,lot}}
    if(pad>0&&Math.abs(z-lot.z-(lot.top?-3:3))<2.22+pad&&[1,2,3,4,5,6].some(i=>reserved(lot,i)&&Math.abs(parking(lot,i).x-x)<1.05+pad))return {valid:false,y:lot.y,lot};
 const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a),tz=dx*Math.sin(a)+dz*Math.cos(a);
-   return {y:lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
+   return {y:pad<=.8?liftFloor(lot,x,z):lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
   if(stop)return {y:stop.y,stop,valid:true};
-  const p=nearby(x,z);return p?{...p,valid:p.d<=roadHalf(p.course)+(p.course===3&&pad<=.8?2.45:0)-pad}:{valid:false,y:0};
+  const p=nearby(x,z,0,12);return p?{...p,valid:p.d<=roadHalf(p.course)+(p.course===3&&pad<=.8?2.45:0)-pad}:{valid:false,y:0};
  }
  // RIDGE FIELD: long-wavelength ridges, shoulders and eroded gullies with
  // predictable road/lot clearance. Physics still uses the original route samples.
  function terrainHeight(x,z){
-  const n=nearby(x,z,9.5),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
+  const n=nearby(x,z,9.5,75),u=clamp((188-z)/840,0,1),f=u*u*(3-2*u);
   const ridgeA=Math.exp(-Math.pow((x+224+32*Math.sin(z*.006))/205,2));
   const ridgeB=Math.exp(-Math.pow((x-218-26*Math.cos(z*.0058))/190,2));
   const swell=34*ridgeA+42*ridgeB-12*Math.exp(-Math.pow(x/118,2));
@@ -171,8 +177,8 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   dt=clamp(dt,0,.05);const m=models[v.model]||models[0];const gas=clamp(+input.gas||0,-1,1),steer=clamp(+input.steer||0,-1,1),brake=!!input.brake;
   let fx=Math.sin(v.yaw),fz=Math.cos(v.yaw),rx=fz,rz=-fx;
   let forward=v.vx*fx+v.vz*fz,side=v.vx*rx+v.vz*rz;
-  const accel=gas>0?14.1*m.power:gas<0&&forward>1?-22:gas<0?-7:0;
-  forward+=(gas?accel:0)*dt;forward*=Math.exp(-dt*(gas?.155:.85));if(brake)forward*=Math.exp(-dt*.95);
+  const accel=gas>0?(7.3+2.5*Math.min(1,Math.max(0,forward)/25))*m.power:gas<0&&forward>1?-22:gas<0?-7:0;
+  forward+=(gas?accel:0)*dt;forward*=Math.exp(-dt*(gas?.135:.85));if(brake)forward*=Math.exp(-dt*.95);
   forward=clamp(forward,-9,MAX_SPEED*m.power);
   const turn=-steer*Math.sign(forward||1)*Math.min(1,Math.abs(forward)/2)*(brake?2.78:2.04)*(1-.43*Math.min(1,Math.abs(forward)/36))*dt;
   v.yaw+=turn;v.yaw=Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw));
@@ -204,8 +210,8 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function raceProgress(v,c,reverse,previous){const p=nearCourse(v.x,v.z,c),d=reverse?c.len-p.s:p.s;
   if(p.d>HALF+1||d>previous+20)return previous;return Math.max(previous,d);}
  // Summit facilities and signed downhill trails share the server's coordinates.
- function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},deck:{x:l.x+28*k,z:l.z+12}}}
- function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return Math.hypot(x-q.x,z-q.z)<range})}
+ function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
+ function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {destination,cable,cableAt,cableKnots,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });
