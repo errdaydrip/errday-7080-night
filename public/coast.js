@@ -41,14 +41,15 @@
   wire:{name:'손불꽃',ms:9500},fountain:{name:'분수폭죽',ms:5400},
   volley:{name:'연발폭죽',ms:5200},rocket:{name:'피리빵',ms:3900}
  };
- function blocked(x,z,y){
+ function blocked(x,z,y,ignoreTaxi=false){
+  const solid=w=>!(ignoreTaxi&&w[0]===taxi.x-2.2&&w[2]===taxi.z-1);
   if(Math.abs(x-cart.x)<1.42&&Math.abs(z-cart.z)<.8||Math.hypot(x-cart.x-1.56,z-cart.z)<.43)return true;
   if(Math.hypot(x-ashtray.x,z-ashtray.z)<.4)return true;
   if(y>RAIL_TOP&&railHit(x,z)){
    const rest=walls.filter(w=>!rails.includes(w));
-   return inAlley(x,z)||rest.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
+   return inAlley(x,z)||rest.filter(solid).some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
   }
-  return inAlley(x,z)||walls.some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
+  return inAlley(x,z)||walls.filter(solid).some(([l,r,a,b])=>x>l-.27&&x<r+.27&&z>a-.27&&z<b+.27)||
     tables.some(p=>Math.hypot(p.x-x,p.z-z)<.69);
  }
  function phase(i,t){

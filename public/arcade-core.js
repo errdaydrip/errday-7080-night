@@ -19,11 +19,12 @@
  const BOOST_TIME=2,BOOST_COOLDOWN=6,BOOST_MULT=1.7; // 터보 레이서 부스터
  const hasStages=kind=>isRhythm(kind)||kind==='breaker'||kind==='racer'||kind==='mole';
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),SHAPES=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]]];
- function create(kind,seed=Date.now(),level=1,track){
+ function create(kind,seed=Date.now(),level=1,track,options={}){
   if(kind==='pingpong')return TT.create();
   if(kind==='hockey')return H.create();
   let n=seed>>>0;const random=()=>{n=(1664525*n+1013904223)>>>0;return n/4294967296;};
   const s={kind,t:0,score:0,lives:3,over:false,won:false,event:0,random,cool:0,hit:0};
+  if(kind==='muhan')s.difficulty=options?.difficulty==='easy'?'easy':'normal';
   if(hasStages(kind))s.level=level;
   if(kind==='blocks'){s.grid=Array.from({length:20},()=>Array(10).fill(0));s.lines=0;s.bag=[];s.next=null;spawn(s);}
   else if(kind==='shooter'){s.x=.5;s.bullets=[];s.shots=[];s.wave=0;s.walls=[];wave(s);}

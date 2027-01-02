@@ -1,7 +1,7 @@
 // Playable cabinet UI. World movement pauses while a game is open.
 (function(){
  const C=ARCADE_CORE,A=ARCADE,overlay=document.createElement('section');overlay.id='arcadeOverlay';overlay.className='hidden';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-labelledby','arcadeTitle');
- overlay.innerHTML='<div class="arcade-shell"><header class="arcade-head"><div><div class="arcade-kicker">ERRDAY ARCADE / PLAYER ONE</div><h2 id="arcadeTitle"></h2></div><div class="arcade-head-actions"><button type="button" class="arcade-close" style="display:none;padding:0 6px;font-size:12px" id="gemVolume">효과음</button><button type="button" class="arcade-close" id="arcadePause">일시정지</button><button type="button" class="arcade-close" id="arcadeClose" aria-label="게임 종료">나가기 ✕</button></div></header><div class="arcade-info"><span>점수 <strong id="arcadeScore">0</strong></span><span>내 최고 <strong id="arcadeBest">0</strong></span><span id="arcadeStatus"></span></div><p class="arcade-instructions" id="arcadeHelp"></p><div class="arcade-stage"><canvas id="arcadeCanvas" width="480" height="600" tabindex="0" aria-label="오락실 게임 화면"></canvas><div class="arcade-cover" id="arcadeCover"><h3 id="arcadeCoverTitle">READY?</h3><p id="arcadeCoverText">준비되면 시작하세요</p><button type="button" class="arcade-start" id="arcadeStart">게임 시작</button></div></div><div class="arcade-controls" id="arcadeControls"></div><p class="arcade-footer">무료 플레이 · 게임별 개인 최고 기록으로 순위 집계</p></div>';
+ overlay.innerHTML='<div class="arcade-shell"><header class="arcade-head"><div><div class="arcade-kicker">ERRDAY ARCADE / PLAYER ONE</div><h2 id="arcadeTitle"></h2></div><div class="arcade-head-actions"><button type="button" class="arcade-close" style="display:none;padding:0 6px;font-size:12px" id="gemVolume">효과음</button><button type="button" class="arcade-close" id="arcadePause">일시정지</button><button type="button" class="arcade-close" id="arcadeClose" aria-label="게임 종료">나가기 ✕</button></div></header><div class="arcade-info"><span>점수 <strong id="arcadeScore">0</strong></span><span>내 최고 <strong id="arcadeBest">0</strong></span><span id="arcadeStatus"></span></div><p class="arcade-instructions" id="arcadeHelp"></p><div class="arcade-stage"><canvas id="arcadeCanvas" width="480" height="600" tabindex="0" aria-label="오락실 게임 화면"></canvas><div class="arcade-cover" id="arcadeCover"><h3 id="arcadeCoverTitle">READY?</h3><p id="arcadeCoverText">준비되면 시작하세요</p><div id="muhanDifficulty" class="muhan-difficulty" role="group" aria-label="난이도" hidden><button type="button" data-difficulty="easy" aria-pressed="false">Easy <small>♥ 10개</small></button><button type="button" data-difficulty="normal" aria-pressed="true">Normal <small>♥ 3개</small></button></div><button type="button" class="arcade-start" id="arcadeStart">게임 시작</button></div></div><div class="arcade-controls" id="arcadeControls"></div><p class="arcade-footer">무료 플레이 · 게임별 개인 최고 기록으로 순위 집계</p></div>';
  document.body.appendChild(overlay);
  const $=id=>document.getElementById(id),canvas=$('arcadeCanvas'),ctx=canvas.getContext('2d');let W=480,H=600;
  let lastCue='',state=null,machine=null,gameMeta=null,input={},running=false,paused=false,frame=0,last=0,best=0,saved=false,focusBefore=null,repeat=0,audio=null,rhythmBus=null,lastEvent=0,lastBeat=null,sessionToken=null,startPending=false,openVersion=0;
@@ -283,6 +283,7 @@
    }else if(title==='PAUSED'){title='일시정지';desc='←  →  플리퍼   ·   ↓  발사';}
   }
   const streetIntro=state?.kind==='muhan'&&title===gameMeta.name;
+  difficultyUI(state?.kind==='muhan'&&!paused&&(streetIntro||state.over||!running));
   $('arcadeCover').classList.toggle('street-win',state?.kind==='muhan'&&state.won&&state.over);
   $('arcadeCover').classList.toggle('street-intro',streetIntro);
   if(streetIntro){
@@ -297,7 +298,11 @@
    if(title==='PAUSED'){title='일시정지';desc=totalScore()+'점  ·  '+Math.floor(state.dist*10)+' m';}
   }
   $('arcadeCoverTitle').textContent=title;$('arcadeCoverText').textContent=desc;$('arcadeStart').textContent=button;$('arcadeCover').classList.remove('hidden');}
- let tableLevel=1,stageLevel=1,stageScore=0,trackOrder=[];
+ let tableLevel=1,stageLevel=1,stageScore=0,trackOrder=[],muhanDifficulty='normal';
+ const difficultyPanel=$('muhanDifficulty');
+ function difficultyUI(show){difficultyPanel.hidden=!show;for(const button of difficultyPanel.querySelectorAll('button')){button.setAttribute('aria-pressed',String(button.dataset.difficulty===muhanDifficulty));button.disabled=startPending;}}
+ difficultyPanel.addEventListener('click',e=>{const button=e.target.closest('button[data-difficulty]');if(!button||startPending||difficultyPanel.hidden)return;muhanDifficulty=button.dataset.difficulty;if(!running&&state?.kind==='muhan'){state.difficulty=muhanDifficulty;state.lives=muhanDifficulty==='easy'?10:3;}difficultyUI(true);});
+
  function totalScore(){return stageScore+state.score;}
  function nextStage(){return C.hasStages(state.kind)&&state.won&&stageLevel<C.MAX_LEVEL;}
  function finishRound(){
@@ -320,7 +325,7 @@
   }
  }
  function createGame(kind){
-  const game=C.create(kind,Date.now(),stageLevel,trackOrder[stageLevel-1]);
+  const game=C.create(kind,Date.now(),stageLevel,trackOrder[stageLevel-1],{difficulty:muhanDifficulty});
   if(kind==='pingpong'||kind==='hockey')game.level=tableLevel;
   return game;
  }
@@ -405,12 +410,12 @@
 
   startPending=true;
   const version=openVersion,button=$('arcadeStart');
-  button.disabled=true;
+  button.disabled=true;difficultyUI(!difficultyPanel.hidden);
   socket.timeout(5000).emit('arcadeStart',{machineId:machine.id},(error,result)=>{
    if(version!==openVersion||!window.ARCADE_PLAYING)return;
    startPending=false;button.disabled=false;
    if(error||!result?.ok){cover('연결 확인',result?.error||'다시 시도해 주세요','다시 시작');return;}
-   sessionToken=result.token;
+   sessionToken=result.token;difficultyUI(false);
    if(nextStage()){stageScore=totalScore();stageLevel++;}
    else if(C.hasStages(state.kind)&&state.won){stageScore=0;stageLevel=1;shuffleTracks();}
    state=createGame(machine.game);if(state.kind==='muhan')state.introT=.001;window.ARCADE_ACTIVE_STATE=state;
@@ -432,7 +437,7 @@
    muhanBosses.forEach((img,i)=>img.src='muhan-boss'+(i+1)+'-v4.webp');
    muhanChiefWeapons.src='muhan-chief-weapons-v4.webp';muhanBossThrows.src='muhan-boss-throws-v4.webp';
   }
-  W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H||canvas.width!==W){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
+  W=480;H=m.game==='garden'?760:m.game==='orbit'?920:pin?960:600;if(canvas.height!==H||canvas.width!==W){canvas.width=W;canvas.height=H;}}tableLevel=1;stageLevel=1;stageScore=0;muhanDifficulty='normal';if(C.isRhythm(m.game))shuffleTracks();state=createGame(m.game);window.ARCADE_ACTIVE_STATE=state;focusBefore=document.activeElement;window.ARCADE_PLAYING=true;scene.pause();scene.renderer.setAnimationLoop(null);window.ARCADE_DUCK=C.isRhythm(m.game)?1:.3;applyVolume();resetRollerMovement();window.RUN_HOLD=false;myDance=0;myYaw=m.yaw??Math.atan2(m.x-m.spot.x,m.z-m.spot.z);socket.emit('move',{pos:rig.object3D.position.toArray(),rot:myYaw,dance:0});input={};saved=false;running=false;paused=false;try{best=+localStorage.getItem('arcade-best-'+m.game)||0;}catch(e){best=0;}
   $('arcadeTitle').textContent=gameMeta.name;$('arcadeHelp').textContent=IS_MOBILE?({blocks:'← → 이동 · ↻ 회전 · ↓ 빠르게 · 내리기',shooter:'화면을 드래그하거나 ← →로 이동 · 미사일은 자동으로 발사돼요',breaker:'화면을 드래그하거나 ← →로 패들 이동',racer:'자동차를 터치해 좌우로 끌거나 ← →로 이동 · ↑ 부스터 버튼으로 부스터',pump:'화살표가 아래 판정선에 닿으면 그 칸이나 아래 버튼을 터치하세요',mole:'올라온 두더지를 터치해서 목표를 달성하세요',rhythm:'노트가 판정선에 닿을 때 방향 버튼을 터치하세요',ddr:'박자에 맞춰 아래 발판을 터치하세요',pingpong:'화면을 드래그해 라켓 이동 · 서브 버튼',hockey:'패들을 드래그해 밀어보세요 · 빠르게 밀수록 강타 · 서브 버튼',pacman:'화면을 쓸거나 방향 버튼으로 이동 · 파워 알약을 먹으면 유령을 잡을 수 있어요',bubble:'화면을 터치하면 그쪽으로 조준하고, 손을 떼면 발사돼요',pinball:'화면 왼쪽/오른쪽을 터치하면 플리퍼 · 오른쪽 아래를 꾹 눌렀다 떼면 발사',snake:'90초 안에 점수 올리기 · 드래그로 이동 · 부스터를 누르면 가속 · 부딪히면 바로 끝',fruit:'손가락으로 날아오는 과일을 베세요 · 폭탄은 피하세요',jump:'화면이나 점프 버튼을 터치하면 점프 · 공중에서 한 번 더 누르면 2단 점프 · 부스터·자석 아이템을 먹고 구멍은 피하세요 · 한 번 부딪히면 끝',muhan:'스틱 좌우 이동 · ↓ 앉기 · 점프 버튼 · 공격 길게 눌러 연타'}[m.game]||gameMeta.controls):gameMeta.controls;$('arcadeBest').textContent=best;overlay.classList.toggle('table-game',['hockey','pingpong'].includes(m.game));overlay.classList.toggle('pump-game',m.game==='pump');controls();overlay.classList.remove('hidden');document.body.classList.add('arcade-playing');cover(gameMeta.name,gameMeta.subtitle,m.game==='hockey'?'게임시작':'게임 시작');$('arcadeStart').focus();last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop);return true;
  };
  window.openArcadeGame=id=>openGame(A.at(rig.object3D.position.x).machines.find(q=>q.id===id));

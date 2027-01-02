@@ -35,7 +35,7 @@ window.Gwangalli=(()=>{
  function volume(v){
   if(!seaAudio||seaAudio.level===v)return;
   seaAudio.level=v;
-  if(seaAudio.gain)seaAudio.gain.gain.setTargetAtTime(v,seaAudio.ctx.currentTime,.23);
+  if(seaAudio.gain){const g=seaAudio.gain.gain,t=seaAudio.ctx.currentTime;g.cancelScheduledValues(t);if(v===0)g.setValueAtTime(0,t);else g.setTargetAtTime(v,t,.23);}
   else seaAudio.el.volume=v;
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){volume(0);stopEngines();}});
@@ -1086,7 +1086,7 @@ window.Gwangalli=(()=>{
   const t=((Date.now()+(window.SERVER_OFFSET||0))/1000);
   clock=(clock+dt)%600;water.uniforms.t.value=clock;
   const inBL=p.x>124&&p.x<181&&p.z>13&&p.z<33;
-  volume(muted||document.hidden?0:Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1))*(inBL?.22:1))/100);
+  volume(muted||document.hidden?0:Math.max(0,Math.min(1,window.musicVolume?window.musicVolume()/100:1))*Math.round(100*(ARCADE.beach.inside(p.x,p.z)?0:.18+.48*C.clamp((p.z-24)/25,0,1))*(inBL?.22:1))/100);
   const viking=C.phase(0,t);boat.rotation.z=viking.angle;hands=viking.raise;
   if(motors.get(-1)?.running&&!mySeat?.startsWith('FUN2-'))engine(0,0);
   mixCars(p);
