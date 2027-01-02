@@ -1,0 +1,13 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const js=fs.readFileSync(path.join(__dirname,'../public/race-world.js'),'utf8');
+const css=fs.readFileSync(path.join(__dirname,'../public/race.css'),'utf8');
+assert(!/raceMap|race-map|mapMode|mapCtx|mapBase|setMapMode|updateMirror|disposeMirror|mirrorAt|race-mirror-label/.test(js+'\n'+css),'Removed minimap and rear-view resources must not be referenced');
+const hud=js.slice(js.indexOf(' function buildHUD(){'),js.indexOf(' function buttonState(){'));
+assert(!/<canvas|\.getContext\(|WebGLRenderTarget/.test(hud),'HUD must not create a map or rear-view render target');
+for(const id of ['raceSpeed','raceTrack','raceSub','raceDistance','raceTime','raceRank','raceBattleOverlay']) assert(hud.includes('id="'+id+'"'),'Preserve driving information: '+id);
+assert(hud.includes('race-status'));
+const ui=js.slice(js.indexOf(' function ui('),js.indexOf(' function tick('));
+assert(!/\.stroke\(|\.clearRect\(|Path2D|\.render\(/.test(ui),'HUD update must not draw a map or secondary view');
+assert(ui.includes("put('raceSpeed'")&&ui.includes("put('raceDistance'")&&ui.includes("put('raceTime'")&&ui.includes('battleOverlay(r,now)'));
+console.log('PASS: no minimap or rear-view canvas/render loop; speed, destination, race rank and timing retained');
