@@ -157,8 +157,8 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  }
  function clearRace(r){for(const id of r.racers.keys())if(cars.get(id)?.ai)cars.delete(id);sessions.delete(r.key);}
  function stage(r){
-  const humans=r.racers.size;
-  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=C.npcModels[(i*3+r.course*2+4)%C.npcModels.length],def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
+  const humans=r.racers.size,hostModel=r.racers.values().next().value?.model,course=C.courseBy(r.course);
+  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=C.npcModels[(i*3+r.course*2+4)%C.npcModels.length],def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true,pace:C.npcPace(course,r.reverse,model,hostModel,i)};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
   let i=0;for(const [id,e] of r.racers){const c=cars.get(id);if(!c)continue;const row=i++;Object.assign(c,grid(r,row),{vx:0,vz:0,speed:0,slip:0,impact:0});e.progress=gridDistance(row);inputs.delete(id);if(!c.ai)place(id,c);}
  }
  function launch(r,now){
@@ -193,10 +193,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    const r=sessionOf(id),e=r?.racers.get(id);
    if(r?.phase==='countdown'){c.speed=c.vx=c.vz=c.slip=0;if(!c.ai)place(id,c);continue;}
    if(c.ai){if(!r||r.phase!=='run'||e.finished||e.forfeit)continue;
-    const course=C.courseBy(r.course),before=C.directed(course,e.progress,r.reverse),ahead=C.directed(course,Math.min(course.len,e.progress+11),r.reverse),curve=Math.abs(C.angle(ahead.yaw,before.yaw));
-    const target=C.clamp(21+((c.model+3)%4)*1.7-curve*8,7.5,26),speed=(c.speed||0)+(target-(c.speed||0))*Math.min(1,dt*1.4);
-    const progress=Math.min(course.len,e.progress+dt*speed*C.travelScale(speed)),p=C.directed(course,progress,r.reverse),lane=1.65*Math.sin(c.model*1.6);
-    Object.assign(c,{x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw,vx:Math.sin(p.yaw)*speed,vz:Math.cos(p.yaw)*speed,speed,slip:curve*2.3});
+    const course=C.courseBy(r.course),progress=C.npcRaceStep(c,course,r.reverse,e.progress,c.pace,dt);
     e.progress=progress;if(progress>=course.len-3){e.finished=now;c.speed=c.vx=c.vz=0;const lot=course.lots[r.reverse?0:1],pos=rentSpot(lot,id)||C.parking(lot,0);Object.assign(c,pos);}
     continue;
    }

@@ -198,6 +198,63 @@
  function point(c,s){s=clamp(s,0,c.len);let l=0,r=c.samples.length-1;while(l+1<r){const m=(l+r)>>1;if(c.samples[m].s<s)l=m;else r=m}
   const a=c.samples[l],b=c.samples[r],f=(s-a.s)/(b.s-a.s||1);return {x:lerp(a.x,b.x,f),z:lerp(a.z,b.z,f),y:lerp(a.y,b.y,f),yaw:a.yaw+angle(b.yaw,a.yaw)*f,s,flare:lerp(a.flare||0,b.flare||0,f),join:a.join||b.join};
  }
+ // The guardrail geometry is shared with the renderer: same side, offset,
+ // 3.8 m segments, gaps at parking lots/junctions, width and end caps.
+ const railSide=c=>(c.mountain??c.id)===0?-1:1,RAIL_WIDTH=.13;
+ function branchJunction(p,c,margin=2){
+  for(const j of junctions){
+   if((c.id!==j.road&&c.id!==j.spur)||Math.hypot(p.x-j.x,p.z-j.z)>28)continue;
+   const other=courseBy(c.id===j.road?j.spur:j.road),q=nearCourse(p.x,p.z,other);
+   if(q.d<roadWidth(other,q)+margin)return true;
+  }return false;
+ }
+ const railSets=new Map(),railCells=new Map(),railKey=(x,z)=>x*10000+z;
+ for(const c of roads){
+  const list=[];railSets.set(c.id,list);if(c.urban)continue;
+  const side=railSide(c);
+  for(let d=15;d<c.len-15;d+=3.8){
+   const p=point(c,d),q=point(c,Math.min(c.len,d+3.8)),offset=side*(roadWidth(c,p)+.45),x=p.x+Math.cos(p.yaw)*offset,z=p.z-Math.sin(p.yaw)*offset;
+   if(lotAt(x,z)||stopAt(x,z)||p.join||branchJunction({x,z},c,2.8))continue;
+   const end=side*(roadWidth(c,q)+.45),bx=q.x+Math.cos(q.yaw)*end,bz=q.z-Math.sin(q.yaw)*end,dx=bx-x,dz=bz-z,len=Math.hypot(dx,dz),yaw=Math.atan2(dx,dz);
+   if(len<.001)continue;
+   const r={course:c.id,d,side,x:(x+bx)/2,z:(z+bz)/2,y:(p.y+q.y)/2+.5,yaw,rx:-Math.atan2(q.y-p.y,len),sx:RAIL_WIDTH,sy:.18,sz:len+.09,tx:dx/len,tz:dz/len,nx:side*dz/len,nz:-side*dx/len,post:{x,y:p.y+.32,z}};
+   list.push(r);
+   const pad=.16;
+   for(let a=Math.floor((Math.min(x,bx)-pad)/16);a<=Math.floor((Math.max(x,bx)+pad)/16);a++)for(let b=Math.floor((Math.min(z,bz)-pad)/16);b<=Math.floor((Math.max(z,bz)+pad)/16);b++){
+    const k=railKey(a,b);if(!railCells.has(k))railCells.set(k,[]);railCells.get(k).push(r);
+   }
+  }
+ }
+ const guardrails=c=>railSets.get(c.id)||[];
+ function bodyExtent(m,yaw,nx,nz){return Math.abs(nx*Math.cos(yaw)-nz*Math.sin(yaw))*m.w/2+Math.abs(nx*Math.sin(yaw)+nz*Math.cos(yaw))*m.l/2;}
+ // OBB versus the rendered rail rectangle. Testing both car and rail axes
+ // avoids hitting imaginary rails inside curves or across an open junction.
+ function guardContact(v,x,z,yaw=v.yaw,y=v.y){
+  const m=models[v.model]||models[0],rx=Math.cos(yaw),rz=-Math.sin(yaw),fx=-rz,fz=rx,rad=Math.hypot(m.w,m.l)/2+.15;let contact=null;
+  for(let a=Math.floor((x-rad)/16);a<=Math.floor((x+rad)/16);a++)for(let b=Math.floor((z-rad)/16);b<=Math.floor((z+rad)/16);b++)for(const r of railCells.get(railKey(a,b))||[]){
+   if(Math.abs(y-r.y)>2.5)continue;
+   const dx=x-r.x,dz=z-r.z,hn=r.sx/2,ht=(r.sz*Math.cos(r.rx)+r.sy*Math.abs(Math.sin(r.rx)))/2,normal=dx*r.nx+dz*r.nz,tangent=dx*r.tx+dz*r.tz;
+   const cn=Math.abs(rx*r.nx+rz*r.nz)*m.w/2+Math.abs(fx*r.nx+fz*r.nz)*m.l/2,ct=Math.abs(rx*r.tx+rz*r.tz)*m.w/2+Math.abs(fx*r.tx+fz*r.tz)*m.l/2;
+   if(Math.abs(normal)>=hn+cn||Math.abs(tangent)>=ht+ct)continue;
+   const rr=Math.abs(rx*r.nx+rz*r.nz)*hn+Math.abs(rx*r.tx+rz*r.tz)*ht,rf=Math.abs(fx*r.nx+fz*r.nz)*hn+Math.abs(fx*r.tx+fz*r.tz)*ht;
+   if(Math.abs(dx*rx+dz*rz)>=m.w/2+rr||Math.abs(dx*fx+dz*fz)>=m.l/2+rf)continue;
+   const penetration=normal+cn+hn;
+   if(!contact||penetration<contact.penetration)contact={rail:r,nx:r.nx,nz:r.nz,penetration};
+  }return contact;
+ }
+ // Keep the established urban and parking limits; on mountain roads the
+ // visible shoulder is usable and solid rail contact comes from its mesh.
+ function driveSurface(v,x,z,yaw=v.yaw){
+  const base=surface(x,z,1.07);
+  if(base.lot||base.stop)return base;
+  const p=base.valid?base:nearby(x,z,0,12,-1,-.55)||base;
+  if(p.course===undefined||p.course===3)return base;
+  const c=courseBy(p.course),w=roadWidth(c,p),nx=Math.cos(p.yaw),nz=-Math.sin(p.yaw),side=Math.sign((x-p.x)*nx+(z-p.z)*nz),m=models[v.model]||models[0];
+  const hit=guardContact(v,x,z,yaw,p.y);
+  if(hit)return {...p,valid:false,guard:hit};
+  const edge=w+.55-(p.join||side===railSide(c)?0:bodyExtent(m,yaw,nx,nz));
+  return {...p,valid:p.d<=edge+1e-7,edge};
+ }
  function surface(x,z,pad=0){
   const lot=lotAt(x,z,pad),stop=stopAt(x,z,pad);
   if(lot){const t=lot.taxi;
@@ -309,45 +366,75 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   if(actual>limit){forward*=limit/actual;side*=limit/actual;}
   fx=Math.sin(v.yaw);fz=Math.cos(v.yaw);rx=fz;rz=-fx;
   v.vx=fx*forward+rx*side;v.vz=fz*forward+rz*side;
-  const travel=dt*travelScale(Math.hypot(v.vx,v.vz)),nx=v.x+v.vx*travel,nz=v.z+v.vz*travel,next=surface(nx,nz,1.07);
+  const travel=dt*travelScale(Math.hypot(v.vx,v.vz)),nx=v.x+v.vx*travel,nz=v.z+v.vz*travel,next=driveSurface(v,nx,nz);
   v.impact=0;v.scrape=0;
   if(next.valid){v.x=nx;v.z=nz;v.y=next.y;}
-  else if(next.join&&!next.lot){
-   // A rounded junction mouth is not a barrier. Let the car use the visible
-   // apron with a small clearance; at its actual grass edge slide quietly.
-   const f=surface(nx,nz,.12);
-   if(f.valid){v.x=nx;v.z=nz;v.y=f.y}
-   else{
-    const a=surface(nx,v.z,.12),b=surface(v.x,nz,.12);
-    if(a.valid){v.x=nx;v.y=a.y;v.vz*=.65;}
-    else if(b.valid){v.z=nz;v.y=b.y;v.vx*=.65;}
-    else {v.vx*=.75;v.vz*=.75;}
-   }
-  }
-  else if(next.d>roadHalf(next.course)+(next.flare||0)-1.07 && next.s>.05 && next.s<courseBy(next.course).len-.05){
-   // Split momentum into the road tangent and outward normal at contact.
-   const ax=(nx-next.x)/next.d,az=(nz-next.z)/next.d;
+  else if(next.guard||(!next.join&&next.d>(next.edge??roadHalf(next.course)+(next.flare||0)-1.07)&&next.s>.05&&next.s<courseBy(next.course).len-.05)){
+   // Actual contact normal (not the asphalt edge) drives the impact.
+   const rail=next.guard,ax=rail?rail.nx:(nx-next.x)/next.d,az=rail?rail.nz:(nz-next.z)/next.d;
    const hit=Math.max(0,v.vx*ax+v.vz*az),speed=Math.hypot(v.vx,v.vz);
    const along=(v.vz*ax-v.vx*az)*Math.exp(-dt*.58)*(1-.22*hit/Math.max(1,speed));
-   const bounce=Math.min(4.8,hit*.20),edge=roadHalf(next.course)+(next.flare||0)-1.085;
+   const bounce=Math.min(4.8,hit*.20),edge=(next.edge??roadHalf(next.course)+(next.flare||0)-1.07)-.015;
    v.vx=-az*along-ax*bounce;v.vz=ax*along-az*bounce;
-   const x=next.x+edge*ax,z=next.z+edge*az,f=surface(x,z,1.07);
+   let x=rail?nx-ax*(rail.penetration+.018):next.x+edge*ax,z=rail?nz-az*(rail.penetration+.018):next.z+edge*az;
+   let f=driveSurface(v,x,z);
+   // Adjacent rail pieces on tight bends can both touch. Resolve in order.
+   for(let i=0;i<3&&f.guard;i++){x-=f.guard.nx*(f.guard.penetration+.018);z-=f.guard.nz*(f.guard.penetration+.018);f=driveSurface(v,x,z)}
    if(f.valid){v.x=x;v.z=z;v.y=f.y}
+   else if(driveSurface(v,v.x,v.z).valid){
+    let lo=0,hi=1;for(let i=0;i<9;i++){const t=(lo+hi)/2;if(driveSurface(v,lerp(v.x,nx,t),lerp(v.z,nz,t)).valid)lo=t;else hi=t}
+    if(lo>0){v.x=lerp(v.x,nx,lo);v.z=lerp(v.z,nz,lo);v.y=driveSurface(v,v.x,v.z).y;}
+   }
    if(Math.abs(along)>1){
-    const sign=Math.sign(along)*(forward<0?-1:1);
-    v.yaw+=angle(Math.atan2(-az*sign,ax*sign),v.yaw)*(1-Math.exp(-dt*10));
+    const sign=Math.sign(along)*(forward<0?-1:1),yaw=v.yaw+angle(Math.atan2(-az*sign,ax*sign),v.yaw)*(1-Math.exp(-dt*10));
+    if(driveSurface(v,v.x,v.z,yaw).valid)v.yaw=yaw;
    }
    v.impact=hit;v.scrape=Math.abs(along);
   }
-  else {v.impact=Math.hypot(v.vx,v.vz)*.56;v.vx*=.44;v.vz*=.44;const a=surface(nx,v.z,1.07),b=surface(v.x,nz,1.07);if(a.valid){v.x=nx;v.y=a.y}else if(b.valid){v.z=nz;v.y=b.y}}
+  else if(next.join&&!next.lot){
+   // Open connection mouths stay smooth and do not generate impact.
+   const a=driveSurface(v,nx,v.z),b=driveSurface(v,v.x,nz);
+   if(a.valid){v.x=nx;v.y=a.y;v.vz*=.65;}
+   else if(b.valid){v.z=nz;v.y=b.y;v.vx*=.65;}
+   else {v.vx*=.75;v.vz*=.75;}
+  }
+  else {v.impact=Math.hypot(v.vx,v.vz)*.56;v.vx*=.44;v.vz*=.44;const a=driveSurface(v,nx,v.z),b=driveSurface(v,v.x,nz);if(a.valid){v.x=nx;v.y=a.y}else if(b.valid){v.z=nz;v.y=b.y}}
   v.speed=Math.hypot(v.vx,v.vz);v.slip=Math.abs(side);return v;
  }
  function directed(c,s,reverse){const p=point(c,reverse?c.len-s:s);if(reverse)p.yaw+=Math.PI;return p;}
+ // Competitive NPCs use the same km/h caps and travel scale as humans.
+ // A fixed course profile anticipates braking instead of reading player progress
+ // or rubber-banding position. Three drivers have small independent pace gaps.
+ function npcPace(c,reverse,model,opponentModel,slot){
+  const m=models[model]||models[0],host=models[opponentModel]||models[0],skill=[.92,.965,.945][(slot-1)%3]||.945;
+  const top=Math.min(m.maxKmh,host.maxKmh)*skill/3.6,turnRate=1.78*(skill/.945),braking=16,spacing=2,count=Math.ceil(c.len/spacing),limits=new Float32Array(count+1);
+  for(let i=0;i<=count;i++){
+   const s=Math.min(c.len,i*spacing),a=Math.max(0,s-3.5),b=Math.min(c.len,s+3.5),p=directed(c,a,reverse),q=directed(c,b,reverse),curvature=Math.abs(angle(q.yaw,p.yaw))/Math.max(.01,b-a);
+   // Approximate the original steering-limited radius with a modest safety margin.
+   const turnSpeed=turnRate/(curvature+turnRate*.43/36);
+   limits[i]=Math.min(top,Math.max(7,turnSpeed));
+  }
+  // Brake with distance to the bend, rather than waiting until already in it.
+  for(let i=count-1;i>=0;i--)limits[i]=Math.min(limits[i],Math.sqrt(limits[i+1]**2+2*braking*spacing));
+  return {limits,spacing,top,skill,power:Math.min(m.power,host.power*1.08),start:7+Math.floor(slot/2)*6,from:slot%2?2.25:-2.25,lane:[1.45,-1.45,.35][slot-1]??0};
+ }
+ function npcPaceAt(pace,s){
+  const i=clamp(s/pace.spacing,0,pace.limits.length-1),a=Math.floor(i);
+  return lerp(pace.limits[a],pace.limits[Math.min(a+1,pace.limits.length-1)],i-a);
+ }
+ function npcRaceStep(v,c,reverse,progress,pace,dt){
+  const before=v.speed||0,target=npcPaceAt(pace,progress+Math.min(4,before*dt*travelScale(before)));
+  const launch=1-clamp(before/7.2,0,1),accel=((7.3+2.5*Math.min(1,before/25))*pace.power*(1+1.65*launch*launch)-before*.135)*pace.skill;
+  const speed=clamp(before+clamp(target-before,-15*dt,Math.max(1,accel)*dt),0,pace.top);
+  const s=Math.min(c.len,progress+dt*speed*travelScale(speed)),p=directed(c,s,reverse),q=directed(c,Math.min(c.len,s+10),reverse),t=clamp((s-pace.start)/32,0,1),lane=lerp(pace.from,pace.lane,t*t*(3-2*t));
+  Object.assign(v,{x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw,vx:Math.sin(p.yaw)*speed,vz:Math.cos(p.yaw)*speed,speed,slip:Math.abs(angle(q.yaw,p.yaw))*2.3});
+  return s;
+ }
  function raceProgress(v,c,reverse,previous){const p=nearCourse(v.x,v.z,c),d=reverse?c.len-p.s:p.s;
   if(p.d>HALF+1||d>previous+20)return previous;return Math.max(previous,d);}
  // Summit facilities and signed downhill trails share the server's coordinates.
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,travelScale,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {npcPace,npcPaceAt,npcRaceStep,driveSurface,guardrails,guardContact,branchJunction,walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,junctions,roadHalf,roadWidth,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,travelScale,models,rentalGroups,npcModels,colors,busColors,engineVoices,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

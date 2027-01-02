@@ -132,14 +132,7 @@
   }
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();const m=mesh(g,mat);m.receiveShadow=true;
  }
- function branchJunction(p,c,margin=2){
-  for(const j of C.junctions){
-   if((c.id!==j.road&&c.id!==j.spur)||Math.hypot(p.x-j.x,p.z-j.z)>28)continue;
-   const other=C.courseBy(c.id===j.road?j.spur:j.road),q=C.nearCourse(p.x,p.z,other);
-   if(q.d<C.roadWidth(other,q)+margin)return true;
-  }
-  return false;
- }
+ const branchJunction=C.branchJunction;
  function cityJunction(p,c,margin=2){
   if(branchJunction(p,c,margin))return true;
   if(!c.urban)return false;
@@ -160,16 +153,8 @@
    strip(s,edge(-1),edge(1),lift,roadMat);
    clearStrip(s,c,edge(-1),edge(-1,-.2),edge(-1,-.33),lift+.015,white);clearStrip(s,c,edge(1),edge(1,-.33),edge(1,-.2),lift+.015,white);
    if(c.urban){const sidewalk=material('#b7b4a7'),curb=material('#d0cabc'),w=c.local?1.4:2.7;for(const side of [-1,1]){const a=edge(side,.35),b=edge(side,w);clearStrip(s.slice(4,-4),c,edge(side,w*.5),side<0?b:a,side<0?a:b,.15,sidewalk);clearStrip(s.slice(4,-4),c,edge(side),edge(side,-side*.15),edge(side,side*.15),.23,curb)}}
-   const rails=[],posts=[],lamps=[];
-   for(let d=15;d<c.len-15;d+=3.8){const p=C.point(c,d),q=C.point(c,Math.min(c.len,d+3.8)),side=(c.mountain??c.id)===0?-1:1;
-    for(const sign of [-1,1]){
-     const x=p.x+Math.cos(p.yaw)*sign*(C.roadWidth(c,p)+.45),z=p.z-Math.sin(p.yaw)*sign*(C.roadWidth(c,p)+.45);
-     if(C.lotAt(x,z)||C.stopAt(x,z)||c.urban||p.join||branchJunction({x,z},c,2.8))continue;
-     if(sign===side){
-      const a={x,y:p.y+.5,z},b={x:q.x+Math.cos(q.yaw)*sign*(C.roadWidth(c,q)+.45),y:q.y+.5,z:q.z-Math.sin(q.yaw)*sign*(C.roadWidth(c,q)+.45)};
-      rails.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2,yaw:Math.atan2(b.x-a.x,b.z-a.z),rx:-Math.atan2(b.y-a.y,Math.hypot(b.x-a.x,b.z-a.z)),sx:.13,sy:.18,sz:Math.hypot(b.x-a.x,b.z-a.z)+.09});posts.push({x,y:p.y+.32,z,sx:.11,sy:.72,sz:.11});
-     }
-    }
+   const rails=C.guardrails(c),posts=rails.map(r=>({...r.post,sx:.11,sy:.72,sz:.11})),lamps=[];
+   for(let d=15;d<c.len-15;d+=3.8){const p=C.point(c,d),side=(c.mountain??c.id)===0?-1:1;
     if(Math.round(d/3.8)%10===4&&!cityJunction(p,c,3)&&(!c.local||Math.round(d/3.8)%20===4)){const sign=side,x=p.x+Math.cos(p.yaw)*sign*(c.urban?8.2:7.1),z=p.z-Math.sin(p.yaw)*sign*(c.urban?8.2:7.1);lamps.push({x,y:p.y+2.55,z,yaw:p.yaw,side});}
    }
    const unit=boxGeo(1,1,1);instanced(unit,steel,rails);instanced(unit,dark,posts);
@@ -1534,8 +1519,8 @@
    if(r?.phase==='countdown'){own.speed=own.vx=own.vz=own.slip=0;}
    else if(now-lastSnap<850){
     C.step(own,input,dt);collisionPulse(own.impact||0);
-    if(correction){const k=1-Math.exp(-dt*17),dx=correction.x*k,dz=correction.z*k,dy=correction.yaw*k,at=C.surface(own.x+dx,own.z+dz,1.07);
-     if(at.valid){own.x+=dx;own.z+=dz;own.y=at.y;}own.yaw+=dy;correction.x-=dx;correction.z-=dz;correction.yaw-=dy;}
+    if(correction){const k=1-Math.exp(-dt*17),dx=correction.x*k,dz=correction.z*k,dy=correction.yaw*k,at=C.driveSurface(own,own.x+dx,own.z+dz,own.yaw+dy);
+     if(at.valid){own.x+=dx;own.z+=dz;own.y=at.y;own.yaw+=dy;}else if(C.driveSurface(own,own.x,own.z,own.yaw+dy).valid){own.yaw+=dy;}correction.x-=dx;correction.z-=dz;correction.yaw-=dy;}
    }audioBus?.update(own,input);p.set(C.OFFSET+own.x,own.y,own.z);myYaw=own.yaw;
    if(now-sendAt>65){sendAt=now;sock.emit('race:input',input);}
   }else{
