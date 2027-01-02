@@ -1,0 +1,42 @@
+'use strict';
+const assert=require('node:assert/strict'),C=require('../public/race-core'),attach=require('../race-server');
+const lot=C.lots[0], car={...C.parking(lot,0),model:3};
+assert.equal(C.courses.length,4);assert(C.roads.length>=12);
+assert(!C.battleModes(lot).some(v=>v.id>=4),'Local streets must not become the battle course');
+const reachable=new Set([3]);let changed=true;
+while(changed){changed=false;for(const path of C.roads.filter(v=>v.local&&!reachable.has(v.id))){
+ if([...reachable].some(id=>path.samples.some((p,i)=>i%4===0&&C.nearCourse(p.x,p.z,C.courseBy(id)).d<3.5))){reachable.add(path.id);changed=true}
+}}
+assert.equal(reachable.size,C.roads.filter(v=>v.urban).length,'Every neighborhood street connects to city route');
+for(const path of C.roads.filter(v=>v.local))for(const p of path.samples.filter((p,i)=>i%7===0)){
+ assert(C.surface(p.x,p.z,1.07).valid);assert(C.walkSurface(p.x,p.z).valid);assert(C.walkSurface(p.x,p.z).y>p.y+.08);
+}
+const foot=C.walkSurface(lot.spawn.x,lot.spawn.z);assert(foot.valid&&foot.y>=lot.y+.10);
+for(const l of C.lots)assert(Math.abs(C.walkSurface(l.lift.x,l.lift.z).y-l.y-.3-C.CABIN_FLOOR-.012)<1e-8);
+for(let m=0;m<C.models.length;m++)for(const yaw of [0,.65,Math.PI,Math.PI/2]){
+ const v={...car,model:m,yaw},cs=Math.cos(yaw),sn=Math.sin(yaw),d=C.models[m],test=(u,z)=>({x:v.x+cs*u+sn*z,z:v.z-sn*u+cs*z});
+ for(const side of [-1,1]){
+  const a=test(side*(d.w/2+1),0),b=test(side*(d.w/2+.1),0);
+  assert(C.walkCarBlocked([v],a.x,a.z,b.x,b.z,car.y));
+  const p=test(0,side*(d.l/2+1)),q=test(0,side*(d.l/2+.1));
+  assert(C.walkCarBlocked([v],p.x,p.z,q.x,q.z,car.y),'Front and rear bumpers block pedestrians');
+ }
+ const q=test(d.w/2+.7,d.l/2+.7),a=test(d.w/2+.7,-d.l/2-.7);
+ assert(!C.walkCarBlocked([v],a.x,a.z,q.x,q.z,car.y),'A pedestrian can pass along the side');
+ const exit=C.dismount(v,[]);assert(exit&&C.carGap(v,exit.x,exit.z)>=.30);
+}
+const a={x:0,y:1.2,z:0},e={x:0,y:2,z:10},b={min:{x:-3,y:0,z:3},max:{x:3,y:6,z:6}};
+assert(C.cameraDistance(a,e,[b])<3);assert(C.cameraDistance(a,e,[{min:{x:15,y:0,z:3},max:{x:17,y:6,z:6}}])>10);
+let now=100000;const oldNow=Date.now,oldSet=global.setInterval;Date.now=()=>now;global.setInterval=()=>({unref(){}});
+const sent=[],players={p:{nick:'p',seat:null,pos:[C.OFFSET+lot.shop.x,lot.y,lot.shop.z]}},h={},io={to(){return {emit(){}}}};
+const server=attach({players,io,dirty:new Set(),emitVenue(){},notifyTransfer(){}});global.setInterval=oldSet;
+const socket={id:'p',data:{},on(k,f){h[k]=f},emit(k,v){sent.push({k,v})}};server.connect(socket);
+const call=(k,p)=>{let r;if(p===undefined)h[k](v=>r=v);else h[k](p,v=>r=v);return r};
+try{
+ const rented=call('race:rent',{model:3,color:'#ffffff'});assert(rented.ok);const v=rented.car;
+ const a={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.9),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.9)},b={x:v.x+Math.sin(v.yaw)*(C.models[v.model].l/2+.1),z:v.z+Math.cos(v.yaw)*(C.models[v.model].l/2+.1)};
+ players.p.pos=[C.OFFSET+a.x,C.walkSurface(a.x,a.z).y,a.z];h['race:walk']({x:b.x,z:b.z,yaw:v.yaw});
+ assert.equal(sent.at(-1).k,'race:position');assert.equal(players.p.pos[2],a.z);
+ assert(call('race:board').ok);const off=call('race:off');assert(off.ok);assert(C.carGap(v,off.pos[0]-C.OFFSET,off.pos[2])>=.30);assert(off.pos[1]>v.y);
+}finally{Date.now=oldNow}
+console.log('PASS: connected village road network, original courses, visible walk surfaces, oriented vehicle footprints, safe server dismount and collision camera');

@@ -69,8 +69,8 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   return {x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw};
  }
  function ackFn(ack){return typeof ack==='function'?ack:()=>{}}
- function rentSpot(lot,ignore){
-  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){if(C.reserved(lot,i)||lot.taxi.slot===i||[8,10,13,15].includes(i))continue;const pos=C.parking(lot,i);if([...cars.values()].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7))return pos}
+ function rentSpot(lot,ignore,model=16){
+  for(const i of (lot.course?[6,7,5,4,3,2,1,0]:[1,0,2,3,4,5,6,7]).concat([8,9,10,11,12,13,14,15])){if(C.reserved(lot,i)||lot.taxi.slot===i||[8,10,13,15].includes(i))continue;const pos=C.parking(lot,i);if([...cars.values(),...traffic.filter(v=>v.phase!=='away')].every(c=>c.id===ignore||Math.hypot(c.x-pos.x,c.z-pos.z)>4.7)&&Object.entries(players).every(([id,p])=>p.gone||!inRace(p)||driver.has(id)||Math.abs(p.pos[1]-pos.y)>2.25||C.carGap({...pos,model},p.pos[0]-C.OFFSET,p.pos[2])>=.38))return pos}
   return null;
  }
  function eligible(id){const c=cars.get(id),p=byId(id);return inRace(p)&&!p.seat&&c?.driving&&c.speed<2&&!sessionOf(id)?C.meetNear(c.x,c.z):null}
@@ -108,7 +108,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    const lot=C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]);if(!lot)return fail(ack,'렌터카 샵 가까이에서 주문해 주세요.');
    if(!Number.isInteger(q?.model)||!C.models[q.model]||!C.validColor(q.color)||(q.wheelColor!==undefined&&!C.validColor(q.wheelColor)))return fail(ack,'차종과 색상을 선택해 주세요.');
    if(sessionOf(s.id))return fail(ack,'진행 중인 레이스를 종료해 주세요.');
-   const pos=rentSpot(lot,s.id);if(!pos)return fail(ack,'빈 주차 공간이 없습니다.');
+   const pos=rentSpot(lot,s.id,q.model);if(!pos)return fail(ack,'빈 주차 공간이 없습니다.');
    release(s.id);const c={...C.vehicle(q.model,q.color,pos,q.wheelColor),id:s.id,owner:s.id,nick:p.nick,driving:false};cars.set(s.id,c);ack({ok:true,car:pubCar(c)});publish();
   });
   s.on('race:return',ack=>{ack=ackFn(ack);const p=byId(s.id);if(!inRace(p)||driver.has(s.id)||!C.shopNear(p.pos[0]-C.OFFSET,p.pos[2]))return fail(ack,'매장에서 반납할 수 있어요.');release(s.id);ack({ok:true});publish();});
@@ -117,13 +117,14 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   });
   s.on('race:off',ack=>{ack=ackFn(ack);const p=byId(s.id),c=cars.get(s.id);if(!inRace(p)||!c||!driver.has(s.id)||c.speed>1.8)return fail(ack,'차를 멈춘 후 내려 주세요.');
    if(sessionOf(s.id))return fail(ack,'레이스가 끝나거나 기권한 후 하차할 수 있어요.');cancelBattle(s.id);
+   const q=C.dismount(c,[...C.staticCars,...cars.values(),...traffic.filter(v=>v.phase!=='away')].filter(v=>v!==c));
+   if(!q)return fail(ack,'안전하게 내릴 공간이 없어요. 차를 조금 옮겨 주세요.');
    c.driving=false;c.vx=c.vz=c.speed=0;driver.delete(s.id);inputs.delete(s.id);
-   let q;for(const side of [1,-1]){const x=c.x+Math.cos(c.yaw)*side*1.8,z=c.z-Math.sin(c.yaw)*side*1.8,g=C.surface(x,z,.2);if(g.valid){q={x,z,y:g.y,yaw:c.yaw};break;}}
-   place(s.id,q||c);ack({ok:true,pos:p.pos,rot:p.rot});publish();
+   place(s.id,q);ack({ok:true,pos:p.pos,rot:p.rot});publish();
   });
   s.on('race:walk',q=>{const p=byId(s.id);if(!inRace(p)||p.seat||driver.has(s.id)||!q||![q.x,q.z,q.yaw].every(Number.isFinite))return;
    const x=q.x,z=q.z,oldX=p.pos[0]-C.OFFSET,oldZ=p.pos[2],dt=Math.min(1,Math.max(.1,(Date.now()-(s.data.raceWalkAt||Date.now()-100))/1000));s.data.raceWalkAt=Date.now();
-   const f=C.surface(x,z,.22);if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5){s.emit('race:position',p.pos,p.rot);return;}
+   const f=C.walkSurface(x,z);if(!f.valid||Math.hypot(x-oldX,z-oldZ)>dt*9+1.5||C.walkCarBlocked([...C.staticCars,...cars.values(),...traffic.filter(v=>v.phase!=='away')],oldX,oldZ,x,z,f.y)){s.emit('race:position',p.pos,p.rot);return;}
    place(s.id,{x,z,y:f.y,yaw:q.yaw});
   });
   s.on('race:input',q=>{if(!driver.has(s.id)||!q||![q.gas,q.steer].every(Number.isFinite))return;inputs.set(s.id,{gas:C.clamp(q.gas,-1,1),steer:C.clamp(q.steer,-1,1),brake:!!q.brake,t:Date.now()});});

@@ -79,8 +79,24 @@
   }
   return {...def,samples:rough,len,subtitle:def.name};
  }
- const courses=defs.map(build),roads=courses,byId=new Map(courses.map(c=>[c.id,c])),stops=[];
- const roadHalf=id=>id===3?5.8:4.65;
+ const courses=defs.map(build);
+ // Local village streets are drivable but are not selectable battle courses.
+ // All junctions sit on the same flat city elevation, away from the hall.
+ const streets=[
+  [[-132,278],[-132,336],[-132,394],[-132,525],[-75,542],[110,542],[132,519],[132,273]],
+  [[-292,316],[-230,316],[-132,316],[-72,316],[72,316],[132,316],[238,316],[326,316]],
+  [[-250,381],[-193,381],[-132,381],[-68,381],[-68,329],[-68,316]],
+  [[68,316],[68,381],[132,381],[224,381],[267,405],[267,452]],
+  [[-132,476],[-194,476],[-266,476],[-289,449],[-289,369],[-289,316]],
+  [[132,480],[203,480],[267,452]],
+  [[-132,336],[-190,336],[-190,381]],
+  [[132,336],[188,336],[188,381]],
+  [[-132,515],[-202,515],[-202,476]],
+  [[132,519],[203,519],[203,480]],
+  [[-132,278],[-92,250],[-32,250],[32,250],[92,250],[132,273]]
+ ].map((points,i)=>build({id:4+i,name:'마을',urban:true,local:true,rounded:true,radius:8,lots:[lots[0],lots[0]],points}));
+ const roads=[...courses,...streets],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
+ const roadHalf=id=>id===3?5.8:id>=4?3.65:4.65;
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
  function destination(c,rev){return c.urban?'시청':c.lots[rev?0:1].name}
  // A taut cable runs in three straight spans, supported at the two knots.
@@ -117,11 +133,12 @@
   const x0=Math.floor(Math.min(p.x,q.x)/32),x1=Math.floor(Math.max(p.x,q.x)/32),z0=Math.floor(Math.min(p.z,q.z)/32),z1=Math.floor(Math.max(p.z,q.z)/32);
   for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++){const k=a*10000+b;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(seg)}
  }
- function nearby(x,z,clearance=0,range=37){
+ function nearby(x,z,clearance=0,range=37,exclude=-1,walkPad=null){
   let best=null,d=Infinity,t=0,floor=Infinity;
   const x0=Math.floor((x-range)/32),x1=Math.floor((x+range)/32),z0=Math.floor((z-range)/32),z1=Math.floor((z+range)/32),limit=clearance*clearance;
   for(let a=x0;a<=x1;a++)for(let b=z0;b<=z1;b++)for(const e of grid.get(a*10000+b)||[]){
-   const ax=x-e.q.x,bz=z-e.q.z,u=clamp((ax*e.dx+bz*e.dz)*e.inv,0,1),dd=(ax-u*e.dx)**2+(bz-u*e.dz)**2;
+   if(e.course===exclude)continue;const ax=x-e.q.x,bz=z-e.q.z,u=clamp((ax*e.dx+bz*e.dz)*e.inv,0,1),dd=(ax-u*e.dx)**2+(bz-u*e.dz)**2;
+   if(walkPad!==null&&dd>(roadHalf(e.course)+(e.course>=3&&walkPad<=.8?(e.course===3?2.45:1.15):0)-walkPad)**2)continue;
    if(clearance&&dd<limit)floor=Math.min(floor,lerp(e.q.y,e.p.y,u));if(dd<d){best=e;d=dd;t=u}
   }
   if(!best)return null;const {p,q,dx,dz,course,i,yaw}=best;
@@ -135,7 +152,7 @@
   }
   best.d=Math.sqrt(dist);return best;
  }
- function nearest(x,z){const n=nearby(x,z);return n&&n.d<=37?n:courses.map(c=>nearCourse(x,z,c)).sort((a,b)=>a.d-b.d)[0]}
+ function nearest(x,z){const n=nearby(x,z);return n&&n.d<=37?n:roads.map(c=>nearCourse(x,z,c)).sort((a,b)=>a.d-b.d)[0]}
  function point(c,s){s=clamp(s,0,c.len);let l=0,r=c.samples.length-1;while(l+1<r){const m=(l+r)>>1;if(c.samples[m].s<s)l=m;else r=m}
   const a=c.samples[l],b=c.samples[r],f=(s-a.s)/(b.s-a.s||1);return {x:lerp(a.x,b.x,f),z:lerp(a.z,b.z,f),y:lerp(a.y,b.y,f),yaw:a.yaw+angle(b.yaw,a.yaw)*f,s};
  }
@@ -147,7 +164,8 @@
 const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a),tz=dx*Math.sin(a)+dz*Math.cos(a);
    return {y:pad<=.8?liftFloor(lot,x,z):lot.y,lot,valid:!(Math.abs(x-lot.shop.x)<5.75+pad&&Math.abs(z-lot.shop.z-(lot.top?-5:5))<3.7+pad)&&!(Math.abs(tx)<2.1+pad&&Math.abs(tz)<.83+pad)}}
   if(stop)return {y:stop.y,stop,valid:true};
-  const p=nearby(x,z,0,12);return p?{...p,valid:p.d<=roadHalf(p.course)+(p.course===3&&pad<=.8?2.45:0)-pad}:{valid:false,y:0};
+  const p=nearby(x,z,0,12,-1,pad);if(p)return {...p,valid:true};
+  const nearestRoad=nearby(x,z,0,12);return nearestRoad?{...nearestRoad,valid:false}:{valid:false,y:0};
  }
  // RIDGE FIELD: long-wavelength ridges, shoulders and eroded gullies with
  // predictable road/lot clearance. Physics still uses the original route samples.
@@ -167,6 +185,55 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
    if(d<15){const t=clamp((d-3)/12,0,1);h=lerp(l.y-.62,h,t*t*(3-2*t))}
   }
   return h;
+ }
+ // Simulation heights denote the road center plane. Feet need the actual
+ // painted asphalt/sidewalk surface, not that lower reference plane.
+ function walkSurface(x,z,pad=.22){
+  const p=surface(x,z,pad);if(!p.valid)return p;
+  if(p.lot){const lift=liftFloor(p.lot,x,z);return {...p,y:lift===p.lot.y?p.y+.115:lift+.012};}
+  if(p.stop)return {...p,y:p.y+.10};
+  const road=byId.get(p.course);const edge=roadHalf(p.course);
+  const lift=road?.urban&&p.d>edge-.47?(p.d<edge-.29?.25:p.d>edge+.34?.17:.10):.105;
+  return {...p,y:p.y+lift};
+ }
+ function parkedCars(l){return [3,7,11].map((model,j)=>({...parking(l,l.course?3-j:4+j),model}));}
+ const staticCars=lots.flatMap(parkedCars);
+ function carGap(v,x,z){
+  const m=models[v.model]||models[0],dx=x-v.x,dz=z-v.z,cs=Math.cos(v.yaw||0),sn=Math.sin(v.yaw||0);
+  return Math.max(Math.abs(dx*cs-dz*sn)-m.w/2,Math.abs(dx*sn+dz*cs)-m.l/2);
+ }
+ function walkCarBlocked(cars,x0,z0,x,z,y,r=.30){
+  const n=Math.max(1,Math.ceil(Math.hypot(x-x0,z-z0)/.23));
+  for(const v of cars){if(Math.abs((v.y||0)-y)>2.25||Math.hypot(v.x-x0,v.z-z0)>Math.hypot(x-x0,z-z0)+4)continue;
+   const a=carGap(v,x0,z0);if(a<r&&carGap(v,x,z)<=a+.0001)return true;
+   if(a<r)continue; // a car may have arrived over a player; let them leave.
+   for(let i=1;i<=n;i++)if(carGap(v,lerp(x0,x,i/n),lerp(z0,z,i/n))<r)return true;
+  }return false;
+ }
+ function dismount(car,others){
+  const m=models[car.model]||models[0],sn=Math.sin(car.yaw),cs=Math.cos(car.yaw);
+  for(const extra of [.48,.72,1.05,1.5])for(const [u,v] of [[m.w/2+extra,0],[-m.w/2-extra,0],[m.w/2+extra,-m.l*.30],[-m.w/2-extra,-m.l*.30],[0,-m.l/2-extra],[0,m.l/2+extra]]){
+   const x=car.x+cs*u+sn*v,z=car.z-sn*u+cs*v,p=walkSurface(x,z);
+   if(p.valid&&[car,...others].every(c=>Math.abs((c.y||0)-p.y)>2.25||carGap(c,x,z)>=.30))return {x,z,y:p.y,yaw:car.yaw};
+  }return null;
+ }
+ // Slab intersection from the player toward a desired third-person camera.
+ // Clamp before the obstacle; the building itself remains visible.
+ function cameraDistance(origin,target,bounds,margin=.58){
+  const d=[target.x-origin.x,target.y-origin.y,target.z-origin.z],o=[origin.x,origin.y,origin.z],len=Math.hypot(...d);
+  if(len<.0001)return len;let best=1;
+  const minX=Math.min(origin.x,target.x)-margin,maxX=Math.max(origin.x,target.x)+margin,minY=Math.min(origin.y,target.y)-margin,maxY=Math.max(origin.y,target.y)+margin,minZ=Math.min(origin.z,target.z)-margin,maxZ=Math.max(origin.z,target.z)+margin;
+  for(const b of bounds){const a=b.min,c=b.max;
+   if(a.x>maxX||c.x<minX||a.y>maxY||c.y<minY||a.z>maxZ||c.z<minZ)continue;
+   const lo=[a.x,a.y,a.z],hi=[c.x,c.y,c.z];let enter=0,exit=best,hit=true;
+   if(o.every((v,i)=>v>lo[i]&&v<hi[i]))continue;
+   for(let i=0;i<3;i++){const pad=Math.max(0,Math.min(margin,Math.max(lo[i]-o[i],o[i]-hi[i])||margin));
+    const l=lo[i]-pad,h=hi[i]+pad;
+    if(Math.abs(d[i])<1e-8){if(o[i]<l||o[i]>h){hit=false;break;}}
+    else{let u=(l-o[i])/d[i],v=(h-o[i])/d[i];if(u>v)[u,v]=[v,u];enter=Math.max(enter,u);exit=Math.min(exit,v);if(enter>exit){hit=false;break;}}
+   }
+   if(hit&&exit>1e-5)best=Math.min(best,Math.max(.015,enter-.025/len));
+  }return len*best;
  }
  function spawn(course=0,top=false){const l=courseBy(course).lots[top?1:0];return {x:l.spawn.x,y:l.y,z:l.spawn.z,yaw:top?0:Math.PI,course:l.course};}
  function parking(l,slot){const col=slot%8,row=Math.floor(slot/8)%2;return {x:l.x+[-25,-19,-13,-7,7,13,19,25][col],z:l.z+(l.top?-1:1)*(row?-9:3),y:l.y,yaw:l.top?0:Math.PI};}
@@ -213,5 +280,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });
