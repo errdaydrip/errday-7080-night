@@ -506,8 +506,8 @@ function ytLiveBroadcast(force){
   ytLiveLast=key;io.emit('ytLive',st);
   syncLiveMusic();
 }
-// 등록한 채널만 감시: 접속자 수와 관계없이 서버에서 30초마다 한 번 확인.
-setInterval(pollYtChannels,30000).unref();
+// 등록한 채널만 감시: 접속자 수와 관계없이 서버에서 5분마다 한 번 확인.
+setInterval(pollYtChannels,5*60*1000).unref();
 const npcTable={kinds:tb=>tables[tb]?tables[tb].items.filter(Boolean).map(i=>i.k):[],
  menu:tb=>tb[0]==='R'?ROLLER.MENU.slice():['Y','B'].includes(tb[0])?ORDER_ANJU.concat(ORDER_DRINK):[],
  canOrder:tb=>{if(!tables[tb]||!/^[YRB]/.test(tb))return false;const w=albaWorkers[tb[0]==='B'?'beach':tb[0]==='R'?'roller':'pocha'];return w.queue.length<2&&tables[tb].items.filter(i=>!i).length>albaPending(tb);},
