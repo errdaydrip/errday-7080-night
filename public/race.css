@@ -78,3 +78,22 @@ body.raceView #hud #orderMenu.raceRental .race-rent-actions #raceReturn{backgrou
 @media(orientation:landscape) and (max-height:500px) and (pointer:coarse),(orientation:landscape) and (max-height:500px) and (max-width:700px){
  body.raceDriving .race-map{right:calc(var(--move-right) + var(--stick-size) + 10px)}
 }
+
+/* The view switch is paired with the existing photo toggle in the lower-right
+   during driving only. Other venues keep their original toolbar positions. */
+#raceCamera[hidden]{display:none!important}
+body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{
+ position:fixed;top:auto;left:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:44px;height:42px;
+ display:inline-flex;align-items:center;justify-content:center;z-index:22;pointer-events:auto;
+}
+body.raceDriving #hud #photoModeBtn{right:calc(12px + env(safe-area-inset-right,0px))}
+body.raceDriving #hud #raceCamera{right:calc(62px + env(safe-area-inset-right,0px));font:800 10px/1 system-ui,sans-serif;border-radius:8px;border:1px solid #d4a017;background:#5a0030;color:#fff;cursor:pointer;touch-action:manipulation;}
+body.raceDriving #hud #runBtn.raceAutoDrift{border-color:#ffe1a0!important;background:#e8c685d9!important;color:#18272a}
+body.photoMode #raceCamera,body.typing #hud #raceCamera,#hud.showChat #raceCamera,.raceView:has(#orderMenu.raceRental:not(.hidden)) #raceCamera{display:none!important}
+@media(max-width:700px),(pointer:coarse){
+ body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:46px;height:46px;border-radius:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+ body.raceDriving #hud #photoModeBtn{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 10px)}
+ body.raceDriving #hud #raceCamera{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 62px)}
+}
+
+@media(max-width:360px) and (orientation:portrait){body.raceDriving #hud #photoModeBtn,body.raceDriving #hud #raceCamera{width:40px;height:40px;}body.raceDriving #hud #raceCamera{right:calc(var(--move-right,12px) + var(--stick-size,64px) + 54px)}}

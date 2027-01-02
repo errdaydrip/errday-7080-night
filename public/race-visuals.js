@@ -58,7 +58,7 @@
  }
  function materials(c){
   const std=(color,roughness=.55,metalness=.02,extra={})=>new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide,...extra});
-  return {paint:std(c.color,.37,.24),dark:std('#1d252a',.7),rubber:std('#151b1c',.97),rim:std(C.validColor(c.wheelColor)?c.wheelColor:C.defaultWheel(c.model),.32,.55),metal:std('#6b777b',.36,.52),glass:std('#253840',.2,.24),lamp:std('#f8e9cc',.27,.1,{emissive:'#fff0c3',emissiveIntensity:.30}),tail:std('#ad3339',.32,.0,{emissive:'#ba1a20',emissiveIntensity:.40}),signal:std('#db902b',.42,.03),plate:std('#f2e9cf',.8),seat:std('#354238',.95)};
+  return {paint:std(c.color,.37,.24),dark:std('#1d252a',.7),rubber:std('#151b1c',.97),rim:std(C.validColor(c.wheelColor)?c.wheelColor:C.defaultWheel(c.model),.32,.55),metal:std('#6b777b',.36,.52),glass:std('#253840',.2,.24),lamp:std('#f8e9cc',.27,.1,{emissive:'#fff0c3',emissiveIntensity:.035}),tail:std('#ad3339',.32,.0,{emissive:'#ba1a20',emissiveIntensity:.025}),signal:std('#db902b',.42,.03),plate:std('#f2e9cf',.8),seat:std('#354238',.95)};
  }
  let shadeTex,environmentTex;
  function environment(){if(environmentTex||typeof document==='undefined')return environmentTex;const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d'),a=g.createLinearGradient(0,0,0,128);for(const [t,v] of [[0,'#a6c1d7'],[.33,'#dce7dc'],[.48,'#fff8d8'],[.52,'#69866e'],[.68,'#6e8269'],[1,'#404d4b']])a.addColorStop(t,v);g.fillStyle=a;g.fillRect(0,0,256,128);environmentTex=new T.CanvasTexture(c);environmentTex.mapping=T.EquirectangularReflectionMapping;environmentTex.colorSpace=T.SRGBColorSpace;return environmentTex}
@@ -206,8 +206,8 @@
   for(const w of d.wheels){w.roll.rotation.x-=forward*dt/w.radius;w.pivot.rotation.y=mix(w.pivot.rotation.y,w.front?-steer*.37:0,k);w.pivot.position.y=mix(w.pivot.position.y,w.rest+clamp(w.side*d.roll*.14+w.z*d.pitch*.065,-.037,.037),k)}
   const open=c.driving||night?1:0;d.popOpen=mix(d.popOpen,open,1-Math.exp(-dt*11));
   for(const p of d.popups){p.o.visible=d.popOpen>.04;p.o.position.y=p.base-.09+.13*d.popOpen;p.o.rotation.x=-.22*(1-d.popOpen)}
-  d.lampMat.emissiveIntensity=night?3.0:0.10;
-  d.tailMat.emissiveIntensity=braking?2.7:night?1.35:.12;
+  d.lampMat.emissiveIntensity=night?.62:.035;
+  d.tailMat.emissiveIntensity=braking?.95:night?.38:.025;
 
  }
  // Fixed-size billboard + dynamic ribbon pools: no new meshes/textures during driving.

@@ -25,4 +25,7 @@ async function join(s,model){const r=await s.call('race:rent',{model,color:'#aab
  const npc=await c.call('race:challenge',{npc:true});assert(npc.ok);assert((await c.call('race:chooseCourse',{token:npc.token,course:6,reverse:false})).ok);
  now+=5100;tick();const running=server.publicState().races.find(x=>x.phase==='run');assert.equal(running.results.length,4);assert.equal(server.publicState().cars.filter(c=>c.ai).length,3);
  console.log('PASS: wheel color, co-located invitations, acceptance ownership, course restrictions, two-player duel, NPC battle and countdown');
+ const d=socket('driver',lot);await join(d,1);
+ for(let i=0;i<330&&!sent.some(x=>x.id==='driver'&&x.event==='race:impact');i++){now+=33;await d.call('race:input',{gas:1,steer:.65,brake:false});tick();}
+ const impact=sent.find(x=>x.id==='driver'&&x.event==='race:impact');assert(impact&&impact.data.strength>=2,'Driver must receive authoritative impact event');console.log('PASS: authoritative collision event');
  }finally{Date.now=originalNow}})().catch(e=>{console.error(e);process.exitCode=1});

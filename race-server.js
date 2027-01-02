@@ -122,8 +122,9 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
    let input=inputs.get(id);if(!input||now-input.t>350||r?.phase==='countdown')input={gas:0,steer:0,brake:true};
    const oldX=c.x,oldZ=c.z;C.step(c,input,dt);
    for(const other of cars.values())if(other!==c&&!other.ai&&Math.hypot(c.x-other.x,c.z-other.z)<1.65&&Math.hypot(oldX-other.x,oldZ-other.z)>=1.65){
-    c.x=oldX;c.z=oldZ;c.vx*=.35;c.vz*=.35;c.speed*=.35;break;
+    c.x=oldX;c.z=oldZ;c.impact=Math.max(c.impact||0,c.speed*.65);c.vx*=.35;c.vz*=.35;c.speed*=.35;break;
    }
+   if(c.impact>=2&&now-(c.lastImpactAt||0)>350){c.lastImpactAt=now;io.to(id).emit('race:impact',{strength:c.impact});}
    if(r?.phase==='run'&&e&&!e.finished&&!e.forfeit){const course=C.courseBy(r.course);e.progress=C.raceProgress(c,course,r.reverse,e.progress);if(e.progress>=course.len-4)e.finished=now;}
    place(id,c);
   }
