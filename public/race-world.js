@@ -4,9 +4,8 @@
  'use strict';
  const C=window.RaceCore,T=window.THREE,V=window.RaceVisuals;
  if(!C||!T||!V)return;
- let root=null,active=false,sock=null,old=null,own=null,serverCars=new Map(),visuals=new Map(),races=[],serverClock=0,driving=false,menu=false,chosen=0,paint=C.models[0].color,wheelPaint=C.defaultWheel(0),touch={gas:false,reverse:false,brake:false},cameraReady=false,sendAt=0,hudAt=0,lastSnap=0,driveCameraYaw=0,selecting=false,viewCourse=0;
- let HUD=null,Pedals=null,CameraButton=null,map=null,mapCtx=null,orderOld=null,mapBase=null,sun=null,fx=null,hemi=null,night=false,timeMode='',beams=[],courseGuide=null,guideKey='',driveControl=null,preview=null,invite=null,battleWaiting=false,menuKind='',meetCars=[],litMats=[],landmarkLights=[];
- let mapMode=0,mirror=null,mirrorAt=-Infinity;
+ let root=null,active=false,sock=null,old=null,own=null,serverCars=new Map(),visuals=new Map(),races=[],serverClock=0,driving=false,menu=false,chosen=0,paint=C.models[0].color,wheelPaint=C.defaultWheel(0),touch={gas:false,reverse:false,brake:false},cameraReady=false,sendAt=0,hudAt=0,lastSnap=0,driveCameraYaw=0,selecting=false;
+ let HUD=null,Pedals=null,CameraButton=null,orderOld=null,sun=null,fx=null,hemi=null,night=false,timeMode='',beams=[],courseGuide=null,guideKey='',driveControl=null,preview=null,invite=null,battleWaiting=false,menuKind='',meetCars=[],litMats=[],landmarkLights=[];
  let sharedSky=null,hanBackdrop=null,skyFog=null,camMode=1,autoDrift=false,driftUntil=0,lastGasTap=-Infinity,gasPointer=null,lastImpact=-Infinity,rankKey='',correction=null;
  const camPresets=[
   {name:'기본 하이뷰',x:12.5,xs:.19,y:12.7,ys:.22,look:3,ls:.13,clear:5,fov:null},
@@ -1159,8 +1158,8 @@
  }
  function buildHUD(){
   if(HUD)return;HUD=document.createElement('div');HUD.id='raceHUD';HUD.hidden=true;
-  HUD.innerHTML='<section class="race-speed-card" aria-label="속도"><strong id="raceSpeed">0</strong><span>km/h</span></section><section class="race-map"><button id="raceMapToggle" class="race-map-toggle" type="button" aria-label="미니맵: 누르면 백미러로 전환"><canvas id="raceMap" width="224" height="224" aria-hidden="true"></canvas><span class="race-mirror-label" hidden>백미러</span><span class="race-map-off" hidden>지도 켜기</span></button><div class="race-map-caption"><strong id="raceTrack"></strong><span id="raceSub"></span><span id="raceDistance"></span><span id="raceTime"></span><div id="raceRank"></div></div></section><div id="raceBattleOverlay" class="race-battle-overlay" hidden role="status"><span id="raceBattleLabel"></span><strong id="raceBattleValue"></strong></div><div class="race-notice" id="raceNotice" role="status"></div>';
-  document.body.appendChild(HUD);map=HUD.querySelector('canvas');mapCtx=map.getContext('2d');HUD.querySelector('#raceMapToggle').onclick=()=>setMapMode((mapMode+1)%3);
+  HUD.innerHTML='<section class="race-speed-card" aria-label="속도"><strong id="raceSpeed">0</strong><span>km/h</span></section><section class="race-status" aria-label="주행 정보"><div class="race-status-caption"><strong id="raceTrack"></strong><span id="raceSub"></span><span id="raceDistance"></span><span id="raceTime"></span><div id="raceRank"></div></div></section><div id="raceBattleOverlay" class="race-battle-overlay" hidden role="status"><span id="raceBattleLabel"></span><strong id="raceBattleValue"></strong></div><div class="race-notice" id="raceNotice" role="status"></div>';
+  document.body.appendChild(HUD);
   const hud=document.getElementById('hud')||document.body,run=document.getElementById('runBtn'),jump=document.getElementById('jumpBtn');
   Pedals=document.createElement('button');Pedals.id='raceReverse';Pedals.type='button';Pedals.hidden=true;Pedals.dataset.input='race-reverse';Pedals.setAttribute('aria-label','브레이크 및 후진');Pedals.innerHTML='▼<small>브레이크 / 후진</small>';hud.appendChild(Pedals);
   CameraButton=document.createElement('button');CameraButton.id='raceCamera';CameraButton.type='button';CameraButton.hidden=true;let viewHold=null,viewHeld=false,viewStart=null;
@@ -1240,7 +1239,7 @@
   cameraReady=false;driveCameraYaw=camYaw;worldBudgetAt=-Infinity;fixedRaceScale();lastImpact=-Infinity;correction=null;window.IN_ARCADE=window.IN_ROLLER=window.IN_THEATER=false;window.OUTSIDE=true;window.RACE_ACTIVE=true;document.getElementById('tabNight').textContent='🏁 N타워 채팅';applyVolume();updateWhere();cullOthers();sock.emit('race:sync');
  }
  function clear(){
-  if(!active)return;disposeMirror();window.removeEventListener('pointerdown',unlockMotor,true);window.removeEventListener('keydown',unlockMotor,true);window.removeEventListener('blur',silenceMotor);releaseMotor();if(cabs)cabs.object3D.visible=false;air=jumpSpeed=0;walkTarget=null;closeRent();resetInput();active=false;rides=[];rideClocks.clear();drivingRide=false;for(const a of guests.values())if(a.h)a.h.culled=true;driving=false;own=null;serverCars.clear();races=[];invite=null;battleWaiting=false;root.visible=false;for(const {h} of locals)if(h)h.culled=true;for(const m of visuals.values())disposeCar(m);visuals.clear();fx?.clear();clearGuide();cameraReady=false;driveControl=null;correction=null;buttonState();
+  if(!active)return;window.removeEventListener('pointerdown',unlockMotor,true);window.removeEventListener('keydown',unlockMotor,true);window.removeEventListener('blur',silenceMotor);releaseMotor();if(cabs)cabs.object3D.visible=false;air=jumpSpeed=0;walkTarget=null;closeRent();resetInput();active=false;rides=[];rideClocks.clear();drivingRide=false;for(const a of guests.values())if(a.h)a.h.culled=true;driving=false;own=null;serverCars.clear();races=[];invite=null;battleWaiting=false;root.visible=false;for(const {h} of locals)if(h)h.culled=true;for(const m of visuals.values())disposeCar(m);visuals.clear();fx?.clear();clearGuide();cameraReady=false;driveControl=null;correction=null;buttonState();
   if(scene.renderer?.shadowMap){scene.renderer.shadowMap.enabled=old.shadow;scene.renderer.shadowMap.type=old.shadowType;scene.renderer.shadowMap.autoUpdate=old.shadowAuto;scene.renderer.shadowMap.needsUpdate=true;}if(old.pixelRatio&&scene.renderer?.getPixelRatio&&scene.renderer.getPixelRatio()!==old.pixelRatio){const cv=scene.canvas;scene.renderer.setPixelRatio(old.pixelRatio);if(cv)scene.renderer.setSize(cv.clientWidth,cv.clientHeight,false);}scene.object3D.background=old.bg;scene.object3D.fog=old.fog;scene.camera.near=old.near;scene.camera.far=old.far;scene.camera.fov=old.fov;scene.camera.updateProjectionMatrix();document.getElementById('world').object3D.visible=old.world;camDist=old.dist;camPitch=old.pitch;
   myAv.object3D.visible=true;HUD.hidden=Pedals.hidden=true;document.body.classList.remove('raceView','raceDriving','raceLift');window.RACE_ACTIVE=false;document.getElementById('tabNight').textContent=old.chat;applyVolume();updateWhere();cullOthers();
  }
@@ -1503,42 +1502,11 @@
   el.hidden=!value;
   if(value){el.dataset.mode=mode;const l=el.querySelector('#raceBattleLabel'),v=el.querySelector('#raceBattleValue');if(l.textContent!==label)l.textContent=label;if(v.textContent!==value)v.textContent=value}
  }
- function setMapMode(mode){
-  mapMode=mode;const b=HUD.querySelector('#raceMapToggle');
-  b.dataset.mode=['map','mirror','off'][mode];b.setAttribute('aria-label',['미니맵 · 다음: 백미러','백미러 · 다음: 끄기','꺼짐 · 다음: 미니맵'][mode]);
-  map.hidden=mode===2;map.width=mode===1?160:224;map.height=mode===1?100:224;
-  b.querySelector('.race-mirror-label').hidden=mode!==1;b.querySelector('.race-map-off').hidden=mode!==2;
-  if(mirror)mirror.plane.visible=false;mirrorAt=-Infinity;hudAt=-Infinity;
- }
- function disposeMirror(){
-  if(!mirror)return;mirror.plane.removeFromParent();mirror.plane.geometry.dispose();mirror.plane.material.dispose();mirror.target.dispose();mirror=null;mirrorAt=-Infinity;
- }
- function updateMirror(now){
-  if(mapMode!==1||!driving||!own||HUD.hidden||document.hidden||menu||document.body.classList.contains('photoMode')){if(mirror)mirror.plane.visible=false;return;}
-  const r=scene.renderer,main=scene.camera,cv=r?.domElement;if(!r?.isWebGLRenderer||!main?.isPerspectiveCamera||!cv)return;
-  if(!mirror){
-   const target=new T.WebGLRenderTarget(160,100,{depthBuffer:true}),cam=new T.PerspectiveCamera(74,1.6,.15,115),plane=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:target.texture,depthTest:false,depthWrite:false,toneMapped:false,side:T.DoubleSide}));
-   plane.frustumCulled=false;plane.renderOrder=10000;main.add(plane);mirror={target,cam,plane,viewport:new T.Vector4(),scissor:new T.Vector4()};
-  }
-  const {target,cam,plane,viewport,scissor}=mirror;
-  if(plane.parent!==main)main.add(plane);
-  const a=map.getBoundingClientRect(),b=cv.getBoundingClientRect(),depth=1.4,hh=Math.tan(main.fov*Math.PI/360)*depth,hw=hh*main.aspect;
-  if(!a.width||!b.width||!b.height){plane.visible=false;return;}
-  plane.position.set(((a.left+a.width/2-b.left)/b.width*2-1)*hw,(1-(a.top+a.height/2-b.top)/b.height*2)*hh,-depth);
-  plane.scale.set(-a.width/b.width*2*hw,a.height/b.height*2*hh,1);plane.visible=true;
-  if(now-mirrorAt<250)return;mirrorAt=now;plane.visible=false;
-  const m=C.models[own.model]||C.models[0],sn=Math.sin(own.yaw),cs=Math.cos(own.yaw),dist=m.l/2+.25;
-  cam.position.set(C.OFFSET+own.x-sn*dist,own.y+Math.min(m.h,1.65)+.18,own.z-cs*dist);
-  cam.lookAt(cam.position.x-sn*20,cam.position.y-.25,cam.position.z-cs*20);
-  const previous=r.getRenderTarget(),scissorTest=r.getScissorTest();r.getViewport(viewport);r.getScissor(scissor);
-  try{r.setRenderTarget(target);r.setViewport(0,0,160,100);r.setScissorTest(false);r.clear();r.render(scene.object3D,cam)}
-  finally{r.setRenderTarget(previous);r.setViewport(viewport);r.setScissor(scissor);r.setScissorTest(scissorTest);plane.visible=true;}
- }
  function ui(p,now){
   if(!HUD||now-hudAt<100)return;hudAt=now;
   updateSignals();
   const r=currentRace();battleOverlay(r,now);showGuide(r);if(invite&&Date.now()+serverClock>invite.expires){invite=null;refreshAct(true)}if(!driving||!own)return;
-  const entry=r?.results.find(e=>e.id===sock.id),n=C.nearest(p.x-C.OFFSET,p.z),c=C.courseBy(r?.course??n.course);viewCourse=c.id;
+  const entry=r?.results.find(e=>e.id===sock.id),n=C.nearest(p.x-C.OFFSET,p.z),c=C.courseBy(r?.course??n.course);
   const put=(id,v)=>{const e=document.getElementById(id);if(e&&e.textContent!==String(v))e.textContent=v};
   put('raceSpeed',Math.round((own.speed||0)*3.6));put('raceTrack',C.destination(c,r?r.reverse:Math.cos(own.yaw-n.yaw)<0));
   const progress=r?entry?.progress||0:0,elapsed=r?.phase==='run'||r?.phase==='done'?Math.max(0,(entry?.finished||Date.now()+serverClock)-r.start):0;
@@ -1551,31 +1519,7 @@
 
   const rank=HUD.querySelector('#raceRank'),key=r?r.results.map(e=>[e.id,e.nick,!!e.finished,!!e.forfeit]).flat().join('|'):'';
   if(key!==rankKey){rankKey=key;rank.replaceChildren();if(r){for(const [i,e] of r.results.entries()){const row=document.createElement('div');row.className=e.id===sock.id?'own':'';row.textContent=(i+1)+'  '+e.nick+(e.finished?' ✓':e.forfeit?' · 기권':'');rank.appendChild(row)}}}
-  if(mapMode!==0)return;
-  const g=mapCtx,w=map.width,h=map.height,x=p.x-C.OFFSET,z=p.z,scale=.85,yaw=own.yaw,sy=Math.sin(yaw),cy=Math.cos(yaw);
-  const proj=(a,b)=>{const dx=a-x,dz=b-z;return [w/2+(-dx*cy+dz*sy)*scale,h/2-(dx*sy+dz*cy)*scale]};
-  g.clearRect(0,0,w,h);g.lineJoin='round';g.lineCap='round';
-  const radius=Math.hypot(w,h)/(2*scale)+12;
-  function trace(road,color,width){
-   if(!mapBase)mapBase=new Map();let chunks=mapBase.get(road.id);
-   if(!chunks){chunks=[];const samples=road.samples;for(let start=0;start<samples.length-1;start+=40){
-    const end=Math.min(start+40,samples.length-1),points=[];for(let j=start;j<end;j+=2)points.push(samples[j]);points.push(samples[end]);
-    const bounds=[Math.min(...points.map(q=>q.x)),Math.max(...points.map(q=>q.x)),Math.min(...points.map(q=>q.z)),Math.max(...points.map(q=>q.z))];
-    const path=typeof Path2D==='undefined'?null:new Path2D();if(path){path.moveTo(points[0].x,points[0].z);for(const q of points.slice(1))path.lineTo(q.x,q.z)}
-    chunks.push({bounds,points,path});
-   }mapBase.set(road.id,chunks)}
-   g.strokeStyle=color;
-   for(const {bounds,points,path} of chunks){if(bounds[1]<x-radius||bounds[0]>x+radius||bounds[3]<z-radius||bounds[2]>z+radius)continue;
-    if(path){g.save();g.setTransform(-cy*scale,-sy*scale,sy*scale,-cy*scale,w/2+(x*cy-z*sy)*scale,h/2+(x*sy+z*cy)*scale);g.lineWidth=width/scale;g.stroke(path);g.restore();}
-    else{g.beginPath();g.moveTo(...proj(points[0].x,points[0].z));for(const q of points.slice(1))g.lineTo(...proj(q.x,q.z));g.lineWidth=width;g.stroke()}
-   }
-  }
-  for(const road of C.roads){trace(road,'#15252a',road.local?5:9);trace(road,'#d1dacb',road.local?2:4)}
 
-  if(r&&r.phase!=='done')trace(c,'#6df4be',5);
-  for(const a of C.lots){const [u,v]=proj(a.x,a.z);g.fillStyle='#53646a';g.fillRect(u-6,v-6,12,12);g.fillStyle='white';g.font='bold 11px Arial';g.fillText('P',u-4,v+4)}
-  for(const car of serverCars.values())if(car.id!==sock.id){const [u,v]=proj(car.x,car.z);g.fillStyle=car.color;g.beginPath();g.arc(u,v,4,0,Math.PI*2);g.fill();g.strokeStyle='#203238';g.lineWidth=1;g.stroke()}
-  g.save();g.translate(w/2,h/2);g.beginPath();g.moveTo(0,-11);g.lineTo(7,7);g.lineTo(0,4);g.lineTo(-7,7);g.closePath();g.lineWidth=3;g.strokeStyle='#182e33';g.stroke();g.fillStyle='#ffe2a0';g.fill();g.restore();
  }
  function tick(p,dt){
   if(!C.inside(p.x)){if(active)clear();return false;}
@@ -1622,7 +1566,7 @@
    myAv.object3D.rotation.y=myYaw;myAv._h?.play(mySeat?'Sitting_Idle_Loop':walk?'Walk_Loop':'Idle_Loop');moving=walk;myDance=0;
    if(now-sendAt>100&&joined&&!mySeat){sendAt=now;sock.emit('race:walk',{x:p.x-C.OFFSET,z:p.z,y:p.y,yaw:myYaw});}
   }
-  showCars(dt);camera(p,dt);ui(p,now);updateMirror(now);return true;
+  showCars(dt);camera(p,dt);ui(p,now);return true;
  }
  function isDriver(id){return !!serverCars.get(id)?.driving}
  function tap(x,y){
