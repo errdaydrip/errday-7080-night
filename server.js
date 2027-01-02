@@ -5,6 +5,7 @@ const {parsePlaylistHtml}=require('./yt-playlist');
 const links=require('./links');
 const ytFail=require('./yt-fail');
 const Coast=require('./public/coast.js');
+const RaceCore=require('./public/race-core.js');
 const NightStreet=require('./public/night-street.js');
 const skiPark=require('./public/ski-park');
 const ROLLER=require('./public/roller.js');const ARCADE=require('./public/arcade.js');
@@ -21,7 +22,9 @@ app.use((req,res,next)=>{
  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
  delivery.serve(req,res,next);
 });
+app.get('/race',(req,res)=>res.sendFile(path.join(publicRoot,'index.html')));
 app.get('/hamsu',(req,res)=>res.sendFile(require('path').join(publicRoot,'hamsu.html')));
+app.get('/muhan',(req,res)=>res.sendFile(require('path').join(publicRoot,'muhan.html')));
 app.use(express.static(publicRoot));
 app.use(express.json());
 app.get('/health',(req,res)=>res.json({ok:true,remote:REMOTE.status(),uptime:process.uptime(),playing:music.playing,players:Object.keys(players).filter(id=>!players[id].isNpc).length,isDefault:!!music.isDefault,track:(music.playlist[music.index]||{}).title||null,ytLive:ytLiveDiag,liveMusic:!!liveMusicOn,npc:npc?npc.status():null}));
@@ -146,14 +149,15 @@ function broadcastNpcIds(){const ids=npcIdList();for(const [,sock] of io.sockets
 // Keep the counter and its popup on the same authoritative chat roster.
 // 전체 채팅과 접속자 목록에 표시하는 위치만 통일한다.
 function locLabel(pl){const p=pl?.pos;if(!p)return '나이트';
+ if(RaceCore.inside(p[0]))return 'N타워';
  if(p[0]<-400)return '스키장';
  if(Coast.inside(p[0]))return '바닷가';
  return '나이트';}
 function bcOnline(force){
- const groups={night:[],sea:[],ski:[]},all=[];
+ const groups={night:[],sea:[],ski:[],race:[]},all=[];
  for(const [id,p] of Object.entries(players))if(!p.gone){groups[chatSectionOf(p)].push([id,p.nick]);if(!p.isNpc)all.push([id,p.nick,locLabel(p)]);}
  const allVersion='all'+JSON.stringify(all);
- const versions={night:'night'+JSON.stringify(groups.night),sea:'sea'+JSON.stringify(groups.sea),ski:'ski'+JSON.stringify(groups.ski)};
+ const versions={night:'night'+JSON.stringify(groups.night),sea:'sea'+JSON.stringify(groups.sea),ski:'ski'+JSON.stringify(groups.ski),race:'race'+JSON.stringify(groups.race)};
  for(const [id,sock] of io.sockets.sockets){
   const p=players[id];if(!p||p.gone||p.isNpc)continue;
   const section=chatSectionOf(p),rows=groups[section];
@@ -168,7 +172,7 @@ function sweep(){for(const id in players){if(players[id].isNpc)continue;const so
 setInterval(sweep,15000).unref();
 metamoa.start(()=>Object.values(players).filter(p=>!p.isNpc&&!p.gone).length);
 const chatHist=[],allChatHist=[];
-function chatSectionOf(pl){return pl?.pos?.[0]<-400?'ski':pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
+function chatSectionOf(pl){return RaceCore.inside(pl?.pos?.[0])?'race':pl?.pos?.[0]<-400?'ski':pl&&pl.pos&&Coast.inside(pl.pos[0])?'sea':'night';}
 function deliverChat(msg,section){
  const out={...msg};delete out.section;
  for(const [id,sock] of io.sockets.sockets){
@@ -273,14 +277,14 @@ const dirty=new class extends Set {
 }();
 const r2=v=>Math.round(v*100)/100;
 // 나이트 문 닫힘 때 막는 클럽 안 위치. 바닷가 오락실과 스키장은 제외
-const inClosedClub=pos=>pos[2]<12&&!NightStreet.alley.contains(pos[0],pos[2])&&!ARCADE.beach.inside(pos[0],pos[2])&&!(pos[0]<-400);
+const inClosedClub=pos=>!RaceCore.inside(pos[0])&&pos[2]<12&&!NightStreet.alley.contains(pos[0],pos[2])&&!ARCADE.beach.inside(pos[0],pos[2])&&!(pos[0]<-400);
 function ejectClubPlayer(id){
  const pl=players[id];if(!pl)return;
  pl.pos=[-3.3,0,14.5];pl.seat=null;pl.dance=0;dirty.add(id);
  io.to(id).emit('accessPosition',{pos:pl.pos,rollerSkates:false});io.emit('seat',{id,seat:null});
 }
 // 구역별 전송: 나이트(롤러장·오락실 포함)와 바다는 서로 보이지 않으므로, 접속자가 있는 구역의 캐릭터 이동·테이블 정보만 보냄.
-const venueOf=p=>p?.pos?.[0]<-400?'ski':p?.pos?.[0]>100?'sea':'night';
+const venueOf=p=>RaceCore.inside(p?.pos?.[0])?'race':p?.pos?.[0]<-400?'ski':p?.pos?.[0]>100?'sea':'night';
 const venueSeen=new Map();
 function venueTargets(venue){const out=[];for(const [id,sock] of io.sockets.sockets){const pl=players[id];if(!pl||pl.isNpc){if(venue==='night')out.push(sock);continue;}if(venueOf(pl)===venue)out.push(sock);}return out;}
 // 스키장 NPC 의 등장·모습·자리·퇴장은 스키장에 있는 접속자에게만 보냄 (나이트·바다에는 보내지 않음)
@@ -302,11 +306,11 @@ const skiNpcSent=new Set();
  };
 }
 function emitVenue(venue,volatile,ev,args){if(!io.sockets)return (volatile?io.volatile:io).emit(ev,...args);for(const sock of venueTargets(venue))(volatile?sock.volatile:sock).emit(ev,...args);}
-function tableVenue(o,venue){const r={};for(const k in o)if(venue==='ski'?k[0]==='S':k[0]!=='S'&&(k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
+function tableVenue(o,venue){const r={};if(venue==='race')return r;for(const k in o)if(venue==='ski'?k[0]==='S':k[0]!=='S'&&(k[0]==='B')===(venue==='sea'))r[k]=o[k];return r;}
 {
  const emitAll=typeof io.emit==='function'?io.emit.bind(io):null;
  io.emit=(ev,...args)=>{
-  if(ev==='table'||ev==='tableUses'){for(const v of ['night','sea','ski'])for(const sock of venueTargets(v))sock.emit(ev,tableVenue(args[0]||{},v));return io;}
+  if(ev==='table'||ev==='tableUses'){for(const v of ['night','sea','ski','race'])for(const sock of venueTargets(v))sock.emit(ev,tableVenue(args[0]||{},v));return io;}
   return emitAll?emitAll(ev,...args):io;
  };
 }
@@ -329,6 +333,7 @@ function refreshMeals(){
  if(changed)emitVenue('ski',false,'snowMeals',[snowMeals,Date.now()]);
 }
 function syncVenue(sock,venue){
+ if(venue==='race'){for(const [id,p] of Object.entries(players))if(!p.gone&&venueOf(p)==='race'&&id!==sock.id)sock.emit('player',{id,...pub()[id]});sock.emit('race:state',racing.publicState());}
  if(venue==='ski')sock.emit('snowMeals',snowMeals,Date.now());
  if(venue==='ski')for(const [id,p] of Object.entries(players)){
   if(!p.gone&&venueOf(p)==='ski')sock.emit('skiKit',id,p.skiKit||'',p.snowColor||0,p.snowLeft===true);
@@ -364,7 +369,7 @@ setInterval(()=>{
  }
  for(const id of [...venueSeen.keys()])if(!io.sockets?.sockets.get(id))venueSeen.delete(id);
  if(!dirty.size)return;
- const groups={night:{a:[],skaters:[],samples:[]},sea:{a:[],skaters:[],samples:[]},ski:{a:[],skaters:[],samples:[]}};
+ const groups={night:{a:[],skaters:[],samples:[]},sea:{a:[],skaters:[],samples:[]},ski:{a:[],skaters:[],samples:[]},race:{a:[],skaters:[],samples:[]}};
  for(const id of dirty){
   const p=players[id];if(!p||p.gone)continue;
   const g=groups[venueOf(p)];
@@ -374,7 +379,7 @@ setInterval(()=>{
   if(timed)g.samples.push(skateTimes.get(p)??Date.now(),p.rollerMotion||'idle');
  }
  dirty.clear();
- for(const v of ['night','sea','ski']){
+ for(const v of ['night','sea','ski','race']){
   const g=groups[v];
   if(g.a.length)emitVenue(v,true,'m',[g.a]);
   // Retain the 6-field wire format for clients still on the previous build.
@@ -1272,7 +1277,14 @@ io.on('connection',s=>{
  };
  s.on('disconnect',()=>{try{z.close();}catch(e){}});
 });
+const racing=require('./race-server')({io,players,dirty,emitVenue,notifyTransfer:(sock,p,prior)=>{
+ const prev=venueOf({pos:prior}),next=venueOf(p);life.cancel(sock.id);sock.data.smokeOrigin=null;sock.data.smokeVenue=null;
+ io.emit('seat',{id:sock.id,seat:null});io.emit('player',{id:sock.id,...pub()[sock.id]});
+ if(prev!==next)emitVenue(prev,false,'m',[[sock.id,...p.pos,p.rot,0]]);
+ chatSectionSeen.set(sock.id,next);sock.emit('chatHistory',historyFor(next));venueSeen.set(sock.id,next);syncVenue(sock,next);bcOnline(true);
+}});
 io.on('connection',s=>{
+ racing.connect(s);
  s.on('beachSync',()=>s.emit('beachCars',bumperCars,null,Date.now()));
  function notifySmoke(event,venue){emitVenue(venue,false,event,[s.id,venue]);}
  function endSmokeIfMoved(pos){
@@ -1369,6 +1381,7 @@ io.on('connection',s=>{
    rp.pos=[ARCADE.ARRIVE.x,0,ARCADE.ARRIVE.z];rp.seat=null;rp.rollerSkates=false;
   }
   if(venueOf(rp)==='ski'){rp.pos=[-500,0,259];rp.seat=null;delete rp.skiKit;}
+  if(venueOf(rp)==='race'){const v=RaceCore.spawn(RaceCore.nearest(rp.pos[0]-RaceCore.OFFSET,rp.pos[2]).course);rp.pos=[RaceCore.OFFSET+v.x,v.y,v.z];rp.seat=null;rp.rollerSkates=false;}
   // Restore returning players on the open approach if their saved spot is now closed or occupied.
   if(rp.pos[0]>=12.35&&rp.pos[0]<=24.55&&rp.pos[2]>=-11.5&&rp.pos[2]<=12.15){
    const [x,,z]=rp.pos,A=NightStreet.alley;
@@ -1376,7 +1389,7 @@ io.on('connection',s=>{
     rp.pos=[13.05,0,11.2];rp.seat=null;
    }
   }
-  if(Coast.inAlley(rp.pos[0],rp.pos[2])||(!rp.seat&&Coast.inside(rp.pos[0])&&Coast.blocked(rp.pos[0],rp.pos[2]))){
+  if(!RaceCore.inside(rp.pos[0])&&(Coast.inAlley(rp.pos[0],rp.pos[2])||(!rp.seat&&Coast.inside(rp.pos[0])&&Coast.blocked(rp.pos[0],rp.pos[2])))){
    rp.pos=[207,0,36];rp.seat=null;
   }
   if(ROLLER.inside(rp.pos[0],rp.pos[2])&&!rp.rollerSkates)rp.pos=[ROLLER.ARRIVE.x,0,ROLLER.ARRIVE.z];
@@ -1450,6 +1463,7 @@ io.on('connection',s=>{
  s.on('move',m=>{
   const pl=players[s.id];
   if(!pl||!m||!Array.isArray(m.pos)||m.pos.length!==3||!m.pos.every(Number.isFinite))return;
+  if(RaceCore.inside(pl.pos[0])||RaceCore.inside(m.pos[0]))return;
   if(rollerSocial.isFollowing(s.id)||carIndex(pl.seat)>=0)return;
   endSmokeIfMoved(m.pos);
   const admin=isAdmin(s.data.adminToken),wasRoller=ROLLER.inside(pl.pos[0],pl.pos[2]),willRoller=ROLLER.inside(m.pos[0],m.pos[2]);
@@ -1501,6 +1515,13 @@ io.on('connection',s=>{
  });
  s.on('seat',seat=>{
   const pl=players[s.id];if(!pl)return;
+  if(seat&&(venueOf(pl)==='race'||/^(PASSCAB|RIDGE)/.test(String(seat)))){
+   const v=RaceCore.taxiSeats.find(a=>a.id===seat)||RaceCore.cafeSeats.find(a=>a.id===seat);
+   if(!v||venueOf(pl)!=='race'||racing.driver.has(s.id)||Math.hypot(pl.pos[0]-v.x,pl.pos[2]-v.z)>4.6||Object.entries(players).some(([id,p])=>id!==s.id&&!p.gone&&p.seat===seat)){
+    s.emit('seatRejected',{seat,error:'빈자리에 가까이 가 주세요'});return;
+   }
+   pl.pos=[v.x,v.y,v.z];pl.rot=v.yaw;dirty.add(s.id);
+  }
   if(seat&&(venueOf(pl)==='ski'||String(seat).startsWith('SNOW'))){
    const pt=Object.hasOwn(snowSeats,seat)&&snowSeats[seat];
    if(!pt||venueOf(pl)!=='ski'||(pt.length===3&&(pl.isNpc||Math.abs(pl.pos[1]-pt[2])>2))||Math.hypot(pt[0]-pl.pos[0],pt[1]-pl.pos[2])>4||
@@ -1523,7 +1544,7 @@ io.on('connection',s=>{
    pl.pos=[target.x,target.y,target.z];dirty.add(s.id);
   }
   if(seat)endSmokeIfMoved();
-  if(pl.carry&&/^(TAXI|CAB|SNOWCAB)-/.test(seat)){
+  if(pl.carry&&/^(TAXI|CAB|SNOWCAB|PASSCAB[0-3])-/.test(seat)){
    pl.carry=null;io.emit('carry',{id:s.id,kind:null});
   }
   if(pl.seat!==seat)life.cancel(s.id);
