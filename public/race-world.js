@@ -373,12 +373,14 @@
    box(.10,2.8,.10,3.0,1.45,.63,frame,g);textSign('BUS',3,2.52,.67,.76,.44,0,'#fff','#315c74',g);
    cameraBounds.push(new T.Box3(new T.Vector3(x-2.7,4,z-1.1),new T.Vector3(x+2.7,6.6,z+1.1)));flattenStatic(g,true);
   }
-  for(const z of [432,454])for(const x of [-34,-25,-4,5,14,33,42,51]){
-   if((C.nearby(x,z)?.d??0)<10.3||z===432&&Math.abs(x+15)<7||z===454&&Math.abs(x-23)<7)continue;
+  for(const z of [432,454])for(const x of [-37,-28,-19,-10,-1,8,17,26,35,44,53]){
+   if((C.nearby(x,z)?.d??0)<10.3||z===432&&Math.abs(x+15)<6||z===454&&Math.abs(x-23)<6)continue;
    box(5.1,.48,3.8,x,3.92,z,stone);box(4.82,.20,3.51,x,4.22,z,green);
    cyl(.13,.17,2.5,x,5.39,z,'#785c42',root,8);
    mesh(new T.IcosahedronGeometry(1.48,0),material('#6c935e'),x,6.76,z).scale.y=.85;
    for(const dx of [-1.7,1.7])for(const dz of [-1.05,1.05])mesh(new T.IcosahedronGeometry(.38,0),flower,x+dx,4.45,z+dz).scale.y=.52;
+   if((C.nearby(x+4.4,z)?.d??0)>10.1){box(2.7,.22,2.5,x+4.4,4.05,z,stone);for(const dx of [-.8,0,.8])mesh(new T.IcosahedronGeometry(.47,0),green,x+4.4+dx,4.41,z).scale.y=.68}
+
   }
  }
  function cityHall(){
@@ -1232,7 +1234,7 @@
  function previewCar(){
   const canvas=document.getElementById('racePreview');if(!canvas)return;
   if(!preview){try{const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.setSize(460,232,false);renderer.setClearColor('#d8ddd1');const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,460/232,.1,30);cam.position.set(4.8,2.65,5.0);cam.lookAt(0,.63,0);sc.add(new T.HemisphereLight('#fff5dc','#8b9da4',2.25));const l=new T.DirectionalLight('#fff3d5',2.4);l.position.set(4,6,-3);sc.add(l);preview={renderer,sc,cam,car:null,model:-1}}catch(e){canvas.hidden=true;document.querySelector('.race-preview-fallback').hidden=false;return}}
-  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen}
+  if(preview.model!==chosen){if(preview.car)V.disposeCar(preview.car);preview.car=V.createCar({model:chosen,color:paint,wheelColor:wheelPaint});preview.sc.add(preview.car);preview.model=chosen;const bus=C.models[chosen].kind==='bus';preview.cam.position.set(bus?7.2:4.8,bus?3.8:2.65,bus?7.5:5.0);preview.cam.lookAt(0,bus?1.18:.63,0)}
   preview.car.userData.paintMat.color.set(paint);preview.car.userData.rimMat.color.set(wheelPaint);
   preview.renderer.render(preview.sc,preview.cam);
  }
@@ -1336,19 +1338,25 @@
   chosen=own&&C.models[own.model]?own.model:3;paint=own?.color||C.models[chosen].color;wheelPaint=own?.wheelColor||C.defaultWheel(chosen);
   list.innerHTML='<div class="race-garage"><div class="race-garage-preview"><canvas id="racePreview" class="race-preview-img" width="460" height="232" aria-label="선택 차량과 색상 실시간 미리보기"></canvas><div class="race-preview-fallback" hidden><span class="fallback-car"><i></i><i></i></span></div><strong class="race-selected"></strong></div><div class="race-catalog"></div><div class="race-color"><div class="race-paint-row"><label>차체 <input type="button" id="raceColor"></label><label>휠 <input type="button" id="raceWheel"></label></div><div class="race-swatches" id="bodySwatches"></div><div class="race-swatches" id="wheelSwatches"></div><div class="race-rent-actions"><button type="button" id="raceRent">렌트</button><button type="button" id="raceReturn">반납</button></div></div></div>';
   const card=list.querySelector('.race-catalog');
-  for(const group of [[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12],[13],[14],[15],[16]]){
+  for(const group of [[0],[1],[2],[3],[4,11,5],[6,8],[7],[9],[10],[12],[13],[14],[15],[16],[17]]){
    const b=document.createElement('button');b.type='button';
    function show(i){b.dataset.model=i;b.innerHTML='<img src="'+asset(i)+'" alt=""><span>'+C.models[i].name+(group.length>1?' ↻':'')+'</span>'}
    show(group.includes(chosen)?chosen:group[0]);b.title=group.map(i=>C.models[i].name).join(' / ');
-   b.onclick=()=>{chosen=group.includes(chosen)?group[(group.indexOf(chosen)+1)%group.length]:+b.dataset.model;show(chosen);paint=C.models[chosen].color;wheelPaint=C.defaultWheel(chosen);updateRent()};card.appendChild(b);
+   b.onclick=()=>{if(group.length===1&&chosen===group[0])return;chosen=group.includes(chosen)?group[(group.indexOf(chosen)+1)%group.length]:+b.dataset.model;show(chosen);paint=C.models[chosen].color;wheelPaint=C.defaultWheel(chosen);updateRent()};card.appendChild(b);
   }
-  for(const [id,colors,key] of [['bodySwatches',C.colors,'paint'],['wheelSwatches',['#c3c4bf','#22282e','#f0eee9','#b69a5d','#666b73','#d14c40','#4588aa'],'wheel']]){const sw=list.querySelector('#'+id);sw.setAttribute('aria-label',key==='paint'?'차체 빠른 색상':'휠 빠른 색상');for(const color of colors){const b=document.createElement('button');b.type='button';b.style.background=color;b.setAttribute('aria-label',(key==='paint'?'차체 ':'휠 ')+color);b.dataset[key]=color;b.onclick=()=>{if(key==='paint')paint=color;else wheelPaint=color;updateRent()};sw.appendChild(b)}}
+  const sw=list.querySelector('#wheelSwatches');sw.setAttribute('aria-label','휠 빠른 색상');
+  for(const color of ['#c3c4bf','#22282e','#f0eee9','#b69a5d','#666b73','#d14c40','#4588aa']){const b=document.createElement('button');b.type='button';b.style.background=color;b.setAttribute('aria-label','휠 '+color);b.dataset.wheel=color;b.onclick=()=>{wheelPaint=color;updateRent()};sw.appendChild(b)}
   for(const id of ['raceColor','raceWheel'])list.querySelector('#'+id).onclick=()=>colorDisk(list,id);
   list.querySelector('#raceRent').onclick=()=>{ask('race:rent',{model:chosen,color:paint,wheelColor:wheelPaint},r=>{own={...r.car};closeRent();msg('렌트 완료! 주차장에서 차량을 타세요.');refreshAct(true)})};
   list.querySelector('#raceReturn').onclick=()=>{ask('race:return',undefined,()=>{own=null;closeRent();msg('차량 반납 완료');refreshAct(true)})};updateRent();
  }
  function updateRent(){
-  const el=document.getElementById('orderMenu');for(const b of el.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',String(+b.dataset.model===chosen));for(const b of el.querySelectorAll('[data-paint]'))b.setAttribute('aria-pressed',String(b.dataset.paint.toLowerCase()===paint.toLowerCase()));for(const b of el.querySelectorAll('[data-wheel]'))b.setAttribute('aria-pressed',String(b.dataset.wheel.toLowerCase()===wheelPaint.toLowerCase()));
+  const el=document.getElementById('orderMenu'),sw=el.querySelector('#bodySwatches'),bus=C.models[chosen].kind==='bus',key=bus?'bus':'car';
+  if(sw.dataset.palette!==key){sw.dataset.palette=key;sw.replaceChildren();sw.setAttribute('aria-label',bus?'버스 기본 색상 4종':'차체 빠른 색상');
+   const colors=bus?C.busColors:C.colors;
+   colors.forEach((color,i)=>{const b=document.createElement('button');b.type='button';b.style.background=color;b.dataset.paint=color;b.title=bus?['빨강','초록','파랑','노랑'][i]:'차체 '+color;b.setAttribute('aria-label',b.title);b.onclick=()=>{paint=color;updateRent()};sw.appendChild(b)})
+  }
+  for(const b of el.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',String(+b.dataset.model===chosen));for(const b of el.querySelectorAll('[data-paint]'))b.setAttribute('aria-pressed',String(b.dataset.paint.toLowerCase()===paint.toLowerCase()));for(const b of el.querySelectorAll('[data-wheel]'))b.setAttribute('aria-pressed',String(b.dataset.wheel.toLowerCase()===wheelPaint.toLowerCase()));
   el.querySelector('#raceColor').style.background=paint;el.querySelector('#raceWheel').style.background=wheelPaint;el.querySelector('.race-selected').textContent=C.models[chosen].name;el.querySelector('#raceReturn').hidden=!own;
   const fallback=el.querySelector('.fallback-car');fallback.style.setProperty('--body-color',paint);fallback.style.setProperty('--wheel-color',wheelPaint);if(!el.querySelector('#racePreview').hidden)previewCar();
  }
@@ -1406,12 +1414,12 @@
    if(!cameraReady)driveCameraYaw=yaw;else driveCameraYaw+=C.angle(yaw,driveCameraYaw)*(1-Math.exp(-dt*(6.8)));
    const q=camPresets[camMode],portrait=innerWidth/innerHeight<.8,desiredFov=q.fov===null?(window.BASE_FOV||driveControl.fov):(portrait?Math.max(68,q.fov+8):q.fov);
    if(Math.abs(scene.camera.fov-desiredFov)>.1){scene.camera.fov=desiredFov;scene.camera.updateProjectionMatrix()}
-   const speed=own.speed||0,baseX=q.x+speed*q.xs,baseY=q.y+speed*q.ys;
+   const speed=own.speed||0,bus=C.models[own.model]?.kind==='bus',baseX=q.x+speed*q.xs+(bus?1.8:0),baseY=q.y+speed*q.ys+(bus?1.15:0);
    updateOrbit(speed,performance.now(),dt,q);
    const pitch=C.clamp(Math.atan2(baseY,baseX)+camPitch-q.pitch,.055,1.18),dist=Math.hypot(baseX,baseY)*C.clamp(camDist/5.5,.36,1.82);
    const orbit=driveCameraYaw+camYaw,fx=Math.sin(orbit),fz=Math.cos(orbit);
    const cx=p.x-fx*dist*Math.cos(pitch),cz=p.z-fz*dist*Math.cos(pitch),cy=Math.max(p.y+dist*Math.sin(pitch),heightAt(cx-C.OFFSET,cz)+q.clear);
-   const tx=p.x+fx*(q.look+speed*q.ls),tz=p.z+fz*(q.look+speed*q.ls),ty=p.y+1.0;
+   const tx=p.x+fx*(q.look+speed*q.ls),tz=p.z+fz*(q.look+speed*q.ls),ty=p.y+(bus?1.65:1.0);
    const target=camTarget.set(cx,cy,cz),eye=cam.object3D.position;if(!cameraReady||eye.distanceTo(target)>65)eye.copy(target);else eye.lerp(target,1-Math.exp(-dt*8));
    cameraOcclusion(p,eye,ty);cam.object3D.lookAt(2*eye.x-tx,2*eye.y-ty,2*eye.z-tz);
   }else{

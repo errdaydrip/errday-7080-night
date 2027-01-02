@@ -1,16 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),C=require('../public/race-core'),attach=require('../race-server');
 const lot=C.lots[0], car={...C.parking(lot,0),model:3};
-assert.equal(C.courses.length,4);assert(C.roads.length>=12);
-assert(!C.battleModes(lot).some(v=>v.id>=4),'Local streets must not become the battle course');
-const reachable=new Set([3]);let changed=true;
-while(changed){changed=false;for(const path of C.roads.filter(v=>v.local&&!reachable.has(v.id))){
- if([...reachable].some(id=>path.samples.some((p,i)=>i%4===0&&C.nearCourse(p.x,p.z,C.courseBy(id)).d<3.5))){reachable.add(path.id);changed=true}
-}}
-assert.equal(reachable.size,C.roads.filter(v=>v.urban).length,'Every neighborhood street connects to city route');
-for(const path of C.roads.filter(v=>v.local))for(const p of path.samples.filter((p,i)=>i%7===0)){
- assert(C.surface(p.x,p.z,1.07).valid);assert(C.walkSurface(p.x,p.z).valid);assert(C.walkSurface(p.x,p.z).y>p.y+.08);
-}
+assert.equal(C.courses.length,4);assert.equal(C.roads.length,4);
+assert.deepEqual(C.roads.map(v=>v.id),[0,1,2,3]);
+assert(!C.surface(-132,336,1.07).valid,'Removed local road must not remain drivable');
+assert(!C.surface(68,316,1.07).valid,'Removed cross streets must not remain drivable');
 const foot=C.walkSurface(lot.spawn.x,lot.spawn.z);assert(foot.valid&&foot.y>=lot.y+.10);
 for(const l of C.lots)assert(Math.abs(C.walkSurface(l.lift.x,l.lift.z).y-l.y-.3-C.CABIN_FLOOR-.012)<1e-8);
 for(let m=0;m<C.models.length;m++)for(const yaw of [0,.65,Math.PI,Math.PI/2]){
@@ -39,4 +33,4 @@ try{
  assert.equal(sent.at(-1).k,'race:position');assert.equal(players.p.pos[2],a.z);
  assert(call('race:board').ok);const off=call('race:off');assert(off.ok);assert(C.carGap(v,off.pos[0]-C.OFFSET,off.pos[2])>=.30);assert(off.pos[1]>v.y);
 }finally{Date.now=oldNow}
-console.log('PASS: connected village road network, original courses, visible walk surfaces, oriented vehicle footprints, safe server dismount and collision camera');
+console.log('PASS: restored original four courses; removed village streets, visible walk surfaces, oriented vehicle footprints, safe server dismount and collision camera');

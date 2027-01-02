@@ -20,7 +20,9 @@
   {name:'B1 미니트럭',kind:'truck',color:'#276bbf',l:3.65,w:1.52,h:1.83,wing:0,lights:'round',power:.65,grip:.94}
  ];
  models.push(...[['M3','#edd050',4.36,1.72,1.36],['R8','#acb6be',4.43,1.94,1.24],['GT40','#54bada',4.07,1.94,1.08],['G63','#394343',4.79,1.96,1.97]].map(([name,color,l,w,h])=>({name,color,l,w,h,kind:'sport',lights:'fixed',wing:0})));
- const names=['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63'];
+ const busColors=['#d93a37','#28b65d','#287dd2','#efb72d'];
+ models.push({name:'BUS',kind:'bus',color:busColors[0],l:5.38,w:2.10,h:2.44,lights:'fixed',wing:0});
+ const names=['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS'];
  models.forEach((m,i)=>{m.name=names[i];m.power=1+(i%3-1)*.012;m.grip=1+(i%4-1.5)*.009;if([3,4,5,9,11].includes(i))m.lights='pop'});
  const defaultWheel=i=>models[i]?.gold?'#b69a5d':'#c3c4bf';
  const colors=['#f6c527','#e83b3b','#276bce','#f1eee9','#292d36','#8c939e','#37a56c','#b365d0','#e98a46','#c7b199'];
@@ -80,22 +82,8 @@
   return {...def,samples:rough,len,subtitle:def.name};
  }
  const courses=defs.map(build);
- // Local village streets are drivable but are not selectable battle courses.
- // All junctions sit on the same flat city elevation, away from the hall.
- const streets=[
-  [[-132,278],[-132,336],[-132,394],[-132,525],[-75,542],[110,542],[132,519],[132,273]],
-  [[-292,316],[-230,316],[-132,316],[-72,316],[72,316],[132,316],[238,316],[326,316]],
-  [[-250,381],[-193,381],[-132,381],[-68,381],[-68,329],[-68,316]],
-  [[68,316],[68,381],[132,381],[224,381],[267,405],[267,452]],
-  [[-132,476],[-194,476],[-266,476],[-289,449],[-289,369],[-289,316]],
-  [[132,480],[203,480],[267,452]],
-  [[-132,336],[-190,336],[-190,381]],
-  [[132,336],[188,336],[188,381]],
-  [[-132,515],[-202,515],[-202,476]],
-  [[132,519],[203,519],[203,480]],
-  [[-132,278],[-92,250],[-32,250],[32,250],[92,250],[132,273]]
- ].map((points,i)=>build({id:4+i,name:'마을',urban:true,local:true,rounded:true,radius:8,lots:[lots[0],lots[0]],points}));
- const roads=[...courses,...streets],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
+ // Restore the original four connected race routes. Village design is scenery only.
+ const roads=[...courses],byId=new Map(roads.map(c=>[c.id,c])),stops=[];
  const roadHalf=id=>id===3?5.8:id>=4?3.65:4.65;
  function battleModes(l){return courses.filter(c=>c.lots.includes(l)).map(c=>({id:c.id,reverse:c.lots[0]!==l}))}
  function destination(c,rev){return c.urban?'시청':c.lots[rev?0:1].name}
@@ -247,9 +235,12 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
   const accel=gas>0?(7.3+2.5*Math.min(1,Math.max(0,forward)/25))*m.power:gas<0&&forward>1?-22:gas<0?-7:0;
   forward+=(gas?accel:0)*dt;forward*=Math.exp(-dt*(gas?.135:.85));if(brake)forward*=Math.exp(-dt*.95);
   forward=clamp(forward,-9,MAX_SPEED*m.power);
-  const turn=-steer*Math.sign(forward||1)*Math.min(1,Math.abs(forward)/2)*(brake?2.78:2.04)*(1-.43*Math.min(1,Math.abs(forward)/36))*dt;
+  // Responsive original arcade steering: substantial low/mid-speed authority,
+  // progressive reduction on fast straights, and a short controlled slip in drift.
+  const speedRatio=Math.min(1,Math.abs(forward)/43),moving=Math.min(1,Math.abs(forward)/1.6);
+  const turn=-steer*Math.sign(forward||1)*moving*(brake?3.05:2.88)*(1-.55*speedRatio)*dt;
   v.yaw+=turn;v.yaw=Math.atan2(Math.sin(v.yaw),Math.cos(v.yaw));
-  side-=turn*forward;side*=Math.exp(-dt*(brake?2.1:10.5*m.grip));side=clamp(side,-15,15);
+  side-=turn*forward*(brake?.92:.70);side*=Math.exp(-dt*(brake?3.0:14.8*m.grip));side=clamp(side,-12,12);
   fx=Math.sin(v.yaw);fz=Math.cos(v.yaw);rx=fz;rz=-fx;
   v.vx=fx*forward+rx*side;v.vz=fz*forward+rz*side;
   const nx=v.x+v.vx*dt,nz=v.z+v.vz*dt,next=surface(nx,nz,1.07);
@@ -280,5 +271,5 @@ const dx=x+OFFSET-t.x,dz=z-t.z,a=t.doorRotation,tx=dx*Math.cos(a)-dz*Math.sin(a)
  function summit(l){const k=l.course?-1:1;return {cafe:{x:l.x+10*k,z:l.z-17},ticker:{x:l.x-4*k,z:l.z-21},}}
  function station(x,z,kind,range=5){return lots.find(l=>{if(!l.top)return false;const q=summit(l)[kind];return q&&Math.hypot(x-q.x,z-q.z)<range})}
  const reserved=(l,i)=>l.course?[1,2,3].includes(i):[4,5,6].includes(i);
- return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
+ return {walkSurface,staticCars,parkedCars,carGap,walkCarBlocked,dismount,cameraDistance,destination,cable,cableAt,cableRider,cableKnots,CABIN_FLOOR,liftFloor,parkingRear,roads,roadHalf,cafeSeats,tables,summit,station,reserved,OFFSET,WIDTH,HALF,MAX_SPEED,models,colors,busColors,defaultWheel,battleModes,meetup,meetNear,courses,lots,stops,stopAt,taxiSeats,nearby,inside,courseBy,nearCourse,nearest,point,lotAt,shopNear,surface,terrainHeight,spawn,parking,validColor,vehicle,step,angle,clamp,directed,raceProgress};
 });

@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict');
 const C=require('../public/race-core');
 const visual=require('../public/race-visuals')({},C);
-assert.equal(C.models.length,17);
+assert.equal(C.models.length,18);
 assert.equal(visual.specs.length,C.models.length);
-assert.equal(new Set(visual.specs.map(s=>JSON.stringify(s.body))).size,17);
+assert.equal(new Set(visual.specs.map(s=>JSON.stringify(s.body))).size,18);
 for(const spec of visual.specs){
  assert.equal(spec.body[0][0],-.5);assert.equal(spec.body.at(-1)[0],.5);
  assert(spec.ax[0]<0&&spec.ax[1]>0);assert(spec.cab[0]<spec.cab[1]&&spec.cab[1]<spec.cab[2]&&spec.cab[2]<spec.cab[3]);
@@ -23,7 +23,7 @@ for(let i=0;i<C.models.length;i++){
  for(let j=0;j<40;j++)C.step(v,{gas:1,steer:0,brake:false},.025);
  assert(v.speed>2&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&C.surface(v.x,v.z).valid,'Vehicle physics '+d.name);
 }
-console.log('PASS: 17 unique vehicle profiles, road and plaza clearance, shared vehicle physics');
+console.log('PASS: 18 unique vehicle profiles, road and plaza clearance, shared vehicle physics');
 assert.deepEqual(C.courses.map(c=>c.lots.map(l=>l.id)),[[0,1],[0,2],[1,2],[0,0]]);
 assert.equal(C.lots.length,3);
 assert(C.courseBy(2).samples.every(p=>!C.lotAt(p.x,p.z)||C.lotAt(p.x,p.z).top));
@@ -35,7 +35,7 @@ for(const id of [0,1,2,3]){
   assert(prev>c.len-22,'Race progression failed: '+id+' '+reverse+' '+prev)
  }
 }
-assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63']);
+assert.deepEqual(C.models.map(m=>m.name),['T3','S9','E9','A86','F7T','C7','G32','WX','G34','NX','P93','F7C','PT','M3','R8','GT40','G63','BUS']);
 assert(Math.max(...C.models.map(m=>m.power))-Math.min(...C.models.map(m=>m.power))<.04);
 for(const lot of C.lots){assert.equal(C.meetNear(C.meetup(lot).x,C.meetup(lot).z),lot);for(const mode of C.battleModes(lot)){const c=C.courseBy(mode.id);assert.equal(c.lots[mode.reverse?1:0],lot)}}
 assert.equal(C.vehicle(7,'#aabbcc',{x:0,y:0,z:0},'#112233').wheelColor,'#112233');
@@ -79,3 +79,19 @@ function meshHeight(x,z){const a=Math.floor((x+536)/4)*4-536,b=Math.floor((z+840
  return u+v<1?vertex(a,b)*(1-u-v)+vertex(a+4,b)*u+vertex(a,b+4)*v:vertex(a+4,b+4)*(u+v-1)+vertex(a+4,b)*(1-v)+vertex(a,b+4)*(1-u);}
 for(const c of C.courses.slice(0,2))for(const p of c.samples.filter((_,i)=>i%3===0))for(const o of [-5.2,-4.4,0,4.4,5.2])assert(meshHeight(p.x+Math.cos(p.yaw)*o,p.z-Math.sin(p.yaw)*o)<p.y+.025,'Terrain intersects tight road shoulder');
 console.log('PASS: city S and rendered shoulder clearance');
+
+// Arcade steering: responsive without changing the gradual launch. Four real bus paints, one model.
+assert.equal(C.models.filter(m=>m.kind==='bus').length,1);
+assert.equal(C.busColors.length,4);assert.equal(new Set(C.busColors).size,4);assert(C.busColors.every(C.validColor));
+const driveStart={x:0,y:4,z:200,yaw:0},testTurn=C.vehicle(3,'#fffaaa',driveStart);
+testTurn.vz=12;
+for(let i=0;i<15;i++)C.step(testTurn,{steer:1,gas:0,brake:false},.02);
+assert(Math.abs(testTurn.yaw)>.70&&Math.abs(testTurn.yaw)<.85,'Responsive steering at mid speed');
+const driftCar=C.vehicle(3,'#fffaaa',driveStart);driftCar.vz=16;
+for(let i=0;i<20;i++)C.step(driftCar,{steer:1,gas:1,brake:true},.02);
+assert(driftCar.slip>5&&driftCar.slip<10);
+for(let i=0;i<15;i++)C.step(driftCar,{steer:0,gas:1,brake:false},.02);
+assert(driftCar.slip<.15,'Drift should recover quickly');assert(driftCar.speed>10,'Continue accelerating after drift');
+const busIndex=C.models.findIndex(m=>m.kind==='bus');
+for(const color of C.busColors)assert.equal(C.vehicle(busIndex,color,driveStart).color,color);
+console.log('PASS: one BUS model with four paints, mid-speed steering and drift recovery');

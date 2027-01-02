@@ -12,13 +12,13 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
   for(let i=0;i<4;i++){
    let v=traffic[i];
    if(!v){
-    const model=Math.floor(Math.random()*C.models.length),slot=[8,10,13,15][i];
+    const model=Math.floor(Math.random()*(C.models.length-1)),slot=[8,10,13,15][i];
     v=traffic[i]={...C.vehicle(model,C.models[model].color,C.parking(C.lots[0],slot)),slot,id:'cruise:'+i,nick:['여울','태오','윤슬','호진'][i],ai:true,road:C.courses[i%2],reverse:false,phase:'pickup',wait:6+i*4,laps:0};
    }
    v.wait-=dt;
    if(v.phase==='away'){
     if(v.wait>0)continue;
-    const model=Math.floor(Math.random()*C.models.length);
+    const model=Math.floor(Math.random()*(C.models.length-1));
     Object.assign(v,C.vehicle(model,C.models[model].color,C.parking(C.lots[0],v.slot)),{phase:'pickup',wait:7,laps:0});
    }
    if(v.phase==='pickup'){
@@ -63,7 +63,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  function forfeit(id){const r=sessionOf(id);if(r){const e=r.racers.get(id);if(!e.finished)e.forfeit=true;}}
  function release(id){rides.delete(id);cancelBattle(id);forfeit(id);cars.delete(id);inputs.delete(id);driver.delete(id);}
  function lotNearCar(c){return C.lotAt(c.x,c.z,1)}
- function gridDistance(idx){return 7+Math.floor(idx/2)*5;}
+ function gridDistance(idx){return 7+Math.floor(idx/2)*6;}
  function grid(r,idx){
   const c=C.courseBy(r.course),p=C.directed(c,gridDistance(idx),r.reverse),lane=idx%2?2.25:-2.25;
   return {x:p.x+Math.cos(p.yaw)*lane,z:p.z-Math.sin(p.yaw)*lane,y:p.y,yaw:p.yaw};
@@ -158,7 +158,7 @@ module.exports=function attachRace({io,players,dirty,emitVenue,notifyTransfer}){
  function clearRace(r){for(const id of r.racers.keys())if(cars.get(id)?.ai)cars.delete(id);sessions.delete(r.key);}
  function stage(r){
   const humans=r.racers.size;
-  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=(i*3+r.course*2+4)%C.models.length,def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
+  for(let i=humans;i<(r.npc?4:humans);i++){const id='ai:'+r.key+':'+i,model=(i*3+r.course*2+4)%(C.models.length-1),def=C.models[model],v=C.vehicle(model,def.color,grid(r,i));const c={...v,id,owner:null,nick:['','문라이더','밤고개','청풍'][i],ai:true,driving:true};cars.set(id,c);r.racers.set(id,{id,nick:c.nick,model,progress:0,finished:0,forfeit:false});}
   let i=0;for(const [id,e] of r.racers){const c=cars.get(id);if(!c)continue;const row=i++;Object.assign(c,grid(r,row),{vx:0,vz:0,speed:0,slip:0,impact:0});e.progress=gridDistance(row);inputs.delete(id);if(!c.ai)place(id,c);}
  }
  function launch(r,now){

@@ -29,6 +29,7 @@
   {body:[[-.5,.87,.42],[-.43,1,.58],[-.29,1,.61],[0,.93,.51],[.31,1,.52],[.44,.94,.38],[.5,.77,.29]],cab:[-.33,-.13,.11,.34,.68],ax:[-.3,.3],wheel:.36,spokes:5,face:'swept',tail:'blade',vents:'side',curve:.8},
   {body:[[-.5,.98,.54],[-.3,1,.67],[-.14,.97,.53],[.12,.91,.45],[.32,1,.56],[.46,.91,.33],[.5,.82,.23]],cab:[-.3,-.15,.1,.29,.6],ax:[-.31,.31],wheel:.335,spokes:6,face:'oval',tail:'ring',vents:'hood',curve:.73},
   {body:[[-.5,.97,.54],[-.45,1,.58],[-.28,1,.59],[.14,.99,.58],[.4,1,.56],[.5,.94,.52]],cab:[-.476,-.45,.135,.19,.94],ax:[-.32,.32],wheel:.42,spokes:8,face:'pair',tail:'rect',doors:4,curve:.08});
+ specs.push({body:[[-.5,.88,.46],[-.47,.98,.48],[-.35,1,.49],[.35,1,.49],[.47,.98,.48],[.5,.88,.46]],cab:[-.48,-.42,.42,.48,.93],ax:[-.29,.26],wheel:.43,spokes:8,face:'bus',curve:.10});
  for(const i of [4,9])specs[i].face='pop';
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
  function smooth(t){return t*t*(3-2*t)}
@@ -92,10 +93,10 @@
   return lightPrint=new T.CanvasTexture(c);
  }
  function createCar(c,{tag=false}={}){
-  const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck';
+  const d=C.models[c.model]||C.models[0],s=specs[c.model]||specs[0],m=materials({...c,model:C.models[c.model]?c.model:0}),w=d.w/2,l=d.l,h=d.h,r=s.wheel,truck=s.face==='truck',bus=s.face==='bus';
   const H=new T.Group(),body=new T.Group(),wheels=[],popups=[];H.name=d.name;H.add(body);const env=environment();if(env){m.paint.envMap=env;m.paint.envMapIntensity=.31;m.glass.envMap=env;m.glass.envMapIntensity=.44;m.glass.roughness=.29;}
-  const wheelWidth=truck?.18:(s.curve>.6?.25:.22),wheelX=w-wheelWidth*.29;
-  const base=truck?.36:.23,arcR=r+.055,arch=z=>Math.max(...s.ax.map(a=>{const dz=Math.abs(z-a*l);return dz<arcR?r+Math.sqrt(arcR*arcR-dz*dz):base}),base);
+  const wheelWidth=bus?.29:truck?.18:(s.curve>.6?.25:.22),wheelX=w-wheelWidth*.29;
+  const base=bus?.31:truck?.36:.23,arcR=r+.055,arch=z=>Math.max(...s.ax.map(a=>{const dz=Math.abs(z-a*l);return dz<arcR?r+Math.sqrt(arcR*arcR-dz*dz):base}),base);
   const slices=new Set(Array.from({length:61},(_,i)=>-.5+i/60));
   for(const a of s.ax)for(let i=0;i<=16;i++)slices.add(clamp(a+arcR/l*Math.cos(Math.PI*i/16),-.5,.5));
   const zs=[...slices].sort((a,b)=>a-b),rings=[];
@@ -109,6 +110,57 @@
    const lip=[];for(let i=0;i<=14;i++){const t=Math.PI*i/14,z=a*l+arcR*Math.cos(t),x=w*station(s.body,z/l)[0];lip.push([sign*x*.948,Math.min(topAt(z/l)-.02,r+arcR*Math.sin(t)),z])}
    tube(body,m.dark,lip,.018,5)
   }
+  if(bus){
+   // Rounded urban minibus silhouette; wheel arches reuse the shared lower hull.
+   const roofY=h-.18,frontZ=l*.50,sideX=w*.976,bandY=1.66;
+   box(body,m.paint,w*1.95,1.08,l*.95,0,1.49,0);
+   box(body,m.dark,w*1.97,.82,l*.956,0,bandY,0);
+   // Wide window belt, separate panes and pillars; door windows extend below the belt.
+   for(const sign of [-1,1]){
+    const windows=[[-.37,.16],[-.19,.16],[0,.15],[.19,.15],[.37,.14]];
+    for(const [u,len] of windows){
+     box(body,m.glass,.026,.65,l*len,sign*(sideX+.03),bandY,l*u);
+     box(body,m.metal,.026,.03,l*len,sign*(sideX+.046),bandY+.32,l*u);
+    }
+    if(sign===1)for(const z of [l*.38,-l*.10]){
+     box(body,m.dark,.042,1.56,.78,sign*(sideX+.028),1.13,z);
+     for(const k of [-1,1])box(body,m.glass,.025,1.35,.31,sign*(sideX+.052),1.18,z+k*.18);
+     box(body,m.paint,.043,.035,.80,sign*(sideX+.066),.42,z);
+    }
+    box(body,m.dark,.04,.12,l*.89,sign*(w+.012),.37,0);
+    box(body,m.metal,.04,.065,l*.84,sign*(w+.014),1.21,0);
+    // Rear motor grille, side marker lights and projecting mirrors.
+    for(let j=0;j<4;j++)box(body,m.dark,.025,.034,.48,sign*(w+.024),.81+j*.082,-l*.395);
+    box(body,m.signal,.045,.12,.13,sign*(w+.04),.66,-l*.25);
+    box(body,m.dark,.27,.055,.11,sign*(w+.13),1.83,l*.445);
+    box(body,m.paint,.19,.32,.16,sign*(w+.25),1.86,l*.46);
+    box(body,m.dark,.19,.24,.025,sign*(w+.25),1.86,l*.433);
+   }
+   box(body,m.paint,w*1.95,.25,l*.96,0,roofY-.08,0);
+   box(body,m.plate,w*1.40,.18,l*.36,0,h-.08,-l*.105);
+   for(const k of [-1,1])for(let j=0;j<5;j++)box(body,m.dark,.025,.025,.16,k*w*.70,h-.07,-l*.20+j*.28);
+   for(const sign of [-1,1]){
+    const z=sign*frontZ;
+    box(body,m.dark,w*1.87,1.0,.045,0,1.67,z);
+    box(body,m.glass,w*1.72,.66,.05,0,1.58,z+sign*.03);
+    box(body,m.dark,w*1.91,.24,.065,0,.45,z+sign*.05);
+    box(body,m.signal,.13,.085,.065,-w*.76,2.21,z+sign*.005);
+    box(body,m.signal,.13,.085,.065,w*.76,2.21,z+sign*.005);
+    for(const side of [-1,1]){
+     box(body,sign>0?m.lamp:m.tail,.35,.155,.054,side*w*.69,.75,z+sign*.05);
+     box(body,m.signal,.09,.095,.06,side*w*.88,.75,z+sign*.066);
+     if(sign>0){const blade=box(body,m.dark,.031,.62,.025,side*.28,1.57,z+.067);blade.rotation.z=side*.48}
+    }
+    box(body,m.plate,.38,.13,.05,0,.54,z+sign*.09);
+    // Shared route display texture remains lightweight, even with many buses.
+    if(typeof document!=='undefined'){
+     const cv=document.createElement('canvas');cv.width=256;cv.height=48;const g=cv.getContext('2d');
+     g.fillStyle='#171d1c';g.fillRect(0,0,256,48);g.fillStyle='#dce99e';g.font='bold 29px sans-serif';g.textAlign='center';g.fillText('01  N타워 · 시청',128,33);
+     const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+     const display=mesh(body,new T.PlaneGeometry(w*1.58,.27),new T.MeshBasicMaterial({map:tex}),0,2.06,z+sign*.041);if(sign<0)display.rotation.y=Math.PI;display.userData.ownedMap=true;
+    }
+   }
+  }else{
   const [rear,roofA,roofB,front,cw]=s.cab,roofY=h*.974;
   if(!truck){
    const ra=rear*l,rb=front*l,a=roofA*l,b=roofB*l,wa=w*.83,wr=w*cw,ya=topAt(rear)-.012,yb=topAt(front)-.012;
@@ -170,10 +222,10 @@
    else if(s.face==='twin'||s.face==='pair'){for(let j=0;j<2;j++)elliptical(body,m.lamp,xx+(j-.5)*w*.22,fy-.02,fz-.014,w*.102,.066,.040)}
    else if(s.face==='pop'){
     const py=topAt(.37),pz=l*.365,popup=new T.Group();body.add(popup);popup.position.set(xx,py,pz);
-    box(body,m.paint,w*.36,.021,l*.079,xx,topAt(.405)+.013,l*.405);
+    box(body,c.model===3?m.dark:m.paint,w*.36,.021,l*.079,xx,topAt(.405)+.013,l*.405);
     box(popup,m.dark,w*.36,.13,l*.077,0,.065,l*.037);
     box(popup,m.lamp,w*.30,.101,.018,0,.065,l*.079);
-    const lid=box(popup,m.paint,w*.37,.026,l*.082,0,.143,l*.036);lid.rotation.x=.075;
+    const lid=box(popup,c.model===3?m.dark:m.paint,w*.37,.026,l*.082,0,.143,l*.036);lid.rotation.x=.075;
     popup.visible=false;popups.push({o:popup,base:py});
    }
    else if(s.face==='truck')box(body,m.lamp,w*.42,.14,.039,xx,h*.42,fz+.023);
@@ -194,11 +246,12 @@
    for(const sign of [-1,1]){box(body,m.dark,.067,wh,.14,sign*w*.66,y-wh/2,z);if(s.wing==='gt')box(body,m.dark,.045,.15,.36,sign*w*.94,y+.027,z)}
    const wing=box(body,s.wing==='gt'?m.dark:m.paint,w*1.9,.057,s.wing==='lip'?.16:.34,0,y,z);wing.rotation.x=-.10
   }
+  }
   for(const sign of [-1,1])for(let i=0;i<2;i++){
    const pivot=new T.Group(),roll=new T.Group(),ax=s.ax[i];pivot.position.set(sign*wheelX,r,ax*l);H.add(pivot);pivot.add(roll);
    const tireShape=[[-wheelWidth*.5,r*.78],[-wheelWidth*.54,r*.86],[-wheelWidth*.49,r*.96],[-wheelWidth*.34,r],[wheelWidth*.34,r],[wheelWidth*.49,r*.96],[wheelWidth*.54,r*.86],[wheelWidth*.50,r*.78]];
    const lathe=new T.LatheGeometry(tireShape.map(v=>new T.Vector2(v[1],v[0])),24);lathe.rotateZ(Math.PI/2);mesh(roll,lathe,m.rubber);
-   const rimR=r*(truck?.63:.77);
+   const rimR=r*(bus||truck?.63:.77);
    const barrel=mesh(roll,new T.CylinderGeometry(rimR,rimR,wheelWidth*.90,24),m.dark);barrel.rotation.z=Math.PI/2;
    const face=sign*wheelWidth*.53;
    const lip=mesh(roll,new T.TorusGeometry(rimR*.95,.014,6,24),m.rim,face,0,0);lip.rotation.y=Math.PI/2;
@@ -224,7 +277,7 @@
   H.userData={...H.userData,body,wheels,tailMat:m.tail,lampMat:m.lamp,paintMat:m.paint,rimMat:m.rim,popups,popOpen:0,model:c.model,color:c.color,wheelColor:c.wheelColor||C.defaultWheel(c.model),roll:0,pitch:0,speed:0};
   return H
  }
- function disposeCar(o){const geos=new Set(),mats=new Set();o.traverse(x=>{if(x.geometry)geos.add(x.geometry);if(x.material)mats.add(x.material);if(x.isSprite)x.material.map?.dispose()});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());o.removeFromParent()}
+ function disposeCar(o){const geos=new Set(),mats=new Set();o.traverse(x=>{if(x.geometry)geos.add(x.geometry);if(x.material)mats.add(x.material);if(x.isSprite||x.userData?.ownedMap)x.material.map?.dispose()});geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());o.removeFromParent()}
  function animateCar(o,c,dt,steer=0,braking=false,night=false){
   const d=o.userData,speed=Number(c.speed)||0,forward=(c.vx||0)*Math.sin(c.yaw)+(c.vz||0)*Math.cos(c.yaw),side=(c.vx||0)*Math.cos(c.yaw)-(c.vz||0)*Math.sin(c.yaw),acc=clamp((speed-d.speed)/Math.max(.016,dt),-15,15);d.speed=speed;
   const k=1-Math.exp(-dt*8),targetRoll=clamp(steer*speed*.006+side*.012,-.115,.115),targetPitch=clamp(-acc*.004,-.075,.075);
